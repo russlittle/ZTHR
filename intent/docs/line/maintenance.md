@@ -131,7 +131,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `argon2id` | 88.5% | none | 87 | 0 |
 | `ask` | 98.2% | none | 16 | 0 |
 | `asn1-der` | 96.3% | none | 50 | 0 |
-| `assignment-rules` | 82.8% | none | 67 | 0 |
+| `assignment-rules` | 83.1% | none | 66 | 0 |
 | `audio-tags` | 60.6% | none | 947 | 0 |
 | `audit` | 100.0% | none | 0 | 0 |
 | `automation-engine` | 64.2% | none | 762 | 0 |
@@ -147,7 +147,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `campaigns` | 75.7% | none | 207 | 0 |
 | `carddav` | 71.1% | none | 392 | 0 |
 | `cart` | 74.1% | none | 128 | 0 |
-| `cert-store` | 63.3% | none | 573 | 0 |
+| `cert-store` | 96.4% | none | 56 | 0 |
 | `change-feed` | 66.7% | none | 256 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 66.5% | none | 162 | 0 |
@@ -177,7 +177,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `custom-fields` | 71.7% | none | 279 | 0 |
 | `dashboards` | 77.5% | none | 299 | 0 |
 | `datagate` | 80.5% | none | 42 | 0 |
-| `datasource-queries` | 62.5% | none | 340 | 0 |
+| `datasource-queries` | 62.4% | none | 341 | 0 |
 | `dav` | 100.0% | none | 0 | 0 |
 | `delta-sync` | 77.4% | none | 161 | 0 |
 | `devices` | 100.0% | none | 0 | 0 |
@@ -332,7 +332,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `rich-text-doc` | 68.8% | none | 874 | 0 |
 | `router` | 88.3% | none | 64 | 0 |
 | `s3-api` | 65.5% | none | 568 | 0 |
-| `saml` | 69.6% | none | 261 | 0 |
+| `saml` | 98.3% | none | 15 | 0 |
 | `sbom` | 59.8% | none | 431 | 0 |
 | `scim` | 65.3% | none | 696 | 0 |
 | `search` | 95.3% | none | 16 | 0 |
@@ -341,7 +341,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `semver` | 70.3% | none | 282 | 0 |
 | `sequences` | 74.7% | none | 188 | 0 |
 | `session-replay-plan` | 69.5% | none | 348 | 0 |
-| `sessions` | 98.3% | none | 5 | 0 |
+| `sessions` | 98.0% | none | 6 | 0 |
 | `shortcodes` | 77.4% | none | 165 | 0 |
 | `signature-capture` | 73.5% | none | 160 | 0 |
 | `signing-keys` | 80.6% | none | 69 | 0 |
@@ -400,7 +400,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `walkthrough` | 93.9% | none | 12 | 0 |
 | `watchdog` | 75.0% | none | 29 | 0 |
 | `web-analytics` | 78.4% | none | 99 | 0 |
-| `webauthn` | 72.4% | none | 300 | 0 |
+| `webauthn` | 98.3% | none | 19 | 0 |
 | `webdav-props` | 79.6% | none | 215 | 0 |
 | `webhook-catalog` | 77.4% | none | 163 | 0 |
 | `webhooks` | 97.4% | none | 7 | 0 |
