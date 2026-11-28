@@ -227,7 +227,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `http-signatures` | 70.1% | none | 529 | 0 |
 | `i18n` | 98.2% | none | 4 | 0 |
 | `i18n-content` | 78.7% | none | 151 | 0 |
-| `iam-policy` | 73.4% | none | 302 | 0 |
+| `iam-policy` | 94.8% | none | 60 | 0 |
 | `icalendar` | 75.5% | none | 374 | 0 |
 | `idempotency` | 86.4% | none | 8 | 0 |
 | `identity-brokering` | 81.1% | none | 87 | 0 |
@@ -381,7 +381,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `timeseries` | 80.0% | none | 159 | 0 |
 | `toc-outline` | 80.3% | none | 88 | 0 |
 | `token-count` | 70.3% | none | 171 | 0 |
-| `token-service` | 73.3% | none | 162 | 0 |
+| `token-service` | 97.6% | none | 15 | 0 |
 | `transcode-plan` | 58.5% | none | 424 | 0 |
 | `tree` | 95.4% | none | 19 | 0 |
 | `trigger-polling` | 77.4% | none | 64 | 0 |

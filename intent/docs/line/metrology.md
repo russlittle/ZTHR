@@ -180,7 +180,7 @@ The 299 blocks calibrated so far, of 310:
 | `cors-cookies` | not certified: 185 planted defects not rejected, and not ruled equivalent | 78.7% | 185 | 0 | 2026-11-28 |
 | `prometheus-text` | not certified: 175 planted defects not rejected, and not ruled equivalent | 81.4% | 175 | 0 | 2026-11-28 |
 | `svg-writer` | not certified: 147 planted defects not rejected, and not ruled equivalent | 82.5% | 147 | 0 | 2026-11-28 |
-| `iam-policy` | not certified: 302 planted defects not rejected, and not ruled equivalent | 73.4% | 302 | 0 | 2026-11-28 |
+| `iam-policy` | not certified: 60 planted defects not rejected, and not ruled equivalent | 94.8% | 60 | 0 | 2026-11-28 |
 | `identity-brokering` | not certified: 87 planted defects not rejected, and not ruled equivalent | 81.1% | 87 | 0 | 2026-11-28 |
 | `columnar-agg` | not certified: 162 planted defects not rejected, and not ruled equivalent | 81.5% | 162 | 0 | 2026-11-28 |
 | `access-policy` | not certified: 213 planted defects not rejected, and not ruled equivalent | 74.6% | 213 | 0 | 2026-11-28 |
@@ -207,7 +207,7 @@ The 299 blocks calibrated so far, of 310:
 | `websocket-frames` | not certified: 135 planted defects not rejected, and not ruled equivalent | 79.2% | 135 | 0 | 2026-11-28 |
 | `ws-rpc` | not certified: 180 planted defects not rejected, and not ruled equivalent | 70.6% | 180 | 0 | 2026-11-28 |
 | `magic-links` | not certified: 36 planted defects not rejected, and not ruled equivalent | 86.5% | 36 | 0 | 2026-11-28 |
-| `token-service` | not certified: 162 planted defects not rejected, and not ruled equivalent | 73.3% | 162 | 0 | 2026-11-28 |
+| `token-service` | not certified: 15 planted defects not rejected, and not ruled equivalent | 97.6% | 15 | 0 | 2026-11-28 |
 | `webauthn` | not certified: 300 planted defects not rejected, and not ruled equivalent | 72.4% | 300 | 0 | 2026-11-28 |
 | `document-templates` | not certified: 277 planted defects not rejected, and not ruled equivalent | 74.3% | 277 | 0 | 2026-11-28 |
 | `mime` | not certified: 379 planted defects not rejected, and not ruled equivalent | 72.7% | 379 | 0 | 2026-11-28 |

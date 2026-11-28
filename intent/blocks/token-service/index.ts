@@ -424,18 +424,25 @@ export class TokenService {
     return { access_token: m.token, issued_token_type: 'urn:ietf:params:oauth:token-type:access_token', token_type: 'Bearer', expires_in: m.exp - sec(this.now()), scope: want.join(' ') };
   }
 
-  /** Forgets what can no longer matter: expired families and denylisted ids past their expiry. */
+  /**
+   * Forgets what can no longer matter: expired families and denylisted ids past their expiry. An ended family is
+   * remembered until the last access token it could have minted has run out, so sweeping never revives one.
+   */
   sweep(): number {
     const t = this.now();
+    const linger = (this.o.accessTtlMs ?? 10 * 60_000) + (this.o.clockSkewMs ?? 0);
     let n = 0;
     for (const [jti, exp] of this.revokedJti) if (sec(t) >= exp + 60) (this.revokedJti.delete(jti), n++);
+    const dropped = new Set<string>();
     for (const [id, f] of this.families)
-      if (t >= f.absoluteExpiry || (t >= f.expiresAt + 600_000 && !f.revoked)) {
+      if ((t >= f.absoluteExpiry && (!f.revoked || t >= f.absoluteExpiry + linger)) || (t >= f.expiresAt + 600_000 && !f.revoked)) {
         this.families.delete(id);
         for (const [h, fid] of this.byRefresh) if (fid === id) this.byRefresh.delete(h);
-        this.revokedSid.delete(f.sid);
+        dropped.add(f.sid);
         n++;
       }
+    // A session id is forgotten only when no family that carries it is left.
+    for (const sid of dropped) if (![...this.families.values()].some((f) => f.sid === sid)) this.revokedSid.delete(sid);
     return n;
   }
 }
