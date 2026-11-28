@@ -5,12 +5,13 @@
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { RESULTS, blockSrc, loadRulings, remaining, resultPath, runStryker, writeJson, type BlockResult } from './lib.ts';
+import { RESULTS, blockSrc, fingerprint, loadRulings, remaining, resultPath, runStryker, writeJson, type BlockResult } from './lib.ts';
 
 export function runBlock(block: string, o: { incremental?: boolean } = {}): BlockResult {
   if (!existsSync(blockSrc(block))) throw new Error(`no such block: ${block}`);
   const incrementalFile = o.incremental ? join(RESULTS, '.incremental', `${block}.json`) : undefined;
-  const result = runStryker(block, { incrementalFile });
+  const gauged = fingerprint(block);
+  const result: BlockResult = { ...runStryker(block, { incrementalFile }), fingerprint: gauged };
   writeJson(resultPath(block), result);
   return result;
 }

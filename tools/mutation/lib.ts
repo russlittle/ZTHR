@@ -45,6 +45,8 @@ export interface BlockResult {
   survivors: Mutant[];
   /** Occurrence-numbered identity hashes of every detected (Killed or Timeout) mutant; used by the ratchet. */
   killedKeys?: string[];
+  /** Hash of every file in the block's folder when it was gauged; a certificate whose block has changed since is stale. */
+  fingerprint?: string;
 }
 
 export type Verdict = 'equivalent' | 'not-equivalent' | 'unsure';
@@ -371,6 +373,21 @@ export const rel = (p: string) => relative(ROOT, resolve(p));
 export const resultPath = (b: string) => join(RESULTS, `${b}.json`);
 export const rulingsPath = (b: string) => join(RESULTS, 'equivalent', `${b}.json`);
 export const blockSrc = (b: string) => join(INTENT, 'blocks', b, 'index.ts');
+
+/** Hash of the names and contents of every file in a block's folder: the code under gauge and the tests that gauge it. */
+export function fingerprint(block: string, root = join(INTENT, 'blocks')): string {
+  const dir = join(root, block);
+  const h = createHash('sha256');
+  const walk = (d: string) => {
+    for (const name of readdirSync(d).sort()) {
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else h.update(relative(dir, p)).update('\0').update(readFileSync(p)).update('\0');
+    }
+  };
+  walk(dir);
+  return h.digest('hex');
+}
 export const blockTest = (b: string) => join(INTENT, 'blocks', b, `${b}.test.ts`);
 
 export function writeJson(path: string, v: unknown): void {

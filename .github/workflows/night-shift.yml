@@ -137,7 +137,8 @@ jobs:
         working-directory: intent
         run: npm ci --no-audit --no-fund
       - name: Lay the certificates on this commit
-        run: cp -r "$RUNNER_TEMP/certificates/." intent/eval/mutation/
+        # Only certificates for blocks unchanged since they were gauged; a newer measurement on the branch stands.
+        run: node tools/mutation/adopt.ts "$RUNNER_TEMP/certificates"
       - name: No block's score fell
         id: ratchet
         continue-on-error: true
@@ -168,9 +169,8 @@ jobs:
             git reset -q --hard
             git clean -fdq intent/eval/mutation intent/factory/queue/mutation
             git checkout -q -B shift FETCH_HEAD
-            cp -r "$RUNNER_TEMP/certificates/." intent/eval/mutation/
-            blocks=$(ls "$RUNNER_TEMP"/certificates/*.json | xargs -n1 basename | sed 's/\.json$//')
-            node tools/mutation/tasks.ts $blocks
+            blocks=$(node tools/mutation/adopt.ts "$RUNNER_TEMP/certificates")
+            if [ -n "$blocks" ]; then node tools/mutation/tasks.ts $blocks; fi
             (cd intent && node tools/docs.ts --write >/dev/null && node tools/docs.ts --write >/dev/null && node tools/docs.ts --check)
             git add intent/eval/mutation intent/factory/queue/mutation intent/docs intent/blocks/README.md intent/papers docs
             if git diff --cached --quiet; then echo 'Nothing changed.'; exit 0; fi
