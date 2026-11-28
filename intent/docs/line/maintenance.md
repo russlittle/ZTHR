@@ -341,7 +341,7 @@ Scores per block, from metrology's certificates (295 blocks scored, 7 with no su
 | `shortcodes` | 77.4% | none | 165 | 0 |
 | `signature-capture` | 73.5% | none | 160 | 0 |
 | `signing-keys` | 80.6% | none | 69 | 0 |
-| `sigv4` | 72.5% | none | 199 | 0 |
+| `sigv4` | 97.7% | none | 17 | 0 |
 | `sitemap` | 96.9% | none | 7 | 0 |
 | `sketches` | 73.4% | none | 235 | 0 |
 | `slash-commands` | 80.9% | none | 184 | 0 |
@@ -396,7 +396,7 @@ Scores per block, from metrology's certificates (295 blocks scored, 7 with no su
 | `walkthrough` | 93.9% | none | 12 | 0 |
 | `watchdog` | 75.0% | none | 29 | 0 |
 | `web-analytics` | 78.4% | none | 99 | 0 |
-| `webauthn` | 72.4% | none | 300 | 0 |
+| `webauthn` | 98.3% | none | 19 | 0 |
 | `webdav-props` | 79.6% | none | 215 | 0 |
 | `webhook-catalog` | 77.4% | none | 163 | 0 |
 | `webhooks` | 97.4% | none | 7 | 0 |

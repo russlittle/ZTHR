@@ -207,7 +207,7 @@ The 295 blocks calibrated so far, of 310:
 | `ws-rpc` | not certified: 180 planted defects not rejected, and not ruled equivalent | 70.6% | 180 | 0 | 2026-11-28 |
 | `magic-links` | not certified: 36 planted defects not rejected, and not ruled equivalent | 86.5% | 36 | 0 | 2026-11-28 |
 | `token-service` | not certified: 162 planted defects not rejected, and not ruled equivalent | 73.3% | 162 | 0 | 2026-11-28 |
-| `webauthn` | not certified: 300 planted defects not rejected, and not ruled equivalent | 72.4% | 300 | 0 | 2026-11-28 |
+| `webauthn` | not certified: 19 planted defects not rejected, and not ruled equivalent | 98.3% | 19 | 0 | 2026-11-28 |
 | `document-templates` | not certified: 277 planted defects not rejected, and not ruled equivalent | 74.3% | 277 | 0 | 2026-11-28 |
 | `mime` | not certified: 379 planted defects not rejected, and not ruled equivalent | 72.7% | 379 | 0 | 2026-11-28 |
 | `pdf-parse` | not certified: 825 planted defects not rejected, and not ruled equivalent | 62.4% | 825 | 0 | 2026-11-28 |
@@ -329,7 +329,7 @@ The 295 blocks calibrated so far, of 310:
 | `sbom` | not certified: 431 planted defects not rejected, and not ruled equivalent | 59.8% | 431 | 0 | 2026-11-28 |
 | `crm-pipeline` | not certified: 309 planted defects not rejected, and not ruled equivalent | 68.7% | 309 | 0 | 2026-11-28 |
 | `datasource-queries` | not certified: 341 planted defects not rejected, and not ruled equivalent | 62.4% | 341 | 0 | 2026-11-28 |
-| `sigv4` | not certified: 199 planted defects not rejected, and not ruled equivalent | 72.5% | 199 | 0 | 2026-11-28 |
+| `sigv4` | not certified: 17 planted defects not rejected, and not ruled equivalent | 97.7% | 17 | 0 | 2026-11-28 |
 | `graphql-schema` | not certified: 1150 planted defects not rejected, and not ruled equivalent | 67.1% | 1150 | 0 | 2026-11-28 |
 | `qr-barcode` | not certified: 647 planted defects not rejected, and not ruled equivalent | 72.8% | 647 | 0 | 2026-11-28 |
 | `channels` | not certified: 115 planted defects not rejected, and not ruled equivalent | 82.2% | 115 | 0 | 2026-11-28 |
