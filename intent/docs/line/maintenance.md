@@ -276,7 +276,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `node-registry` | 80.4% | none | 104 | 0 |
 | `notifications-inbox` | 79.1% | none | 103 | 0 |
 | `notify` | 73.9% | none | 86 | 0 |
-| `oauth2-server` | 71.9% | none | 276 | 0 |
+| `oauth2-server` | 99.0% | none | 10 | 0 |
 | `object-versioning` | 77.1% | none | 181 | 0 |
 | `objects` | 72.0% | none | 62 | 0 |
 | `observe` | 95.5% | none | 17 | 0 |
@@ -287,7 +287,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `openapi` | 42.8% | none | 1466 | 0 |
 | `options-store` | 80.8% | none | 81 | 0 |
 | `oracle` | 97.2% | none | 9 | 0 |
-| `outbound` | 70.1% | none | 102 | 0 |
+| `outbound` | 97.3% | none | 10 | 0 |
 | `paging` | 71.6% | none | 56 | 0 |
 | `palette` | 75.5% | none | 61 | 0 |
 | `password-generator` | 78.3% | none | 138 | 0 |

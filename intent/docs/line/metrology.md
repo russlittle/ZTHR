@@ -220,7 +220,7 @@ The 299 blocks calibrated so far, of 310:
 | `xml-dsig` | not certified: 328 planted defects not rejected, and not ruled equivalent | 73.5% | 328 | 0 | 2026-11-28 |
 | `saml` | not certified: 261 planted defects not rejected, and not ruled equivalent | 69.6% | 261 | 0 | 2026-11-28 |
 | `client-registry` | not certified: 216 planted defects not rejected, and not ruled equivalent | 72.0% | 216 | 0 | 2026-11-28 |
-| `oauth2-server` | not certified: 276 planted defects not rejected, and not ruled equivalent | 71.9% | 276 | 0 | 2026-11-28 |
+| `oauth2-server` | not certified: 10 planted defects not rejected, and not ruled equivalent | 99.0% | 10 | 0 | 2026-11-28 |
 | `thumbnails` | not certified: 389 planted defects not rejected, and not ruled equivalent | 72.8% | 389 | 0 | 2026-11-28 |
 | `markdown` | not certified: 758 planted defects not rejected, and not ruled equivalent | 69.8% | 758 | 0 | 2026-11-28 |
 | `custom-fields` | not certified: 279 planted defects not rejected, and not ruled equivalent | 71.7% | 279 | 0 | 2026-11-28 |
@@ -345,7 +345,7 @@ The 299 blocks calibrated so far, of 310:
 | `object-versioning` | not certified: 181 planted defects not rejected, and not ruled equivalent | 77.1% | 181 | 0 | 2026-11-28 |
 | `webdav-props` | not certified: 215 planted defects not rejected, and not ruled equivalent | 79.6% | 215 | 0 | 2026-11-28 |
 | `vcard` | not certified: 329 planted defects not rejected, and not ruled equivalent | 71.9% | 329 | 0 | 2026-11-28 |
-| `outbound` | not certified: 102 planted defects not rejected, and not ruled equivalent | 70.1% | 102 | 0 | 2026-11-28 |
+| `outbound` | not certified: 10 planted defects not rejected, and not ruled equivalent | 97.3% | 10 | 0 | 2026-11-28 |
 | `structured-query` | not certified: 229 planted defects not rejected, and not ruled equivalent | 74.0% | 229 | 0 | 2026-11-28 |
 | `promql-lite` | not certified: 346 planted defects not rejected, and not ruled equivalent | 78.8% | 346 | 0 | 2026-11-28 |
 | `lifecycle-hooks` | not certified: 97 planted defects not rejected, and not ruled equivalent | 81.3% | 97 | 0 | 2026-11-28 |
