@@ -169,7 +169,7 @@ Scores per block, from metrology's certificates (295 blocks scored, 7 with no su
 | `crdt-awareness` | 85.8% | none | 76 | 0 |
 | `crdt-map` | 77.3% | none | 126 | 0 |
 | `crdt-text` | 79.9% | none | 131 | 0 |
-| `credential-vault` | 70.2% | none | 243 | 0 |
+| `credential-vault` | 98.0% | none | 16 | 0 |
 | `crm-pipeline` | 68.7% | none | 309 | 0 |
 | `crud-from-schema` | 60.0% | none | 514 | 0 |
 | `crypto` | 97.7% | none | 3 | 0 |
@@ -222,7 +222,7 @@ Scores per block, from metrology's certificates (295 blocks scored, 7 with no su
 | `hls-dash` | 79.8% | none | 336 | 0 |
 | `hooks` | 83.4% | none | 89 | 0 |
 | `html-sanitize` | 57.9% | none | 550 | 0 |
-| `http-signatures` | 70.1% | none | 529 | 0 |
+| `http-signatures` | 97.7% | none | 43 | 0 |
 | `i18n` | 98.2% | none | 4 | 0 |
 | `i18n-content` | 78.7% | none | 151 | 0 |
 | `iam-policy` | 73.4% | none | 302 | 0 |
