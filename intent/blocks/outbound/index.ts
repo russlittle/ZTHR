@@ -14,7 +14,7 @@
  * Host patterns: "api.example.com" (exactly that name) or "*.example.com" (any name below it, not example.com itself).
  * Out of scope: retries and backoff (callers decide), model calls, inbound requests, proxies and certificate pinning.
  */
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import { internalAddress } from '../webhooks/index.ts';
 
 export class EgressRefused extends Error {
@@ -110,14 +110,31 @@ export function allowed(pattern: string, host: string): boolean {
 }
 
 /** The rule that applies to a host: an exact entry wins over a wildcard, a longer wildcard over a shorter. */
-function ruleFor(allow: Readonly<Record<string, HostRule>>, host: string): HostRule | undefined {
-  let best: { rule: HostRule; score: number } | undefined;
+function ruleFor(allow: Readonly<Record<string, HostRule>>, host: string): { rule: HostRule; wildcard: boolean } | undefined {
+  let best: { rule: HostRule; score: number; wildcard: boolean } | undefined;
   for (const [pat, rule] of Object.entries(allow)) {
     if (!allowed(pat, host)) continue;
     const score = pat.startsWith('*.') ? pat.length : 10_000;
-    if (!best || score > best.score) best = { rule, score };
+    if (!best || score > best.score) best = { rule, score, wildcard: pat.startsWith('*.') };
   }
-  return best?.rule;
+  return best && { rule: best.rule, wildcard: best.wildcard };
+}
+
+/**
+ * IPv6 ranges that carry or hide an IPv4 address or are not routable, on top of what the webhooks list refuses:
+ * IPv4-compatible ::/96, IPv4-translated ::ffff:0:0:0/96, 6to4 2002::/16, local-use NAT64 64:ff9b:1::/48,
+ * site-local fec0::/10, Teredo 2001::/32 and documentation 2001:db8::/32. None has a use for a call going out.
+ */
+const HIDDEN = new BlockList();
+for (const [net, bits] of [['::', 96], ['::ffff:0:0:0', 96], ['2002::', 16], ['64:ff9b:1::', 48], ['fec0::', 10], ['2001::', 32], ['2001:db8::', 32]] as const) HIDDEN.addSubnet(net, bits, 'ipv6');
+
+/** An address as written by a resolver or a URL: without IPv6 brackets. */
+const plain = (a: string) => (/^\[.*\]$/.test(a) ? a.slice(1, -1) : a);
+
+/** Whether an address must never be reached. */
+function internal(addr: string): boolean {
+  const a = plain(addr);
+  return internalAddress(a) || (isIP(a) === 6 && HIDDEN.check(a, 'ipv6'));
 }
 
 function secretish(name: string): boolean {
@@ -182,20 +199,24 @@ export function door(o: EgressOptions): Egress {
     if (u.protocol !== 'https:') throw new EgressRefused(`only https is allowed, not ${u.protocol.replace(':', '')}`);
     if (u.username || u.password) throw new EgressRefused('credentials in the address are not allowed');
     const host = bare(u.hostname);
-    const rule = ruleFor(o.allow, host);
-    if (!rule) throw new EgressRefused(`${host} is not on the allow-list`);
+    const found = ruleFor(o.allow, host);
+    if (!found) throw new EgressRefused(`${host} is not on the allow-list`);
+    const rule = found.rule;
     if (!rule.purposes.includes('*') && !rule.purposes.includes(purpose)) throw new EgressRefused(`${host} is not allowed for ${purpose}`);
     const port = u.port ? Number(u.port) : 443;
     if (port !== 443 && !(rule.ports ?? []).includes(port)) throw new EgressRefused(`port ${port} is not allowed for ${host}`);
     if (!(rule.methods ?? METHODS).includes(method)) throw new EgressRefused(`${method} is not allowed for ${host}`);
     const literal = isIP(host) !== 0;
-    if (!rule.internal) {
-      if (literal && internalAddress(host)) throw new EgressRefused(`${host} is an internal address`);
+    // "internal" is for one named host; a wildcard never opens the inside.
+    if (!rule.internal || found.wildcard) {
+      if (literal && internal(host)) throw new EgressRefused(`${host} is an internal address`);
       if (!literal && INTERNAL_NAMES.test(host)) throw new EgressRefused(`${host} is an internal name`);
       if (!literal && o.resolve) {
         const addrs = await o.resolve(host);
         if (!addrs.length) throw new EgressRefused(`${host} did not resolve`);
-        const bad = addrs.find((a) => internalAddress(a));
+        const odd = addrs.find((a) => isIP(plain(a)) === 0);
+        if (odd !== undefined) throw new EgressRefused(`${host} resolved to something that is not an address: ${JSON.stringify(odd)}`);
+        const bad = addrs.find((a) => internal(a));
         if (bad) throw new EgressRefused(`${host} resolves to the internal address ${bad}`);
       }
     }
@@ -223,8 +244,8 @@ export function door(o: EgressOptions): Egress {
       for (;;) {
         await check(cur, r.purpose, curMethod);
         const headers: Record<string, string> = { ...(r.headers ?? {}) };
-        // Authorization must not follow a redirect to another host.
-        if (redirects > 0 && bare(cur.hostname) !== bare(u.hostname)) for (const k of Object.keys(headers)) if (secretish(k)) delete headers[k];
+        // Authorization must not follow a redirect to another host or port.
+        if (redirects > 0 && (bare(cur.hostname) !== bare(u.hostname) || cur.port !== u.port)) for (const k of Object.keys(headers)) if (secretish(k)) delete headers[k];
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), deadline);
         let res: Response;
