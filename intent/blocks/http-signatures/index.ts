@@ -98,7 +98,7 @@ export function checkDigests(headers: Headers, body: string | Uint8Array | undef
       const eq = part.indexOf('=');
       if (eq < 1) throw new SignatureError('malformed', 'a Digest value is "ALGORITHM=base64"');
       const alg = part.slice(0, eq).trim().toLowerCase() as DigestAlg;
-      if (!(alg in NODE_DIGEST)) continue;
+      if (!Object.hasOwn(NODE_DIGEST, alg)) continue;
       seen++;
       if (!equal(digestOf(body, alg), part.slice(eq + 1).trim())) throw new SignatureError('digest', `the ${alg} digest does not match the body`);
       ok.push(alg);
@@ -110,7 +110,7 @@ export function checkDigests(headers: Headers, body: string | Uint8Array | undef
       const m = /^\s*([a-z0-9-]+)=:([A-Za-z0-9+/]*={0,2}):\s*$/.exec(part);
       if (!m) throw new SignatureError('malformed', 'a Content-Digest value is "algorithm=:base64:"');
       const alg = m[1] as DigestAlg;
-      if (!(alg in NODE_DIGEST)) continue;
+      if (!Object.hasOwn(NODE_DIGEST, alg)) continue;
       seen++;
       if (!equal(digestOf(body, alg), m[2] as string)) throw new SignatureError('digest', `the ${alg} content digest does not match the body`);
       ok.push(alg);
@@ -120,13 +120,12 @@ export function checkDigests(headers: Headers, body: string | Uint8Array | undef
   return ok;
 }
 
-/** Splits on a separator outside quotes, parentheses and :byte sequences:. */
+/** Splits on a separator outside quotes and parentheses (a byte sequence holds only base64, so it never contains one). */
 function splitTop(s: string, sep: string): string[] {
   const out: string[] = [];
   let cur = '';
   let quote = false;
   let paren = 0;
-  let bs = false;
   for (let i = 0; i < s.length; i++) {
     const c = s[i] as string;
     if (quote) {
@@ -138,8 +137,7 @@ function splitTop(s: string, sep: string): string[] {
     if (c === '"') quote = true;
     else if (c === '(') paren++;
     else if (c === ')') paren--;
-    else if (c === ':' && paren === 0) bs = !bs;
-    if (c === sep && paren === 0 && !quote && !bs) {
+    if (c === sep && paren === 0 && !quote) {
       out.push(cur);
       cur = '';
     } else cur += c;
@@ -153,7 +151,7 @@ function splitTop(s: string, sep: string): string[] {
 
 function checkKey(alg: Alg, key: KeyObject | Uint8Array): void {
   if (alg === 'hmac-sha256') {
-    if (key instanceof Uint8Array ? key.length < 16 : key.type !== 'secret') throw new SignatureError('key', 'an HMAC key must be a secret of at least 16 bytes');
+    if (key instanceof Uint8Array ? key.length < 16 : key.type !== 'secret' || (key.symmetricKeySize ?? 0) < 16) throw new SignatureError('key', 'an HMAC key must be a secret of at least 16 bytes');
     return;
   }
   if (key instanceof Uint8Array) throw new SignatureError('key', `${alg} needs an asymmetric key`);
@@ -242,7 +240,7 @@ export function parseCavage(value: string): CavageParams {
     if (!m) throw new SignatureError('malformed', 'the Signature header is not a list of key="value" pairs');
     const k = (m[1] as string).toLowerCase();
     if (out.has(k)) throw new SignatureError('malformed', `the Signature header repeats ${k}`);
-    out.set(k, (m[2] ?? m[3]) as string);
+    out.set(k, m[2] !== undefined ? m[2].replace(/\\(.)/g, '$1') : (m[3] as string));
   }
   const keyId = out.get('keyid');
   const signature = out.get('signature');
@@ -532,7 +530,9 @@ export function signRfc9421(req: Req, o: Rfc9421SignOptions): { signatureInput: 
   const label = o.label ?? 'sig1';
   if (!/^[a-z*][a-z0-9_.*-]*$/.test(label)) throw new SignatureError('malformed', 'a label is lower case letters, digits and _ . * -');
   const h = lower(req.headers);
-  const comps = (o.components ?? ['@method', '@authority', '@path', ...(h.has('content-digest') ? ['content-digest'] : [])]).map(idOf);
+  // The default covers the query whenever there is one: a signature over the path alone leaves the query free to change.
+  const query = new URL(req.url, 'https://placeholder.invalid').search !== '';
+  const comps = (o.components ?? ['@method', '@authority', '@path', ...(query ? ['@query'] : []), ...(h.has('content-digest') ? ['content-digest'] : [])]).map(idOf);
   const params: [string, string | number | boolean][] = [];
   if (o.created !== undefined) params.push(['created', o.created]);
   if (o.expires !== undefined) params.push(['expires', o.expires]);
@@ -598,7 +598,7 @@ export function keyDocumentUrl(keyId: string, o: { allowHosts?: readonly string[
   }
   if (u.protocol !== 'https:' && !(o.allowHttp && u.protocol === 'http:')) throw new SignatureError('key-url', 'a key id must be an https URL');
   if (u.username || u.password) throw new SignatureError('key-url', 'a key id cannot carry credentials');
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   if (u.port && !(o.allowHttp)) throw new SignatureError('key-url', 'a key id must use the standard port');
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || !host.includes('.') && !host.includes(':')) throw new SignatureError('key-url', 'a key id cannot point at a local name');
   if (isPrivateAddress(host)) throw new SignatureError('key-url', 'a key id cannot point at a private address');
@@ -607,21 +607,55 @@ export function keyDocumentUrl(keyId: string, o: { allowHosts?: readonly string[
   return u.href;
 }
 
+/** The eight 16-bit groups of an IPv6 literal (with an IPv4 tail allowed), or null when it is not one. */
+function v6Groups(host: string): number[] | null {
+  const halves = host.split('::');
+  if (halves.length > 2) return null;
+  const side = (t: string): number[] | null => {
+    if (t === '') return [];
+    const out: number[] = [];
+    const parts = t.split(':');
+    for (const [i, g] of parts.entries()) {
+      const dotted = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(g);
+      if (dotted && i === parts.length - 1) {
+        const o = dotted.slice(1).map(Number);
+        if (o.some((n) => n > 255)) return null;
+        out.push((o[0] as number) * 256 + (o[1] as number), (o[2] as number) * 256 + (o[3] as number));
+      } else if (/^[0-9a-f]{1,4}$/.test(g)) out.push(parseInt(g, 16));
+      else return null;
+    }
+    return out;
+  };
+  const head = side(halves[0] as string);
+  const tail = halves.length === 2 ? side(halves[1] as string) : [];
+  if (!head || !tail) return null;
+  if (halves.length === 1) return head.length === 8 ? head : null;
+  const fill = 8 - head.length - tail.length;
+  return fill < 1 ? null : [...head, ...Array<number>(fill).fill(0), ...tail];
+}
+
+/**
+ * Whether a host literal is one a key fetch must never reach: private, loopback, link-local, shared, benchmarking and
+ * multicast IPv4; the IPv6 forms of those; and IPv6 addresses that carry an IPv4 one (mapped, compatible, NAT64, 6to4),
+ * which are judged by the address inside. A host that looks like IPv6 and cannot be read is refused.
+ */
 export function isPrivateAddress(host: string): boolean {
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+    const [a, b, c] = [Number(v4[1]), Number(v4[2]), Number(v4[3])];
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 192 && b === 0 && c === 0) || (a === 198 && (b === 18 || b === 19)) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
   }
   if (host.includes(':')) {
-    const m = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host);
-    if (m) return isPrivateAddress(m[1] as string);
-    const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host); // the form URL parsing leaves an IPv4-mapped address in
-    if (hex) {
-      const [hi, lo] = [parseInt(hex[1] as string, 16), parseInt(hex[2] as string, 16)];
-      return isPrivateAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
-    }
-    return host === '::' || host === '::1' || /^f[cd]/.test(host) || /^fe[89ab]/.test(host);
+    const g = v6Groups(host);
+    if (!g) return true;
+    const inner = (hi: number, lo: number) => isPrivateAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return inner(g[6] as number, g[7] as number);
+    // 64:ff9b::/96 is NAT64: the address inside is judged. Anything else under 64:ff9b::/32 is local-use or malformed, so refused.
+    if (g[0] === 0x64 && g[1] === 0xff9b) return !g.slice(2, 6).every((x) => x === 0) || inner(g[6] as number, g[7] as number);
+    if (g[0] === 0x2002) return inner(g[1] as number, g[2] as number);
+    const w = g[0] as number;
+    // 0000::/8 is reserved (it holds :: and ::1 and the retired IPv4-compatible form); then unique local, link-local, site-local and multicast.
+    return w < 0x100 || (w & 0xfe00) === 0xfc00 || (w & 0xffc0) === 0xfe80 || (w & 0xffc0) === 0xfec0 || w >> 8 === 0xff;
   }
   if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) return true; // 2130706433 and 0x7f000001 spell 127.0.0.1
   return false;
@@ -784,7 +818,8 @@ function bodyChecks(req: Req, h: Map<string, string>, covered: readonly string[]
 
 async function verifyCavage(req: Req, h: Map<string, string>, o: VerifyOptions): Promise<Verified> {
   const p = parseCavage(h.get('signature') as string);
-  const declared = p.algorithm === undefined ? 'hs2019' : CAVAGE_ALG[p.algorithm.toLowerCase()];
+  const named = p.algorithm?.toLowerCase();
+  const declared = named === undefined ? 'hs2019' : Object.hasOwn(CAVAGE_ALG, named) ? CAVAGE_ALG[named] : undefined;
   if (declared === undefined) throw new SignatureError('alg', `the algorithm ${p.algorithm} is not supported`);
   const alg = declared === 'hs2019' ? undefined : declared;
   const base = Buffer.from(cavageString(req, h, p));
@@ -796,7 +831,8 @@ async function verifyCavage(req: Req, h: Map<string, string>, o: VerifyOptions):
     if (!covered.includes('date') && !covered.includes('(created)')) throw new SignatureError('policy', 'a time must be signed: date or (created)');
   }
   for (const need of o.require ?? []) if (!covered.includes(need.toLowerCase())) throw new SignatureError('policy', `${need} must be signed`);
-  const created = timeChecks(o, covered.includes('(created)') || p.created !== undefined ? p.created : undefined, p.expires, covered.includes('date') ? h.get('date') : undefined);
+  // A created or expires value that the signature does not cover is only a claim anyone could rewrite, so it is not believed.
+  const created = timeChecks(o, covered.includes('(created)') ? p.created : undefined, covered.includes('(expires)') ? p.expires : undefined, covered.includes('date') ? h.get('date') : undefined);
   bodyChecks(req, h, covered, ['digest', 'content-digest'], o);
   return { dialect: 'cavage', keyId: p.keyId, alg: k.alg, ...(k.owner ? { owner: k.owner } : {}), covered, ...(created !== undefined ? { created } : {}) };
 }

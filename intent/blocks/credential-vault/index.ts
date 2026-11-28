@@ -13,7 +13,7 @@
  * a redactor for logs; and an audit trail that records who used what and never a secret. Not here: the OAuth
  * authorisation-code redirect, a key management service, hardware tokens, and the HTTP client (injected).
  */
-import { open, seal, type KeyRing } from '../crypto/index.ts';
+import { equal, open, seal, type KeyRing } from '../crypto/index.ts';
 import type { Setting, Values } from '../config/index.ts';
 
 export class VaultError extends Error {
@@ -218,7 +218,8 @@ export class Vault {
     if (!r || r.deleted) return null;
     if (r.owner === actor) return 'manage';
     const t = this.now();
-    const who = new Set([actor, ...(this.o.groups?.groupsOf(actor).map((g) => `group:${g}`) ?? [])]);
+    // A name that spells a group is not a person: only real membership reaches a share made to a group.
+    const who = new Set([...(actor.startsWith('group:') ? [] : [actor]), ...(this.o.groups?.groupsOf(actor).map((g) => `group:${g}`) ?? [])]);
     let best: Level | null = null;
     for (const s of r.shares) if (who.has(s.to) && (s.expiresAt === null || s.expiresAt > t) && (best === null || RANK[s.level] > RANK[best])) best = s.level;
     return best;
@@ -346,10 +347,11 @@ export class Vault {
   accepts(id: string, actor: string, field: string, value: string): boolean {
     const r = this.need(id, actor, 'manage');
     const cur = this.read(r)[field];
-    if (cur !== undefined && String(cur) === value) return true;
+    // Secrets are compared in constant time: this answers "is the value I was handed the secret".
+    if (cur !== undefined && equal(String(cur), value)) return true;
     if (r.previous && r.previous.until > this.now()) {
       const old = JSON.parse(open(this.o.ring, r.previous.sealed, this.ctx(r, r.version - 1))) as Secret;
-      return old[field] !== undefined && String(old[field]) === value;
+      return old[field] !== undefined && equal(String(old[field]), value);
     }
     return false;
   }

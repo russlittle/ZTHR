@@ -5,8 +5,10 @@
  *   node tools/secret-scan.ts            the working tree and the whole git history
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 
 /** Shapes of real credentials. Each is specific enough that ordinary text does not match it. */
 export const SHAPES: readonly { name: string; re: RegExp }[] = [
@@ -54,17 +56,36 @@ function* files(dir: string): Generator<string> {
 export function scanRepo(root: string): Finding[] {
   const out: Finding[] = [];
   for (const f of files(root)) out.push(...scan(readFileSync(f, 'utf8'), relative(root, f)));
-  let history = '';
+  // The history is streamed through a temporary file and read in chunks: its patch text outgrows any in-memory buffer.
+  const tmp = mkdtempSync(join(tmpdir(), 'secret-scan-'));
+  const log = join(tmp, 'history.patch');
+  let fd = openSync(log, 'w');
   try {
-    history = execFileSync('git', ['-C', root, 'log', '--all', '-p', '--no-color', '--format=commit %H'], { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
+    execFileSync('git', ['-C', root, 'log', '--all', '-p', '--no-color', '--no-renames', '--format=commit %H'], { stdio: ['ignore', fd, 'ignore'] });
   } catch {
+    closeSync(fd);
+    rmSync(tmp, { recursive: true, force: true });
     return [...out, { where: 'git history', line: 0, shape: 'history could not be read, so it was not checked' }];
   }
+  closeSync(fd);
   let commit = '';
-  history.split('\n').forEach((line) => {
+  const take = (line: string) => {
     if (line.startsWith('commit ')) commit = line.slice(7, 19);
     else if (line.startsWith('+') && !line.startsWith('+++')) for (const f of scan(line.slice(1), `history ${commit}`)) out.push({ ...f, line: 0 });
-  });
+  };
+  fd = openSync(log, 'r');
+  const buf = Buffer.alloc(8 * 1024 * 1024);
+  const text = new StringDecoder('utf8');
+  let rest = '';
+  for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0; ) {
+    const lines = (rest + text.write(buf.subarray(0, n))).split('\n');
+    rest = lines.pop() ?? '';
+    lines.forEach(take);
+  }
+  rest += text.end();
+  if (rest) take(rest);
+  closeSync(fd);
+  rmSync(tmp, { recursive: true, force: true });
   return out;
 }
 

@@ -567,3 +567,10 @@ test('the system resolver is used for a name, and a name that lands on this mach
     globalThis.fetch = real;
   }
 });
+
+test('IPv6 forms that carry or tunnel an IPv4 address, or are not routable, count as internal', async () => {
+  const { internalAddress } = await import('./index.ts');
+  for (const ip of ['::7f00:1', '::127.0.0.1', '::ffff:0:7f00:1', '2002:7f00:1::', '64:ff9b:1::1', 'fec0::1', '2001::1', '2001:db8::1', '[::7f00:1]'])
+    assert.equal(internalAddress(ip), true, ip);
+  for (const ip of ['2606:4700:4700::1111', '2a00:1450:4001::200e', '93.184.216.34']) assert.equal(internalAddress(ip), false, ip);
+});

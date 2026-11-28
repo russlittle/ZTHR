@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "sequences",
+  "mutant": {
+    "id": "556",
+    "line": 394,
+    "column": 9,
+    "endLine": 394,
+    "endColumn": 36,
+    "mutator": "LogicalOperator",
+    "original": "!e || e.status !== 'paused'",
+    "replacement": "!e && e.status !== 'paused'",
+    "lineText": "if (!e || e.status !== 'paused') throw new SequenceError('that enrolment is not paused');",
+    "prevText": "const e = this.enrolments.get(enrolmentId);",
+    "nextText": "(e.contact as { fields: Readonly<Record<string, string>> }).fields = { ...e.contact.fields, ...fields };"
+  },
+  "mayEdit": [
+    "intent/blocks/sequences/sequences.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/sequences-556.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"sequences\". Mutant: line 394:9-394:36, mutator LogicalOperator: \"!e || e.status !== 'paused'\" becomes \"!e && e.status !== 'paused'\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/sequences/index.ts (> marks the mutated line):\n   388      e.history.push({ at: now, step: '-', what: 'done', note: 'stopped' });\n   389    }\n   390  \n   391    /** Resumes a paused enrolment after the missing data is fixed. */\n   392    resume(enrolmentId: string, fields: Readonly<Record<string, string>>, now: number): void {\n   393      const e = this.enrolments.get(enrolmentId);\n>  394      if (!e || e.status !== 'paused') throw new SequenceError('that enrolment is not paused');\n   395      (e.contact as { fields: Readonly<Record<string, string>> }).fields = { ...e.contact.fields, ...fields };\n   396      e.status = 'active';\n   397      delete e.pausedBecause;\n   398      e.readyAt = Math.max(e.readyAt, now);\n   399    }\n   400  \n\nTest file style (intent/blocks/sequences/sequences.test.ts):\n19 test() blocks. Imports and the first tests, verbatim:\nimport { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { Engine, Outbox, SequenceError, checkSequence, merge, fieldsIn, nextOpen } from './index.ts';\nimport type { Sequence, Step, Contact } from './index.ts';\n\nconst MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;\nconst MON9 = Date.UTC(2026, 2, 2, 9, 0);\nconst WINDOW = { days: [1, 2, 3, 4, 5], startHour: 9, endHour: 17 };\nconst email = (id: string, delayDays: number, extra: Partial<Step> = {}): Step => ({ id, kind: 'email', wait: { kind: 'delay', minutes: delayDays * 1440 }, subject: `Subject ${id}`, body: `Hi {{first|there}}, this is ${id}.`, ...extra }) as Step;\nconst seq = (steps: Step[], over: Partial<Sequence> = {}): Sequence => ({ id: 's1', name: 'Outreach', sender: 'sales@example.com', steps, ...over });\nconst ann: Contact = { id: 'c1', email: 'Ann@Example.com', fields: { first: 'Ann' } };\nconst mkEngine = () => new Engine({ unsubscribeUrl: (e, em) => `https://example.com/u/${e}?e=${encodeURIComponent(em)}` });\n\ntest('merge fields: values, fallbacks, missing names, and prototype-named fields are not values', () => {\n  assert.deepEqual(merge('Hi {{first}}', { first: 'Ann' }), { text: 'Hi Ann', missing: [] });\n  assert.deepEqual(merge('Hi {{ first | friend }}', {}), { text: 'Hi friend', missing: [] });\n  assert.deepEqual(merge('Hi {{first|friend}}', { first: '  ' }), { text: 'Hi friend', missing: [] });\n  assert.deepEqual(merge('{{a}} {{b}} {{a}}', {}), { text: '  ', missing: ['a', 'b'] });\n  assert.deepEqual(merge('{{constructor}} {{toString|x}}', {}), { text: ' x', missing: ['constructor'] });\n  assert.deepEqual(fieldsIn('{{a}} {{b|c}} {{a}}'), ['a', 'b']);\n});\n\ntest('sequence validation names each problem', () => {\n  assert.deepEqual(checkSequence(seq([email('a', 0)])), []);\n  const p = checkSequence(seq([], { sender: 'nope', window: { days: [7], startHour: 18, endHour: 9 }, dailyEmailLimit: 0 }));\n  assert.ok(p.includes('the sender is not an email address'));\n  assert.ok(p.includes('a sequence needs at least one step'));\n  assert.ok(p.some((x) => /window days/.test(x)));\n  assert.ok(p.some((x) => /window hours/.test(x)));\n  assert.ok(p.some((x) => /daily limit/.test(x)));\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/sequences-556.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-11-28.md": "d9af02a145e7bb8cbdfa24de2479ba1e0ac49809"
+  },
+  "createdAt": "2026-11-28T20:29:04.101Z"
+}

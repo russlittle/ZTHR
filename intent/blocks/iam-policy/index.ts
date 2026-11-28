@@ -212,7 +212,9 @@ function ipParse(text: string): { v6: boolean; value: bigint } | null {
 
 /** Whether an address is inside a CIDR block (or equals a bare address). */
 export function ipInCidr(address: string, cidr: string): boolean {
-  const [net, bitsText] = cidr.split('/');
+  const halves = cidr.split('/');
+  if (halves.length > 2) return false;
+  const [net, bitsText] = halves;
   const a = ipParse(address);
   const n = ipParse(net ?? '');
   if (!a || !n || a.v6 !== n.v6) return false;
@@ -370,6 +372,9 @@ export function evaluate(sets: EvaluationSets, req: Request): Decision {
     const hits: TraceEntry[] = [];
     policies.forEach((p, pi) =>
       statementList(p).forEach((st, si) => {
+        // A statement that cannot be read must not be read as "everything": no Action would match every action, and an odd Effect would hide a Deny.
+        if (st.Effect !== 'Allow' && st.Effect !== 'Deny') throw new PolicyError(`${source}[${pi}] statement ${si}: Effect must be "Allow" or "Deny"`);
+        if (st.Action === undefined && st.NotAction === undefined) throw new PolicyError(`${source}[${pi}] statement ${si} needs Action or NotAction`);
         const reason = why(st, req, ctx);
         const e: TraceEntry = { source: `${source}[${pi}]`, statement: si, ...(st.Sid ? { sid: st.Sid } : {}), effect: st.Effect, matched: reason === null, why: reason ?? `${st.Effect.toLowerCase()} applies` };
         trace.push(e);

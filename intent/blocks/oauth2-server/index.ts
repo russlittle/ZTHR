@@ -112,7 +112,10 @@ export function verifyJwt(token: string, keys: readonly VerifyingKey[], o: Verif
   const nowSec = Math.floor(o.now / 1000);
   if (typeof claims.exp !== 'number') throw new BadJwt('the token has no expiry');
   if (claims.exp + skew <= nowSec) throw new BadJwt('the token has expired');
-  if (typeof claims.nbf === 'number' && claims.nbf - skew > nowSec) throw new BadJwt('the token is not valid yet');
+  if ('nbf' in claims) {
+    if (typeof claims.nbf !== 'number') throw new BadJwt('the not-before time is not a number');
+    if (claims.nbf - skew > nowSec) throw new BadJwt('the token is not valid yet');
+  }
   if (o.issuer !== undefined && claims.iss !== o.issuer) throw new BadJwt('the token is from another issuer');
   if (o.audience !== undefined) {
     const aud = claims.aud;
@@ -185,7 +188,7 @@ const S256 = (verifier: string) => createHash('sha256').update(verifier).digest(
 
 /** Reads a query string into a flat object, refusing any parameter given twice (RFC 6749 section 3.1). */
 export function parseParams(q: URLSearchParams | string): Record<string, string> {
-  const p = typeof q === 'string' ? new URLSearchParams(q) : q;
+  const p = new URLSearchParams(q);
   const out: Record<string, string> = Object.create(null);
   for (const [k, v] of p) {
     if (k in out) throw new OAuthError('invalid_request', `the parameter ${k} appears more than once`);
@@ -232,7 +235,7 @@ interface CodeRec {
   readonly subject: Subject;
   readonly nonce: string | undefined;
   readonly expiresAt: number;
-  family: string | undefined;
+  family: Family | undefined;
   used: boolean;
 }
 interface Family {
@@ -247,7 +250,7 @@ interface Family {
   readonly jtis: Set<string>;
 }
 interface RefreshRec {
-  readonly family: string;
+  readonly family: Family;
   readonly idleExpires: number;
   usedAt: number | undefined;
 }
@@ -270,10 +273,10 @@ export class AuthorizationServer {
   private readonly families = new Map<string, Family>();
   private readonly refresh = new Map<string, RefreshRec>();
   private readonly devices = new Map<string, DeviceRec>();
-  private readonly userCodes = new Map<string, string>();
+  private readonly userCodes = new Map<string, DeviceRec>();
   private readonly consents = new Map<string, Set<string>>();
   private readonly revokedJti = new Set<string>();
-  private readonly jtiFamily = new Map<string, string>();
+  private readonly jtiFamily = new Map<string, Family>();
   private readonly failures = new Map<string, { n: number; lockedUntil: number; first: number }>();
   private readonly scopeDefs: ReadonlyMap<string, ScopeDef>;
 
@@ -355,9 +358,13 @@ export class AuthorizationServer {
     }
     const prompt = (params.prompt ?? '').split(' ').filter(Boolean);
     const request: AuthorizationRequest = { clientId, redirectUri, scopes, state, nonce: params.nonce, codeChallenge: challenge, prompt };
-    const maxAge = params.max_age === undefined ? undefined : Number(params.max_age);
-    if (params.max_age !== undefined && !(Number.isInteger(maxAge) && maxAge! >= 0)) return fail('invalid_request', 'max_age must be a whole number of seconds');
-    const stale = subject !== undefined && maxAge !== undefined && this.now() - subject.authTime > maxAge * 1000;
+    let maxAgeMs = Infinity;
+    if (params.max_age !== undefined) {
+      const maxAge = Number(params.max_age);
+      if (!(Number.isInteger(maxAge) && maxAge >= 0)) return fail('invalid_request', 'max_age must be a whole number of seconds');
+      maxAgeMs = maxAge * 1000;
+    }
+    const stale = subject !== undefined && this.now() - subject.authTime > maxAgeMs;
     if (!subject || prompt.includes('login') || stale) {
       if (prompt.includes('none')) return fail('login_required', 'the person is not signed in');
       return { kind: 'login', request };
@@ -381,7 +388,7 @@ export class AuthorizationServer {
     if (force) return [...scopes];
     const have = this.consents.get(this.consentKey(subject.id, client.clientId));
     return scopes.filter((s) => {
-      if (this.scopeDefs.get(s)?.sensitive) return true;
+      if (this.scopeDefs.get(s)!.sensitive) return true;
       if (client.trusted) return false;
       return !have?.has(s);
     });
@@ -389,17 +396,44 @@ export class AuthorizationServer {
 
   /** The person agreed. `granted` may be narrower than the request, never wider. Returns the redirect with the code. */
   approve(request: AuthorizationRequest, subject: Subject, granted: readonly string[] = request.scopes): AuthorizeResult {
+    this.recheck(request, true);
     const extra = granted.filter((s) => !request.scopes.includes(s));
     if (extra.length > 0) throw new OAuthError('invalid_scope', `the scope ${extra[0]} was not requested`);
     const set = this.consents.get(this.consentKey(subject.id, request.clientId)) ?? new Set<string>();
-    for (const s of granted) if (!this.scopeDefs.get(s)?.sensitive) set.add(s);
+    // Sensitive scopes are remembered like the rest and asked about again regardless (see consentNeeded).
+    for (const s of granted) set.add(s);
     this.consents.set(this.consentKey(subject.id, request.clientId), set);
     return this.issueCode({ ...request, scopes: [...granted] }, subject);
   }
 
   /** The person said no: the client is told access_denied. */
   deny(request: AuthorizationRequest): AuthorizeResult {
+    this.recheck(request, false);
     return this.errorRedirect(request.redirectUri, 'access_denied', 'the person did not agree', request.state);
+  }
+
+  /**
+   * The request comes back from the person's browser or session between the consent page and here, so it is checked
+   * again as if it had just arrived: a client that is known and enabled, a redirect URI it registered, and (before a
+   * code is issued) a PKCE challenge, scopes it may have and the code grant.
+   */
+  private recheck(r: AuthorizationRequest, forCode: boolean): void {
+    const client = this.o.registry.get(r.clientId);
+    if (!client || client.disabled) throw new OAuthError('invalid_request', 'the client is not known here');
+    let registered = false;
+    try {
+      registered = this.o.registry.resolveRedirect(r.clientId, r.redirectUri) === r.redirectUri;
+    } catch {
+      // a redirect that does not resolve is not registered
+    }
+    if (!registered) throw new OAuthError('invalid_request', 'the redirect is not valid');
+    if (!forCode) return;
+    if (!client.grantTypes.includes(GRANT_AUTHORIZATION_CODE)) throw new OAuthError('unauthorized_client', 'the client may not use the authorization code grant');
+    if (!CHALLENGE.test(r.codeChallenge)) throw new OAuthError('invalid_request', 'code_challenge is not a base64url SHA-256');
+    for (const s of r.scopes) {
+      if (!this.scopeDefs.has(s)) throw new OAuthError('invalid_scope', `the scope ${s} is not known here`);
+      if (!client.scopes.includes(s)) throw new OAuthError('invalid_scope', `the client may not ask for the scope ${s}`);
+    }
   }
 
   /** Forgets what a person agreed to for a client. */
@@ -470,7 +504,7 @@ export class AuthorizationServer {
     if (!rec) throw new OAuthError('invalid_grant', 'the code is not valid');
     if (rec.used) {
       // A code used twice: whatever it produced is no longer to be trusted.
-      if (rec.family) this.revokeFamily(rec.family);
+      if (rec.family) rec.family.revoked = true;
       throw new OAuthError('invalid_grant', 'the code was already used');
     }
     rec.used = true;
@@ -480,7 +514,7 @@ export class AuthorizationServer {
     if (b.redirect_uri === undefined && client.redirectUris.length !== 1) throw new OAuthError('invalid_grant', 'redirect_uri is required');
     if (!VERIFIER.test(verifier) || !eq(S256(verifier), rec.challenge)) throw new OAuthError('invalid_grant', 'the code_verifier does not match the code_challenge');
     const fam = this.newFamily(client, rec.subject.id, rec.scopes, rec.subject.authTime, rec.nonce);
-    rec.family = fam.id;
+    rec.family = fam;
     return this.respond(client, fam, rec.scopes, client.grantTypes.includes(GRANT_REFRESH));
   }
 
@@ -503,18 +537,19 @@ export class AuthorizationServer {
     const rec = this.refresh.get(key);
     const bad = () => new OAuthError('invalid_grant', 'the refresh token is not valid');
     if (!rec) throw bad();
-    const fam = this.families.get(rec.family);
-    if (!fam || fam.revoked) throw bad();
+    const fam = rec.family;
+    if (fam.revoked) throw bad();
     if (fam.clientId !== client.clientId) {
-      this.revokeFamily(fam.id);
+      fam.revoked = true;
       throw bad();
     }
     const t = this.now();
     if (rec.usedAt !== undefined) {
-      if (t - rec.usedAt >= (this.o.reuseGraceMs ?? 0)) this.revokeFamily(fam.id);
+      if (t - rec.usedAt >= (this.o.reuseGraceMs ?? 0)) fam.revoked = true;
       throw new OAuthError('invalid_grant', 'the refresh token was already used');
     }
-    if (rec.idleExpires <= t || fam.absoluteExpires <= t) throw new OAuthError('invalid_grant', 'the refresh token has expired');
+    // The idle end is never later than the family's absolute end (see respond), so one check covers both.
+    if (rec.idleExpires <= t) throw new OAuthError('invalid_grant', 'the refresh token has expired');
     let scopes = fam.scopes;
     if (b.scope !== undefined) {
       const asked = [...new Set(b.scope.split(' ').filter(Boolean))];
@@ -537,17 +572,12 @@ export class AuthorizationServer {
     return fam;
   }
 
-  private revokeFamily(id: string): void {
-    const f = this.families.get(id);
-    if (f) f.revoked = true;
-  }
-
   private respond(client: ClientRecord, fam: Family, scopes: readonly string[], withRefresh: boolean): Record<string, unknown> {
     const t = this.now();
     const nowSec = Math.floor(t / 1000);
     const jti = this.rnd(12);
     fam.jtis.add(jti);
-    this.jtiFamily.set(jti, fam.id);
+    this.jtiFamily.set(jti, fam);
     const access = signJwt(this.o.signing, {
       iss: this.o.issuer, sub: fam.subject ?? client.clientId, aud: this.o.audience ?? this.o.issuer, exp: nowSec + this.accessTtl, iat: nowSec,
       jti, client_id: client.clientId, scope: scopes.join(' '),
@@ -556,14 +586,14 @@ export class AuthorizationServer {
     if (withRefresh) {
       const rt = this.rnd(32);
       const idle = Math.min(t + (this.o.refreshIdleSec ?? 30 * 86400) * 1000, fam.absoluteExpires);
-      this.refresh.set(sha(rt), { family: fam.id, idleExpires: idle, usedAt: undefined });
+      this.refresh.set(sha(rt), { family: fam, idleExpires: idle, usedAt: undefined });
       body.refresh_token = rt;
     }
     if (scopes.includes('openid') && fam.subject !== undefined) {
       const atHash = createHash('sha256').update(access).digest().subarray(0, 16).toString('base64url');
       body.id_token = signJwt(this.o.signing, {
         iss: this.o.issuer, sub: fam.subject, aud: client.clientId, exp: nowSec + this.accessTtl, iat: nowSec, auth_time: Math.floor(fam.authTime / 1000),
-        ...(fam.nonce === undefined ? {} : { nonce: fam.nonce }), at_hash: atHash,
+        nonce: fam.nonce, at_hash: atHash,
       });
     }
     return body;
@@ -585,8 +615,9 @@ export class AuthorizationServer {
       const pretty = `${raw.slice(0, 4)}-${raw.slice(4)}`;
       const ttl = this.o.deviceTtlSec ?? 600;
       const interval = this.o.deviceIntervalSec ?? 5;
-      this.devices.set(sha(deviceCode), { clientId: client.clientId, userCode: raw, scopes, expiresAt: this.now() + ttl * 1000, interval, lastPoll: this.now(), status: 'pending' });
-      this.userCodes.set(raw, sha(deviceCode));
+      const rec: DeviceRec = { clientId: client.clientId, userCode: raw, scopes, expiresAt: this.now() + ttl * 1000, interval, lastPoll: this.now(), status: 'pending' };
+      this.devices.set(sha(deviceCode), rec);
+      this.userCodes.set(raw, rec);
       const uri = this.o.deviceVerificationUri ?? `${this.o.issuer}/device`;
       return {
         status: 200, headers,
@@ -598,14 +629,13 @@ export class AuthorizationServer {
     }
   }
 
-  private findUserCode(userCode: string, source: string): { key: string; rec: DeviceRec } {
+  private findUserCode(userCode: string, source: string): { rec: DeviceRec } {
     const t = this.now();
     const f = this.failures.get(source);
     if (f && f.lockedUntil > t) throw new OAuthError('access_denied', 'too many wrong codes; try again later', 429);
     const norm = userCode.toUpperCase().replace(/[\s-]/g, '');
-    const key = this.userCodes.get(norm);
-    const rec = key ? this.devices.get(key) : undefined;
-    if (!key || !rec || rec.expiresAt <= t || rec.status !== 'pending') {
+    const rec = this.userCodes.get(norm);
+    if (!rec || rec.expiresAt <= t || rec.status !== 'pending') {
       const max = this.o.deviceMaxFailures ?? 5;
       const cur = !f || t - f.first > (this.o.deviceLockMs ?? 900_000) ? { n: 0, lockedUntil: 0, first: t } : f;
       cur.n += 1;
@@ -614,7 +644,7 @@ export class AuthorizationServer {
       throw new OAuthError('invalid_grant', 'that code is not valid');
     }
     this.failures.delete(source);
-    return { key, rec };
+    return { rec };
   }
 
   /** What the person is asked to approve, for the page where they type the user code. `source` is who is typing (an IP or session). */
@@ -674,7 +704,8 @@ export class AuthorizationServer {
 
   /** Checks an access token this server issued: signature, issuer, audience, expiry, and that it has not been revoked. */
   verifyAccessToken(token: string): { sub: string; clientId: string; scopes: string[]; jti: string; exp: number } {
-    const keys = [{ alg: this.o.signing.alg, ...(this.o.signing.kid ? { kid: this.o.signing.kid } : {}), key: this.verifyKey() }, ...(this.o.oldKeys ?? [])];
+    // verifyJwt takes the public half of a private key itself.
+    const keys = [{ alg: this.o.signing.alg, ...(this.o.signing.kid ? { kid: this.o.signing.kid } : {}), key: this.o.signing.key }, ...(this.o.oldKeys ?? [])];
     let c: Record<string, unknown>;
     try {
       c = verifyJwt(token, keys, { now: this.now(), issuer: this.o.issuer, audience: this.o.audience ?? this.o.issuer, typ: 'at+jwt' });
@@ -682,14 +713,8 @@ export class AuthorizationServer {
       throw new OAuthError('invalid_token', (e as Error).message, 401);
     }
     const jti = String(c.jti);
-    const fam = this.jtiFamily.get(jti);
-    if (this.revokedJti.has(jti) || (fam !== undefined && this.families.get(fam)?.revoked)) throw new OAuthError('invalid_token', 'the token was revoked', 401);
+    if (this.revokedJti.has(jti) || this.jtiFamily.get(jti)?.revoked) throw new OAuthError('invalid_token', 'the token was revoked', 401);
     return { sub: String(c.sub), clientId: String(c.client_id), scopes: String(c.scope ?? '').split(' ').filter(Boolean), jti, exp: Number(c.exp) };
-  }
-
-  private verifyKey(): Uint8Array | string | KeyObject {
-    const k = this.o.signing.key;
-    return typeof k === 'object' && 'type' in k && k.type === 'private' ? createPublicKey(k) : k;
   }
 
   /** RFC 7662: whether a token is live, and what it says. Unknown, expired and revoked tokens are simply inactive. */
@@ -699,8 +724,8 @@ export class AuthorizationServer {
       return { active: true, scope: a.scopes.join(' '), client_id: a.clientId, sub: a.sub, exp: a.exp, jti: a.jti, token_type: 'Bearer', iss: this.o.issuer };
     } catch {
       const rec = this.refresh.get(sha(token));
-      const fam = rec && this.families.get(rec.family);
-      if (rec && fam && !fam.revoked && rec.usedAt === undefined && rec.idleExpires > this.now() && fam.absoluteExpires > this.now()) {
+      if (rec && !rec.family.revoked && rec.usedAt === undefined && rec.idleExpires > this.now()) {
+        const fam = rec.family;
         return { active: true, scope: fam.scopes.join(' '), client_id: fam.clientId, ...(fam.subject ? { sub: fam.subject } : {}), exp: Math.floor(rec.idleExpires / 1000), token_type: 'refresh_token' };
       }
       return { active: false };
@@ -719,8 +744,7 @@ export class AuthorizationServer {
       if (!tok) throw new OAuthError('invalid_request', 'token is required');
       const rec = this.refresh.get(sha(tok));
       if (rec) {
-        const fam = this.families.get(rec.family);
-        if (fam && fam.clientId === client.clientId) this.revokeFamily(fam.id);
+        if (rec.family.clientId === client.clientId) rec.family.revoked = true;
       } else {
         try {
           const a = this.verifyAccessToken(tok);
@@ -745,7 +769,6 @@ export class AuthorizationServer {
 
   /** Whether a refresh token's family has been revoked, for tests and an admin view. */
   familyRevoked(refreshToken: string): boolean | undefined {
-    const rec = this.refresh.get(sha(refreshToken));
-    return rec ? this.families.get(rec.family)?.revoked : undefined;
+    return this.refresh.get(sha(refreshToken))?.family.revoked;
   }
 }

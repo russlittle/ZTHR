@@ -132,7 +132,9 @@ export interface Delivery {
 /** Addresses a webhook may never be sent to: loopback, private, link-local, carrier-grade NAT, multicast, reserved. */
 const INTERNAL = new BlockList();
 for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]] as const) INTERNAL.addSubnet(net, bits, 'ipv4');
-for (const [net, bits] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['64:ff9b::', 96]] as const) INTERNAL.addSubnet(net, bits, 'ipv6');
+// IPv6 also hides IPv4 inside it (compatible ::/96, translated ::ffff:0:0:0/96, 6to4, NAT64 local) and carries
+// ranges that are never a public receiver (site-local, Teredo, documentation): all count as internal.
+for (const [net, bits] of [['::', 96], ['::1', 128], ['::ffff:0:0:0', 96], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['2002::', 16], ['2001::', 32], ['2001:db8::', 32]] as const) INTERNAL.addSubnet(net, bits, 'ipv6');
 
 /** Host names that always mean the machine itself or the cloud's metadata service. */
 const INTERNAL_NAMES = /^(?:localhost|.+\.localhost|metadata|metadata\.google\.internal|metadata\.goog|instance-data|instance-data\.ec2\.internal)$/i;
