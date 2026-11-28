@@ -200,7 +200,7 @@ The 299 blocks calibrated so far, of 310:
 | `jwt` | not certified: 198 planted defects not rejected, and not ruled equivalent | 78.7% | 198 | 0 | 2026-11-28 |
 | `ldap` | not certified: 442 planted defects not rejected, and not ruled equivalent | 71.7% | 442 | 0 | 2026-11-28 |
 | `webpush` | not certified: 222 planted defects not rejected, and not ruled equivalent | 68.6% | 222 | 0 | 2026-11-28 |
-| `credential-vault` | not certified: 243 planted defects not rejected, and not ruled equivalent | 70.2% | 243 | 0 | 2026-11-28 |
+| `credential-vault` | not certified: 16 planted defects not rejected, and not ruled equivalent | 98.0% | 16 | 0 | 2026-11-28 |
 | `workflow-graph` | not certified: 288 planted defects not rejected, and not ruled equivalent | 72.8% | 288 | 0 | 2026-11-28 |
 | `timeseries` | not certified: 159 planted defects not rejected, and not ruled equivalent | 80.0% | 159 | 0 | 2026-11-28 |
 | `json-patch` | not certified: 252 planted defects not rejected, and not ruled equivalent | 71.1% | 252 | 0 | 2026-11-28 |
@@ -333,7 +333,7 @@ The 299 blocks calibrated so far, of 310:
 | `sbom` | not certified: 431 planted defects not rejected, and not ruled equivalent | 59.8% | 431 | 0 | 2026-11-28 |
 | `crm-pipeline` | not certified: 309 planted defects not rejected, and not ruled equivalent | 68.7% | 309 | 0 | 2026-11-28 |
 | `datasource-queries` | not certified: 340 planted defects not rejected, and not ruled equivalent | 62.5% | 340 | 0 | 2026-11-28 |
-| `sigv4` | not certified: 199 planted defects not rejected, and not ruled equivalent | 72.5% | 199 | 0 | 2026-11-28 |
+| `sigv4` | not certified: 17 planted defects not rejected, and not ruled equivalent | 97.7% | 17 | 0 | 2026-11-28 |
 | `graphql-schema` | not certified: 1150 planted defects not rejected, and not ruled equivalent | 67.1% | 1150 | 0 | 2026-11-28 |
 | `qr-barcode` | not certified: 647 planted defects not rejected, and not ruled equivalent | 72.8% | 647 | 0 | 2026-11-28 |
 | `channels` | not certified: 115 planted defects not rejected, and not ruled equivalent | 82.2% | 115 | 0 | 2026-11-28 |
@@ -358,7 +358,7 @@ The 299 blocks calibrated so far, of 310:
 | `photo-library` | not certified: 200 planted defects not rejected, and not ruled equivalent | 73.4% | 200 | 0 | 2026-11-28 |
 | `perceptual-hash` | not certified: 69 planted defects not rejected, and not ruled equivalent | 81.8% | 69 | 0 | 2026-11-28 |
 | `face-cluster` | not certified: 165 planted defects not rejected, and not ruled equivalent | 73.3% | 165 | 0 | 2026-11-28 |
-| `http-signatures` | not certified: 529 planted defects not rejected, and not ruled equivalent | 70.1% | 529 | 0 | 2026-11-28 |
+| `http-signatures` | not certified: 43 planted defects not rejected, and not ruled equivalent | 97.7% | 43 | 0 | 2026-11-28 |
 | `jsonld` | not certified: 547 planted defects not rejected, and not ruled equivalent | 66.0% | 547 | 0 | 2026-11-28 |
 | `invoices` | not certified: 276 planted defects not rejected, and not ruled equivalent | 68.2% | 276 | 0 | 2026-11-28 |
 | `recurring-billing` | not certified: 118 planted defects not rejected, and not ruled equivalent | 77.9% | 118 | 0 | 2026-11-28 |
