@@ -255,8 +255,10 @@ function parseAuthorization(h: string): { accessKeyId: string; day: string; scop
   const parts: Record<string, string> = {};
   for (const p of m[2]!.split(',')) {
     const i = p.indexOf('=');
-    if (i < 0) throw new SigV4Error('AuthorizationHeaderMalformed', 400, 'the Authorization header is not in the expected form');
-    parts[p.slice(0, i).trim()] = p.slice(i + 1).trim();
+    const name = p.slice(0, i).trim();
+    // A part must be name=value, with a name, and no name may repeat: "last one wins" would let a stray Signature override the real one.
+    if (i < 0 || name === '' || Object.hasOwn(parts, name)) throw new SigV4Error('AuthorizationHeaderMalformed', 400, 'the Authorization header is not in the expected form');
+    parts[name] = p.slice(i + 1).trim();
   }
   const { Credential, SignedHeaders, Signature } = parts;
   if (!Credential || !SignedHeaders || !Signature) throw new SigV4Error('AuthorizationHeaderMalformed', 400, 'Credential, SignedHeaders and Signature are all required');
@@ -271,8 +273,10 @@ function parseCredential(c: string): { accessKeyId: string; day: string; scope: 
 
 const parseAmzDate = (s: string): Date => {
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(s);
-  if (!m) throw new SigV4Error('AuthorizationHeaderMalformed', 400, 'the date must be in the form YYYYMMDDTHHMMSSZ');
-  return new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!));
+  const d = m ? new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!)) : undefined;
+  // Date.UTC rolls 13 months or 25 hours over into a real time; only a date that reads back the same is a date.
+  if (!d || amzDateOf(d) !== s) throw new SigV4Error('AuthorizationHeaderMalformed', 400, 'the date must be in the form YYYYMMDDTHHMMSSZ');
+  return d;
 };
 
 /**
@@ -301,9 +305,9 @@ export function verify(req: SignableRequest, o: VerifyOptions): Verified {
     signature = q.get('X-Amz-Signature')!;
     if (!cred || !date || !exp || !sh) throw new SigV4Error('AuthorizationQueryParametersError', 400, 'X-Amz-Credential, X-Amz-Date, X-Amz-Expires and X-Amz-SignedHeaders are all required');
     if (!/^\d+$/.test(exp) || +exp < 1 || +exp > 604_800) throw new SigV4Error('AuthorizationQueryParametersError', 400, 'X-Amz-Expires must be between 1 and 604800 seconds');
-    id = { ...parseCredential(cred), signed: sh.split(';'), signature };
-    amzDate = date;
     signed = sh.split(';');
+    id = { ...parseCredential(cred), signed, signature };
+    amzDate = date;
     sessionToken = q.get('X-Amz-Security-Token') ?? undefined;
     const at = parseAmzDate(date).getTime();
     if (o.now.getTime() < at - skew) throw new SigV4Error('RequestTimeTooSkewed', 403, 'the request is dated in the future');
@@ -314,8 +318,9 @@ export function verify(req: SignableRequest, o: VerifyOptions): Verified {
     signed = id.signed;
     signature = id.signature;
     sessionToken = h.get('x-amz-security-token');
-    const d = h.get('x-amz-date') ?? (h.has('date') ? amzDateOf(new Date(h.get('date')!)) : undefined);
-    if (!d || d.includes('NaN')) throw new SigV4Error('AccessDenied', 403, 'the request has no date');
+    const dateHeader = h.has('date') ? new Date(h.get('date')!) : undefined;
+    const d = h.get('x-amz-date') ?? (dateHeader && !Number.isNaN(dateHeader.getTime()) ? amzDateOf(dateHeader) : undefined);
+    if (!d) throw new SigV4Error('AccessDenied', 403, 'the request has no date');
     if (h.has('x-amz-date') ? !signed.includes('x-amz-date') : !signed.includes('date')) throw new SigV4Error('AccessDenied', 403, 'the date header must be signed');
     amzDate = d;
     const at = parseAmzDate(amzDate).getTime();
