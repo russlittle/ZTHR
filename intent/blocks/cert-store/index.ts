@@ -122,7 +122,11 @@ function text(t: Tlv): string {
     case 0x1c: {
       if (v.length % 4) throw new CertError('UniversalString length is not a multiple of 4');
       let s = '';
-      for (let i = 0; i < v.length; i += 4) s += String.fromCodePoint(((v[i]! << 24) | (v[i + 1]! << 16) | (v[i + 2]! << 8) | v[i + 3]!) >>> 0);
+      for (let i = 0; i < v.length; i += 4) {
+        const cp = ((v[i]! << 24) | (v[i + 1]! << 16) | (v[i + 2]! << 8) | v[i + 3]!) >>> 0;
+        if (cp > 0x10ffff) throw new CertError('a UniversalString holds a code point beyond Unicode');
+        s += String.fromCodePoint(cp);
+      }
       return s;
     }
     default:
@@ -145,6 +149,8 @@ function time(t: Tlv): number {
   } else throw new CertError('expected a time');
   const [mo, d, h, mi, se] = [m[2], m[3], m[4], m[5], m[6]].map(Number) as [number, number, number, number, number];
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 60) throw new CertError('time field out of range');
+  // A day the month does not have (February 30th) would roll into the next month and silently stretch the validity.
+  if (new Date(Date.UTC(y, mo - 1, d)).getUTCMonth() !== mo - 1) throw new CertError('time field out of range');
   return Date.UTC(y, mo - 1, d, h, mi, se);
 }
 
@@ -200,7 +206,9 @@ export function nameKey(name: readonly (readonly NameAttribute[])[]): string {
 export type KeyUsageName = 'digitalSignature' | 'contentCommitment' | 'keyEncipherment' | 'dataEncipherment' | 'keyAgreement' | 'keyCertSign' | 'cRLSign' | 'encipherOnly' | 'decipherOnly';
 const KEY_USAGES: KeyUsageName[] = ['digitalSignature', 'contentCommitment', 'keyEncipherment', 'dataEncipherment', 'keyAgreement', 'keyCertSign', 'cRLSign', 'encipherOnly', 'decipherOnly'];
 const EKU: Record<string, string> = { '1.3.6.1.5.5.7.3.1': 'serverAuth', '1.3.6.1.5.5.7.3.2': 'clientAuth', '1.3.6.1.5.5.7.3.3': 'codeSigning', '1.3.6.1.5.5.7.3.4': 'emailProtection', '1.3.6.1.5.5.7.3.8': 'timeStamping', '1.3.6.1.5.5.7.3.9': 'ocspSigning', '2.5.29.37.0': 'anyExtendedKeyUsage' };
-const KNOWN_EXT = new Set(['2.5.29.17', '2.5.29.19', '2.5.29.15', '2.5.29.37', '2.5.29.14', '2.5.29.35', '1.3.6.1.5.5.7.1.1', '1.3.6.1.5.5.7.1.24', '2.5.29.32', '2.5.29.31', '2.5.29.30', '2.5.29.18', '1.3.6.1.4.1.11129.2.4.2', '2.5.29.9']);
+// Extensions this block can ignore safely when critical. nameConstraints (2.5.29.30) is deliberately absent: this block does
+// not enforce it, so a critical one must make the chain fail rather than let a name-constrained CA issue for any name.
+const KNOWN_EXT = new Set(['2.5.29.17', '2.5.29.19', '2.5.29.15', '2.5.29.37', '2.5.29.14', '2.5.29.35', '1.3.6.1.5.5.7.1.1', '1.3.6.1.5.5.7.1.24', '2.5.29.32', '2.5.29.31', '2.5.29.18', '1.3.6.1.4.1.11129.2.4.2', '2.5.29.9']);
 
 export interface Certificate {
   /** SHA-256 of the DER, lower-case hex. Used as the identity everywhere. */

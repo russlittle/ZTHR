@@ -22,7 +22,7 @@
 import { createSign, createVerify, createPublicKey, X509Certificate, type KeyObject, createPrivateKey } from 'node:crypto';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { escapeXml } from '../dav/index.ts';
-import { readXml, verifyElement, sign as signXml, childNamed, childrenNamed, childEls, textOf, attr, NS_DSIG, XmlDsigError, type XEl, type Doc, type Verified } from '../xml-dsig/index.ts';
+import { readXml, verifyElement, sign as signXml, childNamed, childrenNamed, childEls, textOf, attr, NS_DSIG, type XEl, type Doc, type Verified } from '../xml-dsig/index.ts';
 
 export const NS = {
   samlp: 'urn:oasis:names:tc:SAML:2.0:protocol',
@@ -274,8 +274,8 @@ export class Sp {
       try {
         return f();
       } catch (e) {
-        if (e instanceof XmlDsigError) throw new SamlError('signature', e.message);
-        throw e;
+        // Whatever the verifier throws (a crypto library error on a malformed signature included) is a failed signature, not a crash.
+        throw new SamlError('signature', (e as Error).message);
       }
     };
     const signed: ('response' | 'assertion')[] = [];
@@ -452,20 +452,32 @@ export function verifyRedirectSignature(rawQuery: string, trusted: { key?: KeyOb
   const alg = get('SigAlg');
   if (!msg || !sig || !alg) return false;
   const signedPart = [msg, get('RelayState'), alg].filter(Boolean).join('&');
-  const algUri = decodeURIComponent(alg.slice(7));
+  // The query string is attacker-controlled: bad percent-encoding or a signature of the wrong shape means "not verified", never an exception.
+  let algUri: string;
+  let value: Buffer;
+  try {
+    algUri = decodeURIComponent(alg.slice(7));
+    value = Buffer.from(decodeURIComponent(sig.slice(10)), 'base64');
+  } catch {
+    return false;
+  }
   const map: Record<string, ['sha256' | 'sha384' | 'sha512', boolean]> = {
     'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256': ['sha256', false],
     'http://www.w3.org/2001/04/xmldsig-more#rsa-sha384': ['sha384', false],
     'http://www.w3.org/2001/04/xmldsig-more#rsa-sha512': ['sha512', false],
     'http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256': ['sha256', true],
   };
-  const m = map[algUri];
+  // an own key only: SigAlg=constructor must not find Object.prototype.constructor
+  const m = Object.hasOwn(map, algUri) ? map[algUri] : undefined;
   if (!m) return false;
   const key = trusted.certificate ? new X509Certificate(trusted.certificate).publicKey : typeof trusted.key === 'string' ? createPublicKey(trusted.key) : trusted.key;
   if (!key || key.asymmetricKeyType !== (m[1] ? 'ec' : 'rsa')) return false;
   const v = createVerify(m[0]).update(signedPart);
-  const value = Buffer.from(decodeURIComponent(sig.slice(10)), 'base64');
-  return m[1] ? v.verify({ key, dsaEncoding: 'ieee-p1363' }, value) : v.verify(key, value);
+  try {
+    return m[1] ? v.verify({ key, dsaEncoding: 'ieee-p1363' }, value) : v.verify(key, value);
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------- metadata
