@@ -158,3 +158,53 @@ test("a block's work orders are found by their exact names, not by a shared pref
   assert.equal(isTaskOf('time', 'timeseries-4.json'), false);
   assert.equal(isTaskOf('pdf', 'pdf-12.txt'), false);
 });
+
+// Two mutants with the same identity: the same change on textually identical lines with identical neighbours (a
+// copied loop body), or the same change twice on one line (`level === 'AAA' ? … : level === 'AAA' ? …`).
+const TWIN_SOURCE = ['export const fs = [', '  (a: string) => {', '    if (a === "x") return 1;', '  },', '  (a: string) => {', '    if (a === "x") return 1;', '  },', '];', ''].join('\n');
+const twinReport = (first: string, second: string) => ({
+  files: {
+    'blocks/t/index.ts': {
+      source: TWIN_SOURCE,
+      mutants: [
+        { id: '0', mutatorName: 'EqualityOperator', replacement: 'a !== "x"', status: first, location: loc(3, 9, 18) },
+        { id: '1', mutatorName: 'EqualityOperator', replacement: 'a !== "x"', status: second, location: loc(6, 9, 18) },
+      ],
+    },
+  },
+});
+
+test('a certificate compared with itself has no regressions, even when identical mutants split killed and survived', () => {
+  const r = parseStryker(twinReport('Killed', 'Survived'), 't', '');
+  assert.equal(occurrenceKeys(r.survivors)[0], r.killedKeys![0], 'the two twins share an identity');
+  assert.deepEqual(compareResults(r, r), []);
+  assert.deepEqual(compareResults(r, parseStryker(twinReport('Survived', 'Killed'), 't', '')), [], 'which twin is killed cannot be told apart');
+});
+
+test('a twin that was killed and now survives is one regression', () => {
+  const prev = parseStryker(twinReport('Killed', 'Timeout'), 't', '');
+  const cur = parseStryker(twinReport('Killed', 'Survived'), 't', '');
+  const back = (a: BlockResult, b: BlockResult) => compareResults(a, b).filter((r) => r.kind === 'killed-now-survives');
+  assert.equal(back(prev, cur).length, 1);
+  assert.equal(back(prev, parseStryker(twinReport('Survived', 'NoCoverage'), 't', '')).length, 2);
+});
+
+test('removing one of two twins is not a regression of the one that already survived', () => {
+  const prev = parseStryker(twinReport('Killed', 'Survived'), 't', '');
+  const onlyOne = { ...prev, mutants: 1, killed: 0, survived: 1, score: 0, killedKeys: [] } as BlockResult;
+  assert.deepEqual(compareResults({ ...prev, score: 0 }, onlyOne), []);
+});
+
+test('every committed certificate compared with itself has no regressions', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { RESULTS } = await import('./lib.ts');
+  let n = 0;
+  for (const f of readdirSync(RESULTS).filter((x) => x.endsWith('.json'))) {
+    const r = JSON.parse(readFileSync(join(RESULTS, f), 'utf8')) as BlockResult;
+    if (!r.block) continue;
+    n++;
+    assert.deepEqual(compareResults(r, structuredClone(r)), [], r.block);
+  }
+  assert.ok(n > 0);
+});

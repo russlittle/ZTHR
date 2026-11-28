@@ -4,7 +4,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -265,13 +265,36 @@ export function compareResults(prev: BlockResult | undefined, cur: BlockResult):
   const out: Regression[] = [];
   if (cur.score < prev.score) out.push({ block: cur.block, kind: 'score-dropped', detail: `${prev.score} -> ${cur.score}` });
   if (prev.killedKeys) {
-    const was = new Set(prev.killedKeys);
-    const curSurvivorKeys = occurrenceKeys(cur.survivors);
-    cur.survivors.forEach((m, i) => {
-      if (was.has(curSurvivorKeys[i]!)) out.push({ block: cur.block, kind: 'killed-now-survives', detail: `line ${m.line}: ${m.mutator} ${JSON.stringify(m.original)} -> ${JSON.stringify(m.replacement)}` });
-    });
+    // Mutants with the same identity (the same change on identical lines with identical neighbours, or twice on one
+    // line) cannot be told apart, so they are compared as a group, by count: the regressions in a group are the
+    // members that moved from detected to surviving. Numbering survivors and detected mutants separately would give
+    // a surviving twin the same key#n as its killed twin, and every certificate would regress against itself.
+    const prevDetected = countBy(prev.killedKeys.map(baseKey));
+    const curDetected = countBy((cur.killedKeys ?? []).map(baseKey));
+    const prevSurvived = countBy(prev.survivors.map(identityHash));
+    const groups = new Map<string, Mutant[]>();
+    for (const m of cur.survivors) {
+      const k = identityHash(m);
+      groups.set(k, [...(groups.get(k) ?? []), m]);
+    }
+    for (const [k, ms] of groups) {
+      const lostKills = (prevDetected.get(k) ?? 0) - (curDetected.get(k) ?? 0);
+      const newSurvivors = ms.length - (prevSurvived.get(k) ?? 0);
+      const n = Math.min(lostKills, newSurvivors);
+      const twins = ms.length > 1 ? ` (${n} of ${ms.length} identical mutants)` : '';
+      for (const m of ms.slice(0, Math.max(0, n))) out.push({ block: cur.block, kind: 'killed-now-survives', detail: `line ${m.line}: ${m.mutator} ${JSON.stringify(m.original)} -> ${JSON.stringify(m.replacement)}${twins}` });
+    }
   }
   return out;
+}
+
+/** The identity hash of a mutant, without the occurrence suffix that occurrenceKeys adds. */
+export const identityHash = (m: Mutant): string => short(mutantKey(m));
+const baseKey = (k: string): string => k.split('#')[0]!;
+function countBy(keys: string[]): Map<string, number> {
+  const c = new Map<string, number>();
+  for (const k of keys) c.set(k, (c.get(k) ?? 0) + 1);
+  return c;
 }
 
 export function floorsProposal(date: string, rows: { block: string; score: number; survivors: number; equivalents: number }[]): string {
@@ -463,7 +486,14 @@ export function runStryker(block: string, o: { mutate?: string; incrementalFile?
   const conf = join(dir, 'stryker.conf.json');
   writeJson(conf, strykerConfig(block, { out, tmp: join(dir, 'sandbox'), ...(o.mutate ? { mutate: o.mutate } : {}), ...(o.incrementalFile ? { incrementalFile: o.incrementalFile } : {}) }));
   if (o.incrementalFile) mkdirSync(dirname(o.incrementalFile), { recursive: true });
-  const r = spawnSync(STRYKER, ['run', conf], { cwd: INTENT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  try {
+    return readReport(block, out, spawnSync(STRYKER, ['run', conf], { cwd: INTENT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true }); // the sandbox is a copy of the tree; a run must not leave it behind
+  }
+}
+
+function readReport(block: string, out: string, r: { status: number | null; stdout: string; stderr: string }): BlockResult {
   if (!existsSync(out)) throw new Error(`stryker produced no report for ${block} (exit ${r.status}): ${((t) => (t.length > 3000 ? `${t.slice(0, 1500)}\n…\n${t.slice(-1500)}` : t))(r.stdout + r.stderr)}`);
   const report = JSON.parse(readFileSync(out, 'utf8'));
   // Stryker's copy of the source is the one the mutants were cut from; prefer the disk copy only if absent.

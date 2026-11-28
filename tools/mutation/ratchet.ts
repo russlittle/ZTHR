@@ -32,5 +32,6 @@ if (import.meta.main) {
   const path = join(dir, `mutation-floors-${date}.md`);
   writeFileSync(path, floorsProposal(date, rows));
   console.log(JSON.stringify({ ok: regressions.length === 0, checked: blocks.length, regressions, proposal: rel(path), note: 'control/ is person-only; a person moves and signs the proposal' }, null, 2));
-  process.exit(regressions.length ? 1 : 0);
+  // exitCode, not exit(): exit() ends the process before a piped stdout drains, cutting the report at 64 KiB.
+  process.exitCode = regressions.length ? 1 : 0;
 }
