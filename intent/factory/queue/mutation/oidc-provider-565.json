@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "oidc-provider",
+  "mutant": {
+    "id": "565",
+    "line": 408,
+    "column": 128,
+    "endLine": 408,
+    "endColumn": 142,
+    "mutator": "EqualityOperator",
+    "original": "v.length === 1",
+    "replacement": "v.length !== 1",
+    "lineText": "else for (const [k, v] of Object.entries(p)) { if (v === undefined) continue; if (typeof v === 'string') add(k, v); else if (v.length === 1) add(k, v[0]!); else if (v.length > 1) throw new OAuthError('invalid_request', `the parameter ${k} is repeated`); }",
+    "prevText": "if (p instanceof URLSearchParams) for (const [k, v] of p) add(k, v);",
+    "nextText": "return out;"
+  },
+  "mayEdit": [
+    "intent/blocks/oidc-provider/oidc-provider.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/oidc-provider-565.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"oidc-provider\". Mutant: line 408:128-408:142, mutator EqualityOperator: \"v.length === 1\" becomes \"v.length !== 1\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/oidc-provider/index.ts (> marks the mutated line):\n   402    const add = (k: string, v: string): void => {\n   403      if (out.has(k)) throw new OAuthError('invalid_request', `the parameter ${k} is repeated`);\n   404      if (v.length > max) throw new OAuthError('invalid_request', `the parameter ${k} is too long`);\n   405      out.set(k, v);\n   406    };\n   407    if (p instanceof URLSearchParams) for (const [k, v] of p) add(k, v);\n>  408    else for (const [k, v] of Object.entries(p)) { if (v === undefined) continue; if (typeof v === 'string') add(k, v); else if (v.length === 1) add(k, v[0]!); else if (v.length > 1) throw new OAuthError('invalid_request', `the parameter ${k} is repeated`); }\n   409    return out;\n   410  }\n   411  \n   412  export class Provider {\n   413    readonly #o: ProviderOptions;\n   414    readonly #store: OidcStore;\n\nTest file style (intent/blocks/oidc-provider/oidc-provider.test.ts):\n27 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { createHash, createHmac } from 'node:crypto';\nimport { test } from 'node:test';\nimport {\n  ConfigError, JwtError, KeySet, OAuthError, Provider, WELL_KNOWN, frontchannelPage, halfHash, mapClaims, memoryStore, pkceChallenge, sendBackchannel, validateLogoutToken, verifyJws,\n} from './index.ts';\nimport type { Account, Authn, ErrorResponse, Jwk, ProviderOptions, TokenResponse } from './index.ts';\n\nconst ISS = 'https://id.example.com';\nconst NOW0 = 1_800_000_000_000;\nconst VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';\nconst CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';\nconst b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');\n\nconst rsa = KeySet.generate('RS256', 'rs-1');\nconst ec = KeySet.generate('ES256', 'es-1');\n\nconst ANA: Account = { sub: 'u-ana', attributes: { name: 'Ana Silva', given_name: 'Ana', family_name: 'Silva', email: 'ana@example.com', email_verified: true, phone_number: '+351 000', address: { country: 'PT', locality: 'Porto' }, updated_at: 1_700_000_000, profile: { dept: 'ops' }, extra: { badge: 'B-7' } } };\nconst accounts = new Map<string, Account>([[ANA.sub, ANA], ['u-bob', { sub: 'u-bob', attributes: { name: 'Bob' } }], ['u-off', { sub: 'u-off', attributes: {}, disabled: true }]]);\n\ninterface Rig { p: Provider; clock: { t: number }; store: ReturnType<typeof memoryStore> }\nfunction rig(o: Partial<ProviderOptions> = {}, keys = new KeySet([rsa, ec])): Rig {\n  const clock = { t: NOW0 };\n  let n = 0;\n  const store = memoryStore();\n  const p = new Provider({ issuer: ISS, keys, accounts: { get: (s) => accounts.get(s) }, now: () => clock.t, random: (k) => createHash('sha256').update(`r${n++}`).digest().subarray(0, k), store, ...o });\n  p.registerClient({ id: 'web', secret: 'web-secret-01234', redirectUris: ['https://app.example.org/cb'], postLogoutRedirectUris: ['https://app.example.org/bye'], scopes: ['profile', 'email', 'phone', 'address'], allowRefresh: true });\n  p.registerClient({ id: 'spa', redirectUris: ['https://spa.example.org/cb'], authMethod: 'none', scopes: ['profile'] });\n  return { p, clock, store };\n}\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/oidc-provider-565.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-11-28.md": "d9af02a145e7bb8cbdfa24de2479ba1e0ac49809"
+  },
+  "createdAt": "2026-11-28T20:28:47.565Z"
+}
