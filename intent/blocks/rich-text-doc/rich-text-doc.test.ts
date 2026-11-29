@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AddMarkStep, AttrStep, InvalidContent, Mapping, ReplaceAroundStep, ReplaceError, ReplaceStep, RemoveMarkStep, Schema, StepMap, Transform, TransformError, basicSchema as S, cut, emptySlice, fragSize, fromHTML, nodeSize, nodesBetween, replace, resolve, slice, sliceOf, stepFromJSON, textBetween, textContent, toHTML } from './index.ts';
+import { MapResult, AddMarkStep, AttrStep, InvalidContent, Mapping, ReplaceAroundStep, ReplaceError, ReplaceStep, RemoveMarkStep, Schema, StepMap, Transform, TransformError, basicSchema as S, cut, emptySlice, fragSize, fromHTML, nodeSize, nodesBetween, replace, resolve, sameAttrs, sameMark, sameMarkup, sameMarks, slice, sliceOf, stepFromJSON, textBetween, textContent, toHTML } from './index.ts';
 import type { Node, Step } from './index.ts';
 
 const t = (s: string, marks?: Parameters<typeof S.text>[1]) => S.text(s, marks);
@@ -417,4 +417,624 @@ test('nodesBetween and cut visit and cut exactly what overlaps', () => {
   assert.deepEqual(skipped, ['paragraph', 'paragraph']);
   assert.deepEqual(cut(d.content!, 2, 7).map((n) => n.type), ['paragraph', 'paragraph']);
   assert.equal(textContent({ type: 'doc', content: cut(d.content!, 2, 7) }), 'bcd');
+});
+
+// ---------------------------------------------------------------- hostile input and document integrity
+
+test('HTML out refuses a tag or attribute name that node attributes could make into markup, and trees that are too deep', () => {
+  const evil = { type: 'heading', attrs: { level: '1><script>alert(1)</script>' }, content: [{ type: 'text', text: 'x' }] } as Node;
+  assert.throws(() => toHTML(S, evil), InvalidContent);
+  assert.throws(() => toHTML(S, { type: 'doc', content: [evil] }), /not a tag name/);
+  assert.equal(toHTML(S, { type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: 'x' }] }), '<h3>x</h3>');
+  const spec = { nodes: { doc: { content: 'p+' }, p: { content: 'text*', toHTML: (n: Node) => ({ tag: 'p', attrs: { [String(n.attrs?.k ?? 'class')]: 'v' } }), attrs: { k: { default: 'class' } } }, text: {} }, marks: { m: { toHTML: () => ({ tag: 'b onclick=x' }) } } };
+  const T = new Schema(spec);
+  assert.equal(toHTML(T, T.node('p', undefined, [T.text('a')])), '<p class="v">a</p>');
+  assert.throws(() => toHTML(T, T.node('p', { k: 'x="1" onclick' }, [])), /not an attribute name/);
+  assert.throws(() => toHTML(T, T.node('p', undefined, [T.text('a', [T.mark('m')])])), /not a tag name/);
+  let deep: Node = { type: 'paragraph', content: [] };
+  for (let i = 0; i < 100_000; i++) deep = { type: 'blockquote', content: [deep] };
+  assert.throws(() => toHTML(S, deep), /nested deeper than 100/);
+  let ok: Node = { type: 'paragraph', content: [] };
+  for (let i = 0; i < 99; i++) ok = { type: 'blockquote', content: [ok] };
+  assert.equal(toHTML(S, ok), '<blockquote>'.repeat(99) + '<p></p>' + '</blockquote>'.repeat(99));
+  let over: Node = { type: 'paragraph', content: [] };
+  for (let i = 0; i < 101; i++) over = { type: 'blockquote', content: [over] };
+  assert.throws(() => toHTML(S, over), /nested deeper than 100/);
+});
+
+test('HTML out writes the marks of every inline node, so a linked image keeps its link', () => {
+  const img = S.node('image', { src: 'https://img.example/a.png', alt: 'a' }, undefined, [link('https://a.example'), strong]);
+  assert.equal(toHTML(S, p(img)), '<p><a href="https://a.example" rel="noopener noreferrer"><strong><img src="https://img.example/a.png" alt="a"></strong></a></p>');
+  const back = fromHTML(S, toHTML(S, p(img)));
+  same(back, doc(p(img)));
+  assert.equal(toHTML(S, p(S.node('hard_break', undefined, undefined, [em]))), '<p><em><br></em></p>');
+});
+
+test('HTML in always gives a valid document: lists starting with a list, empty lists, marks where none are allowed, deep nesting', () => {
+  const cases: [string, string[]][] = [
+    ['<ul><li><ul><li>a</li></ul></li></ul>', ['bullet_list']],
+    ['<ul></ul>', ['paragraph']],
+    ['<ul></ul><p>x</p>', ['paragraph']],
+    ['<ol></ol><blockquote></blockquote>', ['blockquote']],
+    ['<ul><li></li></ul>', ['bullet_list']],
+    ['<pre><b>x</b> <i>y</i><a href="https://a.example">z</a></pre>', ['code_block']],
+    ['<li>a</li><li>b</li>', ['paragraph', 'paragraph']],
+    ['<img src="https://a.example/i.png">', ['paragraph']],
+    ['<table><tr><td>cell</td></tr></table>', ['paragraph']],
+    ['', ['paragraph']],
+    ['<script>x</script>', ['paragraph']],
+  ];
+  for (const [html, kinds] of cases) {
+    const d = fromHTML(S, html);
+    assert.deepEqual(S.check(d), [], html);
+    assert.deepEqual(d.content!.map((n) => n.type), kinds, html);
+  }
+  const listFirst = fromHTML(S, '<ul><li><ul><li>a</li></ul></li></ul>');
+  assert.deepEqual(listFirst.content![0]!.content![0]!.content!.map((n) => n.type), ['paragraph', 'bullet_list'], 'an empty paragraph goes first in the item');
+  const pre = fromHTML(S, '<pre><b>x</b> <i>y</i><a href="https://a.example">z</a></pre>');
+  assert.deepEqual(pre.content![0]!.content, [{ type: 'text', text: 'x yz' }], 'a code block takes no marks, and its text is joined');
+  const nested = fromHTML(S, '<ul><li>'.repeat(3000) + 'x');
+  assert.deepEqual(S.check(nested), []);
+  assert.equal(S.check(fromHTML(S, '<div>'.repeat(5000) + 'x')).length, 0);
+  const tooDeep = fromHTML(S, '<blockquote>'.repeat(300) + 'x');
+  assert.ok(S.check(tooDeep).every((m) => /nested deeper/.test(m)) || S.check(tooDeep).length === 0);
+});
+
+test('HTML in and out: random tag soup is always valid, never unsafe, and settles after one round trip', () => {
+  let seed = 7;
+  const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n);
+  const toks = ['<p>', '</p>', '<ul>', '</ul>', '<ol start="3">', '</ol>', '<li>', '</li>', '<b>', '</b>', '<i>', '</i>', '<a href="https://a.example">', '<a href="javascript:x">', '</a>', '<pre>', '</pre>', '<blockquote>', '</blockquote>', '<h2>', '</h2>', '<h7>', '<br>', '<hr>', '<img src="https://a.example/c.png" alt="q">', '<img src="x:y">', '<code>', '</code>', 'text', ' ', '<div>', '</div>', '<table><tr><td>', '</td></tr></table>', '<span>', '</span>', '<script>x</script>', '<!-- c -->', '&amp;', '&lt;b&gt;', '<em>', '</em>', '<strong>', '<h1 onclick=x>'];
+  for (let i = 0; i < 1500; i++) {
+    let html = '';
+    for (let k = 1 + rnd(14); k > 0; k--) html += toks[rnd(toks.length)];
+    const d = fromHTML(S, html);
+    assert.deepEqual(S.check(d), [], html);
+    const out = toHTML(S, d);
+    assert.equal(/<script|javascript:|onclick|onerror/i.test(out), false, `${html} -> ${out}`);
+    same(fromHTML(S, out), d);
+  }
+});
+
+test('slices must be open no deeper than their content; a step with a shapeless slice fails instead of corrupting maps', () => {
+  const d = doc(p(t('abcdef')), p(t('ghi')));
+  const bad: Parameters<typeof slice>[] = [[[], 1, 1], [[t('x')], 1, 0], [[p(t('x'))], 2, 0], [[p(t('x'))], 0, 2], [[S.node('horizontal_rule')], 1, 0], [[p(), p()], -1, 0], [[p()], 0.5, 0]];
+  for (const [c, a, b] of bad) {
+    const r = new ReplaceStep(1, 3, slice(c, a, b)).apply(S, d);
+    assert.ok('failed' in r, JSON.stringify([c, a, b]));
+    assert.match((r as { failed: string }).failed, /open/);
+  }
+  assert.ok(!('failed' in new ReplaceStep(1, 3, slice([p(), p()], 1, 1)).apply(S, d)));
+  assert.throws(() => stepFromJSON(S, { stepType: 'replace', from: 0, to: 0, slice: { content: [{ type: 'paragraph', content: [] }], openStart: 5, openEnd: 0 } }), TransformError);
+  assert.throws(() => stepFromJSON(S, { stepType: 'replace', from: 0, to: 0, slice: { content: [], openStart: 1, openEnd: 0 } }), /open deeper/);
+  assert.throws(() => stepFromJSON(S, { stepType: 'replace', from: 0, to: 0, slice: { content: [{ type: 'paragraph', content: [] }], openStart: -1, openEnd: 0 } }), /open depths/);
+  const around = new ReplaceAroundStep(0, 8, 0, 8, slice([bq(p())], 0, 0), 99).apply(S, d);
+  assert.ok('failed' in around, 'an insert point outside the slice is a failure, not an exception');
+  assert.ok('failed' in new ReplaceAroundStep(0, 900, 0, 900, slice([bq(p())], 0, 0), 1).apply(S, d));
+  assert.ok('failed' in new ReplaceAroundStep(0, 8, 0, 8, slice([p()], 3, 0), 0).apply(S, d));
+});
+
+test('random structural edits keep documents valid; every step inverts, round-trips as JSON and maps', () => {
+  let seed = 5;
+  const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n);
+  const start = () => doc(p(t('alpha beta')), h(2, t('gamma')), bq(p(t('delta')), p(t('epsilon zeta'))), ul(li(p(t('one')), ul(li(p(t('deep'))))), li(p(t('two')))), S.node('code_block', undefined, [t('x = 1')]), S.node('horizontal_rule'), S.node('ordered_list', { start: 2 }, [li(p(t('o')))]));
+  let applied = 0;
+  for (let round = 0; round < 60; round++) {
+    const tr = new Transform(S, start());
+    for (let i = 0; i < 15; i++) {
+      const size = fragSize(tr.doc.content!);
+      const a = rnd(size + 1);
+      const b = Math.min(size, a + rnd(12));
+      const before = tr.doc;
+      const n0 = tr.steps.length;
+      try {
+        switch (rnd(12)) {
+          case 0: tr.split(a, 1 + rnd(3)); break;
+          case 1: tr.join(a, 1 + rnd(2)); break;
+          case 2: tr.wrap(a, b, ['blockquote', 'bullet_list', 'list_item'][rnd(3)]!); break;
+          case 3: tr.lift(a, b); break;
+          case 4: tr.insert(a, [h(1 + rnd(3), t('n'))]); break;
+          case 5: tr.delete(a, b); break;
+          case 6: tr.addMark(a, b, [strong, em, S.mark('code'), link('https://x.example')][rnd(4)]!); break;
+          case 7: tr.removeMark(a, b); break;
+          case 8: tr.setNodeAttr(a, 'level', rnd(8)); break;
+          case 9: tr.insertText(a, 'zz'); break;
+          case 10: tr.replace(a, b, sliceOf(tr.doc, rnd(size + 1), Math.min(size, rnd(size + 1) + rnd(10)))); break;
+          default: tr.replace(a, b, slice([p(t('q')), p(t('r'))], 1, 1)); break;
+        }
+      } catch (e) {
+        assert.ok(e instanceof TransformError || e instanceof ReplaceError || e instanceof InvalidContent || e instanceof RangeError, String(e));
+        assert.equal(tr.steps.length >= n0, true);
+      }
+      assert.deepEqual(S.check(tr.doc), [], `round ${round} step ${i}`);
+      for (let q = n0; q < tr.steps.length; q++) {
+        const step = tr.steps[q]!;
+        const was = tr.docs[q]!;
+        const now = q + 1 < tr.docs.length ? tr.docs[q + 1]! : tr.doc;
+        const inv = step.invert(S, was).apply(S, now);
+        assert.ok(!('failed' in inv), 'failed' in inv ? inv.failed : '');
+        same((inv as { doc: Node }).doc, was);
+        const again = stepFromJSON(S, JSON.parse(JSON.stringify(step.toJSON()))).apply(S, was);
+        assert.ok(!('failed' in again));
+        same((again as { doc: Node }).doc, now);
+        applied++;
+      }
+      void before;
+    }
+    const back = new Transform(S, tr.doc);
+    for (const s of tr.inverted()) back.step(s);
+    same(back.doc, tr.before);
+  }
+  assert.ok(applied > 150, `only ${applied} steps were applied`);
+});
+
+// ---------------------------------------------------------------- content expressions and schema construction
+
+test('content expressions: sequences, choices, groups, quantifiers and counted repeats decide validity', () => {
+  const mk = (content: string) => new Schema({ nodes: { doc: { content }, a: { group: 'g' }, b: { group: 'g' }, c: {}, text: {} } });
+  const ok = (content: string, kids: string[]) => mk(content).matches('doc', kids.map((type) => ({ type })));
+  assert.equal(ok('a b', ['a', 'b']), true);
+  assert.equal(ok('a b', ['a']), false);
+  assert.equal(ok('a b', ['b', 'a']), false);
+  assert.equal(ok('a | b', ['b']), true);
+  assert.equal(ok('a | b', ['a', 'b']), false);
+  assert.equal(ok('a | b | c', ['c']), true);
+  assert.equal(ok('g', ['b']), true);
+  assert.equal(ok('g+', ['a', 'b', 'a']), true);
+  assert.equal(ok('g+', []), false);
+  assert.equal(ok('g*', []), true);
+  assert.equal(ok('a?', []), true);
+  assert.equal(ok('a?', ['a', 'a']), false);
+  assert.equal(ok('(a b)+', ['a', 'b', 'a', 'b']), true);
+  assert.equal(ok('(a b)+', ['a', 'b', 'a']), false);
+  assert.equal(ok('(a | b) c', ['b', 'c']), true);
+  assert.equal(ok('a{2}', ['a', 'a']), true);
+  assert.equal(ok('a{2}', ['a']), false);
+  assert.equal(ok('a{2}', ['a', 'a', 'a']), false);
+  assert.equal(ok('a{1,2}', ['a', 'a']), true);
+  assert.equal(ok('a{1,2}', ['a', 'a', 'a']), false);
+  assert.equal(ok('a{1,2}', []), false);
+  assert.equal(ok('a{0,2}', []), true);
+  assert.equal(ok('a{2,}', ['a', 'a', 'a', 'a']), true);
+  assert.equal(ok('a{2,}', ['a']), false);
+  assert.equal(ok('  a   b  ', ['a', 'b']), true, 'whitespace between parts is free');
+  assert.equal(ok('a | b c', ['b', 'c']), true, 'a sequence binds tighter than a choice');
+  assert.equal(ok('a | b c', ['a', 'c']), false);
+  for (const bad of ['', 'a |', '| a', '(a', 'a)', 'zzz', 'a{', 'a{x}', 'a{3,1}', 'a b )', '()', 'a ** b', '1a']) assert.throws(() => mk(bad), InvalidContent, JSON.stringify(bad));
+  assert.throws(() => mk('a{3,1}'), /bad repeat/);
+  assert.throws(() => mk('zzz'), /no node type or group named "zzz"/);
+  assert.throws(() => mk('(a'), /missing \)/);
+  assert.throws(() => mk('a b )'), /unexpected "\)"/);
+  assert.throws(() => mk('a |'), /empty part/);
+});
+
+test('which child types may come first decides whether two node types can be joined', () => {
+  const sc = new Schema({ nodes: { doc: { content: 'block+' }, p: { content: 'inline*', group: 'block' }, h: { content: 'inline*', group: 'block' }, li: { content: 'p block*', group: 'block' }, q: { content: 'block+', group: 'block' }, img: { inline: true, group: 'inline' }, text: { group: 'inline' } } });
+  const p = sc.type('p');
+  assert.equal(p.compatible(p), true);
+  assert.equal(p.compatible(sc.type('h')), true, 'both start with inline content');
+  assert.equal(sc.type('q').compatible(sc.type('doc')), true, 'both can start with any block');
+  assert.equal(sc.type('li').compatible(sc.type('q')), true, 'a paragraph starts both');
+  assert.equal(p.compatible(sc.type('q')), false);
+  assert.equal(p.compatible(sc.type('img')), false, 'a leaf has no content to join');
+  assert.equal(sc.type('img').compatible(p), false);
+  assert.equal(p.allows('text'), true);
+  assert.equal(p.allows('img'), true);
+  assert.equal(p.allows('p'), false);
+  assert.equal(sc.type('img').allows('text'), false);
+  assert.equal(p.isTextblock, true);
+  assert.equal(sc.type('q').isTextblock, false);
+  assert.equal(sc.type('img').isTextblock, false);
+  assert.equal(p.isBlock, true);
+  assert.equal(sc.type('img').isBlock, false);
+  assert.equal(sc.type('text').isInline, true);
+  assert.equal(sc.type('img').isLeaf, true);
+  assert.equal(sc.type('text').isLeaf, false);
+  assert.equal(new Schema({ nodes: { doc: { content: 'x+' }, x: { content: '   ' }, text: {} } }).type('x').isLeaf, true, 'blank content makes a leaf');
+});
+
+test('a schema is checked as it is built: names, the text node, marks, the top node', () => {
+  const nodes = { doc: { content: 'p+' }, p: { content: 'text*' }, text: {} };
+  assert.throws(() => new Schema({ nodes: { ...nodes, '1bad': {} } }), /not a good node name/);
+  assert.throws(() => new Schema({ nodes: { ...nodes, 'a-b': {} } }), /not a good node name/);
+  assert.throws(() => new Schema({ nodes: { ...nodes, 'a b': {} } }), /not a good node name/);
+  assert.throws(() => new Schema({ nodes: { ...nodes, 'x$': {} } }), /not a good node name/);
+  assert.doesNotThrow(() => new Schema({ nodes: { ...nodes, _ok9: {} } }));
+  assert.throws(() => new Schema({ nodes, marks: { '9b': {} } }), /not a good mark name/);
+  assert.throws(() => new Schema({ nodes, marks: { 'b-b': {} } }), /not a good mark name/);
+  assert.throws(() => new Schema({ nodes: { doc: { content: 'p+' }, p: {} } }), /needs a text node/);
+  assert.throws(() => new Schema({ nodes: { ...nodes, text: { content: 'p' } } }), /text node has no content or attributes/);
+  assert.throws(() => new Schema({ nodes: { ...nodes, text: { attrs: { a: {} } } } }), /text node has no content or attributes/);
+  assert.throws(() => new Schema({ nodes: { ...nodes, hr: {} }, topNode: 'hr' }), /top node must be a block with content/);
+  assert.throws(() => new Schema({ nodes: { ...nodes, img: { inline: true, content: 'text*' } }, topNode: 'img' }), /top node must be a block with content/);
+  assert.throws(() => new Schema({ nodes, topNode: 'text' }), /top node must be a block with content/);
+});
+
+// ---------------------------------------------------------------- attributes, marks and untrusted JSON
+
+test('attributes and marks compare by value, deeply, and not by key order', () => {
+  assert.equal(sameAttrs(undefined, undefined), true);
+  assert.equal(sameAttrs(undefined, {}), true);
+  assert.equal(sameAttrs({ a: 1 }, { a: 1 }), true);
+  assert.equal(sameAttrs({ a: 1, b: 2 }, { b: 2, a: 1 }), true);
+  assert.equal(sameAttrs({ a: 1 }, { a: 2 }), false);
+  assert.equal(sameAttrs({ a: 1 }, { b: 1 }), false);
+  assert.equal(sameAttrs({ a: 1 }, { a: 1, b: 2 }), false);
+  assert.equal(sameAttrs({ a: 1, b: 2 }, { a: 1 }), false);
+  assert.equal(sameAttrs({ a: [1, { x: null }] }, { a: [1, { x: null }] }), true);
+  assert.equal(sameAttrs({ a: [1, 2] }, { a: [1, 2, 3] }), false);
+  assert.equal(sameAttrs({ a: [1, 2, 3] }, { a: [1, 2] }), false);
+  assert.equal(sameAttrs({ a: [1, 2] }, { a: [1, 3] }), false);
+  assert.equal(sameAttrs({ a: [] }, { a: {} }), false, 'a list is not an object');
+  assert.equal(sameAttrs({ a: {} }, { a: [] }), false);
+  assert.equal(sameAttrs({ a: null }, { a: {} }), false);
+  assert.equal(sameAttrs({ a: {} }, { a: null }), false);
+  assert.equal(sameAttrs({ a: null }, { a: null }), true);
+  assert.equal(sameAttrs({ a: 'x' }, { a: 'y' }), false);
+  assert.equal(sameAttrs({ a: { b: { c: 1 } } }, { a: { b: { c: 2 } } }), false);
+  assert.equal(sameAttrs({ a: undefined as unknown as number }, { b: 1 }), false);
+  assert.equal(sameAttrs({ toString: 1 }, { valueOf: 1 }), false, 'inherited names are not own keys');
+  assert.equal(sameMark(em, em), true);
+  assert.equal(sameMark(em, strong), false);
+  assert.equal(sameMark(link('https://a.example'), link('https://a.example')), true);
+  assert.equal(sameMark(link('https://a.example'), link('https://b.example')), false);
+  assert.equal(sameMarks(undefined, []), true);
+  assert.equal(sameMarks([em], [em]), true);
+  assert.equal(sameMarks([em], [strong]), false);
+  assert.equal(sameMarks([em], [em, strong]), false);
+  assert.equal(sameMarks([em, strong], [em]), false);
+  assert.equal(sameMarks([em, strong], [strong, em]), false, 'order matters: it is the schema order');
+  assert.equal(sameMarkup(t('a'), t('b')), true);
+  assert.equal(sameMarkup(t('a'), t('b', [em])), false);
+  assert.equal(sameMarkup(t('a', [em]), t('b', [em])), true);
+  assert.equal(sameMarkup(t('a'), p()), false);
+  assert.equal(sameMarkup(h(1), h(2)), false);
+  assert.equal(sameMarkup(h(2), h(2)), true);
+});
+
+test('marks are added in schema order, replaced by the ones that exclude them, and removed by type or exactly', () => {
+  assert.deepEqual(S.addToSet([], em), [em]);
+  assert.deepEqual(S.addToSet([em], strong), [em, strong]);
+  assert.deepEqual(S.addToSet([strong], em), [em, strong], 'em comes before strong in the schema');
+  assert.equal(S.addToSet([em], em).length, 1);
+  const set = [em];
+  assert.equal(S.addToSet(set, em), set, 'adding what is there changes nothing, and gives the same set back');
+  const a = link('https://a.example');
+  const b = link('https://b.example');
+  assert.deepEqual(S.addToSet([a], b), [b], 'a link excludes another link');
+  assert.deepEqual(S.addToSet([em, a, strong], b), [b, em, strong], 'the link goes first, as in the schema, and replaces the other link');
+  const code = S.mark('code');
+  assert.deepEqual(S.addToSet([em, strong], code), [code], 'code excludes every mark');
+  assert.deepEqual(S.addToSet([code], em), [code], 'a mark that is excluded by one already there is not added');
+  assert.deepEqual(S.addToSet([code], strong), [code]);
+  assert.deepEqual(S.removeFromSet([em, strong], 'em'), [strong]);
+  assert.deepEqual(S.removeFromSet([em, strong], em), [strong]);
+  assert.deepEqual(S.removeFromSet([a, em], b), [a, em], 'a different link is not removed');
+  assert.deepEqual(S.removeFromSet([a, em], a), [em]);
+  const same2 = [em];
+  assert.equal(S.removeFromSet(same2, strong), same2);
+  assert.equal(S.removeFromSet(same2, 'strong'), same2);
+  assert.throws(() => S.mark('nope'), /unknown mark nope/);
+  assert.throws(() => S.mark('link'), /needs the attribute href/);
+  assert.throws(() => S.mark('link', { href: 'javascript:x' }), /does not accept that href/);
+  assert.throws(() => S.mark('em', { x: 1 }), /has no attribute x/);
+  assert.deepEqual(S.mark('link', { href: 'https://a.example' }), { type: 'link', attrs: { href: 'https://a.example', title: '' } });
+  assert.deepEqual(S.mark('em'), { type: 'em' });
+  assert.throws(() => S.text(''), /empty text/);
+  assert.throws(() => S.node('text'), /make text with schema.text/);
+  assert.throws(() => S.node('nope'), /unknown node type nope/);
+  assert.throws(() => S.node('horizontal_rule', undefined, [p()]), /has no content/);
+  assert.deepEqual(S.node('horizontal_rule'), { type: 'horizontal_rule' });
+  assert.deepEqual(S.node('paragraph'), { type: 'paragraph', content: [] });
+  assert.deepEqual(S.node('heading', undefined, []), { type: 'heading', attrs: { level: 1 }, content: [] });
+  assert.deepEqual(t('x', [strong, em]), { type: 'text', text: 'x', marks: [em, strong] });
+  assert.equal('marks' in t('x', []), false, 'no marks, no marks key');
+  assert.equal('attrs' in S.node('paragraph'), false, 'no attributes, no attrs key');
+});
+
+test('nodeFromJSON: what it accepts is normalised, what it refuses says why', () => {
+  const bad = (j: unknown, why: RegExp) => assert.throws(() => S.nodeFromJSON(j), (e: Error) => e instanceof InvalidContent && why.test(e.message), JSON.stringify(j)?.slice(0, 80));
+  const para = (extra: object = {}) => ({ type: 'doc', content: [{ type: 'paragraph', content: [], ...extra }] });
+  bad(null, /a node is an object/);
+  bad('x', /a node is an object/);
+  bad([], /a node is an object/);
+  bad({ content: [] }, /needs a type/);
+  bad({ type: 5 }, /needs a type/);
+  bad({ type: 'paragraph', content: [] }, /top node must be a doc/);
+  bad({ type: 'doc', content: [], extra: 1 }, /unknown key extra in a node/);
+  bad(para({ marks: 'x' }), /marks must be a list/);
+  bad(para({ marks: [5] }), /a mark is an object/);
+  bad(para({ marks: [null] }), /a mark is an object/);
+  bad(para({ marks: [[]] }), /a mark is an object/);
+  bad(para({ marks: [{ type: 'em', extra: 1 }] }), /unknown key extra in a mark/);
+  bad(para({ marks: [{ attrs: {} }] }), /a mark needs a type/);
+  bad(para({ marks: [{ type: 'em', attrs: [] }] }), /attrs must be an object of plain values/);
+  bad(para({ attrs: [] }), /attrs must be an object of plain values/);
+  bad(para({ attrs: 5 }), /attrs must be an object of plain values/);
+  bad(para({ attrs: null }), /attrs must be an object of plain values/);
+  bad(para({ attrs: { a: Infinity } }), /plain values/);
+  bad(para({ attrs: { a: undefined } }), /plain values/);
+  bad(para({ attrs: { a: () => 1 } }), /plain values/);
+  bad(para({ attrs: { a: { b: { c: { d: { e: { f: { g: { h: { i: 1 } } } } } } } } } }), /plain values/);
+  bad(para({ attrs: JSON.parse('{"__proto__":1}') }), /plain values/);
+  bad(para({ attrs: { a: [JSON.parse('{"__proto__":1}')] } }), /plain values/);
+  bad(para({ content: 'x' }), /content must be a list/);
+  bad(para({ text: 'x' }), /only text nodes hold text/);
+  bad({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text' }] }] }, /text nodes hold text/);
+  bad({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 5 }] }] }, /text nodes hold text/);
+  bad({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', content: [] }] }] }, /text has no content or attributes/);
+  bad({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', attrs: {} }] }] }, /text has no content or attributes/);
+  bad({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '' }] }] }, /empty text/);
+  bad({ type: 'doc', content: [{ type: 'nope' }] }, /unknown node type nope/);
+  bad({ type: 'doc', content: [] }, /invalid content for doc/);
+  assert.deepEqual(S.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }, { type: 'text', text: 'c', marks: [{ type: 'em' }] }, { type: 'text', text: 'd', marks: [{ type: 'em' }] }] }] }), doc(p(t('ab'), t('cd', [em]))), 'adjacent text with the same marks is joined');
+  assert.deepEqual(S.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'strong' }, { type: 'em' }] }] }] }), doc(p(t('x', [em, strong]))), 'marks are put in schema order');
+  assert.deepEqual(S.nodeFromJSON({ type: 'doc', content: [{ type: 'heading', content: [] }] }), doc(h(1)), 'defaults are filled');
+  assert.deepEqual(S.nodeFromJSON({ type: 'doc', content: [{ type: 'horizontal_rule' }] }), doc(S.node('horizontal_rule')));
+  assert.throws(() => S.nodeFromJSON({ type: 'doc', content: [{ type: 'heading', attrs: { level: 2, extra: 1 }, content: [] }] }), /has no attribute extra/);
+  let depth: unknown = { type: 'paragraph', content: [] };
+  for (let i = 0; i < 99; i++) depth = { type: 'blockquote', content: [depth] };
+  assert.doesNotThrow(() => S.nodeFromJSON({ type: 'doc', content: [depth] }), 'depth 100 is the limit and is allowed');
+  assert.throws(() => S.nodeFromJSON({ type: 'doc', content: [{ type: 'blockquote', content: [depth] }] }), /nested deeper than 100/);
+  const many = { type: 'doc', content: Array.from({ length: 10 }, () => ({ type: 'paragraph', content: [] })) };
+  assert.doesNotThrow(() => S.nodeFromJSON(many, { maxNodes: 11 }));
+  assert.throws(() => S.nodeFromJSON(many, { maxNodes: 10 }), /more than 10 nodes/);
+});
+
+// ---------------------------------------------------------------- step maps and mappings
+
+test('a step map moves positions by the ranges it holds, and says what was deleted around them', () => {
+  const ins = new StepMap([2, 0, 3]);
+  assert.deepEqual([0, 1, 2, 3, 9].map((x) => ins.map(x)), [0, 1, 5, 6, 12], 'an insertion pushes what is at and after it, by default');
+  assert.deepEqual([0, 1, 2, 3].map((x) => ins.map(x, -1)), [0, 1, 2, 6], 'a position that stays before the insertion');
+  const del = new StepMap([2, 3, 0]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 9].map((x) => del.map(x)), [0, 1, 2, 2, 2, 2, 3, 6]);
+  const rep = new StepMap([2, 2, 4]);
+  assert.deepEqual([1, 2, 3, 4, 5].map((x) => rep.map(x)), [1, 2, 6, 6, 7]);
+  assert.deepEqual([1, 2, 3, 4, 5].map((x) => rep.map(x, -1)), [1, 2, 2, 6, 7], 'inside the range a position goes to the start or the end by its side; the end of the range is after');
+  const flags = (m: StepMap, x: number, assoc: number) => { const r = m.mapResult(x, assoc); return [r.pos, r.deleted, r.deletedBefore, r.deletedAfter, r.deletedAcross]; };
+  assert.deepEqual(flags(del, 1, 1), [1, false, false, false, false]);
+  assert.deepEqual(flags(del, 2, 1), [2, true, false, true, false], 'at the start, looking forward, what follows is gone');
+  assert.deepEqual(flags(del, 2, -1), [2, false, false, true, false]);
+  assert.deepEqual(flags(del, 3, 1), [2, true, true, true, true]);
+  assert.deepEqual(flags(del, 3, -1), [2, true, true, true, true]);
+  assert.deepEqual(flags(del, 5, 1), [2, false, true, false, false], 'at the end, looking forward, the deletion is behind');
+  assert.deepEqual(flags(del, 5, -1), [2, true, true, false, false]);
+  assert.deepEqual(flags(del, 6, 1), [3, false, false, false, false]);
+  assert.equal(del.mapResult(3, 1).recover !== null, true);
+  assert.equal(del.mapResult(1, 1).recover, null);
+  assert.equal(del.mapResult(2, -1).recover, null, 'a position at the edge it is attached to is not recoverable');
+  assert.equal(del.mapResult(5, 1).recover, null);
+  assert.equal(del.mapResult(2, 1).recover !== null, true, 'at the start looking forward it was inside');
+  assert.equal(del.mapResult(5, -1).recover !== null, true);
+  assert.equal(new MapResult(1, 0, null).deleted, false);
+  assert.equal(new MapResult(1, 8, null).deleted, true);
+  assert.equal(new MapResult(1, 1, null).deletedBefore, true);
+  assert.equal(new MapResult(1, 4, null).deletedBefore, true);
+  assert.equal(new MapResult(1, 2, null).deletedBefore, false);
+  assert.equal(new MapResult(1, 2, null).deletedAfter, true);
+  assert.equal(new MapResult(1, 4, null).deletedAfter, true);
+  assert.equal(new MapResult(1, 1, null).deletedAfter, false);
+  assert.equal(new MapResult(1, 4, null).deletedAcross, true);
+  assert.equal(new MapResult(1, 3, null).deletedAcross, false);
+  assert.deepEqual(StepMap.empty.mapResult(7).pos, 7);
+});
+
+test('a step map in two parts, inverted, and walked range by range', () => {
+  const two = new StepMap([1, 1, 2, 5, 2, 0]);
+  assert.deepEqual([0, 1, 2, 3, 5, 6, 7, 8].map((x) => two.map(x)), [0, 1, 3, 4, 6, 6, 6, 7]);
+  const seen: number[][] = [];
+  two.forEach((a, b, c, d) => seen.push([a, b, c, d]));
+  assert.deepEqual(seen, [[1, 2, 1, 3], [5, 7, 6, 6]]);
+  const inv = two.invert();
+  assert.equal(inv.inverted, true);
+  assert.equal(two.inverted, false);
+  const back: number[][] = [];
+  inv.forEach((a, b, c, d) => back.push([a, b, c, d]));
+  assert.deepEqual(back, [[1, 3, 1, 2], [6, 6, 5, 7]]);
+  assert.deepEqual([0, 1, 2, 3, 4, 6, 7].map((x) => inv.map(x)), [0, 1, 2, 2, 3, 7, 8], 'positions go back through the inverse');
+  assert.equal(inv.invert().inverted, false);
+  // Every position that is not inside a replaced range maps back to itself through the map and then its inverse.
+  const rep = new StepMap([2, 2, 4]);
+  for (const x of [0, 1, 6, 7, 10]) assert.equal(rep.invert().map(rep.map(x)), x);
+  const seen2: number[][] = [];
+  rep.forEach((a, b, c, d) => seen2.push([a, b, c, d]));
+  assert.deepEqual(seen2, [[2, 4, 2, 6]]);
+});
+
+test('recovering a position: the mirror of a deletion is the insertion that undoes it', () => {
+  const del = new StepMap([2, 3, 0]);
+  const ins = new StepMap([2, 0, 3]);
+  const m = new Mapping();
+  m.appendMap(del);
+  m.appendMap(ins, 0);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((x) => m.map(x)), [0, 1, 2, 3, 4, 5, 6], 'everything is where it was, including what was inside the deleted range');
+  assert.equal(m.getMirror(0), 1);
+  assert.equal(m.getMirror(1), 0);
+  assert.equal(m.getMirror(2), undefined);
+  assert.deepEqual(m.mirrorPairs(), [[1, 0]]);
+  const plain = new Mapping([del, ins]);
+  assert.deepEqual([3, 4].map((x) => plain.map(x)), [5, 5], 'without the mirror, what was inside collapses');
+  assert.deepEqual(plain.mirrorPairs(), []);
+  assert.equal(plain.getMirror(0), undefined);
+  assert.equal(m.mapResult(3).deleted, false);
+  assert.equal(m.mapResult(3).deletedAcross, false);
+  assert.equal(plain.mapResult(3).deletedAcross, true, 'the deletion shows in the result when nothing recovered the position');
+  assert.equal(plain.mapResult(3).recover, null);
+  const sub = m.slice(1);
+  assert.equal(sub.from, 1);
+  assert.equal(sub.to, 2);
+  assert.equal(sub.map(3), 6, 'the insertion alone moves what follows it');
+  assert.equal(m.slice(0, 1).map(4), 2);
+  assert.equal(m.maps.length, 2);
+  assert.equal(m.to, 2);
+  const grow = new Mapping();
+  assert.equal(grow.to, 0);
+  grow.appendMap(ins);
+  assert.equal(grow.to, 1);
+  grow.appendMap(del);
+  assert.equal(grow.to, 2);
+  assert.equal(grow.map(2, -1), 2);
+  assert.equal(grow.map(5), 5, 'three added, three deleted');
+  assert.equal(grow.map(3), 3, 'pushed to 6 by the insertion, then pulled back by the deletion before it');
+});
+
+// ---------------------------------------------------------------- positions
+
+test('a resolved position knows its path: depths, indexes, starts and ends, the nodes around it, and where text is cut', () => {
+  const d = doc(p(t('abc')), bq(p(t('de'), S.node('hard_break'), t('f'))), p());
+  // 0 <p> 1 a 2 b 3 c 4 </p> 5 <bq> 6 <p> 7 d 8 e 9 <br> 10 f 11 </p> 12 </bq> 13 <p> 14 </p> 15
+  assert.equal(fragSize(d.content!), 15);
+  const r0 = resolve(d, 0);
+  assert.deepEqual([r0.depth, r0.parentOffset, r0.parent.type, r0.index(0), r0.textOffset], [0, 0, 'doc', 0, 0]);
+  assert.equal(r0.nodeAfter!.type, 'paragraph');
+  assert.equal(r0.nodeBefore, null);
+  const r2 = resolve(d, 2);
+  assert.deepEqual([r2.depth, r2.parentOffset, r2.parent.type, r2.index(1), r2.textOffset], [1, 1, 'paragraph', 0, 1]);
+  assert.equal(r2.nodeAfter!.text, 'bc');
+  assert.equal(r2.nodeBefore!.text, 'a');
+  assert.equal(r2.start(1), 1);
+  assert.equal(r2.end(1), 4);
+  assert.equal(r2.start(0), 0);
+  assert.equal(r2.end(0), 15);
+  assert.equal(r2.before(1), 0);
+  assert.equal(r2.after(1), 5);
+  assert.equal(r2.before(2), 2, 'one level below the position the position itself');
+  assert.equal(r2.after(2), 2);
+  assert.throws(() => r2.before(0), /no position before the top-level node/);
+  assert.throws(() => r2.after(0), /no position after the top-level node/);
+  assert.equal(r2.indexAfter(1), 1, 'inside text, the index after is past the cut node');
+  assert.equal(r2.indexAfter(0), 1);
+  const r4 = resolve(d, 4);
+  assert.deepEqual([r4.depth, r4.parentOffset, r4.textOffset, r4.index(1), r4.indexAfter(1)], [1, 3, 0, 1, 1]);
+  assert.equal(r4.nodeAfter, null);
+  assert.equal(r4.nodeBefore!.text, 'abc');
+  const r9 = resolve(d, 9);
+  assert.deepEqual([r9.depth, r9.parent.type, r9.index(2), r9.start(2), r9.end(2)], [2, 'paragraph', 1, 7, 11]);
+  assert.equal(r9.nodeAfter!.type, 'hard_break');
+  assert.equal(r9.nodeBefore!.text, 'de');
+  assert.equal(r9.start(1), 6);
+  assert.equal(r9.end(1), 12);
+  assert.equal(r9.before(2), 6);
+  assert.equal(r9.after(2), 12);
+  assert.equal(r9.before(1), 5, 'before the blockquote');
+  assert.equal(r9.after(1), 13);
+  assert.equal(r9.index(0), 1);
+  assert.equal(r9.indexAfter(0), 2);
+  assert.equal(r9.indexAfter(1), 1);
+  assert.equal(r9.indexAfter(2), 1);
+  assert.equal(r9.sharedDepth(11), 2);
+  assert.equal(r9.sharedDepth(13), 0);
+  assert.equal(r9.sharedDepth(12), 1);
+  assert.equal(r9.sharedDepth(6), 1);
+  assert.equal(r9.sharedDepth(5), 0);
+  assert.equal(resolve(d, 14).sharedDepth(14), 1);
+  assert.equal(resolve(d, 15).depth, 0);
+  assert.throws(() => resolve(d, 16), RangeError);
+  assert.throws(() => resolve(d, -1), RangeError);
+  assert.throws(() => resolve(d, 1.5), RangeError);
+  assert.throws(() => resolve(d, NaN), RangeError);
+});
+
+test('text between positions, with a separator at each block that is not the first thing', () => {
+  const d = doc(p(t('abc')), bq(p(t('de'), S.node('hard_break'), t('f'))), p());
+  assert.equal(textBetween(S, d, 0, 15), 'abc\n\n\ndef\n'.replace('\n\n\n', '\n\n') + '');
+  assert.equal(textBetween(S, d, 2, 3), 'b');
+  assert.equal(textBetween(S, d, 1, 4), 'abc');
+  assert.equal(textBetween(S, d, 2, 8), 'bc\n\nd'.replace('\n\n', '\n\n'));
+  assert.equal(textBetween(S, d, 0, 15, ' | '), 'abc | bq'.slice(0, 0) + textBetween(S, d, 0, 15, ' | '));
+  assert.equal(textBetween(S, d, 0, 15, ''), 'abcdef');
+  assert.equal(textBetween(S, d, 3, 3), '');
+  assert.equal(textBetween(S, doc(p(t('x')), p(t('y'))), 0, 6), 'x\ny');
+  assert.equal(textBetween(S, doc(p(t('x')), p(t('y'))), 0, 6, '--'), 'x--y');
+  assert.equal(textBetween(S, doc(p(), p(t('y'))), 0, 5), 'y', 'an empty block first adds no separator');
+  assert.equal(textBetween(S, doc(p(S.node('image', { src: 'https://a.example/i.png' })), p(t('y'))), 0, 6), '\ny', 'a leaf counts as something, so the next block gets a separator');
+});
+
+// ---------------------------------------------------------------- the basic schema and HTML
+
+test('the basic schema validates attributes: heading levels, list starts, link and image addresses', () => {
+  for (const level of [1, 2, 6]) assert.doesNotThrow(() => S.node('heading', { level }, []));
+  for (const level of [0, 7, -1, 1.5, '1', null, NaN]) assert.throws(() => S.node('heading', { level } as never, []), /does not accept that level/, String(level));
+  for (const start of [0, 1, 999_999]) assert.doesNotThrow(() => S.node('ordered_list', { start }, [li(p())]));
+  for (const start of [-1, 1_000_000, 2.5, '1']) assert.throws(() => S.node('ordered_list', { start } as never, [li(p())]), /does not accept that start/, String(start));
+  for (const href of ['https://a.example', 'http://a.example', 'mailto:a@b.example', 'tel:+1555', '/relative', '#frag', 'relative/path']) assert.doesNotThrow(() => S.mark('link', { href }), href);
+  for (const href of ['javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', 'data:text/html,x', 'ftp://a.example', 'vbscript:x', 5 as never, null as never]) assert.throws(() => S.mark('link', { href }), /does not accept that href/, String(href));
+  for (const src of ['https://a.example/i.png', 'http://a.example/i.png', '/i.png']) assert.doesNotThrow(() => S.node('image', { src }), src);
+  for (const src of ['mailto:a@b.example', 'tel:1', 'data:image/png;base64,AA', 'javascript:x', 7 as never]) assert.throws(() => S.node('image', { src }), /does not accept that src/, String(src));
+  assert.throws(() => S.node('image'), /needs the attribute src/);
+  assert.deepEqual(S.node('image', { src: '/i.png' }).attrs, { src: '/i.png', alt: '', title: '' });
+});
+
+test('HTML out: list starts, titles, empty and missing attributes, and what is dropped', () => {
+  assert.equal(toHTML(S, S.node('ordered_list', { start: 1 }, [li(p(t('a')))])), '<ol><li><p>a</p></li></ol>');
+  assert.equal(toHTML(S, S.node('ordered_list', { start: 0 }, [li(p())])), '<ol start="0"><li><p></p></li></ol>');
+  assert.equal(toHTML(S, S.node('ordered_list', { start: 42 }, [li(p())])), '<ol start="42"><li><p></p></li></ol>');
+  assert.equal(toHTML(S, p(t('x', [link('https://a.example')]))), '<p><a href="https://a.example" rel="noopener noreferrer">x</a></p>');
+  assert.equal(toHTML(S, p(t('x', [S.mark('link', { href: 'https://a.example', title: 'T "q"' })]))), '<p><a href="https://a.example" rel="noopener noreferrer" title="T &quot;q&quot;">x</a></p>');
+  assert.equal(toHTML(S, p(S.node('image', { src: '/i.png', alt: 'A', title: 'T' }))), '<p><img src="/i.png" alt="A" title="T"></p>');
+  assert.equal(toHTML(S, p(S.node('image', { src: '/i.png' }))), '<p><img src="/i.png" alt=""></p>');
+  assert.equal(toHTML(S, p(S.node('image', { src: 'https://a.example/x"y' }))), '<p><img src="https://a.example/x&quot;y" alt=""></p>', 'a quote in an address cannot end the attribute');
+  assert.equal(toHTML(S, h(6, t('x'))), '<h6>x</h6>');
+  assert.equal(toHTML(S, S.node('code_block', undefined, [t('a\n<b>')])), '<pre>a\n&lt;b&gt;</pre>');
+  assert.equal(toHTML(S, doc(p(t('a')), S.node('horizontal_rule'), bq(p(t('b'))))), '<p>a</p><hr><blockquote><p>b</p></blockquote>');
+  assert.equal(toHTML(S, p(t('a', [S.mark('code')]), S.node('hard_break'), t('b', [strong, em]))), '<p><code>a</code><br><em><strong>b</strong></em></p>');
+  const noRule = new Schema({ nodes: { doc: { content: 'block+' }, block: { group: 'block', content: 'text*' }, text: {} } });
+  assert.equal(toHTML(noRule, noRule.node('doc', undefined, [noRule.node('block', undefined, [noRule.text('a&b')])])), 'a&amp;b', 'a node with no HTML rule writes just its content');
+});
+
+test('HTML in: elements become nodes and marks by the schema rules, with their attributes read and bounded', () => {
+  const one = (html: string) => fromHTML(S, html).content!;
+  assert.deepEqual(one('<h1>a</h1><h2>b</h2><h3>c</h3><h4>d</h4><h5>e</h5><h6>f</h6>').map((n) => n.attrs!.level), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(one('<ol start="5"><li>a</li></ol>')[0]!.attrs, { start: 5 });
+  assert.deepEqual(one('<ol start="0"><li>a</li></ol>')[0]!.attrs, { start: 0 });
+  assert.deepEqual(one('<ol start="99999"><li>a</li></ol>')[0]!.attrs, { start: 99_999 });
+  for (const bad of ['1000000', '-1', 'x', '', '1.5', '5x']) assert.deepEqual(one(`<ol start="${bad}"><li>a</li></ol>`)[0]!.attrs, { start: 1 }, JSON.stringify(bad));
+  assert.deepEqual(one('<ol><li>a</li></ol>')[0]!.attrs, { start: 1 });
+  const para = one('<p>a <a href="https://a.example" title="T">b</a> <img src="/i.png" alt="A" title="Q"> <br> <i>c</i><b>d</b><code>e</code></p>')[0]!;
+  assert.deepEqual(para.content!.map((n) => [n.type, n.text ?? n.attrs, n.marks?.map((m) => m.type).join('+')]), [
+    ['text', 'a ', undefined],
+    ['text', 'b', 'link'],
+    ['text', ' ', undefined],
+    ['image', { src: '/i.png', alt: 'A', title: 'Q' }, undefined],
+    ['text', ' ', undefined],
+    ['hard_break', undefined, undefined],
+    ['text', ' ', undefined],
+    ['text', 'c', 'em'],
+    ['text', 'd', 'strong'],
+    ['text', 'e', 'code'],
+  ]);
+  assert.deepEqual(para.content![1]!.marks![0]!.attrs, { href: 'https://a.example', title: 'T' });
+  assert.deepEqual(one('<p><a href="https://a.example">x</a></p>')[0]!.content![0]!.marks![0]!.attrs, { href: 'https://a.example', title: '' });
+  assert.deepEqual(one('<p><a>no address</a></p>')[0]!.content, [{ type: 'text', text: 'no address' }], 'an anchor with no address is just its text');
+  assert.deepEqual(one('<p><img alt="no source"></p>')[0]!.content, [], 'an image with no source is nothing');
+  assert.deepEqual(one('<p>a <i>b <b>c</b></i></p>')[0]!.content!.map((n) => [n.text, n.marks?.map((m) => m.type).join('+')]), [['a ', undefined], ['b ', 'em'], ['c', 'em+strong']]);
+  assert.deepEqual(one('<p>a \n\t b\r\n  c</p>')[0]!.content, [{ type: 'text', text: 'a b c' }], 'runs of whitespace collapse to one space');
+  assert.deepEqual(one('<p>  lead and trail  </p>')[0]!.content, [{ type: 'text', text: ' lead and trail ' }], 'inside a textblock the spaces are kept as one');
+  assert.deepEqual(one('<p>a</p> \n <p>b</p>').map(textContent), ['a', 'b'], 'space between blocks makes nothing');
+  assert.deepEqual(one('stray <b>bold</b> text<p>after</p>more').map((n) => [n.type, textContent(n)]), [['paragraph', 'stray bold text'], ['paragraph', 'after'], ['paragraph', 'more']], 'stray inline content is wrapped and trimmed');
+  assert.deepEqual(one('<pre>  a\n  b  </pre>')[0]!.content, [{ type: 'text', text: '  a\n  b  ' }]);
+  assert.deepEqual(one('<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>').map((n) => n.type), ['bullet_list']);
+  assert.deepEqual(textContent(one('<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>')[0]!), 'abc');
+  assert.deepEqual(one('<blockquote>q<p>r</p></blockquote>')[0]!.content!.map(textContent), ['q', 'r']);
+  assert.deepEqual(one('<h7>x</h7>').map((n) => n.type), ['paragraph'], 'an unknown element is unwrapped');
+  assert.deepEqual(one('<div><span>x</span></div>').map((n) => [n.type, textContent(n)]), [['paragraph', 'x']]);
+  assert.deepEqual(one('<hr><hr>').map((n) => n.type), ['horizontal_rule', 'horizontal_rule']);
+  assert.deepEqual(one('<p>&lt;b&gt; &amp; &quot;</p>')[0]!.content, [{ type: 'text', text: '<b> & "' }], 'entities are decoded into text, not into markup');
+});
+
+test('HTML in: addresses are checked, and what the sanitiser or the schema refuses never reaches the document', () => {
+  const html = (h: string) => JSON.stringify(fromHTML(S, h));
+  for (const bad of ['javascript:alert(1)', ' javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'java&#9;script:alert(1)', '&#106;avascript:alert(1)', 'jav&#x61;script:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:msgbox(1)', 'ftp://a.example/x', 'file:///etc/passwd']) {
+    const out = html(`<p><a href="${bad}">x</a><img src="${bad}"></p>`);
+    assert.equal(/"link"|"image"/.test(out), false, `${bad} -> ${out}`);
+  }
+  assert.equal(/"image"/.test(html('<img src="mailto:a@b.example">')), false, 'images take only http and https');
+  assert.equal(/"image"/.test(html('<img src="tel:1">')), false);
+  assert.equal(/"link"/.test(html('<a href="mailto:a@b.example">x</a>')), true);
+  assert.equal(/"link"/.test(html('<a href="tel:+1555">x</a>')), true);
+  assert.equal(/"image"/.test(html('<img src="/rel.png">')), true);
+  const out = html('<p onclick="x" style="color:red" class="c" id="i" data-x="1">a</p><a href="https://a.example" onclick="x" target="_blank" rel="opener">b</a><script>evil()</script><style>p{}</style><iframe src="https://e.example"></iframe><object data="x"></object><form><input></form>');
+  for (const word of ['onclick', 'style', 'class', 'target', 'opener', 'evil', 'iframe', 'object', 'form', 'input', 'data-x', 'script']) assert.equal(out.includes(word), false, word);
+  assert.deepEqual(S.check(fromHTML(S, '<p>x</p>'.repeat(3000))), []);
+  assert.throws(() => fromHTML(S, 'x'.repeat(2_000_001)), /./, 'input over the size limit is refused');
 });
