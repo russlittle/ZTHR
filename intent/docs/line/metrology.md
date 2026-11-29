@@ -259,7 +259,7 @@ The 299 blocks calibrated so far, of 310:
 | `consume-inbox` | not certified: 151 planted defects not rejected, and not ruled equivalent | 74.0% | 151 | 0 | 2026-11-29 |
 | `email-address` | not certified: 177 planted defects not rejected, and not ruled equivalent | 81.5% | 177 | 0 | 2026-11-29 |
 | `dkim-sign` | not certified: 200 planted defects not rejected, and not ruled equivalent | 77.6% | 200 | 0 | 2026-11-29 |
-| `trusted-timestamp` | not certified: 338 planted defects not rejected, and not ruled equivalent | 69.2% | 338 | 0 | 2026-11-29 |
+| `trusted-timestamp` | not certified: 50 planted defects not rejected, and not ruled equivalent | 95.7% | 50 | 0 | 2026-11-29 |
 | `document-seal` | not certified: 122 planted defects not rejected, and not ruled equivalent | 70.7% | 122 | 0 | 2026-11-29 |
 | `mqtt` | not certified: 271 planted defects not rejected, and not ruled equivalent | 78.2% | 271 | 0 | 2026-11-29 |
 | `mdns-ssdp` | not certified: 434 planted defects not rejected, and not ruled equivalent | 70.4% | 434 | 0 | 2026-11-29 |

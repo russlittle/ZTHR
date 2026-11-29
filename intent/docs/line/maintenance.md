@@ -385,7 +385,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `transcode-plan` | 91.5% | none | 120 | 0 |
 | `tree` | 95.4% | none | 19 | 0 |
 | `trigger-polling` | 77.4% | none | 64 | 0 |
-| `trusted-timestamp` | 69.2% | none | 338 | 0 |
+| `trusted-timestamp` | 95.7% | none | 50 | 0 |
 | `ua-parse` | 98.1% | none | 19 | 0 |
 | `uat` | 75.6% | none | 57 | 0 |
 | `unicode-text` | 97.2% | none | 12 | 0 |
