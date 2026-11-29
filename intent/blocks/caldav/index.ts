@@ -81,10 +81,22 @@ const etagOf = (ics: string) => `"${createHash('sha256').update(ics).digest('hex
 const KINDS = ['VEVENT', 'VTODO', 'VJOURNAL', 'VFREEBUSY'];
 
 const rfc = (d: Date) => formatDateValue({ kind: 'utc', at: d }).value;
-const parseRange = (e: El): { from: Date; to: Date } => {
+const EARLIEST = Date.UTC(1900, 0, 1), LATEST = Date.UTC(9999, 11, 31, 23, 59, 59);
+/**
+ * A time-range element. An open end is clamped to years 1900-9999 so every later date calculation stays valid; a
+ * date-time that does not exist (month 13, hour 25) is refused instead of rolling over. `both` demands start and end
+ * (RFC 4791 9.6.5 and 9.10 require them for expand and free-busy-query).
+ */
+const parseRange = (e: El, both = false): { from: Date; to: Date } => {
   const s = e.attrs.start, t = e.attrs.end;
-  const f = (v: string | undefined) => { if (!v || !/^\d{8}T\d{6}Z$/.test(v)) throw new DavError(400, 'time-range start and end must be UTC date-times like 20260601T000000Z'); return new Date(Date.UTC(+v.slice(0, 4), +v.slice(4, 6) - 1, +v.slice(6, 8), +v.slice(9, 11), +v.slice(11, 13), +v.slice(13, 15))); };
-  const from = s ? f(s) : new Date(-8.64e15), to = t ? f(t) : new Date(8.64e15);
+  if (both && (!s || !t)) throw new DavError(400, 'time-range needs both start and end');
+  const f = (v: string | undefined) => {
+    if (!v || !/^\d{8}T\d{6}Z$/.test(v)) throw new DavError(400, 'time-range start and end must be UTC date-times like 20260601T000000Z');
+    const d = new Date(Date.UTC(+v.slice(0, 4), +v.slice(4, 6) - 1, +v.slice(6, 8), +v.slice(9, 11), +v.slice(11, 13), +v.slice(13, 15)));
+    if (rfc(d) !== v) throw new DavError(400, `time-range ${v} is not a real date-time`);
+    return d;
+  };
+  const from = s ? f(s) : new Date(EARLIEST), to = t ? f(t) : new Date(LATEST);
   if (from >= to) throw new DavError(400, 'time-range end must be after start');
   return { from, to };
 };
@@ -167,7 +179,17 @@ export class CalDav {
     if (uids.size !== 1 || uids.has(undefined)) throw bad('every component needs the same UID');
     if (!col.components.includes(kind)) throw new DavError(403, `${kind} is not allowed in ${col.displayName}`, { ns: CALDAV, name: 'supported-calendar-component' });
     if (kind === 'VEVENT' || kind === 'VTODO') {
-      try { for (const p of parts) readEvent(p); } catch (e) { throw bad((e as Error).message); }
+      // Read every component and expand one day of it from its own start now, so a rule or zone that cannot be worked
+      // out is refused here and cannot make every later report on the collection fail.
+      try {
+        const zones = zonesOf(cal);
+        for (const p of parts) {
+          const e = readEvent(p);
+          if (!e.start) continue;
+          const at = instantOf(e.start, zones);
+          expandCalendar(cal, { from: at, to: new Date(at.getTime() + 86_400_000) });
+        }
+      } catch (e) { throw bad((e as Error).message); }
     }
     return { name, ics, etag: etagOf(ics), uid: [...uids][0]!, kind: kind as Resource['kind'], modified: this.#o.now() };
   }
@@ -227,7 +249,7 @@ export class CalDav {
   #calendarData(r: Resource, spec?: El): string {
     const ex = spec && child(spec, CALDAV, 'expand');
     if (!ex) return r.ics;
-    const range = parseRange(ex);
+    const range = parseRange(ex, true);
     const cal = parseComponents(r.ics)[0]!;
     const parts = expandCalendar(cal, range).map((i) => buildEvent({ ...i.event, rrule: undefined as never, rdates: [], exdates: [], start: { kind: 'utc', at: i.start }, ...(i.event.end || i.event.duration ? { end: { kind: 'utc' as const, at: i.end }, duration: undefined as never } : {}), recurrenceId: { kind: 'utc', at: i.recurrenceId ?? i.start } }));
     return writeComponent({ name: 'VCALENDAR', properties: cal.properties.filter((p) => p.name !== 'METHOD'), components: parts });
@@ -353,7 +375,7 @@ export class CalDav {
     if (root.ns === CALDAV && root.name === 'free-busy-query') {
       const tr = child(root, CALDAV, 'time-range');
       if (!tr) throw new DavError(400, 'free-busy-query needs a time-range');
-      return { status: 200, body: this.freeBusy(col, parseRange(tr)) };
+      return { status: 200, body: this.freeBusy(col, parseRange(tr, true)) };
     }
     if (root.ns === DAV && root.name === 'sync-collection') return this.#sync(col, root);
     throw new DavError(403, `report ${root.name} is not supported`, { ns: DAV, name: 'supported-report' });
@@ -443,7 +465,9 @@ export class CalDav {
   processInbox(inboxPath: string, calendarPath: string): { name: string; did: string }[] {
     const inbox = this.collection(inboxPath), cal = this.collection(calendarPath);
     const done: { name: string; did: string }[] = [];
-    for (const r of [...inbox.resources.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+    // In the order they arrived (a Map keeps insertion order): a name sorts by method and hash, which would apply a
+    // cancel before the request it follows and bring the event back.
+    for (const r of [...inbox.resources.values()]) {
       const msg = parseComponents(r.ics)[0]!;
       const method = first(msg, 'METHOD')!.value.toUpperCase();
       const ev = msg.components.find((c) => c.name === 'VEVENT')!;
@@ -495,7 +519,8 @@ export class CalDav {
   }
 
   #handle(req: Request): Reply {
-    const h = (n: string) => req.headers[n] ?? req.headers[n.toLowerCase()];
+    // Header names are case-insensitive: an If-Match sent as "If-Match" must hold as much as one sent as "if-match".
+    const h = (n: string) => { const w = n.toLowerCase(); for (const k of Object.keys(req.headers)) if (k.toLowerCase() === w) return req.headers[k]; return undefined; };
     const xml = (status: number, body: string): Reply => ({ status, headers: { 'content-type': 'application/xml; charset=utf-8' }, body });
     switch (req.method.toUpperCase()) {
       case 'OPTIONS': return { status: 200, headers: { dav: '1, 3, calendar-access, calendar-auto-schedule', allow: 'OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT, MKCALENDAR, POST' }, body: '' };

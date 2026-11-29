@@ -62,7 +62,7 @@ export const isGap = (i: Item): i is Gap => 'gap' in i;
 const same = (a: unknown, b: unknown, depth = 0): boolean => {
   if (Object.is(a, b)) return true;
   if (depth > 20 || typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+  if (a instanceof Date || b instanceof Date) return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   const ka = Object.keys(a);
   const kb = Object.keys(b);
@@ -203,18 +203,31 @@ export class Subscription {
     this.o = { ...o, buffer: o.buffer ?? 100, onFull: o.onFull ?? 'gap' };
     if (!Number.isInteger(this.o.buffer) || this.o.buffer < 1 || this.o.buffer > 100_000) throw new FeedError('buffer is 1 to 100000');
     this.match = compileFilter(o.filter ?? {});
+    // A filter on a hidden column would let the subscriber probe the values it is not allowed to see.
+    const looked = [...(o.filter?.where ?? []).map((w) => w.column), ...(o.filter?.changedAny ?? [])];
+    const probed = looked.find((c) => o.hide?.includes(c));
+    if (probed !== undefined) throw new FeedError(`the filter looks at the hidden column ${JSON.stringify(String(probed).slice(0, 30))}`);
     this.lastSeq = start;
   }
 
   /** @internal Called by the feed with each new change in order. */
   offer(c: Change): void {
     if (this.closed) return;
-    if (!this.match(c) || (this.o.canSee && !this.o.canSee(c))) {
+    // A permission check that throws shows nothing, and cannot stop the other subscribers from being offered the change.
+    let visible = false;
+    try {
+      visible = this.match(c) && (!this.o.canSee || this.o.canSee(c));
+    } catch {
+      visible = false;
+    }
+    if (!visible) {
       return void (this.lastSeq = c.seq, this.skipped = c.seq);
     }
     const mine = this.view(c);
     if (this.items.length >= this.o.buffer) {
       if (this.o.onFull === 'close') {
+        // What was queued and is now dropped was never delivered: a token must resume from before it.
+        this.lastSeq = this.deliveredThrough();
         this.closed = 'slow';
         this.items = [];
         return;
@@ -227,7 +240,11 @@ export class Subscription {
     }
     this.items.push(mine);
     this.lastSeq = c.seq;
-    this.o.onReady?.();
+    try {
+      this.o.onReady?.();
+    } catch {
+      // a notification that fails must not stop the feed
+    }
   }
   /** Highest sequence number the feed has shown this subscription, matching or not. */
   skipped = 0;
@@ -259,8 +276,10 @@ export class Subscription {
   }
   /** A token to resume after the last change this subscription has been shown, delivered or not yet drained. */
   token(): string {
-    const lastDelivered = this.items.length ? (isGap(this.items[0]!) ? (this.items[0] as Gap).from - 1 : (this.items[0] as Change).seq - 1) : this.lastSeq;
-    return this.feed.tokenFor(lastDelivered);
+    return this.feed.tokenFor(this.deliveredThrough());
+  }
+  private deliveredThrough(): number {
+    return this.items.length ? (isGap(this.items[0]!) ? (this.items[0] as Gap).from - 1 : (this.items[0] as Change).seq - 1) : this.lastSeq;
   }
   close(): void {
     this.closed ??= 'closed';
@@ -316,6 +335,7 @@ export class ChangeFeed {
       changed = [...cols].filter((c) => !same(p.before![c], p.after![c])).sort();
       if (!changed.length) return undefined;
     }
+    Object.freeze(changed);
     return { seq: 0, table: p.table, op: p.op, key: p.key, before: freeze(p.before), after: freeze(p.after), changed, tx, time };
   }
 
@@ -323,7 +343,13 @@ export class ChangeFeed {
     const out = list.map((c) => Object.freeze({ ...c, seq: ++this.seq }) as Change);
     this.log.push(...out);
     if (this.log.length > this.retain) this.log.splice(0, this.log.length - this.retain);
-    for (const c of out) for (const s of [...this.subs]) s.offer(c);
+    for (const c of out) {
+      for (const s of [...this.subs]) {
+        s.offer(c);
+        // A subscription that ended (too slow) is let go here, so ended ones never pile up in the feed.
+        if (s.endedBecause) this.subs.delete(s);
+      }
+    }
     return out;
   }
 
@@ -395,13 +421,11 @@ export class ChangeFeed {
 /** The net change per row: insert then update is an insert, insert then delete is nothing, updates fold to one. */
 export function coalesce(list: readonly Change[]): Change[] {
   const byRow = new Map<string, Change>();
-  const order: string[] = [];
   for (const c of list) {
     const k = `${c.table}\u0000${c.key}`;
     const prev = byRow.get(k);
     if (!prev) {
       byRow.set(k, c);
-      order.push(k);
       continue;
     }
     let next: Change | undefined;
@@ -414,7 +438,8 @@ export function coalesce(list: readonly Change[]): Change[] {
     if (next) byRow.set(k, next);
     else byRow.delete(k);
   }
-  return order.filter((k) => byRow.has(k)).map((k) => byRow.get(k)!);
+  // A row that was folded away and then comes back is listed once, where it came back.
+  return [...byRow.values()];
 }
 
 /** A change as a CloudEvent: type `<table>.<op>d` style names (row.inserted), subject `<table>/<key>`. */

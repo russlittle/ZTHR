@@ -315,3 +315,531 @@ test('hostile XML and unknown methods and reports get clean refusals', () => {
   assert.equal(req('GET', `${CAL}missing.ics`).status, 404);
   assert.equal(req('GET', '/etc/passwd').status, 404);
 });
+
+test('a calendar object whose recurrence, zone or length cannot be worked out is refused when written, so it cannot break reports later', () => {
+  const { req, put } = setup();
+  const bad: [string, string[]][] = [
+    ['hourly', ['DTSTART:20260601T100000Z', 'RRULE:FREQ=HOURLY']],
+    ['both-count-until', ['DTSTART:20260601T100000Z', 'RRULE:FREQ=DAILY;COUNT=2;UNTIL=20270101T000000Z']],
+    ['yearly-monthday', ['DTSTART:20260601T100000Z', 'RRULE:FREQ=YEARLY;BYMONTHDAY=31']],
+    ['huge-interval', ['DTSTART:20260601T100000Z', 'RRULE:FREQ=DAILY;INTERVAL=999999999999']],
+    ['no-zone', ['DTSTART;TZID=Nowhere/Land:20260601T100000', 'RRULE:FREQ=DAILY']],
+    ['backwards', ['DTSTART:20260601T100000Z', 'DTEND:20260601T090000Z']],
+  ];
+  for (const [n, lines] of bad) assert.equal(precondition(put(`${n}.ics`, ics(n, lines))).name, 'valid-calendar-object-resource', n);
+  assert.equal(put('ok.ics', ics('ok', ['DTSTART:20260601T100000Z', 'DTEND:20260601T110000Z', 'RRULE:FREQ=DAILY;COUNT=3'])).status, 201);
+  assert.equal(put('todo.ics', ics('todo', ['SUMMARY:No dates at all'], { kind: 'VTODO' })).status, 201, 'an item with no start is not expanded');
+  const r = req('REPORT', CAL, query(`<c:comp-filter name="VEVENT">${range('20260601T000000Z', '20260701T000000Z')}</c:comp-filter>`));
+  assert.deepEqual([r.status, hrefs(r)], [207, ['ok.ics']]);
+});
+
+test('a time range with only one end is open on that side, and bounds that do not exist are refused', () => {
+  const { req, put } = setup();
+  put('daily.ics', ev('daily', '20260601T100000Z', '20260601T110000Z', ['RRULE:FREQ=DAILY']));
+  put('once.ics', ev('once', '20260610T090000Z', '20260610T100000Z'));
+  const q = (tr: string) => hrefs(req('REPORT', CAL, query(`<c:comp-filter name="VEVENT">${tr}</c:comp-filter>`)));
+  assert.deepEqual(q('<c:time-range start="20260701T000000Z"/>'), ['daily.ics'], 'the series has no end');
+  assert.deepEqual(q('<c:time-range end="20260605T000000Z"/>'), ['daily.ics'], 'only the series started that early');
+  assert.deepEqual(q('<c:time-range end="20260101T000000Z"/>'), []);
+  assert.deepEqual(q('<c:time-range/>'), ['daily.ics', 'once.ics']);
+  for (const bad of ['20261301T000000Z', '20260632T000000Z', '20260601T250000Z', '20260601T006100Z', '20260230T000000Z']) {
+    assert.equal(req('REPORT', CAL, query(`<c:comp-filter name="VEVENT"><c:time-range start="${bad}"/></c:comp-filter>`)).status, 400, bad);
+  }
+  assert.equal(req('REPORT', CAL, query(`<c:comp-filter name="VEVENT"><c:time-range start="20260601T000000Z" end="20260601T000000Z"/></c:comp-filter>`)).status, 400, 'empty range');
+});
+
+test('free-busy and calendar-data expansion need both ends of their range, so their answers are finite and well formed', () => {
+  const { req, put } = setup();
+  put('d.ics', ev('d', '20260601T100000Z', '20260601T110000Z', ['RRULE:FREQ=DAILY']));
+  for (const tr of ['<c:time-range start="20260601T000000Z"/>', '<c:time-range end="20260601T000000Z"/>', '<c:time-range/>']) {
+    assert.equal(req('REPORT', CAL, `<c:free-busy-query ${NS}>${tr}</c:free-busy-query>`).status, 400, tr);
+    const expand = req('REPORT', CAL, `<c:calendar-multiget ${NS}><d:prop><c:calendar-data><c:expand ${tr.slice(14, -2)}/></c:calendar-data></d:prop><d:href>${CAL}d.ics</d:href></c:calendar-multiget>`);
+    assert.equal(expand.status, 400, `expand ${tr}`);
+  }
+  const ok = req('REPORT', CAL, `<c:free-busy-query ${NS}>${range('20260601T000000Z', '20260603T000000Z')}</c:free-busy-query>`);
+  assert.equal(ok.status, 200);
+  assert.match(ok.body, /DTSTART:20260601T000000Z\r\nDTEND:20260603T000000Z\r\n/);
+  assert.ok(ok.body.split('\r\n').every((l) => Buffer.byteLength(l) <= 75), 'lines are folded at 75 octets');
+  assert.match(ok.body.replace(/\r\n /g, ''), /FREEBUSY;FBTYPE=BUSY:20260601T100000Z\/20260601T110000Z,20260602T100000Z\/20260602T110000Z\r\n/, 'a folded line reads back whole');
+});
+
+const propText = (x: ReturnType<typeof responses>[number], status = 0, name = '', ns = 'DAV:') => { const ps = children(x.el, 'DAV:', 'propstat')[status]!; return child(child(ps, 'DAV:', 'prop')!, ns, name); };
+
+test('todos match a range by the RFC 4791 9.9 rules for start, due and completed, edges included or not as the table says', () => {
+  const { req, put, dav } = setup();
+  const todo = (u: string, lines: string[]) => put(`${u}.ics`, ics(u, lines, { kind: 'VTODO' }));
+  todo('both', ['DTSTART:20260602T100000Z', 'DUE:20260602T120000Z']);
+  todo('start', ['DTSTART:20260605T100000Z']);
+  todo('due', ['DUE:20260608T100000Z']);
+  todo('done', ['COMPLETED:20260610T100000Z']);
+  todo('none', ['SUMMARY:No dates']);
+  const q = (a: string, b: string) => hrefs(req('REPORT', CAL, query(`<c:comp-filter name="VTODO">${range(a, b)}</c:comp-filter>`)));
+  assert.deepEqual(q('20260602T110000Z', '20260602T113000Z'), ['both.ics', 'none.ics'], 'inside start..due');
+  assert.deepEqual(q('20260602T120000Z', '20260603T000000Z'), ['none.ics'], 'a range that begins at the due time is after it');
+  assert.deepEqual(q('20260602T113000Z', '20260602T120000Z'), ['both.ics', 'none.ics'], 'a range that ends at the due time still holds it');
+  assert.deepEqual(q('20260601T000000Z', '20260602T100000Z'), ['none.ics'], 'a range that ends at the start is before it');
+  assert.deepEqual(q('20260602T100000Z', '20260602T100001Z'), ['both.ics', 'none.ics'], 'a range that begins at the start holds it');
+  assert.deepEqual(q('20260605T100000Z', '20260605T100001Z'), ['none.ics', 'start.ics']);
+  assert.deepEqual(q('20260605T100001Z', '20260606T000000Z'), ['none.ics'], 'start only: after the start is out');
+  assert.deepEqual(q('20260604T000000Z', '20260605T100000Z'), ['none.ics'], 'start only: the end of the range is exclusive');
+  assert.deepEqual(q('20260607T000000Z', '20260608T100000Z'), ['due.ics', 'none.ics'], 'due only: the range may end at the due time');
+  assert.deepEqual(q('20260608T100000Z', '20260609T000000Z'), ['none.ics'], 'due only: the range may not begin at it');
+  assert.deepEqual(q('20260609T000000Z', '20260610T100000Z'), ['done.ics', 'none.ics'], 'completed: both ends are inclusive');
+  assert.deepEqual(q('20260610T100000Z', '20260611T000000Z'), ['done.ics', 'none.ics']);
+  assert.deepEqual(q('20260610T100001Z', '20260611T000000Z'), ['none.ics']);
+  assert.equal(req('REPORT', CAL, query(`<c:comp-filter name="VEVENT"><c:comp-filter name="VALARM">${range('20260601T000000Z', '20260602T000000Z')}</c:comp-filter></c:comp-filter>`)).status, 207);
+  dav.create(`${HOME}notes/`, { components: ['VJOURNAL'] });
+  assert.equal(req('PUT', `${HOME}notes/j.ics`, ics('j', ['DTSTART:20260601T100000Z'], { kind: 'VJOURNAL' }), { 'content-type': 'text/calendar' }).status, 201);
+  assert.equal(precondition(req('REPORT', `${HOME}notes/`, query(`<c:comp-filter name="VJOURNAL">${range('20260601T000000Z', '20260602T000000Z')}</c:comp-filter>`))).name, 'supported-filter', 'a range cannot be applied to a journal');
+});
+
+test('a prop-filter time range tests the property\'s own date, start inclusive and end exclusive, in its zone or as a date', () => {
+  const { req, put } = setup();
+  put('z.ics', ev('z', '20260601T100000Z', '20260601T110000Z').replace('DTSTART:20260601T100000Z', 'DTSTART;TZID=Europe/Paris:20260601T120000'));
+  put('d.ics', ev('d', '20260602', '20260603').replace('DTSTART:20260602', 'DTSTART;VALUE=DATE:20260602').replace('DTEND:20260603', 'DTEND;VALUE=DATE:20260603'));
+  put('s.ics', ev('s', '20260603T100000Z', '20260603T110000Z', ['SUMMARY:text']));
+  const q = (name: string, a: string, b: string) => hrefs(req('REPORT', CAL, query(`<c:comp-filter name="VEVENT"><c:prop-filter name="${name}">${range(a, b)}</c:prop-filter></c:comp-filter>`)));
+  assert.deepEqual(q('DTSTART', '20260601T100000Z', '20260601T100001Z'), ['z.ics'], 'noon in Paris is 10:00 UTC, and the start is inclusive');
+  assert.deepEqual(q('DTSTART', '20260601T000000Z', '20260601T100000Z'), [], 'the end is exclusive');
+  assert.deepEqual(q('DTSTART', '20260602T000000Z', '20260602T000001Z'), ['d.ics'], 'a date is midnight UTC');
+  assert.deepEqual(q('DTSTART', '20260601T000000Z', '20260604T000000Z'), ['d.ics', 's.ics', 'z.ics']);
+  assert.deepEqual(q('SUMMARY', '20260601T000000Z', '20260701T000000Z'), [], 'a property that is not a date never falls in a range');
+});
+
+test('PROPFIND on an object and on a collection with no body returns every standard property with the right values', () => {
+  const { req, put, dav } = setup();
+  const text = ev('a', '20260601T100000Z', '20260601T110000Z', ['SUMMARY:Snowman ☃']);
+  const etag = put('a.ics', text).headers.etag!;
+  const o = responses(req('PROPFIND', `${CAL}a.ics`, '', { depth: '0' }));
+  assert.equal(o.length, 1);
+  assert.equal(o[0]!.href, `${CAL}a.ics`);
+  assert.equal(o[0]!.status, undefined);
+  assert.equal(propText(o[0]!, 0, 'getetag')!.text, etag);
+  assert.equal(propText(o[0]!, 0, 'getcontenttype')!.text, 'text/calendar; charset=utf-8; component=VEVENT');
+  assert.equal(propText(o[0]!, 0, 'getcontentlength')!.text, String(Buffer.byteLength(text)));
+  assert.equal(propText(o[0]!, 0, 'getlastmodified')!.text, 'Fri, 15 Jan 2027 08:00:00 GMT');
+  assert.equal(children(propText(o[0]!, 0, 'resourcetype')!, 'DAV:', 'collection').length, 0, 'an object is not a collection');
+  assert.equal(children(o[0]!.el, 'DAV:', 'propstat').length, 1);
+  assert.equal(propText(o[0]!, 0, 'calendar-data', CALDAV), undefined, 'calendar-data only when asked for');
+  const asked = responses(req('PROPFIND', `${CAL}a.ics`, `<d:propfind ${NS}><d:prop><c:calendar-data/><d:getetag/><d:displayname/></d:prop></d:propfind>`));
+  assert.equal(propText(asked[0]!, 0, 'calendar-data', CALDAV)!.text, text);
+  assert.equal(child(children(asked[0]!.el, 'DAV:', 'propstat')[1]!, 'DAV:', 'status')!.text, 'HTTP/1.1 404 Not Found');
+  assert.ok(child(child(children(asked[0]!.el, 'DAV:', 'propstat')[1]!, 'DAV:', 'prop')!, 'DAV:', 'displayname'));
+  assert.equal(req('PROPFIND', `${CAL}missing.ics`).status, 404);
+  dav.collection(CAL).description = 'Things';
+  const c = responses(req('PROPFIND', CAL, ''));
+  assert.equal(c.length, 1, 'depth defaults to 0');
+  const p = child(children(c[0]!.el, 'DAV:', 'propstat')[0]!, 'DAV:', 'prop')!;
+  assert.deepEqual(p.children.map((x) => x.name).sort(), ['calendar-description', 'displayname', 'getctag', 'max-resource-size', 'resourcetype', 'supported-calendar-component-set', 'supported-report-set', 'sync-token']);
+  assert.equal(child(p, CALDAV, 'calendar-description')!.text, 'Things');
+  assert.equal(child(p, CALDAV, 'max-resource-size')!.text, '1000000');
+  const rs = child(p, 'DAV:', 'resourcetype')!;
+  assert.deepEqual(rs.children.map((x) => x.name), ['collection', 'calendar']);
+  const reports = children(child(p, 'DAV:', 'supported-report-set')!, 'DAV:', 'supported-report').map((r) => { const k = child(r, 'DAV:', 'report')!.children[0]!; return `${k.ns === CALDAV ? 'c' : 'd'}:${k.name}`; });
+  assert.deepEqual(reports, ['c:calendar-query', 'c:calendar-multiget', 'c:free-busy-query', 'd:sync-collection']);
+  dav.create(INBOX, { kind: 'inbox' });
+  const ib = responses(req('PROPFIND', INBOX, `<d:propfind ${NS}><d:prop><d:resourcetype/><c:calendar-description/></d:prop></d:propfind>`))[0]!;
+  assert.deepEqual(child(propText(ib, 0, 'resourcetype')!, CALDAV, 'schedule-inbox') !== undefined, true);
+  assert.equal(children(propText(ib, 0, 'resourcetype')!, CALDAV, 'calendar').length, 0);
+  assert.ok(child(child(children(ib.el, 'DAV:', 'propstat')[1]!, 'DAV:', 'prop')!, CALDAV, 'calendar-description'), 'no description set: reported missing');
+  const d1 = req('PROPFIND', CAL, '', { depth: '1' });
+  assert.deepEqual(hrefs(d1), ['', 'a.ics'].map((x) => x));
+});
+
+test('collection paths: only paths under the base, with no dot-dot, double slash, backslash or control character, are collections', () => {
+  const dav = new CalDav({ base: '/cal' });
+  assert.equal(dav.create('/cal/ana').path, '/cal/ana/', 'a base without its trailing slash gets one, and so does a path');
+  assert.equal(dav.collection('/cal/ana/').displayName, 'ana', 'named for its last path part');
+  assert.equal(dav.create('/cal/bo/', { displayName: 'Bo', description: 'D', components: ['VJOURNAL'] }).description, 'D');
+  assert.deepEqual(dav.collection('/cal/bo/').components, ['VJOURNAL']);
+  assert.deepEqual(dav.collection('/cal/ana/').components, ['VEVENT', 'VTODO']);
+  assert.equal(dav.collection('/cal/ana/').kind, 'calendar');
+  assert.equal(dav.collection('/cal/ana/').description, undefined);
+  assert.throws(() => dav.create('/cal/ana/'), (e: unknown) => (e as { status: number }).status === 405);
+  const bad = ['/other/x/', '/cal/../x/', '/cal/a..b/', '/cal//x/', '/cal/x\\y/', '/cal/x\u0000/', '/cal/x\u001f/', `/cal/${'a'.repeat(510)}/`, '/ca/', '/calx/y/'];
+  for (const p of bad) assert.throws(() => dav.create(p), (e: unknown) => (e as { status: number }).status === 404, JSON.stringify(p));
+  assert.doesNotThrow(() => dav.create(`/cal/${'a'.repeat(500)}/`));
+  assert.doesNotThrow(() => dav.create('/cal/x y/'), 'a space is not a control character');
+  assert.throws(() => dav.collection('/cal/zzz/'), /no calendar at/);
+  const root = new CalDav();
+  assert.doesNotThrow(() => root.create('/calendars/a/'));
+  assert.throws(() => root.create('/calendar/a/'), (e: unknown) => (e as { status: number }).status === 404, 'the default base is /calendars/');
+});
+
+test('object names: letters, digits and . _ @ = + - are allowed up to 200 before .ics; nothing else, in any case of the extension', () => {
+  const { put } = setup();
+  const t = (u: string) => ev(u, '20260601T100000Z', '20260601T110000Z');
+  for (const name of ['a.ics', 'A_b-c.d@e=f+g.ics', `${'a'.repeat(200)}.ics`, '0.ics']) assert.equal(put(name, t(`u-${name.length}-${name[0]}`)).status, 201, name);
+  for (const name of ['a/b.ics', 'a b.ics', 'a%2e.ics', 'a.ICS', 'a.ics ', ' a.ics', 'a.ics/', 'a\\b.ics', 'é.ics', 'a:b.ics', 'a*.ics']) {
+    const r = put(name, t('x'));
+    assert.ok(r.status === 403 || r.status === 404, `${name} -> ${r.status}`);
+  }
+  assert.equal(put(`${'a'.repeat(201)}.ics`, t('long')).status, 403);
+});
+
+test('MKCALENDAR reads names and components from its body, and refuses bodies that are not mkcalendar or name unknown components', () => {
+  const { req, dav } = setup();
+  const mk = (path: string, inner: string) => req('MKCALENDAR', path, `<c:mkcalendar ${NS}>${inner}</c:mkcalendar>`);
+  assert.deepEqual([mk(`${HOME}a/`, '<d:set><d:prop><d:displayname>  Spaced  </d:displayname></d:prop></d:set>').status, dav.collection(`${HOME}a/`).displayName], [201, 'Spaced']);
+  assert.equal(req('MKCALENDAR', `${HOME}a2/`).headers.location, `${HOME}a2/`);
+  assert.equal(dav.collection(`${HOME}a2/`).displayName, 'a2', 'no body: the name comes from the path');
+  assert.deepEqual(dav.collection(`${HOME}a2/`).components, ['VEVENT', 'VTODO']);
+  assert.equal(req('MKCALENDAR', `${HOME}a3`).headers.location, `${HOME}a3/`, 'a path without a slash is made a collection path');
+  assert.equal(mk(`${HOME}b/`, '<d:set><d:prop><c:supported-calendar-component-set><c:comp name="vtodo"/><c:comp name="VJOURNAL"/></c:supported-calendar-component-set></d:prop></d:set>').status, 201);
+  assert.deepEqual(dav.collection(`${HOME}b/`).components, ['VTODO', 'VJOURNAL'], 'names are upper-cased');
+  assert.equal(mk(`${HOME}c/`, '<d:set><d:prop><c:supported-calendar-component-set/></d:prop></d:set>').status, 201);
+  assert.deepEqual(dav.collection(`${HOME}c/`).components, ['VEVENT', 'VTODO'], 'an empty component set means the default');
+  assert.equal(mk(`${HOME}d/`, '<d:set><d:prop><d:displayname/><c:calendar-description/></d:prop></d:set>').status, 201);
+  assert.deepEqual([dav.collection(`${HOME}d/`).displayName, dav.collection(`${HOME}d/`).description], ['d', undefined], 'empty values are not kept');
+  assert.equal(mk(`${HOME}e/`, '').status, 201, 'an empty mkcalendar element is allowed');
+  assert.equal(req('MKCALENDAR', `${HOME}f/`, '   \n ').status, 201, 'a blank body is no body');
+  assert.equal(req('MKCALENDAR', `${HOME}g/`, `<d:propfind ${NS}/>`).status, 400);
+  assert.equal(req('MKCALENDAR', `${HOME}g/`, `<d:mkcalendar ${NS}/>`).status, 400, 'right name, wrong namespace');
+  assert.equal(req('MKCALENDAR', `${HOME}g/`, `<c:mkcalendar ${NS}><d:set><d:prop><c:supported-calendar-component-set><c:comp name="VEVENT"/><c:comp name="x"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`).status, 403);
+  assert.throws(() => dav.collection(`${HOME}g/`), /no calendar/, 'a refused request makes nothing');
+});
+
+test('GET, HEAD and DELETE answer with headers and statuses; a collection is deleted by its own path; unknown methods list what is allowed', () => {
+  const { req, put, dav } = setup();
+  const a = put('a.ics', ev('a', '20260601T100000Z', '20260601T110000Z'));
+  const g = req('GET', `${CAL}a.ics`);
+  assert.deepEqual([g.headers['content-type'], g.headers.etag], ['text/calendar; charset=utf-8', a.headers.etag]);
+  const h = req('head', `${CAL}a.ics`);
+  assert.deepEqual([h.status, h.body, h.headers.etag, h.headers['content-type']], [200, '', a.headers.etag, 'text/calendar; charset=utf-8']);
+  assert.equal(req('GET', CAL).status, 404, 'a collection is not an object');
+  assert.equal(req('GET', `${CAL}none.ics`).status, 404);
+  const o = req('options', CAL);
+  assert.equal(o.headers.dav, '1, 3, calendar-access, calendar-auto-schedule');
+  assert.equal(o.headers.allow, 'OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT, MKCALENDAR, POST');
+  const m = req('PATCH', CAL);
+  assert.deepEqual([m.status, m.headers.allow], [405, o.headers.allow]);
+  assert.equal(req('DELETE', `${CAL}a.ics`, '', { 'If-Match': '"nope"' }).status, 412, 'header names are matched as written too');
+  assert.equal(req('DELETE', `${CAL}a.ics`, '', { 'if-match': '*' }).status, 204);
+  assert.equal(req('DELETE', `${CAL}a.ics`).status, 404);
+  assert.equal(req('PUT', `${CAL}b.ics`, ev('b', '20260601T100000Z', '20260601T110000Z'), { 'Content-Type': 'Text/Calendar; charset=utf-8' }).status, 201, 'media type case and parameters do not matter');
+  assert.equal(req('PUT', `${CAL}c.ics`, ev('c', '20260601T100000Z', '20260601T110000Z'), {}).status, 415, 'no content type');
+  assert.equal(req('PUT', `${CAL}b.ics`, ev('b', '20260601T100000Z', '20260601T120000Z'), { 'content-type': 'text/calendar', 'if-match': '' }).status, 204, 'an empty If-Match is not a condition');
+  assert.equal(req('PUT', `${CAL}b.ics`, ev('b', '20260601T100000Z', '20260601T130000Z'), { 'content-type': 'text/calendar', 'if-none-match': '' }).status, 204, 'nor an empty If-None-Match');
+  assert.equal(req('DELETE', CAL).status, 204);
+  assert.throws(() => dav.collection(CAL), /no calendar/);
+  assert.equal(req('DELETE', CAL).status, 404);
+});
+
+test('a collection log keeps only logSize changes, sync tokens name positions, and a limit larger than the changes lets all through', () => {
+  const { req, put, dav } = setup({ logSize: 3 });
+  const c = dav.collection(CAL);
+  assert.equal(dav.syncToken(c), 'urn:caldav-sync:0');
+  for (const n of ['a', 'b', 'c', 'd', 'e']) put(`${n}.ics`, ev(n, '20260601T100000Z', '20260601T110000Z'));
+  assert.deepEqual([c.seq, c.log.length, c.logFloor], [5, 3, 2]);
+  assert.equal(dav.ctag(c), `${CAL}@5`);
+  assert.equal(dav.syncToken(c), 'urn:caldav-sync:5');
+  const sync = (inner: string) => req('REPORT', CAL, `<d:sync-collection ${NS}>${inner}</d:sync-collection>`);
+  assert.equal(sync('<d:sync-token>urn:caldav-sync:6</d:sync-token>').status, 403, 'a position in the future');
+  assert.equal(sync('<d:sync-token>urn:caldav-sync:1</d:sync-token>').status, 403, 'before the floor');
+  assert.equal(sync('<d:sync-token>urn:caldav-sync:2</d:sync-token>').status, 207, 'at the floor');
+  assert.equal(sync('<d:sync-token>urn:caldav-sync:5</d:sync-token>').status, 207, 'at the end');
+  assert.deepEqual(hrefs(sync('<d:sync-token>urn:caldav-sync:2</d:sync-token>')), ['c.ics', 'd.ics', 'e.ics']);
+  assert.equal(sync('<d:sync-token>urn:caldav-sync:x</d:sync-token>').status, 403);
+  assert.equal(sync('<d:sync-token>urn:caldav-sync:3 </d:sync-token>').status, 207, 'white space around a token is ignored');
+  assert.equal(sync('<d:sync-token>xurn:caldav-sync:3</d:sync-token>').status, 403, 'a token is matched from its start');
+  assert.equal(sync('<d:sync-token>urn:caldav-sync:3x</d:sync-token>').status, 403, 'and to its end');
+  assert.equal(sync('<d:sync-token>urn:caldav-sync:0</d:sync-token>').status, 207, 'zero lists everything, whatever the floor');
+  assert.equal(hrefs(sync('')).length, 5);
+  assert.equal(sync('<d:limit><d:nresults>5</d:nresults></d:limit>').status, 207, 'exactly as many as the limit is allowed');
+  assert.equal(sync('<d:limit><d:nresults>4</d:nresults></d:limit>').status, 507);
+  assert.equal(precondition(sync('<d:limit><d:nresults>4</d:nresults></d:limit>')).name, 'number-of-matches-within-limits');
+  const withData = sync('<d:prop><d:getetag/><c:calendar-data/><d:displayname/></d:prop><d:sync-token>urn:caldav-sync:4</d:sync-token>');
+  const r = responses(withData);
+  assert.deepEqual(r.map((x) => x.href.replace(CAL, '')), ['e.ics']);
+  assert.match(propText(r[0]!, 0, 'calendar-data', CALDAV)!.text, /UID:e/);
+  assert.equal(children(r[0]!.el, 'DAV:', 'propstat').length, 2, 'what is not known is listed as missing');
+  put('a.ics', ev('a', '20260601T100000Z', '20260601T120000Z'));
+  req('DELETE', `${CAL}a.ics`);
+  put('a.ics', ev('a', '20260601T100000Z', '20260601T130000Z'));
+  const again = responses(sync('<d:sync-token>urn:caldav-sync:5</d:sync-token>'));
+  assert.deepEqual(again.map((x) => [x.href.replace(CAL, ''), x.status ?? 'present']), [['a.ics', 'present']], 'deleted then written again is present, the last word wins');
+});
+
+test('header names are case-insensitive: If-Match, If-None-Match, Depth and X-Schedule-Recipient work as written by any client', () => {
+  const { req, put, dav } = setup();
+  const text = ev('h', '20260601T100000Z', '20260601T110000Z');
+  put('h.ics', text);
+  const ct = { 'Content-Type': 'text/calendar' };
+  assert.equal(req('PUT', `${CAL}h.ics`, text, { ...ct, 'If-None-Match': '*' }).status, 412);
+  assert.equal(req('PUT', `${CAL}h.ics`, text, { ...ct, 'IF-MATCH': '"stale"' }).status, 412);
+  assert.equal(req('DELETE', `${CAL}h.ics`, '', { 'If-Match': '"stale"' }).status, 412);
+  assert.equal(responses(req('PROPFIND', CAL, '', { Depth: '1' })).length, 2);
+  dav.create(INBOX, { kind: 'inbox', components: ['VEVENT'] });
+  assert.equal(req('POST', INBOX, request('m1', 0), { 'X-Schedule-Recipient': 'ana@example.com' }).status, 201);
+});
+
+test('delivering to an inbox: only requests, cancels and replies, each for the right person, once per sequence, with plain stored names', () => {
+  const { dav } = setup();
+  const inbox = dav.create(INBOX, { kind: 'inbox', components: ['VEVENT'] });
+  const status = (f: () => unknown) => { try { f(); return 0; } catch (e) { return (e as { status: number }).status; } };
+  const precond = (f: () => unknown) => { try { f(); return ''; } catch (e) { return (e as { precondition?: { name: string } }).precondition?.name ?? (e as Error).message; } };
+  assert.equal(status(() => dav.deliver(CAL, 'ana@example.com', request('x', 0))), 403, 'a calendar is not an inbox');
+  assert.equal(status(() => dav.deliver(INBOX, 'ana@example.com', 'not a calendar')), 400);
+  assert.equal(precond(() => dav.deliver(INBOX, 'ana@example.com', ev('x', '20260701T100000Z', '20260701T110000Z'))), 'valid-scheduling-message', 'no METHOD');
+  assert.equal(precond(() => dav.deliver(INBOX, 'ana@example.com', ics('x', ['DTSTART:20260701T100000Z', 'ATTENDEE:mailto:ana@example.com'], { method: 'REFRESH' }))), 'valid-scheduling-message');
+  assert.equal(precond(() => dav.deliver(INBOX, 'ana@example.com', ics('x', [], { method: 'REQUEST', kind: 'VTODO' }))), 'valid-scheduling-message', 'only events');
+  const noUid = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:x', 'METHOD:REQUEST', 'BEGIN:VEVENT', 'DTSTART:20260701T100000Z', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  assert.equal(precond(() => dav.deliver(INBOX, 'ana@example.com', noUid)), 'valid-scheduling-message', 'no UID');
+  assert.equal(dav.collection(INBOX).resources.size, 0, 'nothing was kept from the refusals');
+  const lower = request('m1', 0).replace('METHOD:REQUEST', 'METHOD:request');
+  const { name } = dav.deliver(INBOX, 'ANA@Example.COM', lower);
+  assert.match(name, /^request-[0-9a-f]{12}\.ics$/, 'the method in any case, the owner in any case');
+  assert.equal(inbox.resources.get(name)!.uid, 'm1#REQUEST#0');
+  assert.equal(dav.deliver(INBOX, 'bo@example.com', request('m1', 1)).name.startsWith('request-'), true, 'a newer sequence goes in');
+  assert.throws(() => dav.deliver(INBOX, 'bo@example.com', request('m1', 1)), /equal or newer REQUEST for m1/);
+  assert.equal(dav.deliver(INBOX, 'bo@example.com', request('m1', 3).replace('mailto:bo@', 'MAILTO:BO@')).name.startsWith('request-'), true, 'mailto and its case are not part of the address');
+  assert.equal(inbox.seq, 3);
+  assert.equal(inbox.log.at(-1)!.deleted, false);
+  const cancel = (seq: number, who = 'ana@example.com') => ics('m1', ['DTSTART:20260701T100000Z', `SEQUENCE:${seq}`, 'ORGANIZER:mailto:boss@example.com', `ATTENDEE:mailto:${who}`], { method: 'CANCEL' });
+  assert.match(dav.deliver(INBOX, 'ana@example.com', cancel(0)).name, /^cancel-/, 'a cancel is tracked apart from a request with the same UID');
+  assert.throws(() => dav.deliver(INBOX, 'ana@example.com', cancel(0)), /equal or newer CANCEL/);
+  assert.throws(() => dav.deliver(INBOX, 'cy@example.com', cancel(1, 'ana@example.com')), /not addressed to cy@example.com/);
+  const reply = (who: string, seq: number) => ics('m1', ['DTSTART:20260701T100000Z', `SEQUENCE:${seq}`, 'ORGANIZER:mailto:boss@example.com', `ATTENDEE;PARTSTAT=ACCEPTED:mailto:${who}`], { method: 'REPLY' });
+  assert.match(dav.deliver(INBOX, 'Boss@example.com', reply('ana@example.com', 0)).name, /^reply-/);
+  assert.match(dav.deliver(INBOX, 'boss@example.com', reply('bo@example.com', 0)).name, /^reply-/, 'another attendee\'s reply at the same sequence is not a repeat');
+  assert.throws(() => dav.deliver(INBOX, 'boss@example.com', reply('bo@example.com', 0)), /equal or newer REPLY/);
+  assert.match(dav.deliver(INBOX, 'boss@example.com', reply('bo@example.com', 1)).name, /^reply-/);
+  const replyWithoutOrganizer = ics('m1', ['DTSTART:20260701T100000Z', 'ATTENDEE:mailto:bo@example.com'], { method: 'REPLY' });
+  assert.throws(() => dav.deliver(INBOX, 'boss@example.com', replyWithoutOrganizer), /not addressed to/);
+  assert.equal(status(() => dav.deliver(INBOX, 'ana@example.com', request('big', 0) + 'x'.repeat(2_000_000))), 400, 'larger than the limit');
+});
+
+test('processing the inbox: a cancel with nothing to cancel, replies for nobody, an update that keeps other parts, and names made safe', () => {
+  const { dav } = setup();
+  dav.create(INBOX, { kind: 'inbox', components: ['VEVENT'] });
+  const run = (text: string, who: string) => { dav.deliver(INBOX, who, text); return dav.processInbox(INBOX, CAL).map((d) => d.did); };
+  const cancel = ics('ghost', ['DTSTART:20260701T100000Z', 'SEQUENCE:2', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE:mailto:ana@example.com'], { method: 'CANCEL' });
+  assert.deepEqual(run(cancel, 'ana@example.com'), ['ignored: no such event']);
+  assert.equal(dav.collection(CAL).resources.size, 0);
+  const reply = ics('ghost', ['DTSTART:20260701T100000Z', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE;PARTSTAT=DECLINED:mailto:bo@example.com'], { method: 'REPLY' });
+  assert.deepEqual(run(reply, 'boss@example.com'), ['ignored: no such event']);
+  const odd = request('we/ird uid:1', 0);
+  assert.deepEqual(run(odd, 'ana@example.com'), ['created']);
+  assert.deepEqual([...dav.collection(CAL).resources.keys()], ['we_ird_uid_1.ics'], 'a UID is made into a plain file name');
+  assert.equal(dav.get(`${CAL}we_ird_uid_1.ics`).uid, 'we/ird uid:1', 'the UID itself is untouched');
+  const long = request(`${'u'.repeat(300)}`, 0);
+  assert.deepEqual(run(long, 'ana@example.com'), ['created']);
+  assert.ok([...dav.collection(CAL).resources.keys()].every((k) => k.length <= 155));
+  const blankish = ics('...', ['DTSTART:20260701T100000Z', 'SEQUENCE:0', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE:mailto:ana@example.com'], { method: 'REQUEST' });
+  assert.deepEqual(run(blankish, 'ana@example.com'), ['created']);
+  assert.ok(dav.collection(CAL).resources.has('....ics'));
+  const withZone = request('z1', 0).replace('BEGIN:VEVENT', 'BEGIN:VTIMEZONE\r\nTZID:X\r\nBEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:+0000\r\nTZOFFSETTO:+0000\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT');
+  assert.deepEqual(run(withZone, 'ana@example.com'), ['created']);
+  assert.match(dav.get(`${CAL}z1.ics`).ics, /BEGIN:VTIMEZONE/, 'zone definitions travel with the event');
+  const log = dav.collection(INBOX).log;
+  assert.equal(log.at(-1)!.deleted, true, 'removing a processed message is a logged deletion');
+  const upd = request('z1', 1).replace('SUMMARY:Planning', 'SUMMARY:Planning 2');
+  assert.deepEqual(run(upd, 'ana@example.com'), ['updated']);
+  assert.match(dav.get(`${CAL}z1.ics`).ics, /SUMMARY:Planning 2/);
+  const rep = ics('z1', ['DTSTART:20260701T100000Z', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE:mailto:bo@example.com'], { method: 'REPLY' });
+  assert.deepEqual(run(rep, 'boss@example.com'), ['bo@example.com is now NEEDS-ACTION'], 'a reply with no PARTSTAT is NEEDS-ACTION');
+  const multi = ics('z1', ['DTSTART:20260701T100000Z', 'SEQUENCE:1', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE;PARTSTAT=TENTATIVE:MAILTO:Bo@Example.com'], { method: 'REPLY' });
+  assert.deepEqual(run(multi, 'boss@example.com'), ['Bo@Example.com is now TENTATIVE'], 'attendees are matched without regard to case');
+  assert.match(dav.get(`${CAL}z1.ics`).ics, /PARTSTAT=TENTATIVE:mailto:bo@example\.com/);
+});
+
+test('a multiget names objects only in the collection it was sent to, however the address is written', () => {
+  const { req, put, dav } = setup();
+  put('a.ics', ev('a', '20260601T100000Z', '20260601T110000Z', ['SUMMARY:Ana']));
+  dav.create('/calendars/bo/work/');
+  req('PUT', '/calendars/bo/work/secret.ics', ev('s', '20260601T100000Z', '20260601T110000Z', ['SUMMARY:Bo secret']), { 'content-type': 'text/calendar' });
+  const get = (...hs: string[]) => req('REPORT', CAL, `<c:calendar-multiget ${NS}><d:prop><c:calendar-data/></d:prop>${hs.map((h) => `<d:href>${h}</d:href>`).join('')}</c:calendar-multiget>`);
+  const r = get('/calendars/bo/work/secret.ics', `${CAL}../bo/work/secret.ics`, `${CAL}%2e%2e/bo/work/secret.ics`, `${CAL}..%2fbo%2fwork%2fsecret.ics`, `${CAL}sub/a.ics`, `${CAL}%2fa.ics`, 'a.ics', `${HOME}a.ics`, `${CAL}a.ics%00`);
+  assert.equal(r.status, 207);
+  assert.ok(!/Bo secret/.test(r.body));
+  assert.deepEqual(responses(r).map((x) => x.status), Array(9).fill('HTTP/1.1 404 Not Found'));
+  assert.equal(get('%zz').status, 400, 'an address that does not decode is a bad request');
+  const ok = responses(get(` ${CAL}a.ics `, `${CAL}%61.ics`));
+  assert.deepEqual(ok.map((x) => x.status), [undefined, undefined], 'white space is trimmed and escapes are decoded');
+  assert.deepEqual(ok.map((x) => x.href), [`${CAL}a.ics`, `${CAL}a.ics`], 'the answer gives the address the object is kept at');
+});
+
+test('XML sent with a request cannot define entities or doctypes, in any spelling, and large or deep bodies are refused', () => {
+  const { req } = setup();
+  const lol = '<!DOCTYPE lolz [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]><c:calendar-query xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:d="DAV:"><d:prop><d:displayname>&b;</d:displayname></d:prop></c:calendar-query>';
+  for (const body of [lol, lol.replace('DOCTYPE', 'doctype'), `<?xml version="1.0"?>\n${lol}`, '<c:calendar-query xmlns:c="urn:ietf:params:xml:ns:caldav"><!ENTITY x "y"></c:calendar-query>']) {
+    for (const [method, path] of [['REPORT', CAL], ['PROPFIND', CAL], ['PROPPATCH', CAL], ['MKCALENDAR', `${HOME}new/`]] as const) assert.equal(req(method, path, body).status, 400, `${method}: ${body.slice(0, 30)}`);
+  }
+  assert.equal(req('REPORT', CAL, `<c:calendar-query ${NS}>${'x'.repeat(1_100_000)}</c:calendar-query>`).status, 400, 'over a megabyte');
+  assert.equal(req('REPORT', CAL, `<c:calendar-query ${NS}>${'<d:a>'.repeat(100)}${'</d:a>'.repeat(100)}</c:calendar-query>`).status, 400, 'nested too deeply');
+  assert.equal(req('REPORT', CAL, `<c:calendar-query ${NS}>&amp;&lt;&#65;</c:calendar-query>`).status, 400, 'character references are fine but this is no query');
+});
+
+test('inbox messages are applied in the order they arrived, so a cancel that follows a request is not undone by it', () => {
+  const { dav } = setup();
+  dav.create(INBOX, { kind: 'inbox', components: ['VEVENT'] });
+  dav.deliver(INBOX, 'ana@example.com', request('late', 0));
+  dav.deliver(INBOX, 'ana@example.com', ics('late', ['DTSTART:20260701T100000Z', 'SEQUENCE:1', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE:mailto:ana@example.com'], { method: 'CANCEL' }));
+  assert.deepEqual(dav.processInbox(INBOX, CAL).map((d) => d.did), ['created', 'cancelled']);
+  assert.match(dav.get(`${CAL}late.ics`).ics, /STATUS:CANCELLED/);
+  dav.deliver(INBOX, 'ana@example.com', request('two', 0));
+  dav.deliver(INBOX, 'ana@example.com', request('two', 1).replace('SUMMARY:Planning', 'SUMMARY:Second'));
+  dav.processInbox(INBOX, CAL);
+  assert.match(dav.get(`${CAL}two.ics`).ics, /SUMMARY:Second/, 'the later request wins');
+});
+
+test('error answers say what was wrong, and every kind of answer carries its content type', () => {
+  const { req, put, dav } = setup();
+  const text = (r: Reply) => [r.status, r.headers['content-type'], r.body];
+  const plain = 'text/plain; charset=utf-8';
+  assert.deepEqual(text(req('GET', '/elsewhere/a.ics')), [404, plain, 'not a calendar path']);
+  assert.deepEqual(text(req('GET', `${CAL}none.ics`)), [404, plain, 'no such object']);
+  assert.deepEqual(text(req('DELETE', `${CAL}none.ics`)), [404, plain, 'no such object']);
+  assert.deepEqual(text(req('GET', `${HOME}none/a.ics`)), [404, plain, `no calendar at ${HOME}none/`]);
+  put('a.ics', ev('a', '20260601T100000Z', '20260601T110000Z'));
+  assert.deepEqual(text(req('PUT', `${CAL}a.ics`, 'x', { 'content-type': 'text/calendar', 'if-none-match': '*' })), [412, plain, 'the resource exists']);
+  assert.deepEqual(text(req('PUT', `${CAL}a.ics`, 'x', { 'content-type': 'text/calendar', 'if-match': '"no"' })), [412, plain, 'the resource has changed']);
+  assert.deepEqual(text(req('PUT', `${CAL}b.ics`, 'x', { 'content-type': 'text/plain' })), [415, plain, 'the content type must be text/calendar']);
+  assert.deepEqual(text(req('PUT', `${CAL}b b.ics`, 'x', { 'content-type': 'text/calendar' })), [403, plain, 'a calendar object must be a file ending .ics with a plain name']);
+  const noProd = ev('np', '20260601T100000Z', '20260601T110000Z').replace('PRODID:-//test//EN\r\n', '');
+  assert.equal(req('PUT', `${CAL}np.ics`, noProd, { 'content-type': 'text/calendar' }).body.includes('valid-calendar-object-resource'), true);
+  assert.throws(() => dav.put(`${CAL}np.ics`, noProd), /PRODID is required/);
+  const todo = ics('t', ['DUE:20260601T100000Z'], { kind: 'VTODO' });
+  dav.create(`${HOME}ev/`, { components: ['VEVENT'], displayName: 'Only events' });
+  assert.throws(() => dav.put(`${HOME}ev/t.ics`, todo), /VTODO is not allowed in Only events/);
+  const onlyZone = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:x', 'BEGIN:VTIMEZONE', 'TZID:X', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0000', 'END:STANDARD', 'END:VTIMEZONE', 'END:VCALENDAR', ''].join('\r\n');
+  assert.throws(() => dav.put(`${CAL}z.ics`, onlyZone), /there is no event, todo or journal in it/);
+  const mixed = ics('m', ['DTSTART:20260601T100000Z']).replace('END:VCALENDAR', 'BEGIN:VTODO\r\nUID:m\r\nDUE:20260601T100000Z\r\nEND:VTODO\r\nEND:VCALENDAR');
+  assert.throws(() => dav.put(`${CAL}m.ics`, mixed), /all components must be of the same kind/);
+  assert.throws(() => dav.put(`${CAL}f.ics`, ics('f', ['DTSTART:20260601T100000Z'], { kind: 'VALARM' })), /VALARM cannot be stored/);
+  assert.throws(() => dav.deliver(CAL, 'a@b.c', 'x'), /that is not a scheduling inbox/);
+  dav.create(INBOX, { kind: 'inbox' });
+  assert.throws(() => dav.deliver(INBOX, 'a@b.c', ics('x', [], { method: 'REQUEST' }).replace('UID:x\r\n', '')), /the message has no event with a UID/);
+  const inf = req('PROPFIND', CAL, '', { depth: 'infinity' });
+  assert.deepEqual([inf.status, inf.headers['content-type'], precondition(inf).name], [403, 'application/xml; charset=utf-8', 'propfind-finite-depth']);
+  const unknownKind = req('MKCALENDAR', `${HOME}k/`, `<c:mkcalendar ${NS}><d:set><d:prop><c:supported-calendar-component-set><c:comp name="VX"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`);
+  assert.deepEqual([unknownKind.status, precondition(unknownKind).name], [403, 'supported-calendar-component']);
+  const bad = req('REPORT', CAL, 'not xml');
+  assert.deepEqual([bad.status, bad.headers['content-type']], [400, plain], 'a body that cannot be read');
+  assert.equal(req('PUT', `${CAL}bad.ics`, '', { 'content-type': 'text/calendar' }).headers['content-type'], 'application/xml; charset=utf-8');
+  const ok = req('PROPFIND', CAL, '', { depth: '0' });
+  assert.deepEqual([ok.status, ok.headers['content-type']], [207, 'application/xml; charset=utf-8']);
+  assert.ok(ok.body.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/"><d:response><d:href>'), 'DAV: is d:, caldav is c:, calendarserver is cs:');
+  assert.match(ok.body, /<d:response>\s*<d:href>\/calendars\/ana\/work\/<\/d:href>/);
+  assert.match(ok.body, /<cs:getctag>/);
+  assert.match(ok.body, /<c:supported-calendar-component-set>/);
+});
+
+test('more of the report and write rules: empty calendars, mixed kinds, filters on parameters and alarms, ranges at their edges', () => {
+  const { req, put, dav } = setup();
+  const q = (inner: string, top = 'VCALENDAR') => hrefs(req('REPORT', CAL, `<c:calendar-query ${NS}><d:prop><d:getetag/></d:prop><c:filter><c:comp-filter name="${top}">${inner}</c:comp-filter></c:filter></c:calendar-query>`));
+  put('a.ics', ev('a', '20260601T100000Z', '20260601T110000Z', ['ATTENDEE;PARTSTAT=ACCEPTED:mailto:bo@example.com', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', 'DESCRIPTION:x', 'END:VALARM']));
+  assert.deepEqual(q('<c:is-not-defined/>'), [], 'a calendar always has a VCALENDAR');
+  assert.deepEqual(q('<c:comp-filter name="VEVENT"><c:prop-filter name="ATTENDEE"><c:param-filter name="PARTSTAT"><c:is-not-defined/></c:param-filter></c:prop-filter></c:comp-filter>'), [], 'the parameter is there');
+  assert.deepEqual(q('<c:comp-filter name="VEVENT"><c:prop-filter name="ATTENDEE"><c:param-filter name="PARTSTAT"/></c:prop-filter></c:comp-filter>'), ['a.ics']);
+  assert.deepEqual(q('<c:comp-filter name="VEVENT"><c:prop-filter name="ATTENDEE"><c:param-filter name="ROLE"/></c:prop-filter></c:comp-filter>'), [], 'asked for a parameter it does not have');
+  assert.deepEqual(q('<c:comp-filter name="VEVENT"><c:prop-filter name="ATTENDEE"><c:param-filter name="PARTSTAT"><c:text-match negate-condition="yes">accepted</c:text-match></c:param-filter></c:prop-filter></c:comp-filter>'), []);
+  assert.deepEqual(q(`<c:comp-filter name="VEVENT"><c:comp-filter name="VALARM">${range('20260601T094500Z', '20260601T094501Z')}</c:comp-filter></c:comp-filter>`), ['a.ics'], 'the alarm time itself is in the range');
+  assert.deepEqual(q(`<c:comp-filter name="VEVENT"><c:comp-filter name="VALARM">${range('20260601T094459Z', '20260601T094500Z')}</c:comp-filter></c:comp-filter>`), [], 'but a range may not end on it');
+  // A calendar-query with no prop asks for the etag; an unknown report in the DAV namespace is not a sync.
+  const bare = responses(req('REPORT', CAL, `<c:calendar-multiget ${NS}><d:href>${CAL}a.ics</d:href></c:calendar-multiget>`));
+  assert.ok(propText(bare[0]!, 0, 'getetag'), 'with no prop, the etag comes back');
+  assert.equal(precondition(req('REPORT', CAL, `<d:principal-match ${NS}/>`)).name, 'supported-report');
+  const syncBare = responses(req('REPORT', CAL, `<d:sync-collection ${NS}><d:sync-token/></d:sync-collection>`));
+  assert.ok(propText(syncBare[0]!, 0, 'getetag'), 'a sync with no prop lists the etag too');
+  assert.equal(req('REPORT', CAL, `<d:sync-collection ${NS}><d:sync-token/><d:limit/></d:sync-collection>`).status, 207, 'a limit with no number is no limit');
+  // Writes
+  assert.throws(() => dav.put(`${CAL}x.ics`, ics('x', ['DTSTART:20260601T100000Z']).replace('PRODID:-//test//EN\r\n', '')), /PRODID is required/);
+  const todoInEvent = ics('m', ['DTSTART:20260601T100000Z']).replace('END:VCALENDAR', 'BEGIN:VTODO\r\nUID:m\r\nEND:VTODO\r\nEND:VCALENDAR');
+  assert.throws(() => dav.put(`${CAL}m.ics`, todoInEvent), /all components must be of the same kind/);
+  assert.equal(put('a2.ics', ev('a2', '20260601T100000Z', '20260601T110000Z', ['SUMMARY:' + 'x'.repeat(300)])).status, 201);
+  assert.equal(req('REPORT', CAL, `<c:calendar-multiget ${NS}><d:prop><d:getcontentlength/></d:prop><d:href>${CAL}a2.ics</d:href></c:calendar-multiget>`).status, 207);
+});
+
+const ZONE = 'BEGIN:VTIMEZONE\r\nTZID:X\r\nBEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:+0000\r\nTZOFFSETTO:+0000\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\n';
+
+test('free-busy joins periods that touch, and names its product; expanded data is a whole calendar without a METHOD', () => {
+  const { req, put, dav } = setup();
+  put('1.ics', ev('1', '20260601T090000Z', '20260601T100000Z'));
+  put('2.ics', ev('2', '20260601T100000Z', '20260601T110000Z'));
+  put('3.ics', ev('3', '20260601T120000Z', '20260601T130000Z'));
+  const fb = req('REPORT', CAL, `<c:free-busy-query ${NS}>${range('20260601T000000Z', '20260602T000000Z')}</c:free-busy-query>`).body;
+  assert.match(fb, /^BEGIN:VCALENDAR\r\nVERSION:2\.0\r\nPRODID:-\/\/ZTHR\/\/caldav\/\/EN\r\nBEGIN:VFREEBUSY\r\n/);
+  assert.match(fb.replace(/\r\n /g, ''), /FREEBUSY;FBTYPE=BUSY:20260601T090000Z\/20260601T110000Z,20260601T120000Z\/20260601T130000Z\r\n/, 'touching periods are one');
+  assert.match(fb, /DTSTAMP:20270115T080000Z\r\nFREEBUSY/);
+  assert.match(fb, /END:VFREEBUSY\r\nEND:VCALENDAR\r\n$/);
+  const empty = req('REPORT', CAL, `<c:free-busy-query ${NS}>${range('20250101T000000Z', '20250102T000000Z')}</c:free-busy-query>`).body;
+  assert.doesNotMatch(empty, /FREEBUSY;/, 'nothing busy, no FREEBUSY line');
+  const inbox = dav.create(INBOX, { kind: 'inbox', components: ['VEVENT'] });
+  dav.deliver(INBOX, 'ana@example.com', request('r', 0).replace('RRULE', 'RRULE') + '');
+  const expanded = responses(req('REPORT', INBOX, `<c:calendar-multiget ${NS}><d:prop><c:calendar-data><c:expand start="20260701T000000Z" end="20260702T000000Z"/></c:calendar-data></d:prop><d:href>${INBOX}${[...inbox.resources.keys()][0]}</d:href></c:calendar-multiget>`));
+  const data = propText(expanded[0]!, 0, 'calendar-data', CALDAV)!.text;
+  assert.match(data, /^BEGIN:VCALENDAR\r\nVERSION:2\.0\r\nPRODID:-\/\/test\/\/EN\r\nBEGIN:VEVENT/);
+  assert.doesNotMatch(data, /METHOD/);
+  assert.match(data, /END:VEVENT\r\nEND:VCALENDAR\r\n$/);
+  assert.equal([...data.matchAll(/BEGIN:VEVENT/g)].length, 1);
+});
+
+test('PROPPATCH and the headers around PUT: names and descriptions are trimmed and capped, the body must be a propertyupdate', () => {
+  const { req, put, dav } = setup();
+  const patch = (inner: string) => req('PROPPATCH', CAL, `<d:propertyupdate ${NS}>${inner}</d:propertyupdate>`);
+  patch(`<d:set><d:prop><d:displayname>  ${'n'.repeat(300)}  </d:displayname><c:calendar-description>${'d'.repeat(2500)}</c:calendar-description></d:prop></d:set>`);
+  assert.deepEqual([dav.collection(CAL).displayName.length, dav.collection(CAL).description!.length], [200, 2000]);
+  patch('<d:set><d:prop><d:displayname> Trim </d:displayname></d:prop></d:set>');
+  assert.equal(dav.collection(CAL).displayName, 'Trim');
+  const r = patch('<d:set><d:prop><d:displayname>Z</d:displayname></d:prop></d:set>');
+  assert.match(r.body, /<d:multistatus xmlns:d="DAV:"[^>]*><d:response><d:href>\/calendars\/ana\/work\/<\/d:href><d:status>HTTP\/1\.1 200 OK<\/d:status><\/d:response><\/d:multistatus>/);
+  patch('<d:remove><d:prop><d:displayname/></d:prop></d:remove>');
+  assert.equal(dav.collection(CAL).displayName, 'Z', 'a name cannot be removed, only set');
+  patch('<d:set/>');
+  assert.equal(req('PROPPATCH', CAL, `<d:propfind ${NS}/>`).status, 400);
+  assert.equal(req('PROPPATCH', CAL, `<c:propertyupdate ${NS}/>`).status, 400, 'right name, wrong namespace');
+  assert.equal(req('PROPPATCH', CAL, `<d:other ${NS}/>`).status, 400);
+  assert.equal(req('PROPPATCH', `${HOME}none/`, `<d:propertyupdate ${NS}/>`).status, 404);
+  assert.equal(req('PUT', `${CAL}t.ics`, ev('t', '20260601T100000Z', '20260601T110000Z'), { 'content-type': '  text/calendar  ; charset=utf-8' }).status, 201, 'white space around the type is ignored');
+  put('b.ics', ev('b', '20260602T100000Z', '20260602T110000Z'));
+  put('a.ics', ev('a', '20260603T100000Z', '20260603T110000Z'));
+  assert.deepEqual(hrefs(req('PROPFIND', CAL, '', { depth: '1' })), ['', 'a.ics', 'b.ics', 't.ics'], 'objects are listed by name');
+  assert.deepEqual(hrefs(req('REPORT', CAL, query(''))), ['a.ics', 'b.ics', 't.ics']);
+  const rt = responses(req('PROPFIND', `${CAL}a.ics`, `<d:propfind ${NS}><d:prop><c:resourcetype/><d:resourcetype/><c:getetag/><c:max-resource-size/></d:prop></d:propfind>`))[0]!;
+  assert.deepEqual(children(child(children(rt.el, 'DAV:', 'propstat')[0]!, 'DAV:', 'prop')!, 'DAV:', 'resourcetype').length, 1);
+  assert.deepEqual(child(children(rt.el, 'DAV:', 'propstat')[1]!, 'DAV:', 'prop')!.children.map((x) => `${x.ns === CALDAV ? 'c' : 'd'}:${x.name}`), ['c:resourcetype', 'c:getetag', 'c:max-resource-size'], 'a name in the wrong namespace is not that property');
+  const mx = responses(req('PROPFIND', CAL, `<d:propfind ${NS}><d:prop><c:max-resource-size/></d:prop></d:propfind>`))[0]!;
+  assert.equal(propText(mx, 0, 'max-resource-size', CALDAV)!.text, '1000000');
+});
+
+test('applying messages: one copy of the event, one status and sequence after a cancel, replies found past a time zone, equal sequences not applied', () => {
+  const { dav } = setup();
+  dav.create(INBOX, { kind: 'inbox', components: ['VEVENT'] });
+  const withZone = (text: string) => text.replace('BEGIN:VEVENT', `${ZONE}BEGIN:VEVENT`);
+  const run = (text: string, who: string) => { dav.deliver(INBOX, who, text); return dav.processInbox(INBOX, CAL).map((d) => d.did); };
+  assert.deepEqual(run(withZone(request('e1', 2)), 'ana@example.com'), ['created']);
+  assert.equal([...dav.get(`${CAL}e1.ics`).ics.matchAll(/BEGIN:VEVENT/g)].length, 1, 'the event is stored once, with the zone');
+  assert.equal([...dav.get(`${CAL}e1.ics`).ics.matchAll(/BEGIN:VTIMEZONE/g)].length, 1);
+  const other = dav.create(`${HOME}inbox2/`, { kind: 'inbox', components: ['VEVENT'] });
+  dav.deliver(other.path, 'ana@example.com', request('e1', 2).replace('SUMMARY:Planning', 'SUMMARY:Same'));
+  assert.deepEqual(dav.processInbox(other.path, CAL).map((d) => d.did), ['ignored: sequence 2 is not newer than 2'], 'an equal sequence is not newer');
+  assert.match(dav.get(`${CAL}e1.ics`).ics, /SUMMARY:Planning/);
+  const rep = ics('e1', ['DTSTART:20260701T100000Z', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE;PARTSTAT=DECLINED:mailto:bo@example.com'], { method: 'REPLY' });
+  assert.deepEqual(run(rep, 'boss@example.com'), ['bo@example.com is now DECLINED'], 'the event is found after the zone');
+  assert.match(dav.get(`${CAL}e1.ics`).ics, /PARTSTAT=DECLINED:mailto:bo@example\.com/);
+  const cancel = ics('e1', ['DTSTART:20260701T100000Z', 'SEQUENCE:9', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE:mailto:ana@example.com'], { method: 'CANCEL' });
+  assert.deepEqual(run(withZone(cancel), 'ana@example.com'), ['cancelled']);
+  const text = dav.get(`${CAL}e1.ics`).ics;
+  assert.equal([...text.matchAll(/^STATUS:/gm)].length, 1);
+  assert.equal([...text.matchAll(/^SEQUENCE:/gm)].length, 1);
+  assert.match(text, /SEQUENCE:9/);
+  assert.equal([...text.matchAll(/BEGIN:VEVENT/g)].length, 1);
+  assert.match(text, /SUMMARY:Planning/, 'the rest of the event is kept');
+  const a = dav.deliver(INBOX, 'ana@example.com', request('d1', 0));
+  const b = dav.deliver(INBOX, 'ana@example.com', request('d2', 0));
+  assert.notEqual(a.name, b.name, 'two different messages never share a name');
+  assert.equal(dav.collection(INBOX).resources.size, 2);
+  const c = dav.deliver(INBOX, 'ana@example.com', ics('d1', ['DTSTART:20260701T100000Z', 'SEQUENCE:1', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE:mailto:ana@example.com'], { method: 'CANCEL' }));
+  assert.notEqual(c.name, a.name);
+  const r1 = dav.deliver(INBOX, 'boss@example.com', ics('d1', ['DTSTART:20260701T100000Z', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE:mailto:bo@example.com'], { method: 'REPLY' }));
+  const r2 = dav.deliver(INBOX, 'boss@example.com', ics('d1', ['DTSTART:20260701T100000Z', 'ORGANIZER:mailto:boss@example.com', 'ATTENDEE:mailto:cy@example.com'], { method: 'REPLY' }));
+  assert.notEqual(r1.name, r2.name, 'replies from different attendees are different messages');
+});
+
+test('a time range on a component that has no time is refused by report() with its reason', () => {
+  const { dav } = setup();
+  dav.create(`${HOME}notes/`, { components: ['VJOURNAL'] });
+  dav.put(`${HOME}notes/j.ics`, ics('j', ['DTSTART:20260601T100000Z'], { kind: 'VJOURNAL' }));
+  assert.throws(() => dav.report(`${HOME}notes/`, query(`<c:comp-filter name="VJOURNAL">${range('20260601T000000Z', '20260602T000000Z')}</c:comp-filter>`)), (e: { status: number; message: string }) => e.status === 403 && e.message === 'a time range cannot be applied to VJOURNAL');
+});

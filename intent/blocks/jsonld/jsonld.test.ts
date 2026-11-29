@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AS, AS_PUBLIC, ContextLoader, FEDERATION_CONTEXT, JsonLdError, SECURITY, assertSameOrigin, asArray, compact, expand, expandIri, hasType, idOf, idsOf, normalise, typesOf, type Context, type Json,
+  AS, AS_PUBLIC, BUILT_IN, ContextLoader, FEDERATION_CONTEXT, JsonLdError, SECURITY, assertSameOrigin, asArray, compact, expand, expandIri, hasType, idOf, idsOf, normalise, typesOf, type Context, type Json,
 } from './index.ts';
 
 const code = (c: string) => (e: unknown) => e instanceof JsonLdError && e.code === c;
@@ -1110,4 +1110,55 @@ test('helpers and the normal form: empty documents, odd values, and exact messag
   assert.throws(() => assertSameOrigin({ id: 'nope' }, 'https://a.example/'), fails('bad-id', /nope or https:\/\/a\.example\/ is not a URL/));
   assert.throws(() => assertSameOrigin({ id: 'https://a.example/x' }, 'also nope'), fails('bad-id', /https:\/\/a\.example\/x or also nope is not a URL/));
   assert.throws(() => assertSameOrigin({ id: 'https://evil.example/x' }, 'https://a.example:8080/y'), fails('origin-mismatch', /the document says its id is on evil\.example, but it came from a\.example:8080/));
+});
+
+// ---------------------------------------------------------------- the built-in ActivityStreams context, term by term
+
+test('every term of the built-in ActivityStreams context expands to its full ActivityStreams IRI', async () => {
+  const ns = 'https://www.w3.org/ns/activitystreams#';
+  const defs = (BUILT_IN[AS]?.['@context'] ?? {}) as Record<string, Json>;
+  // The terms that do not simply map to <ns><term>: keyword aliases, prefixes, shared properties and the LDP inbox.
+  const special: Record<string, string> = {
+    id: '@id', type: '@type',
+    orderedItems: `${ns}items`, contentMap: `${ns}content`, nameMap: `${ns}name`, summaryMap: `${ns}summary`,
+    inbox: 'http://www.w3.org/ns/ldp#inbox',
+  };
+  const prefixes: Record<string, string> = { xsd: 'http://www.w3.org/2001/XMLSchema#', as: ns, ldp: 'http://www.w3.org/ns/ldp#' };
+  const types = new Set(Object.entries(defs).filter(([k, d]) => typeof d === 'string' && d === `as:${k}` && /^[A-Z]/.test(k)).map(([k]) => k));
+  assert.ok(types.size >= 50, 'the object and activity types are in the context');
+  const properties = Object.keys(defs).filter((k) => !k.startsWith('@') && !(k in prefixes) && !types.has(k) && k !== 'id' && k !== 'type');
+  assert.ok(properties.length >= 60, 'the properties are in the context');
+
+  for (const [p, iri] of Object.entries(prefixes)) {
+    const [n] = await expand({ '@context': AS, [`${p}:z`]: 'v' });
+    assert.deepEqual(Object.keys(n ?? {}), [`${iri}z`], `prefix ${p}`);
+  }
+  for (const t of types) {
+    const [n] = await expand({ '@context': AS, type: t });
+    assert.deepEqual(n?.['@type'], [`${ns}${t}`], `type ${t}`);
+    const [m] = await expand({ '@context': AS, '@type': t });
+    assert.deepEqual(m?.['@type'], [`${ns}${t}`], `type ${t} under @type`);
+  }
+  const [aliases] = await expand({ '@context': AS, id: 'https://a.example/1', type: 'Note' });
+  assert.equal(aliases?.['@id'], 'https://a.example/1');
+  for (const term of properties) {
+    const def = defs[term];
+    const container = typeof def === 'object' && def !== null && !Array.isArray(def) ? def['@container'] : undefined;
+    const value: Json = container === '@language' ? { en: 'x' } : container === '@list' ? ['https://a.example/1'] : 'https://a.example/1';
+    const expected = special[term] ?? `${ns}${term}`;
+    const [n] = await expand({ '@context': AS, [term]: value });
+    assert.deepEqual(Object.keys(n ?? {}), [expected], `term ${term} expands to ${expected}`);
+    assert.ok(!Object.keys(n ?? {}).some((k) => k.startsWith('_:')), `term ${term} must not fall to a blank node property`);
+    // the same through the federation context, which is how documents name it
+    const [f] = await expand({ '@context': FEDERATION_CONTEXT, [term]: value });
+    assert.deepEqual(Object.keys(f ?? {}), [expected], `term ${term} through FEDERATION_CONTEXT`);
+  }
+});
+
+test('a term whose IRI is empty: refused without a vocabulary, vocabulary-relative with one (JSON-LD 1.1 IRI expansion)', async () => {
+  await assert.rejects(expand({ '@context': { x: '' }, x: 'v' }), code('invalid-iri'));
+  await assert.rejects(expand({ '@context': { x: { '@id': '' } }, x: 'v' }), code('invalid-iri'));
+  // With @vocab the empty string is a vocabulary-relative IRI reference and means the vocabulary itself, as the spec says.
+  const [n] = await expand({ '@context': { '@vocab': 'https://v.example/', x: '' }, x: 'v' });
+  assert.deepEqual(Object.keys(n ?? {}), ['https://v.example/']);
 });

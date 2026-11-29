@@ -56,6 +56,9 @@ function parseHeaders(block: string): Map<string, string> {
 }
 
 const splitHead = (raw: string): [string, string] => {
+  // A part with no headers starts with its blank line; its body is what follows, not nothing.
+  const lead = /^\r?\n/.exec(raw);
+  if (lead) return ['', raw.slice(lead[0].length)];
   const m = /\r?\n\r?\n/.exec(raw);
   return m ? [raw.slice(0, m.index), raw.slice(m.index + m[0].length)] : [raw, ''];
 };
@@ -81,8 +84,11 @@ export function parseMime(raw: string, depth = 0, count = { n: 0 }): Part {
   if (ct.value.startsWith('multipart/')) {
     const b = ct.params['boundary'];
     if (!b) throw new NotAReport('a multipart message has no boundary');
-    const chunks = body.split(new RegExp(`(?:^|\\r?\\n)--${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:--)?[ \\t]*(?=\\r?\\n|$)`));
-    const inner = chunks.slice(1, -1).map((c) => c.replace(/^\r?\n/, ''));
+    const esc = b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const chunks = body.split(new RegExp(`(?:^|\\r?\\n)--${esc}(?:--)?[ \\t]*(?=\\r?\\n|$)`));
+    // A message cut off before its closing delimiter still has a last part; only a real close leaves an epilogue.
+    const closed = new RegExp(`(?:^|\\r?\\n)--${esc}--[ \\t]*(?=\\r?\\n|$)`).test(body);
+    const inner = chunks.slice(1, closed ? -1 : undefined).map((c) => c.replace(/^\r?\n/, ''));
     return { headers, body: '', parts: inner.map((c) => parseMime(c, depth + 1, count)) };
   }
   return { headers, body, parts: [] };
@@ -187,7 +193,8 @@ function fieldGroups(text: string): Map<string, string>[] {
 
 function diagnosticStatus(d: string | undefined): Status | undefined {
   if (!d) return undefined;
-  const m = /\b([245]\.\d{1,3}\.\d{1,3})\b/.exec(d);
+  // Not the tail of a longer dotted number: "10.5.1.1" is an address, not status 5.1.1.
+  const m = /(?<![\w.])([245]\.\d{1,3}\.\d{1,3})(?!\w|\.\d)/.exec(d);
   if (m) return parseStatus(m[1]!);
   const r = /^(?:smtp\s*;\s*)?([245]\d\d)\b/i.exec(d.trim());
   const e = r ? statusFromReply(Number(r[1])) : undefined;
@@ -232,7 +239,9 @@ export function parseFeedbackReport(text: string, original?: Part): Complaint {
   const ft = g.get('feedback-type');
   if (!ft) throw new NotAReport('the feedback report has no Feedback-Type');
   const direct = recipientAddress(g.get('original-rcpt-to'));
-  const fromOriginal = original ? recipientAddress(/<?([^<>\s,]+@[^<>\s,]+)>?/.exec(original.headers.get('to') ?? '')?.[1]) : undefined;
+  // The copy's To line is only a guess at who complained, so it is used only when it names exactly one address.
+  const to = original?.headers.get('to') ?? '';
+  const fromOriginal = (to.match(/@/g) ?? []).length === 1 ? recipientAddress(/<?([^<>\s,]+@[^<>\s,]+)>?/.exec(to)?.[1]) : undefined;
   const address = direct ?? fromOriginal;
   return { feedbackType: ft.toLowerCase(), ...(address ? { address } : {}), ...(g.get('user-agent') ? { userAgent: g.get('user-agent')! } : {}), ...(g.get('source-ip') ? { sourceIp: g.get('source-ip')! } : {}) };
 }
@@ -277,7 +286,10 @@ export function classifyMessage(raw: string): Classification {
       return { kind: 'bounce', ...(mta ? { reportingMta: mta } : {}), recipients };
     }
   }
-  if (isAutoReply(root.headers)) return { kind: 'auto-reply', why: root.headers.get('auto-submitted') ? `Auto-Submitted: ${root.headers.get('auto-submitted')}` : 'automatic reply headers or subject' };
+  if (isAutoReply(root.headers)) {
+    const auto = root.headers.get('auto-submitted');
+    return { kind: 'auto-reply', why: auto && auto.trim().toLowerCase() !== 'no' ? `Auto-Submitted: ${auto}` : 'automatic reply headers or subject' };
+  }
   return { kind: 'other' };
 }
 

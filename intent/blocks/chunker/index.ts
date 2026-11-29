@@ -46,6 +46,8 @@ export interface ChunkOptions {
   readonly docId?: string;
   /** Longest document accepted, in characters. Default 5,000,000. */
   readonly maxChars?: number;
+  /** Most chunks one document may produce; more is refused rather than returned. Default 100,000. */
+  readonly maxChunks?: number;
 }
 
 export interface Chunk {
@@ -75,9 +77,12 @@ interface Atom {
   readonly headingDepth: number | undefined;
   readonly path: readonly string[];
   readonly headingId: string | undefined;
+  /** A whole code block that fits in one piece: an overlap must not begin inside it, or a chunk would open mid-fence. */
+  readonly fenced: boolean;
 }
 
-const SENTENCE_END = /(?<=[.!?。！？]["'”’)\]]*)\s+(?=\S)|\n+/g;
+// a Western stop needs white space after it; a CJK stop (。！？) ends a sentence with or without white space
+const SENTENCE_END = /(?<=[.!?]["'”’)\]]*)\s+(?=\S)|(?<=[。！？]["'”’)\]」』）]*)\s*(?=\S)|\n+/g;
 
 /** Offsets where a new sentence (or line) starts inside text, always beginning with 0. */
 function boundaries(text: string, mode: 'prose' | 'code'): number[] {
@@ -95,46 +100,99 @@ function boundaries(text: string, mode: 'prose' | 'code'): number[] {
 
 const cpSafe = (s: string, i: number): number => (i > 0 && i < s.length && /[\uDC00-\uDFFF]/.test(s[i]!) && /[\uD800-\uDBFF]/.test(s[i - 1]!) ? i - 1 : i);
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * The start of the user-perceived character (an accented letter, an emoji sequence) that holds offset `at` of `s`,
+ * looking back no further than `from`, which must itself be the start of one. Undefined when that character began
+ * at `from`, so the caller has no earlier place to cut. Only a window around `at` is segmented.
+ */
+function graphemeStartBefore(s: string, from: number, at: number): number | undefined {
+  let start = from;
+  for (const g of graphemes.segment(s.slice(from, Math.min(s.length, at + 16)))) {
+    if (from + g.index > at) break;
+    start = from + g.index;
+  }
+  return start > from ? start : undefined;
+}
+
 /** Cut a range that is too big for one chunk into pieces that each fit, by sentence, then word, then character. */
-function cutBig(src: string, start: number, end: number, max: number, count: Counter, mode: 'prose' | 'code'): [number, number][] {
+function cutBig(src: string, start: number, end: number, max: number, count: Counter, mode: 'prose' | 'code', budget: { left: number }): [number, number][] {
   const out: [number, number][] = [];
+  const push = (a: number, b: number) => {
+    if (--budget.left < 0) throw new ChunkError('the document would make more chunks than maxChunks allows');
+    out.push([a, b]);
+  };
   const text = src.slice(start, end);
   const marks = [...boundaries(text, mode), text.length];
   let from = 0;
   const flushTo = (to: number) => {
     const trimmed = text.slice(from, to).replace(/\s+$/, '').length;
-    if (trimmed > 0) out.push([start + from, start + from + trimmed]);
+    if (trimmed > 0) push(start + from, start + from + trimmed);
     from = to;
   };
   let i = 0;
   while (i < marks.length - 1) {
+    // The farthest sentence start from which everything since `from` still fits. Probes double in distance and then
+    // bisect, so none looks at much more than one piece of text, however long the paragraph is.
+    // white space at the end of a piece is dropped when it is cut off, so it does not count against the budget
+    const fitsTo = (k: number) => count(text.slice(from, marks[k]!).replace(/\s+$/, '')) <= max;
+    let lo = i;
+    let hi = marks.length - 1;
+    for (let step = 1; ; step *= 2) {
+      const probe = lo + step;
+      if (probe >= hi) break;
+      if (fitsTo(probe)) lo = probe;
+      else {
+        hi = probe - 1;
+        break;
+      }
+    }
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (fitsTo(mid)) lo = mid;
+      else hi = mid - 1;
+    }
+    if (lo === marks.length - 1) break;
+    if (marks[lo]! > from) {
+      flushTo(marks[lo]!);
+      i = lo;
+      continue;
+    }
+    // a single unit is too big: cut it by words, then characters, never inside a grapheme unless one alone is too big
     const unitEnd = marks[i + 1]!;
-    if (count(text.slice(from, unitEnd)) <= max) {
-      i++;
-      continue;
-    }
-    if (marks[i]! > from) {
-      flushTo(marks[i]!);
-      continue;
-    }
-    // a single unit is too big: cut it by words, then characters
-    const unit = text.slice(from, unitEnd);
+    const unit = text.slice(from, unitEnd).replace(/\s+$/, '');
+    const safe = (off: number, at: number): number => {
+      const c = cpSafe(unit, at);
+      if (c <= off || c >= unit.length) return c;
+      return graphemeStartBefore(unit, off, c) ?? c;
+    };
     let off = 0;
     while (off < unit.length) {
-      let lo = 1;
-      let hi = unit.length - off;
-      while (lo < hi) {
-        const mid = Math.ceil((lo + hi) / 2);
-        if (count(unit.slice(off, cpSafe(unit, off + mid))) <= max) lo = mid;
-        else hi = mid - 1;
+      const room = unit.length - off;
+      const fits = (len: number) => count(unit.slice(off, safe(off, off + len))) <= max;
+      let lo2 = 1;
+      let hi2 = room;
+      for (let probe = 2; ; probe *= 2) {
+        if (probe >= hi2) break;
+        if (fits(probe)) lo2 = probe;
+        else {
+          hi2 = probe - 1;
+          break;
+        }
       }
-      let cut = cpSafe(unit, off + lo);
+      while (lo2 < hi2) {
+        const mid = Math.ceil((lo2 + hi2) / 2);
+        if (fits(mid)) lo2 = mid;
+        else hi2 = mid - 1;
+      }
+      let cut = safe(off, off + lo2);
       if (cut <= off) cut = Math.min(unit.length, off + 2);
       if (cut < unit.length) {
         const sp = unit.lastIndexOf(' ', cut - 1);
         if (sp > off + (cut - off) / 2) cut = sp + 1;
       }
-      out.push([start + from + off, start + from + cut]);
+      push(start + from + off, start + from + cut);
       off = cut;
     }
     from = unitEnd;
@@ -145,20 +203,20 @@ function cutBig(src: string, start: number, end: number, max: number, count: Cou
 }
 
 function frontMatterEnd(src: string): number {
-  const m = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(src);
+  const m = /^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(src);
   return m ? m[0].length : 0;
 }
 
-function atomsOf(src: string, o: Required<Pick<ChunkOptions, 'maxTokens' | 'format'>> & { count: Counter }): Atom[] {
+function atomsOf(src: string, o: Required<Pick<ChunkOptions, 'maxTokens' | 'format'>> & { count: Counter; budget: { left: number } }): Atom[] {
   const fm = o.format === 'markdown' ? frontMatterEnd(src) : 0;
   const body = src.slice(fm);
   const lineStart: number[] = [0];
   for (let i = 0; i < body.length; i++) if (body[i] === '\n') lineStart.push(i + 1);
   const atoms: Atom[] = [];
-  const split = (start: number, end: number, mode: 'prose' | 'code'): [number, number][] => (o.count(src.slice(start, end)) <= o.maxTokens ? [[start, end]] : cutBig(src, start, end, o.maxTokens, o.count, mode));
+  const split = (start: number, end: number, mode: 'prose' | 'code'): [number, number][] => (o.count(src.slice(start, end)) <= o.maxTokens ? [[start, end]] : cutBig(src, start, end, o.maxTokens, o.count, mode, o.budget));
   if (o.format === 'text') {
-    for (const m of body.matchAll(/\S[\s\S]*?(?=\n[ \t]*\n|\s*$)/g)) {
-      for (const [s, e] of split(fm + m.index, fm + m.index + m[0].replace(/\s+$/, '').length, 'prose')) atoms.push({ start: s, end: e, headingDepth: undefined, path: [], headingId: undefined });
+    for (const m of body.matchAll(/\S[\s\S]*?(?=\r?\n[ \t]*\r?\n|\s*$)/g)) {
+      for (const [s, e] of split(fm + m.index, fm + m.index + m[0].replace(/\s+$/, '').length, 'prose')) atoms.push({ start: s, end: e, headingDepth: undefined, path: [], headingId: undefined, fenced: false });
     }
     return atoms;
   }
@@ -168,7 +226,9 @@ function atomsOf(src: string, o: Required<Pick<ChunkOptions, 'maxTokens' | 'form
   let hi = 0;
   const headIdOf = new Map<Node, string>(heads.map((h) => [h, h.id!]));
   let currentId: string | undefined;
-  for (const n of tree.children ?? []) {
+  // the parser may hand back a definition (a footnote) after the blocks that follow it in the source; keep source order
+  const kids = (tree.children ?? []).filter((n) => n.position).sort((a, b) => a.position!.start.line - b.position!.start.line);
+  for (const n of kids) {
     if (!n.position) continue;
     let start = fm + lineStart[n.position.start.line - 1]!;
     let end = fm + (lineStart[n.position.end.line] ?? body.length + 1) - 1;
@@ -178,15 +238,16 @@ function atomsOf(src: string, o: Required<Pick<ChunkOptions, 'maxTokens' | 'form
     let depth: number | undefined;
     if (n.type === 'heading') {
       depth = n.depth ?? 1;
-      const text = src.slice(start, end).replace(/^#{1,6}[ \t]*/, '').replace(/[ \t]*#*[ \t]*$/, '').split('\n')[0]!.trim();
+      const text = src.slice(start, end).replace(/^#{1,6}(?:[ \t]+|$)/, '').replace(/(?:^|[ \t]+)#+[ \t]*$/, '').split('\n')[0]!.trim();
       while (stack.length && stack[stack.length - 1]!.depth >= depth) stack.pop();
       stack.push({ depth, text });
       currentId = headIdOf.get(n) ?? heads[hi]?.id;
       hi++;
     }
     const path = stack.map((s) => s.text);
-    for (const [s, e] of split(start, end, n.type === 'code' ? 'code' : 'prose')) {
-      atoms.push({ start: s, end: e, headingDepth: s === start ? depth : undefined, path, headingId: currentId });
+    const pieces = split(start, end, n.type === 'code' ? 'code' : 'prose');
+    for (const [s, e] of pieces) {
+      atoms.push({ start: s, end: e, headingDepth: s === start ? depth : undefined, path, headingId: currentId, fenced: n.type === 'code' && pieces.length === 1 });
       start = e;
     }
   }
@@ -204,14 +265,25 @@ export function chunk(source: string, o: ChunkOptions): Chunk[] {
   if (source.length > (o.maxChars ?? 5_000_000)) throw new ChunkError(`a document over ${o.maxChars ?? 5_000_000} characters`);
   const count = o.count ?? defaultCounter;
   const splitDepth = o.splitDepth ?? 3;
-  const atoms = atomsOf(source, { maxTokens: max, format: o.format ?? 'markdown', count });
+  const maxChunks = o.maxChunks ?? 100_000;
+  if (!Number.isInteger(maxChunks) || maxChunks < 1) throw new ChunkError('maxChunks must be a whole number from 1');
+  const atoms = atomsOf(source, { maxTokens: max, format: o.format ?? 'markdown', count, budget: { left: maxChunks } });
+  const newlines: number[] = [];
+  for (let i = source.indexOf('\n'); i >= 0; i = source.indexOf('\n', i + 1)) newlines.push(i);
+  /** 1-based line of an offset: one more than the number of newlines before it (binary search). */
   const lineAt = (offset: number): number => {
-    let n = 1;
-    for (let i = source.indexOf('\n'); i >= 0 && i < offset; i = source.indexOf('\n', i + 1)) n++;
-    return n;
+    let lo = 0;
+    let hi = newlines.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (newlines[mid]! < offset) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo + 1;
   };
   const out: Chunk[] = [];
   const emit = (start: number, end: number, coreStart: number, first: Atom) => {
+    if (out.length >= maxChunks) throw new ChunkError(`the document would make more than ${maxChunks} chunks`);
     const text = source.slice(start, end);
     const id = createHash('sha256').update(`${o.docId ?? ''}\0${start}\0${end}\0${text}`).digest('hex').slice(0, 16);
     out.push({
@@ -232,8 +304,22 @@ export function chunk(source: string, o: ChunkOptions): Chunk[] {
     if (overlap === 0) return undefined;
     const cands = new Set<number>();
     for (const b of boundaries(source.slice(from, to), 'prose')) cands.add(from + b);
-    for (const a of atoms) if (a.start > from && a.start < to) cands.add(a.start);
-    return [...cands].filter((c) => c > from && count(source.slice(c, to)) <= overlap).sort((a, b) => a - b)[0];
+    // atoms are in source order and do not overlap: find the first one starting after `from`
+    let lo = 0;
+    let hi = atoms.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (atoms[mid]!.start <= from) lo = mid + 1;
+      else hi = mid;
+    }
+    const fenced: Atom[] = [];
+    if (lo > 0 && atoms[lo - 1]!.fenced && atoms[lo - 1]!.end > from) fenced.push(atoms[lo - 1]!);
+    for (let k = lo; k < atoms.length && atoms[k]!.start < to; k++) {
+      cands.add(atoms[k]!.start);
+      if (atoms[k]!.fenced) fenced.push(atoms[k]!);
+    }
+    const insideFence = (c: number) => fenced.some((a) => c > a.start && c < a.end);
+    return [...cands].filter((c) => c > from && !insideFence(c) && count(source.slice(c, to)) <= overlap).sort((a, b) => a - b)[0];
   };
   let i = 0;
   while (i < atoms.length) {
