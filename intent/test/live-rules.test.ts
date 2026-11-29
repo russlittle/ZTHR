@@ -10,6 +10,7 @@ import { main } from '../tools/live-rules.ts';
 
 const fx = <T>(n: string): T => JSON.parse(readFileSync(new URL(`fixtures/live-rules/${n}`, import.meta.url), 'utf8')) as T;
 const proposal = <T>(n: string): T => JSON.parse(readFileSync(new URL(`../../control/proposals/live-rules/${n}`, import.meta.url), 'utf8')) as T;
+const adopted = <T>(): T => JSON.parse(readFileSync(new URL('../../control/live-rules.json', import.meta.url), 'utf8')) as T;
 const expected = fx<Expectation>('expected.json');
 
 /** A GitHub that answers from fixtures: path to file, or a status. */
@@ -35,7 +36,7 @@ test('the rules applied as proposed match the expectation exactly', async () => 
 test('the proposed rulesets, applied, would give exactly the expected rules', () => {
   const main = proposal<{ rules: Rule[] }>('ruleset-main.json');
   const surface = proposal<{ rules: Rule[] }>('ruleset-intent-surface.json');
-  assert.deepEqual(proposal<Expectation>('expected.json'), expected, 'the test fixture is the proposal');
+  assert.deepEqual(adopted<Expectation>(), expected, 'the test fixture is the adopted expectation');
   assert.deepEqual(compare('main', expected.branches['main']!, normalize({}, main.rules)), []);
   assert.deepEqual(compare('intent-surface', expected.branches['intent-surface']!, normalize({}, surface.rules)), []);
 });
