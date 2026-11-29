@@ -132,7 +132,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `ask` | 98.2% | none | 16 | 0 |
 | `asn1-der` | 96.3% | none | 50 | 0 |
 | `assignment-rules` | 82.8% | none | 67 | 0 |
-| `audio-tags` | 60.6% | none | 947 | 0 |
+| `audio-tags` | 94.7% | none | 127 | 0 |
 | `audit` | 100.0% | none | 0 | 0 |
 | `automation-engine` | 64.2% | none | 762 | 0 |
 | `avatars` | 72.3% | none | 167 | 0 |
@@ -177,7 +177,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `custom-fields` | 71.8% | none | 278 | 0 |
 | `dashboards` | 77.5% | none | 299 | 0 |
 | `datagate` | 80.5% | none | 42 | 0 |
-| `datasource-queries` | 62.5% | none | 340 | 0 |
+| `datasource-queries` | 90.7% | none | 93 | 0 |
 | `dav` | 100.0% | none | 0 | 0 |
 | `delta-sync` | 77.4% | none | 161 | 0 |
 | `devices` | 100.0% | none | 0 | 0 |
@@ -237,7 +237,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `importer` | 98.1% | none | 19 | 0 |
 | `inventory` | 71.6% | none | 285 | 0 |
 | `invoices` | 68.2% | none | 276 | 0 |
-| `iso-bmff-probe` | 61.1% | none | 640 | 0 |
+| `iso-bmff-probe` | 90.4% | none | 162 | 0 |
 | `jobs` | 99.4% | none | 2 | 0 |
 | `json-patch` | 71.1% | none | 252 | 0 |
 | `json-schema` | 87.2% | none | 302 | 0 |
@@ -262,7 +262,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `mcp` | 97.8% | none | 8 | 0 |
 | `mdns-ssdp` | 70.4% | none | 434 | 0 |
 | `media-assets` | 74.1% | none | 367 | 0 |
-| `media-name-parse` | 58.8% | none | 648 | 0 |
+| `media-name-parse` | 85.9% | none | 248 | 0 |
 | `menus` | 83.0% | none | 122 | 0 |
 | `message-search` | 71.2% | none | 223 | 0 |
 | `metadata-match` | 70.9% | none | 159 | 0 |
@@ -362,7 +362,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `storage-policies` | 83.7% | none | 118 | 0 |
 | `structured-query` | 74.0% | none | 229 | 0 |
 | `subscriber-lists` | 77.2% | none | 255 | 0 |
-| `subtitles` | 64.2% | none | 846 | 0 |
+| `subtitles` | 89.1% | none | 264 | 0 |
 | `surfaces` | 66.3% | none | 64 | 0 |
 | `svg-writer` | 82.5% | none | 147 | 0 |
 | `sync` | 73.9% | none | 43 | 0 |
