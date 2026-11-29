@@ -63,7 +63,7 @@ export const VENDORS: Readonly<Record<string, VendorProfile>> = {
 };
 
 const CJK = /[⺀-鿿ꥠ-꥿가-퟿豈-﫿︰-﹏＀-￯\u{20000}-\u{2FA1F}]/u;
-const TOKEN_RE = /(\p{L}[\p{L}\p{M}'’]*)|(\p{N}+)|(\r?\n[\r\n\s]*)|([ \t]+)|(\p{P}+|[$+<=>^`|~]+)|(\S)/gu;
+const TOKEN_RE = /(\p{L}[\p{L}\p{M}'’]*)|(\p{N}+)|(\r?\n[\r\n\s]*)|([ \t]+)|(\p{P}+|[$+<=>^`|~]+)|(\S)|(\s)/gu;
 
 export interface EstimateOptions {
   /** Extra fraction added on top, e.g. 0.1 for ten per cent. */
@@ -71,7 +71,12 @@ export interface EstimateOptions {
 }
 
 function profileOf(v: string | VendorProfile): VendorProfile {
-  if (typeof v !== 'string') return v;
+  if (typeof v !== 'string') {
+    for (const k of ['wordChars', 'digitGroup', 'cjk', 'otherBytesPerToken'] as const) {
+      if (!Number.isFinite(v[k]) || v[k] <= 0) throw new TokenCountError(`the vendor table field ${k} must be a positive number`);
+    }
+    return v;
+  }
   const p = VENDORS[v];
   if (!p) throw new TokenCountError(`no vendor table for ${JSON.stringify(v)}; known: ${Object.keys(VENDORS).join(', ')}`);
   return p;
@@ -79,6 +84,8 @@ function profileOf(v: string | VendorProfile): VendorProfile {
 
 /** A BPE-free estimate of the tokens in a text, never more than the byte bound and never less than 1 for non-empty text. */
 export function estimate(text: string, vendor: string | VendorProfile = 'generic', o: EstimateOptions = {}): number {
+  const margin = o.safetyMargin ?? 0;
+  if (!Number.isFinite(margin) || margin < 0) throw new TokenCountError('the safety margin must be zero or more');
   if (text === '') return 0;
   const p = profileOf(vendor);
   let total = 0;
@@ -100,7 +107,7 @@ export function estimate(text: string, vendor: string | VendorProfile = 'generic
     else if (m[5] !== undefined) total += Math.ceil(s.length / 2);
     else total += enc.encode(s).length / p.otherBytesPerToken;
   }
-  const padded = Math.ceil(total * (1 + (o.safetyMargin ?? 0)));
+  const padded = Math.ceil(total * (1 + margin));
   return Math.min(Math.max(padded, 1), upperBound(text));
 }
 
@@ -119,13 +126,17 @@ const keyOf = (b: Uint8Array): string => String.fromCharCode(...b);
 /** tiktoken's vocabulary text format: one `base64-of-bytes rank` per line. */
 export function parseTiktokenRanks(text: string): Map<string, number> {
   const ranks = new Map<string, number>();
+  const usedRanks = new Set<number>();
   text.split(/\r?\n/).forEach((line, i) => {
     if (line.trim() === '') return;
     const m = /^([A-Za-z0-9+/]+={0,2}) (\d+)$/.exec(line.trim());
     if (!m) throw new TokenCountError(`line ${i + 1} is not "base64 rank"`);
     const key = keyOf(Buffer.from(m[1]!, 'base64'));
     if (key === '' || ranks.has(key)) throw new TokenCountError(`line ${i + 1} repeats or empties a token`);
-    ranks.set(key, Number(m[2]));
+    const rank = Number(m[2]);
+    if (usedRanks.has(rank)) throw new TokenCountError(`line ${i + 1} reuses rank ${rank}`);
+    usedRanks.add(rank);
+    ranks.set(key, rank);
   });
   return ranks;
 }
@@ -156,23 +167,69 @@ export class BpeTokenizer {
     if (!this.#split.global) throw new TokenCountError('the split pattern must have the g flag');
   }
 
+  /** Byte-pair merging in O(n log n): a linked list of parts and a heap of candidate merges, lowest rank then leftmost first. */
   #piece(bytes: Uint8Array, out: number[]): void {
-    let parts = Array.from(bytes, (b) => String.fromCharCode(b));
-    if (parts.length === 1) return void out.push(this.#ranks.get(parts[0]!)!);
-    for (;;) {
-      let best = Infinity;
-      let at = -1;
-      for (let i = 0; i < parts.length - 1; i++) {
-        const r = this.#ranks.get(parts[i]! + parts[i + 1]!);
-        if (r !== undefined && r < best) {
-          best = r;
-          at = i;
+    const n = bytes.length;
+    if (n === 1) return void out.push(this.#ranks.get(String.fromCharCode(bytes[0]!))!);
+    const str: string[] = Array.from(bytes, (b) => String.fromCharCode(b));
+    const next = Array.from({ length: n }, (_, i) => (i + 1 < n ? i + 1 : -1));
+    const prev = Array.from({ length: n }, (_, i) => i - 1);
+    const alive = new Array<boolean>(n).fill(true);
+    const ver = new Array<number>(n).fill(0);
+    type Cand = { rank: number; i: number; j: number; vi: number; vj: number };
+    const heap: Cand[] = [];
+    const less = (x: Cand, y: Cand) => x.rank < y.rank || (x.rank === y.rank && x.i < y.i);
+    const push = (c: Cand) => {
+      heap.push(c);
+      let k = heap.length - 1;
+      while (k > 0) {
+        const up = (k - 1) >> 1;
+        if (!less(heap[k]!, heap[up]!)) break;
+        [heap[k], heap[up]] = [heap[up]!, heap[k]!];
+        k = up;
+      }
+    };
+    const pop = (): Cand => {
+      const top = heap[0]!;
+      const last = heap.pop()!;
+      if (heap.length > 0) {
+        heap[0] = last;
+        let k = 0;
+        for (;;) {
+          const l = 2 * k + 1;
+          const r = l + 1;
+          let m = k;
+          if (l < heap.length && less(heap[l]!, heap[m]!)) m = l;
+          if (r < heap.length && less(heap[r]!, heap[m]!)) m = r;
+          if (m === k) break;
+          [heap[k], heap[m]] = [heap[m]!, heap[k]!];
+          k = m;
         }
       }
-      if (at < 0) break;
-      parts = [...parts.slice(0, at), parts[at]! + parts[at + 1]!, ...parts.slice(at + 2)];
+      return top;
+    };
+    const offer = (i: number) => {
+      const j = next[i]!;
+      if (j < 0) return;
+      const r = this.#ranks.get(str[i]! + str[j]!);
+      if (r !== undefined) push({ rank: r, i, j, vi: ver[i]!, vj: ver[j]! });
+    };
+    for (let i = 0; i < n - 1; i++) offer(i);
+    while (heap.length > 0) {
+      const c = pop();
+      if (!alive[c.i] || !alive[c.j] || next[c.i] !== c.j || ver[c.i] !== c.vi || ver[c.j] !== c.vj) continue;
+      str[c.i] = str[c.i]! + str[c.j]!;
+      ver[c.i]!++;
+      alive[c.j] = false;
+      next[c.i] = next[c.j]!;
+      if (next[c.j]! >= 0) prev[next[c.j]!] = c.i;
+      offer(c.i);
+      if (prev[c.i]! >= 0) offer(prev[c.i]!);
     }
-    for (const p of parts) out.push(this.#ranks.get(p)!);
+    for (let i = 0; i === 0 || i >= 0; i = next[i]!) {
+      out.push(this.#ranks.get(str[i]!)!);
+      if (next[i]! < 0) break;
+    }
   }
 
   /**
@@ -252,28 +309,62 @@ export interface Truncated {
 const snap = (s: string, boundary: Boundary, fromEnd: boolean): string => {
   if (boundary === 'char') return s;
   const cut = snapTo(s, boundary, fromEnd);
-  if (cut !== s || boundary === 'word') return cut;
-  return snapTo(s, 'word', fromEnd);
+  if (cut !== undefined) return cut;
+  return boundary === 'word' ? s : (snapTo(s, 'word', fromEnd) ?? s);
 };
 
-const snapTo = (s: string, boundary: Boundary, fromEnd: boolean): string => {
+/** The text cut at the boundary nearest the cut edge, or undefined when there is none or it would throw away over half. */
+const snapTo = (s: string, boundary: Boundary, fromEnd: boolean): string | undefined => {
   const re = boundary === 'word' ? /\s+/g : boundary === 'sentence' ? /[.!?。！？]["'”’)]*(?:\s+|$)|\n{2,}/g : /\n\s*\n/g;
   const cuts: number[] = [];
   for (const m of s.matchAll(re)) cuts.push(m.index + (boundary === 'word' ? 0 : m[0].length));
   if (fromEnd) {
     // keep from the first boundary on: drop the partial piece at the front
     const c = cuts.find((x) => x > 0 && x < s.length);
-    if (c === undefined) return s;
+    if (c === undefined) return undefined;
     const rest = boundary === 'word' ? s.slice(c).replace(/^\s+/, '') : s.slice(c);
-    return rest.length >= s.length / 2 ? rest : s;
+    return rest.length >= s.length / 2 ? rest : undefined;
   }
   const c = [...cuts].reverse().find((x) => x > 0 && x <= s.length);
-  if (c === undefined) return s;
+  if (c === undefined) return undefined;
   const head = s.slice(0, c).replace(/\s+$/, '');
-  return head.length >= s.length / 2 ? head : s;
+  return head.length >= s.length / 2 ? head : undefined;
 };
 
-const cpSafe = (s: string, i: number): number => (i > 0 && i < s.length && /[\uDC00-\uDFFF]/.test(s[i]!) && /[\uD800-\uDBFF]/.test(s[i - 1]!) ? i - 1 : i);
+const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff;
+const isHigh = (c: number) => c >= 0xd800 && c <= 0xdbff;
+const isRegional = (cp: number | undefined) => cp !== undefined && cp >= 0x1f1e6 && cp <= 0x1f1ff;
+const JOINS_BACK = /^[\p{M}\u200D\uFE00-\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]/u;
+
+/** Whether a text may be cut before index i: not inside a surrogate pair, a combining sequence, a ZWJ sequence or a flag. */
+const cutOk = (s: string, i: number): boolean => {
+  if (i <= 0 || i >= s.length) return true;
+  const c = s.charCodeAt(i);
+  if (isLow(c) && isHigh(s.charCodeAt(i - 1))) return false;
+  if (JOINS_BACK.test(s.slice(i, i + 2))) return false;
+  const before = isLow(s.charCodeAt(i - 1)) && i >= 2 && isHigh(s.charCodeAt(i - 2)) ? i - 2 : i - 1;
+  if (s.charCodeAt(before) === 0x200d) return false;
+  if (isRegional(s.codePointAt(i))) {
+    let run = 0;
+    for (let j = before; j >= 0 && isRegional(s.codePointAt(j)); j -= 2) run++;
+    if (run % 2 === 1) return false;
+  }
+  return true;
+};
+
+/** The nearest cut point at or before i that does not split a character. */
+const cpSafe = (s: string, i: number): number => {
+  let j = i;
+  while (j > 0 && !cutOk(s, j)) j--;
+  return j;
+};
+
+/** The nearest cut point after i that does not split a character. */
+const cpAfter = (s: string, i: number): number => {
+  let j = i;
+  while (j < s.length && !cutOk(s, j)) j++;
+  return j;
+};
 
 /** The longest prefix (or suffix) of s within the budget, found by bisection; counts are assumed to grow with length. */
 function fit(s: string, budget: number, count: Counter, fromEnd: boolean): string {
@@ -314,7 +405,7 @@ export function truncate(text: string, maxTokens: number, o: TruncateOptions): T
   // snapping only shortens and counts are monotone, but a marker next to a cut can merge tokens; verify and trim.
   let tokens = o.count(out);
   while (tokens > maxTokens && out.length > 0) {
-    out = strategy === 'tail' ? out.slice(cpSafe(out, 1) || 1) : out.slice(0, cpSafe(out, out.length - 1));
+    out = strategy === 'tail' ? out.slice(cpAfter(out, 1)) : out.slice(0, cpSafe(out, out.length - 1));
     tokens = o.count(out);
   }
   return { text: out, tokens, truncated: true };
@@ -345,6 +436,9 @@ export interface FitOptions {
 
 /** Total tokens of a conversation, the chat-format overhead included. */
 export function countMessages(messages: readonly ChatMessage[], o: FitOptions): number {
+  for (const [k, v] of [['perMessage', o.perMessage], ['perReply', o.perReply]] as const) {
+    if (v !== undefined && (!Number.isFinite(v) || v < 0)) throw new TokenCountError(`${k} must be zero or more tokens`);
+  }
   return messages.reduce((n, m) => n + o.count(m.content) + (o.perMessage ?? 0), o.perReply ?? 0);
 }
 
@@ -353,6 +447,7 @@ export function countMessages(messages: readonly ChatMessage[], o: FitOptions): 
  * first; if the latest message alone is still too big its content is cut from the middle. Order is preserved.
  */
 export function fitMessages(messages: readonly ChatMessage[], budget: number, o: FitOptions): FitResult {
+  if (!Number.isFinite(budget) || budget < 0) throw new TokenCountError('the budget must be zero or more tokens');
   if (messages.length === 0) return { messages: [], tokens: o.perReply ?? 0, dropped: 0, shortened: false };
   const lastIdx = messages.length - 1;
   const kept = messages.map((m, i) => ({ m, i, pinned: m.role === 'system' || i === lastIdx }));

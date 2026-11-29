@@ -41,7 +41,7 @@ export function parseName(s: string): Name {
   return out;
 }
 
-const keyOf = (n: Name) => n.map((l) => l.toLowerCase()).join('\0');
+const keyOf = (n: Name) => JSON.stringify(n.map((l) => l.toLowerCase()));
 export const sameName = (a: Name, b: Name) => keyOf(a) === keyOf(b);
 const endsWith = (n: Name, suffix: Name) => n.length >= suffix.length && sameName(n.slice(n.length - suffix.length), suffix);
 
@@ -99,6 +99,7 @@ function ipv6(s: string): Buffer {
   const head = h ? h.split(':') : [];
   const tail = t === undefined ? [] : t ? t.split(':') : [];
   const fill = a.includes('::') ? 8 - head.length - tail.length : 0;
+  if (a.includes('::') && fill < 1) throw new DiscoveryError(`${s} is not an IPv6 address`);
   const groups = [...head, ...Array(Math.max(fill, 0)).fill('0'), ...tail];
   if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) throw new DiscoveryError(`${s} is not an IPv6 address`);
   a = '';
@@ -195,7 +196,7 @@ function rdata(d: RData, w: Writer): Buffer {
       let n = bytes.length;
       while (n > 0 && bytes[n - 1] === 0) n--;
       void w;
-      return Buffer.concat([...t.parts, Buffer.from([0, n]), bytes.subarray(0, n)]);
+      return Buffer.concat([...t.parts, ...(n > 0 ? [Buffer.from([0, n]), bytes.subarray(0, n)] : [])]);
     }
     case 'RAW': return d.data;
   }
@@ -321,6 +322,7 @@ function readRecord(r: Reader): Record_ {
     }
     case 'NSEC': {
       const next = sub.name();
+      if (sub.at > end) throw new DiscoveryError('an NSEC record has a name that runs past it');
       const types: number[] = [];
       let i = sub.at;
       while (i < end) {
@@ -524,7 +526,7 @@ export class MdnsCache {
 
   /** Drops expired records; returns what disappeared. */
   expire(): CacheEvent[] {
-    const before = this.snapshot();
+    const before = this.snapshot([...this.entries.values()]);
     const now = this.o.now();
     for (const [k, e] of this.entries) if (e.expires <= now) this.entries.delete(k);
     return diff(before, this.snapshot());
@@ -535,13 +537,17 @@ export class MdnsCache {
     return [...this.entries.values()].filter((e) => e.expires > now);
   }
 
-  private snapshot(): Map<string, string> {
-    return new Map(this.services().map((s) => [`${s.type}|${s.instance}`, JSON.stringify(s)]));
+  private snapshot(entries: Entry[] = this.live()): Map<string, string> {
+    return new Map(this.assemble(entries).map((s) => [JSON.stringify([s.type, s.instance]), JSON.stringify(s)]));
   }
 
   /** Complete services (a pointer, an SRV and its addresses), optionally of one type. */
   services(type?: string): Service[] {
-    const live = this.live().map((e) => e.rec);
+    return this.assemble(this.live(), type);
+  }
+
+  private assemble(entries: Entry[], type?: string): Service[] {
+    const live = entries.map((e) => e.rec);
     const out: Service[] = [];
     for (const ptr of live.filter((r) => r.data.type === 'PTR')) {
       const t = (ptr.data as { target: Name }).target;
@@ -579,11 +585,11 @@ export class MdnsCache {
 function diff(before: Map<string, string>, after: Map<string, string>): CacheEvent[] {
   const ev: CacheEvent[] = [];
   for (const [k, v] of after) {
-    const [type, instance] = k.split('|') as [string, string];
+    const [type, instance] = JSON.parse(k) as [string, string];
     if (!before.has(k)) ev.push({ kind: 'added', instance, type });
     else if (before.get(k) !== v) ev.push({ kind: 'updated', instance, type });
   }
-  for (const k of before.keys()) if (!after.has(k)) { const [type, instance] = k.split('|') as [string, string]; ev.push({ kind: 'removed', instance, type }); }
+  for (const k of before.keys()) if (!after.has(k)) { const [type, instance] = JSON.parse(k) as [string, string]; ev.push({ kind: 'removed', instance, type }); }
   return ev;
 }
 
@@ -599,6 +605,11 @@ export type SsdpMessage =
   | { readonly kind: 'notify'; readonly nts: 'ssdp:alive' | 'ssdp:byebye' | 'ssdp:update'; readonly nt: string; readonly usn: string; readonly location?: string; readonly maxAge?: number; readonly server?: string; readonly bootId?: number }
   | { readonly kind: 'response'; readonly st: string; readonly usn: string; readonly location: string; readonly maxAge: number; readonly server?: string };
 
+const wholeSeconds = (n: number, what: string) => {
+  if (!Number.isInteger(n) || n < 0 || n > 0x7fffffff) throw new DiscoveryError(`${what} is a whole number of seconds`);
+  return n;
+};
+
 const noBreaks = (s: string, what: string) => {
   if (/[\r\n\0]/.test(s)) throw new DiscoveryError(`${what} has a line break`);
   return s;
@@ -611,6 +622,8 @@ export function msearch(st: string, mx = 2, userAgent?: string): Buffer {
 
 export function notify(n: { nts: 'ssdp:alive' | 'ssdp:byebye' | 'ssdp:update'; nt: string; usn: string; location?: string; maxAge?: number; server?: string; bootId?: number }): Buffer {
   if (n.nts !== 'ssdp:byebye' && (!n.location || !n.maxAge)) throw new DiscoveryError('an alive or update notice needs LOCATION and a max-age');
+  if (n.maxAge !== undefined) wholeSeconds(n.maxAge, 'max-age');
+  if (n.bootId !== undefined) wholeSeconds(n.bootId, 'BOOTID.UPNP.ORG');
   return Buffer.from([
     'NOTIFY * HTTP/1.1', `HOST: ${SSDP_ADDRESS}:${SSDP_PORT}`, ...(n.maxAge ? [`CACHE-CONTROL: max-age=${n.maxAge}`] : []), ...(n.location ? [`LOCATION: ${noBreaks(n.location, 'LOCATION')}`] : []),
     `NT: ${noBreaks(n.nt, 'NT')}`, `NTS: ${n.nts}`, ...(n.server ? [`SERVER: ${noBreaks(n.server, 'SERVER')}`] : []), `USN: ${noBreaks(n.usn, 'USN')}`, ...(n.bootId !== undefined ? [`BOOTID.UPNP.ORG: ${n.bootId}`] : []), '', '',
@@ -618,6 +631,7 @@ export function notify(n: { nts: 'ssdp:alive' | 'ssdp:byebye' | 'ssdp:update'; n
 }
 
 export function searchResponse(r: { st: string; usn: string; location: string; maxAge: number; server?: string }): Buffer {
+  wholeSeconds(r.maxAge, 'max-age');
   return Buffer.from(['HTTP/1.1 200 OK', `CACHE-CONTROL: max-age=${r.maxAge}`, 'EXT:', `LOCATION: ${noBreaks(r.location, 'LOCATION')}`, ...(r.server ? [`SERVER: ${noBreaks(r.server, 'SERVER')}`] : []), `ST: ${noBreaks(r.st, 'ST')}`, `USN: ${noBreaks(r.usn, 'USN')}`, '', ''].join('\r\n'));
 }
 
@@ -709,7 +723,16 @@ export class SsdpCache {
     const location = msg.location;
     if (!location || msg.maxAge === undefined) return { kind: 'ignored' };
     if (!this.o.allowOtherHosts) checkLocation(location, senderIp);
-    else checkLocation(new URL(location).href.replace(/^(https?:\/\/)[^/]+/, `$1${senderIp.includes(':') ? `[${senderIp}]` : senderIp}`), senderIp);
+    else {
+      let u: URL;
+      try {
+        u = new URL(location);
+      } catch {
+        throw new DiscoveryError('LOCATION is not a URL');
+      }
+      if (u.username || u.password) throw new DiscoveryError('LOCATION has no credentials');
+      checkLocation(u.href.replace(/^(https?:\/\/)[^/]+/, `$1${senderIp.includes(':') ? `[${senderIp}]` : senderIp}`), senderIp);
+    }
     const had = this.devices.get(usn);
     const nt = msg.kind === 'notify' ? msg.nt : msg.st;
     const d: Device = { usn, nt, location, seenAt: now, expiresAt: now + Math.min(msg.maxAge, 86_400) * 1000, ...(msg.server ? { server: msg.server } : {}), ...(msg.kind === 'notify' && msg.bootId !== undefined ? { bootId: msg.bootId } : {}) };
