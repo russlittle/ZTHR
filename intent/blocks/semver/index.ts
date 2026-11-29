@@ -121,14 +121,18 @@ export type Release = 'major' | 'minor' | 'patch' | 'prerelease';
 /** The next version. `prerelease` bumps the last numeric identifier, or starts `-<id>.0`. */
 export function inc(v: string | SemVer, release: Release, id = 'rc'): string {
   const x = asV(v);
-  if (release === 'major') return `${x.major + 1}.0.0`;
-  if (release === 'minor') return `${x.major}.${x.minor + 1}.0`;
-  if (release === 'patch') return x.prerelease.length ? `${x.major}.${x.minor}.${x.patch}` : `${x.major}.${x.minor}.${x.patch + 1}`;
+  const up = (n: number): number => {
+    if (n >= Number.MAX_SAFE_INTEGER) throw new InvalidVersion(format(x), 'a number is too large to increase');
+    return n + 1;
+  };
+  if (release === 'major') return `${up(x.major)}.0.0`;
+  if (release === 'minor') return `${x.major}.${up(x.minor)}.0`;
+  if (release === 'patch') return x.prerelease.length ? `${x.major}.${x.minor}.${x.patch}` : `${x.major}.${x.minor}.${up(x.patch)}`;
   if (!/^[0-9A-Za-z-]+$/.test(id)) throw new InvalidVersion(id, 'a prerelease label is letters, digits and hyphens');
-  if (!x.prerelease.length) return `${x.major}.${x.minor}.${x.patch + 1}-${id}.0`;
+  if (!x.prerelease.length) return `${x.major}.${x.minor}.${up(x.patch)}-${id}.0`;
   const pre = [...x.prerelease];
   const last = pre.length - 1;
-  if (typeof pre[last] === 'number') pre[last] = (pre[last] as number) + 1;
+  if (typeof pre[last] === 'number') pre[last] = up(pre[last] as number);
   else pre.push(0);
   return `${x.major}.${x.minor}.${x.patch}-${pre.join('.')}`;
 }
@@ -169,7 +173,7 @@ interface Partial {
 
 const X = /^(?:x|X|\*)$/;
 function parsePartial(s: string, whole: string): Partial {
-  const m = /^[vV]?(x|X|\*|0|[1-9]\d*)(?:\.(x|X|\*|0|[1-9]\d*)(?:\.(x|X|\*|0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?)?)?$/.exec(s);
+  const m = /^[vV]?(x|X|\*|0|[1-9]\d*)(?:\.(x|X|\*|0|[1-9]\d*)(?:\.(x|X|\*|0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)?)?$/.exec(s);
   if (!m) throw new InvalidRange(whole, `"${s}" is not a version or partial version`);
   const n = (t: string | undefined): number | null => {
     if (t === undefined || X.test(t)) return null;
@@ -185,17 +189,24 @@ function parsePartial(s: string, whole: string): Partial {
     const ids = m[4].split('.');
     for (const id of ids) if (!new RegExp(`^${PRE_ID}$`).test(id)) throw new InvalidRange(whole, `"${m[4]}" is not a prerelease`);
     pre = ids.map((p) => (/^\d+$/.test(p) ? Number(p) : p));
+    for (const p of pre) if (typeof p === 'number' && !Number.isSafeInteger(p)) throw new InvalidRange(whole, `${p} is too large`);
   }
   return { major, minor, patch, pre };
 }
 
+/** The next number, refused where it would no longer be exact. */
+const bump = (n: number, whole: string): number => {
+  if (n >= Number.MAX_SAFE_INTEGER) throw new InvalidRange(whole, `${n} is too large to have a next version`);
+  return n + 1;
+};
+
 const lower = (p: Partial): Comparator => ({ op: '>=', version: mk(p.major ?? 0, p.minor ?? 0, p.patch ?? 0, p.pre) });
 
 /** Upper bound just past a partial: 1 -> <2.0.0-0, 1.2 -> <1.3.0-0. Null when the partial is a wildcard. */
-function below(p: Partial): Comparator | null {
+function below(p: Partial, whole: string): Comparator | null {
   if (p.major === null) return null;
-  if (p.minor === null) return { op: '<', version: mk(p.major + 1, 0, 0, [0]) };
-  if (p.patch === null) return { op: '<', version: mk(p.major, p.minor + 1, 0, [0]) };
+  if (p.minor === null) return { op: '<', version: mk(bump(p.major, whole), 0, 0, [0]) };
+  if (p.patch === null) return { op: '<', version: mk(p.major, bump(p.minor, whole), 0, [0]) };
   return null;
 }
 
@@ -208,32 +219,32 @@ function expand(token: string, whole: string): Comparator[] {
     if (p.major === null) return [ANY];
     const lo = lower(p);
     const up: Comparator =
-      p.major > 0 || p.minor === null ? { op: '<', version: mk(p.major + 1, 0, 0, [0]) }
-      : p.minor > 0 || p.patch === null ? { op: '<', version: mk(0, p.minor + 1, 0, [0]) }
-      : { op: '<', version: mk(0, 0, p.patch + 1, [0]) };
+      p.major > 0 || p.minor === null ? { op: '<', version: mk(bump(p.major, whole), 0, 0, [0]) }
+      : p.minor > 0 || p.patch === null ? { op: '<', version: mk(0, bump(p.minor, whole), 0, [0]) }
+      : { op: '<', version: mk(0, 0, bump(p.patch, whole), [0]) };
     return [lo, up];
   }
   if (op === '~' || op === '~>') {
     if (p.major === null) return [ANY];
     const lo = lower(p);
-    const up: Comparator = p.minor === null ? { op: '<', version: mk(p.major + 1, 0, 0, [0]) } : { op: '<', version: mk(p.major, p.minor + 1, 0, [0]) };
+    const up: Comparator = p.minor === null ? { op: '<', version: mk(bump(p.major, whole), 0, 0, [0]) } : { op: '<', version: mk(p.major, bump(p.minor, whole), 0, [0]) };
     return [lo, up];
   }
   const full = p.major !== null && p.minor !== null && p.patch !== null;
   if (op === '' || op === '=') {
     if (p.major === null) return [ANY];
     if (full) return [{ op: '=', version: mk(p.major, p.minor!, p.patch!, p.pre) }];
-    return [lower(p), below(p)!];
+    return [lower(p), below(p, whole)!];
   }
   if (p.major === null) return op === '<' || op === '>' ? [{ op: '<', version: mk(0, 0, 0, [0]) }] : [ANY];
   if (op === '>') {
     if (full) return [{ op: '>', version: mk(p.major, p.minor!, p.patch!, p.pre) }];
-    return [{ op: '>=', version: p.minor === null ? mk(p.major + 1, 0, 0) : mk(p.major, p.minor + 1, 0) }];
+    return [{ op: '>=', version: p.minor === null ? mk(bump(p.major, whole), 0, 0) : mk(p.major, bump(p.minor, whole), 0) }];
   }
   if (op === '>=') return [lower(p)];
   if (op === '<') return [{ op: '<', version: full ? mk(p.major, p.minor!, p.patch!, p.pre) : mk(p.major, p.minor ?? 0, 0, [0]) }];
   // <=
-  return full ? [{ op: '<=', version: mk(p.major, p.minor!, p.patch!, p.pre) }] : [below(p)!];
+  return full ? [{ op: '<=', version: mk(p.major, p.minor!, p.patch!, p.pre) }] : [below(p, whole)!];
 }
 
 export function parseRange(input: string): Range {
@@ -247,7 +258,7 @@ export function parseRange(input: string): Range {
     if (h) {
       const a = parsePartial(h[1]!, input);
       const b = parsePartial(h[2]!, input);
-      const hi = below(b) ?? (b.major === null ? null : { op: '<=' as const, version: mk(b.major, b.minor!, b.patch!, b.pre) });
+      const hi = below(b, input) ?? (b.major === null ? null : { op: '<=' as const, version: mk(b.major, b.minor!, b.patch!, b.pre) });
       sets.push([a.major === null ? ANY : lower(a), ...(hi ? [hi] : [])]);
       continue;
     }
