@@ -138,7 +138,7 @@ The 299 blocks calibrated so far, of 310:
 | `palette` | not certified: 61 planted defects not rejected, and not ruled equivalent | 75.5% | 61 | 0 | 2026-11-29 |
 | `testdata` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-29 |
 | `privacy` | not certified: 22 planted defects not rejected, and not ruled equivalent | 78.0% | 22 | 0 | 2026-11-28 |
-| `surfaces` | not certified: 64 planted defects not rejected, and not ruled equivalent | 66.3% | 64 | 0 | 2026-11-28 |
+| `surfaces` | not certified: 5 planted defects not rejected, and not ruled equivalent | 97.7% | 5 | 0 | 2026-11-29 |
 | `upkeep` | not certified: 8 planted defects not rejected, and not ruled equivalent | 97.6% | 8 | 0 | 2026-11-29 |
 | `backups` | not certified: 33 planted defects not rejected, and not ruled equivalent | 79.3% | 33 | 0 | 2026-11-28 |
 | `loadsoak` | not certified: 54 planted defects not rejected, and not ruled equivalent | 70.0% | 54 | 0 | 2026-11-28 |
@@ -234,7 +234,7 @@ The 299 blocks calibrated so far, of 310:
 | `llm-provider` | not certified: 196 planted defects not rejected, and not ruled equivalent | 90.6% | 196 | 0 | 2026-11-29 |
 | `agent-loop` | not certified: 123 planted defects not rejected, and not ruled equivalent | 75.9% | 123 | 0 | 2026-11-28 |
 | `jsonpath` | not certified: 785 planted defects not rejected, and not ruled equivalent | 72.1% | 785 | 0 | 2026-11-29 |
-| `entity-registry` | not certified: 280 planted defects not rejected, and not ruled equivalent | 65.1% | 280 | 0 | 2026-11-29 |
+| `entity-registry` | not certified: 42 planted defects not rejected, and not ruled equivalent | 95.9% | 42 | 0 | 2026-11-29 |
 | `automation-engine` | not certified: 762 planted defects not rejected, and not ruled equivalent | 64.2% | 762 | 0 | 2026-11-28 |
 | `plugin-manifest` | not certified: 310 planted defects not rejected, and not ruled equivalent | 76.2% | 310 | 0 | 2026-11-28 |
 | `relations` | not certified: 197 planted defects not rejected, and not ruled equivalent | 80.4% | 197 | 0 | 2026-11-29 |
@@ -337,7 +337,7 @@ The 299 blocks calibrated so far, of 310:
 | `graphql-schema` | not certified: 1150 planted defects not rejected, and not ruled equivalent | 67.1% | 1150 | 0 | 2026-11-29 |
 | `qr-barcode` | not certified: 647 planted defects not rejected, and not ruled equivalent | 72.8% | 647 | 0 | 2026-11-28 |
 | `channels` | not certified: 115 planted defects not rejected, and not ruled equivalent | 82.2% | 115 | 0 | 2026-11-29 |
-| `exif-full` | not certified: 561 planted defects not rejected, and not ruled equivalent | 66.3% | 561 | 0 | 2026-11-29 |
+| `exif-full` | not certified: 61 planted defects not rejected, and not ruled equivalent | 96.4% | 61 | 0 | 2026-11-29 |
 | `tasks` | not certified: 240 planted defects not rejected, and not ruled equivalent | 70.1% | 240 | 0 | 2026-11-28 |
 | `notifications-inbox` | not certified: 103 planted defects not rejected, and not ruled equivalent | 79.1% | 103 | 0 | 2026-11-29 |
 | `s3-api` | not certified: 61 planted defects not rejected, and not ruled equivalent | 96.4% | 61 | 0 | 2026-11-29 |
@@ -369,12 +369,12 @@ The 299 blocks calibrated so far, of 310:
 | `metadata-match` | not certified: 159 planted defects not rejected, and not ruled equivalent | 70.9% | 159 | 0 | 2026-11-29 |
 | `library-scan` | not certified: 233 planted defects not rejected, and not ruled equivalent | 73.8% | 233 | 0 | 2026-11-28 |
 | `audio-tags` | not certified: 127 planted defects not rejected, and not ruled equivalent | 94.7% | 127 | 0 | 2026-11-29 |
-| `playlists` | not certified: 420 planted defects not rejected, and not ruled equivalent | 65.4% | 420 | 0 | 2026-11-29 |
-| `opds-epub` | not certified: 631 planted defects not rejected, and not ruled equivalent | 61.8% | 631 | 0 | 2026-11-29 |
+| `playlists` | not certified: 35 planted defects not rejected, and not ruled equivalent | 97.4% | 35 | 0 | 2026-11-29 |
+| `opds-epub` | not certified: 53 planted defects not rejected, and not ruled equivalent | 96.9% | 53 | 0 | 2026-11-29 |
 | `subtitles` | not certified: 264 planted defects not rejected, and not ruled equivalent | 89.1% | 264 | 0 | 2026-11-29 |
 | `xmltv-epg` | not certified: 466 planted defects not rejected, and not ruled equivalent | 68.8% | 466 | 0 | 2026-11-29 |
 | `media-name-parse` | not certified: 248 planted defects not rejected, and not ruled equivalent | 85.9% | 248 | 0 | 2026-11-29 |
-| `matroska-probe` | not certified: 597 planted defects not rejected, and not ruled equivalent | 62.2% | 597 | 0 | 2026-11-29 |
+| `matroska-probe` | not certified: 68 planted defects not rejected, and not ruled equivalent | 95.8% | 68 | 0 | 2026-11-29 |
 
 ### Control charts
 

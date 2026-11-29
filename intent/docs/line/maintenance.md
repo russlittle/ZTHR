@@ -196,12 +196,12 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `embeddings` | 86.0% | none | 47 | 0 |
 | `emoji` | 78.8% | none | 306 | 0 |
 | `entitlements` | 84.0% | none | 111 | 0 |
-| `entity-registry` | 65.1% | none | 280 | 0 |
+| `entity-registry` | 95.9% | none | 42 | 0 |
 | `esign-envelope` | 73.5% | none | 368 | 0 |
 | `etl` | 98.2% | none | 11 | 0 |
 | `events` | 72.9% | none | 39 | 0 |
 | `execution-log` | 84.6% | none | 47 | 0 |
-| `exif-full` | 66.3% | none | 561 | 0 |
+| `exif-full` | 96.4% | none | 61 | 0 |
 | `experiments` | 74.5% | none | 227 | 0 |
 | `expiry` | 72.3% | none | 18 | 0 |
 | `expression-engine` | 95.8% | none | 76 | 0 |
@@ -258,7 +258,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `mail-queue` | 79.8% | none | 142 | 0 |
 | `mail-tracking` | 77.5% | none | 122 | 0 |
 | `markdown` | 69.8% | none | 758 | 0 |
-| `matroska-probe` | 62.2% | none | 597 | 0 |
+| `matroska-probe` | 95.8% | none | 68 | 0 |
 | `mcp` | 97.8% | none | 8 | 0 |
 | `mdns-ssdp` | 70.4% | none | 434 | 0 |
 | `media-assets` | 74.1% | none | 367 | 0 |
@@ -283,7 +283,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `ocs-share-api` | 75.0% | none | 214 | 0 |
 | `oidc` | 98.3% | none | 4 | 0 |
 | `oidc-provider` | 75.8% | none | 414 | 0 |
-| `opds-epub` | 61.8% | none | 631 | 0 |
+| `opds-epub` | 96.9% | none | 53 | 0 |
 | `openapi` | 97.7% | none | 89 | 0 |
 | `options-store` | 80.8% | none | 81 | 0 |
 | `oracle` | 97.2% | none | 9 | 0 |
@@ -303,7 +303,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `photo-library` | 73.4% | none | 200 | 0 |
 | `pipeline` | 73.2% | none | 71 | 0 |
 | `playback-state` | 80.0% | none | 109 | 0 |
-| `playlists` | 65.4% | none | 420 | 0 |
+| `playlists` | 97.4% | none | 35 | 0 |
 | `plugin-manifest` | 76.2% | none | 310 | 0 |
 | `pricing` | 79.2% | none | 92 | 0 |
 | `privacy` | 78.0% | none | 22 | 0 |
@@ -363,7 +363,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `structured-query` | 74.0% | none | 229 | 0 |
 | `subscriber-lists` | 77.2% | none | 255 | 0 |
 | `subtitles` | 89.1% | none | 264 | 0 |
-| `surfaces` | 66.3% | none | 64 | 0 |
+| `surfaces` | 97.7% | none | 5 | 0 |
 | `svg-writer` | 82.5% | none | 147 | 0 |
 | `sync` | 73.9% | none | 43 | 0 |
 | `table-schema` | 98.4% | none | 32 | 0 |
