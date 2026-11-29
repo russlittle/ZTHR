@@ -141,12 +141,12 @@ The 299 blocks calibrated so far, of 310:
 | `surfaces` | not certified: 5 planted defects not rejected, and not ruled equivalent | 97.7% | 5 | 0 | 2026-11-29 |
 | `upkeep` | not certified: 8 planted defects not rejected, and not ruled equivalent | 97.6% | 8 | 0 | 2026-11-29 |
 | `backups` | not certified: 33 planted defects not rejected, and not ruled equivalent | 79.3% | 33 | 0 | 2026-11-29 |
-| `loadsoak` | not certified: 54 planted defects not rejected, and not ruled equivalent | 70.0% | 54 | 0 | 2026-11-29 |
+| `loadsoak` | not certified: 19 planted defects not rejected, and not ruled equivalent | 93.6% | 19 | 0 | 2026-11-29 |
 | `datagate` | not certified: 42 planted defects not rejected, and not ruled equivalent | 80.5% | 42 | 0 | 2026-11-29 |
 | `pipeline` | not certified: 71 planted defects not rejected, and not ruled equivalent | 73.2% | 71 | 0 | 2026-11-29 |
 | `sync` | not certified: 43 planted defects not rejected, and not ruled equivalent | 73.9% | 43 | 0 | 2026-11-29 |
 | `feedback` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-28 |
-| `cmi5` | not certified: 59 planted defects not rejected, and not ruled equivalent | 70.9% | 59 | 0 | 2026-11-29 |
+| `cmi5` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.7% | 3 | 0 | 2026-11-29 |
 | `pwa` | not certified: 34 planted defects not rejected, and not ruled equivalent | 73.8% | 34 | 0 | 2026-11-29 |
 | `ux` | not certified: 3 planted defects not rejected, and not ruled equivalent | 99.2% | 3 | 0 | 2026-11-29 |
 | `migrations` | not certified: 30 planted defects not rejected, and not ruled equivalent | 81.1% | 30 | 0 | 2026-11-29 |
@@ -338,7 +338,7 @@ The 299 blocks calibrated so far, of 310:
 | `qr-barcode` | not certified: 647 planted defects not rejected, and not ruled equivalent | 72.8% | 647 | 0 | 2026-11-28 |
 | `channels` | not certified: 115 planted defects not rejected, and not ruled equivalent | 82.2% | 115 | 0 | 2026-11-29 |
 | `exif-full` | not certified: 61 planted defects not rejected, and not ruled equivalent | 96.4% | 61 | 0 | 2026-11-29 |
-| `tasks` | not certified: 240 planted defects not rejected, and not ruled equivalent | 70.1% | 240 | 0 | 2026-11-29 |
+| `tasks` | not certified: 32 planted defects not rejected, and not ruled equivalent | 96.4% | 32 | 0 | 2026-11-29 |
 | `notifications-inbox` | not certified: 103 planted defects not rejected, and not ruled equivalent | 79.1% | 103 | 0 | 2026-11-29 |
 | `s3-api` | not certified: 61 planted defects not rejected, and not ruled equivalent | 96.4% | 61 | 0 | 2026-11-29 |
 | `crdt-text` | not certified: 131 planted defects not rejected, and not ruled equivalent | 79.9% | 131 | 0 | 2026-11-29 |
@@ -366,7 +366,7 @@ The 299 blocks calibrated so far, of 310:
 | `slash-commands` | not certified: 184 planted defects not rejected, and not ruled equivalent | 80.9% | 184 | 0 | 2026-11-29 |
 | `crdt-awareness` | not certified: 76 planted defects not rejected, and not ruled equivalent | 85.8% | 76 | 0 | 2026-11-29 |
 | `playback-state` | not certified: 109 planted defects not rejected, and not ruled equivalent | 80.0% | 109 | 0 | 2026-11-29 |
-| `metadata-match` | not certified: 159 planted defects not rejected, and not ruled equivalent | 70.9% | 159 | 0 | 2026-11-29 |
+| `metadata-match` | not certified: 26 planted defects not rejected, and not ruled equivalent | 95.5% | 26 | 0 | 2026-11-29 |
 | `library-scan` | not certified: 233 planted defects not rejected, and not ruled equivalent | 73.8% | 233 | 0 | 2026-11-29 |
 | `audio-tags` | not certified: 127 planted defects not rejected, and not ruled equivalent | 94.7% | 127 | 0 | 2026-11-29 |
 | `playlists` | not certified: 35 planted defects not rejected, and not ruled equivalent | 97.4% | 35 | 0 | 2026-11-29 |

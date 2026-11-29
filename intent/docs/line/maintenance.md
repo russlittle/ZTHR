@@ -153,7 +153,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `checkout` | 97.0% | none | 15 | 0 |
 | `chunker` | 88.6% | none | 79 | 0 |
 | `client-registry` | 72.0% | none | 216 | 0 |
-| `cmi5` | 70.9% | none | 59 | 0 |
+| `cmi5` | 98.7% | none | 3 | 0 |
 | `cohorts` | 85.2% | none | 76 | 0 |
 | `columnar-agg` | 81.5% | none | 162 | 0 |
 | `comments` | 74.5% | none | 53 | 0 |
@@ -251,7 +251,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `lifecycle-hooks` | 81.3% | none | 97 | 0 |
 | `link-preview` | 71.4% | none | 327 | 0 |
 | `llm-provider` | 90.6% | none | 196 | 0 |
-| `loadsoak` | 70.0% | none | 54 | 0 |
+| `loadsoak` | 93.6% | none | 19 | 0 |
 | `log-shipping` | 74.3% | none | 136 | 0 |
 | `login-flows` | 77.7% | none | 189 | 0 |
 | `magic-links` | 86.5% | none | 36 | 0 |
@@ -265,7 +265,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `media-name-parse` | 85.9% | none | 248 | 0 |
 | `menus` | 83.0% | none | 122 | 0 |
 | `message-search` | 71.2% | none | 223 | 0 |
-| `metadata-match` | 70.9% | none | 159 | 0 |
+| `metadata-match` | 95.5% | none | 26 | 0 |
 | `microblog` | 96.5% | none | 43 | 0 |
 | `migrations` | 81.1% | none | 30 | 0 |
 | `mime` | 72.7% | none | 379 | 0 |
@@ -368,7 +368,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `sync` | 73.9% | none | 43 | 0 |
 | `table-schema` | 98.4% | none | 32 | 0 |
 | `tabular` | 96.8% | none | 17 | 0 |
-| `tasks` | 70.1% | none | 240 | 0 |
+| `tasks` | 96.4% | none | 32 | 0 |
 | `tax-engine` | 71.6% | none | 282 | 0 |
 | `template-engine` | 69.6% | none | 571 | 0 |
 | `tenant-model` | 84.8% | none | 61 | 0 |
