@@ -77,5 +77,6 @@ test('the fleet is not lit unless something is in service, and no area claims wh
   const live: Facts = { ...facts, inService: 1, has: (p) => facts.has(p) || p === 'intent/factory/fleet/ota.json' };
   assert.notEqual(standingOf(live).fleet.lamp, 'off', 'something in service lights it');
   assert.equal(standingOf(facts).shipping.met[3], false, 'a person approving production needs a release to approve');
-  assert.equal(standingOf(facts).process.met[2], false, 'required checks are enforced on the branch only where the live rules are recorded');
+  assert.equal(standingOf(facts).process.met[2], facts.has('control/live-rules.json'), 'required checks are enforced on the branch only where the live rules are recorded');
+  assert.equal(standingOf({ ...facts, has: (p) => p !== 'control/live-rules.json' && facts.has(p) }).process.met[2], false, 'without the recorded live rules, enforcement is not claimed');
 });
