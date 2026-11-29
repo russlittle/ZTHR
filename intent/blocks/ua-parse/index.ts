@@ -16,6 +16,8 @@
 
 export const RULES_VERSION = '2026.11';
 export const MAX_UA_LENGTH = 2048;
+/** Longest brand, version or platform name taken from a client hint; a longer one is not a real browser's. */
+export const MAX_HINT_LENGTH = 64;
 
 export type DeviceType = 'desktop' | 'mobile' | 'tablet' | 'tv' | 'console' | 'wearable' | 'bot' | 'unknown';
 export type BotKind = 'search' | 'social' | 'ai' | 'seo' | 'monitor' | 'headless' | 'library' | 'crawler';
@@ -166,6 +168,9 @@ export const BOTS: readonly BotRule[] = [
 ];
 
 const GENERIC_CRAWLER = /\b(?:bot|crawl(?:er)?|spider|scraper|fetcher)\b/i;
+/** An undeclared robot names itself "AcmeBot", "acme-bot/1.0", "SomeSpider/2": a camel-case suffix, or the word as a product token. */
+const CAMEL_CRAWLER = /[A-Za-z0-9](?:Bot|Crawler|Spider|Scraper|Fetcher)\b/;
+const TOKEN_CRAWLER = /\w(?:bot|crawler|spider|scraper|fetcher)\/\d/i;
 
 // ---------------------------------------------------------------- user-agent reading
 
@@ -176,7 +181,7 @@ const major = (v: string | null): number | null => {
 
 export function detectBot(ua: string): BotInfo | null {
   for (const b of BOTS) if (b.re.test(ua)) return { name: b.name, kind: b.kind };
-  if (GENERIC_CRAWLER.test(ua)) return { name: 'unidentified crawler', kind: 'crawler' };
+  if (GENERIC_CRAWLER.test(ua) || CAMEL_CRAWLER.test(ua) || TOKEN_CRAWLER.test(ua)) return { name: 'unidentified crawler', kind: 'crawler' };
   return null;
 }
 
@@ -216,13 +221,16 @@ function readDevice(ua: string, os: Os): Device {
   let vendor: string | null = null;
   let model: string | null = null;
   const apple = /\b(iPhone|iPad|iPod)\b/.exec(ua);
-  if (apple) {
+  if (apple && os.name !== 'Windows Phone') {
     vendor = 'Apple';
     model = apple[1]!;
   } else if (/\bMacintosh\b/.test(ua)) vendor = 'Apple';
   else if (os.name === 'Android') {
-    const m = /\bAndroid [\d.]+;\s*([^;)]+?)(?:\s+Build\/[^;)]*)?\s*[;)]/.exec(ua);
-    const raw = m?.[1]?.trim() ?? '';
+    // One segment up to the next ";" or ")", cut at " Build/": no quantifiers that overlap, so no backtracking blow-up.
+    const m = /\bAndroid [\d.]+;([^;)]*)[;)]/.exec(ua);
+    const seg = m?.[1] ?? '';
+    const build = seg.search(/\sBuild\//);
+    const raw = (build < 0 ? seg : seg.slice(0, build)).trim();
     if (raw && raw !== 'K' && raw !== 'Mobile' && !/^wv$/i.test(raw)) {
       const hit = KNOWN_VENDORS.find(([re]) => re.test(raw));
       vendor = hit ? hit[1] : null;
@@ -279,6 +287,7 @@ function readString(s: string, from: number): { value: string; end: number } | n
   let out = '';
   for (let i = from + 1; i < s.length; i++) {
     const c = s[i]!;
+    if (c < ' ' || c > '~') return null; // RFC 8941 strings are printable ASCII; control codes and non-ASCII are not strings
     if (c === '\\') {
       const n = s[i + 1];
       if (n !== '"' && n !== '\\') return null;
@@ -340,7 +349,7 @@ export function parseBrands(header: string | undefined): Brand[] {
       }
       i++;
     }
-    out.push({ brand: name.value, version });
+    if (name.value.length <= MAX_HINT_LENGTH && version.length <= MAX_HINT_LENGTH) out.push({ brand: name.value, version });
   }
   return out;
 }
@@ -367,7 +376,8 @@ export function parse(userAgent: string, hints: Hints = {}): Parsed {
   const list = parseBrands(hints['sec-ch-ua-full-version-list']);
   const pick = pickBrand(list.length ? list : parseBrands(hints['sec-ch-ua']));
   if (pick) {
-    const name = BRAND_NAMES[pick.brand.toLowerCase()] ?? pick.brand;
+    const key = pick.brand.toLowerCase();
+    const name = Object.hasOwn(BRAND_NAMES, key) ? BRAND_NAMES[key]! : pick.brand;
     const keepName = name === 'Chromium' && base.browser.name !== 'unknown' && base.browser.engine === 'Blink';
     if (!keepName) {
       browser = { name, version: pick.version || null, major: major(pick.version || null), engine: base.browser.engine ?? 'Blink' };
@@ -378,8 +388,9 @@ export function parse(userAgent: string, hints: Hints = {}): Parsed {
   }
 
   const platform = sfString(hints['sec-ch-ua-platform']);
-  if (platform) {
-    const name = PLATFORMS[platform.toLowerCase()] ?? platform;
+  if (platform && platform.length <= MAX_HINT_LENGTH) {
+    const pkey = platform.toLowerCase();
+    const name = Object.hasOwn(PLATFORMS, pkey) ? PLATFORMS[pkey]! : platform;
     const v = sfString(hints['sec-ch-ua-platform-version']);
     let version: string | null = v && v.length <= 32 ? v : null;
     if (name === 'Windows' && version) version = (major(version) ?? 0) >= 13 ? '11' : '10';

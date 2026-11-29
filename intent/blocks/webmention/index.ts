@@ -34,6 +34,8 @@ export interface FetchInit {
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: string;
   readonly timeoutMs: number;
+  /** For GET: the most bytes of body the caller will keep. A fetch should stop reading there; a longer body is refused. */
+  readonly maxBytes?: number;
 }
 export interface FetchResult {
   readonly status: number;
@@ -59,25 +61,48 @@ export function checkUrl(raw: string, allowPrivate = false): URL {
   return u;
 }
 
+/** Expands an IPv6 literal (no brackets, no zone) into its eight 16-bit groups, or undefined if it is not one. */
+function ipv6Groups(h: string): number[] | undefined {
+  let s = h;
+  const tail = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s);
+  if (tail) {
+    const o = tail.slice(1, 5).map(Number);
+    if (o.some((n) => n > 255)) return undefined;
+    s = `${s.slice(0, tail.index)}${((o[0]! << 8) | o[1]!).toString(16)}:${((o[2]! << 8) | o[3]!).toString(16)}`;
+  }
+  const halves = s.split('::');
+  if (halves.length > 2) return undefined;
+  const part = (x: string) => (x === '' ? [] : x.split(':'));
+  const head = part(halves[0]!);
+  const rest = halves.length === 2 ? part(halves[1]!) : [];
+  if (halves.length === 1 ? head.length !== 8 : head.length + rest.length > 7) return undefined;
+  const all = halves.length === 1 ? head : [...head, ...Array<string>(8 - head.length - rest.length).fill('0'), ...rest];
+  if (!all.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return undefined;
+  return all.map((g) => parseInt(g, 16));
+}
+
 /** True for loopback, private, link-local, carrier-grade, unspecified and obvious internal names (literals only). */
 export function isPrivateHost(host: string): boolean {
-  const h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-  if (!h || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || h.endsWith('.localdomain') || !h.includes('.') && !h.includes(':')) return true;
+  let h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!h.includes(':')) {
+    // a host given in the short, octal, hex or decimal forms an address parser accepts is the address it names
+    try { h = new URL(`http://${h}/`).hostname.replace(/\.$/, ''); } catch { return true; }
+  }
+  if (h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || h.endsWith('.localdomain') || !h.includes('.') && !h.includes(':')) return true;
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
   if (v4) {
     const [a, b] = [Number(v4[1]), Number(v4[2])];
     return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224 || (a === 192 && b === 0 && Number(v4[3]) === 0);
   }
   if (h.includes(':')) {
-    if (h === '::' || h === '::1') return true;
-    const mapped = /^::ffff:(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(h);
-    if (mapped) {
-      if (mapped[1]) return isPrivateHost(mapped[1]);
-      const hi = parseInt(mapped[2]!, 16);
-      const lo = parseInt(mapped[3]!, 16);
-      return isPrivateHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
-    }
-    return /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || /^ff/.test(h);
+    const g = ipv6Groups(h);
+    if (!g) return true; // not an address we can read: do not guess
+    const embedded = (hi: number, lo: number) => isPrivateHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    if (g.slice(0, 5).every((x) => x === 0) && (g[5] === 0xffff || g[5] === 0)) return g[5] === 0 && g[6] === 0 && g[7]! <= 1 ? true : embedded(g[6]!, g[7]!); // ::, ::1, ::ffff:a.b.c.d and ::a.b.c.d
+    if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0)) return embedded(g[6]!, g[7]!); // NAT64
+    if (g[0] === 0x2002) return embedded(g[1]!, g[2]!); // 6to4
+    if (g.slice(0, 4).every((x) => x === 0) && g[4] === 0xffff && g[5] === 0) return embedded(g[6]!, g[7]!); // ::ffff:0:a.b.c.d (SIIT)
+    return (g[0]! & 0xfe00) === 0xfc00 || (g[0]! & 0xffc0) === 0xfe80 || (g[0]! & 0xffc0) === 0xfec0 || (g[0]! & 0xff00) === 0xff00;
   }
   return false;
 }
@@ -107,13 +132,16 @@ const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', a
 
 export function decodeEntities(s: string): string {
   return s.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z]{2,8}));/g, (m, d: string | undefined, h: string | undefined, n: string | undefined) => {
-    if (n) return NAMED[n] ?? m;
+    if (n) return Object.hasOwn(NAMED, n) ? NAMED[n]! : m;
     const cp = d ? Number(d) : parseInt(h!, 16);
     return cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : '�';
   });
 }
 
-const TAG = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<![^>]*>|<\?[^>]*>|<(\/?)([A-Za-z][A-Za-z0-9:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+// Declarations, processing instructions and tags are bounded (a tag may have 1024 units, a unit being one character or
+// one whole quoted value): an unclosed `<a <a <a ...` would otherwise be rescanned to the end of the document from every
+// `<`, which is quadratic. Anything longer is read as text.
+const TAG = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<![^>]{0,1024}>|<\?[^>]{0,1024}>|<(\/?)([A-Za-z][A-Za-z0-9:-]*)((?:[^>"']|"[^"]*"|'[^']*'){0,1024})>/g;
 const ATTR = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
 export function parseHtml(src: string, limits: { maxNodes?: number; maxDepth?: number } = {}): HEl {
@@ -142,7 +170,10 @@ export function parseHtml(src: string, limits: { maxNodes?: number; maxDepth?: n
       }
       continue;
     }
-    if (++nodes > maxNodes) break;
+    if (++nodes > maxNodes) {
+      last = src.length; // past the limit nothing more is read, not even as text
+      break;
+    }
     const attrs: Record<string, string> = {};
     for (const a of m[3]!.matchAll(ATTR)) {
       const k = a[1]!.toLowerCase();
@@ -415,7 +446,7 @@ async function get(url: string, net: Net): Promise<FetchResult & { url: string }
   for (let hop = 0; hop <= (net.maxRedirects ?? 5); hop++) {
     let res: FetchResult;
     try {
-      res = await net.fetch(cur, { method: 'GET', headers: { accept: 'text/html, application/xhtml+xml, application/json;q=0.8, text/plain;q=0.5', 'user-agent': net.userAgent ?? 'webmention-block/1' }, timeoutMs: net.timeoutMs ?? 10_000 });
+      res = await net.fetch(cur, { method: 'GET', headers: { accept: 'text/html, application/xhtml+xml, application/json;q=0.8, text/plain;q=0.5', 'user-agent': net.userAgent ?? 'webmention-block/1' }, timeoutMs: net.timeoutMs ?? 10_000, maxBytes: net.maxBytes ?? 1_000_000 });
     } catch (e) {
       throw new WebmentionRejected('fetch_failed', `could not fetch ${cur}: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -423,7 +454,13 @@ async function get(url: string, net: Net): Promise<FetchResult & { url: string }
     if ([301, 302, 303, 307, 308].includes(res.status)) {
       const loc = headerOne(res.headers, 'location');
       if (!loc) throw new WebmentionRejected('fetch_failed', `redirect from ${cur} with no Location`);
-      cur = checkUrl(new URL(loc, cur).href, net.allowPrivate).href;
+      let next: string;
+      try {
+        next = new URL(loc, cur).href;
+      } catch {
+        throw new WebmentionRejected('fetch_failed', `redirect from ${cur} to an invalid Location`);
+      }
+      cur = checkUrl(next, net.allowPrivate).href;
       continue;
     }
     return { ...res, url: cur };
@@ -525,7 +562,7 @@ function sourceLinks(html: string, base: string): Set<string> {
       b = normalizeBase(e.attrs['href'], base);
       seen = true;
     }
-    for (const a of LINK_ATTRS[e.tag] ?? []) {
+    for (const a of Object.hasOwn(LINK_ATTRS, e.tag) ? LINK_ATTRS[e.tag]! : []) {
       const v = e.attrs[a];
       if (v !== undefined) {
         const n = normalize(v, b);
@@ -568,23 +605,27 @@ const urlsIn = (vs: Mf2Item['properties'][string] | undefined): string[] =>
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : typeof v === 'object' && v !== null && 'value' in v && typeof (v as { value: unknown }).value === 'string' ? (v as { value: string }).value : undefined);
 
+/** A URL a source gave us is kept only if it is a plain, reasonably short http(s) URL: never javascript:, data: and the like. */
+const MAX_URL = 2048;
+const webUrl = (v: string | undefined): string | undefined => (v !== undefined && v.length <= MAX_URL && /^https?:\/\//i.test(v) && normalize(v) !== undefined ? v : undefined);
+
 function authorOf(entry: Mf2Item | undefined, mf: Mf2, base: string): Author | undefined {
   const fromCard = (c: Mf2Item): Author | undefined => {
-    const name = str(c.properties['name']?.[0]);
-    const url = str(c.properties['url']?.[0]);
-    const photo = str(c.properties['photo']?.[0]);
+    const name = str(c.properties['name']?.[0])?.slice(0, 200);
+    const url = webUrl(str(c.properties['url']?.[0]));
+    const photo = webUrl(str(c.properties['photo']?.[0]));
     return name || url || photo ? { ...(name ? { name } : {}), ...(url ? { url } : {}), ...(photo ? { photo } : {}) } : undefined;
   };
   const a = entry?.properties['author']?.[0];
   if (a && typeof a === 'object' && 'type' in a && a.type.includes('h-card')) return fromCard(a);
   if (typeof a === 'string') {
     const maybe = normalize(a, base);
-    return /^https?:\/\//.test(a) && maybe ? { url: maybe } : { name: a };
+    return /^https?:\/\//.test(a) && maybe ? (webUrl(maybe) ? { url: maybe } : undefined) : { name: a.slice(0, 200) };
   }
   const card = mf.items.find((i) => i.type.includes('h-card'));
   if (card) return fromCard(card);
   const rel = mf.rels['author']?.[0];
-  return rel ? { url: rel } : undefined;
+  return webUrl(rel) ? { url: rel! } : undefined;
 }
 
 /** What a source says about a target, read from its HTML; non-HTML sources are a plain mention. */
@@ -612,7 +653,7 @@ export function interpret(res: Pick<FetchResult, 'headers' | 'body'>, finalUrl: 
     ...(author ? { author } : {}),
     ...(name && name !== content ? { name: name.slice(0, 200) } : {}),
     ...(text ? { text } : {}),
-    ...(url && normalize(url) ? { url } : {}),
+    ...(webUrl(url) ? { url: url! } : {}),
     ...(Number.isFinite(t) && t <= now + 86_400_000 && t > 0 ? { published: new Date(t).toISOString() } : {}),
   };
 }

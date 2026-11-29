@@ -174,8 +174,20 @@ export const cdata = (s: string) => `<![CDATA[${xmlSafe(s).replace(/]]>/g, ']]]]
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):?(\d{2}))?)?$/;
+
+/** A date or a number of milliseconds or an ISO string; refuses what JavaScript would quietly roll over (February 30, hour 24, second 60). */
 export function toDate(v: DateLike): Date | undefined {
-  const d = v instanceof Date ? new Date(v.getTime()) : typeof v === 'number' ? new Date(v) : /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(v) ? new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(v) || v.length === 10 ? v : `${v}Z`) : new Date(Number.NaN);
+  let d: Date;
+  if (v instanceof Date) d = new Date(v.getTime());
+  else if (typeof v === 'number') d = new Date(v);
+  else {
+    const m = ISO.exec(v);
+    if (!m) return undefined;
+    const [y, mo, da, h, mi, se, oh, om] = [m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]].map((x) => (x === undefined ? 0 : Number(x))) as [number, number, number, number, number, number, number, number];
+    if (mo < 1 || mo > 12 || da < 1 || da > new Date(Date.UTC(y, mo, 0)).getUTCDate() || h > 23 || mi > 59 || se > 59 || oh > 23 || om > 59) return undefined;
+    d = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(v) || v.length === 10 ? v : `${v}Z`);
+  }
   const y = d.getUTCFullYear();
   return Number.isNaN(d.getTime()) || y < 1970 || y > 9999 ? undefined : d;
 }
@@ -215,14 +227,12 @@ export function durationSeconds(v: number | string): number | undefined {
 }
 
 const isHttp = (u: string) => {
-  if (!u || /[\s\u0000-\u001f]/.test(u)) return false;
-  try {
-    const x = new URL(u);
-    return (x.protocol === 'http:' || x.protocol === 'https:') && x.hostname !== '';
-  } catch {
-    return false;
-  }
+  // the scheme must be followed by "//" as written: the URL parser would quietly repair "https:e.com" or "https:\\e.com", and the repaired form is not what would be written out
+  if (!u || /[\s\u0000-\u001f\\]/.test(u) || !/^https?:\/\//i.test(u)) return false;
+  return URL.canParse(u); // with that prefix a special-scheme URL always has a host
 };
+/** Nothing left once what XML cannot hold is removed: an element that would be written empty. */
+const isBlank = (s: string) => !xmlSafe(s).trim();
 const LANG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -233,10 +243,11 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 export function feedProblems(f: Feed, o: WriteOptions = {}): string[] {
   const out: string[] = [];
   const need = (v: string | undefined, what: string) => {
-    if (typeof v !== 'string' || !v.trim()) out.push(`${what} is required`);
+    if (typeof v !== 'string' || isBlank(v)) out.push(`${what} is required`);
   };
   need(f.title, 'the feed title');
   need(f.description, 'the feed description');
+  if (f.id !== undefined && isBlank(f.id)) out.push('the feed id cannot be empty');
   if (!isHttp(f.link)) out.push('the feed link must be an absolute http or https address');
   if (f.selfUrl !== undefined && !isHttp(f.selfUrl)) out.push('selfUrl must be an absolute http or https address');
   for (const [k, v] of [['image', f.image], ['icon', f.icon]] as const) if (v !== undefined && !isHttp(v)) out.push(`the feed ${k} must be an absolute http or https address`);
@@ -248,10 +259,10 @@ export function feedProblems(f: Feed, o: WriteOptions = {}): string[] {
   if (f.items.length > (o.maxItems ?? 100) * 100) out.push('there are far too many items');
   f.items.forEach((it, i) => {
     const w = `item ${i + 1}${it.title ? ` ("${it.title.slice(0, 30)}")` : ''}`;
-    if (!it.id || !it.id.trim()) out.push(`${w}: an id is required`);
-    else if (ids.has(it.id)) out.push(`${w}: the id "${it.id.slice(0, 60)}" is used twice`);
-    else ids.add(it.id);
-    if (!it.title || !it.title.trim()) out.push(`${w}: a title is required`);
+    if (!it.id || isBlank(it.id)) out.push(`${w}: an id is required`);
+    else if (ids.has(xmlSafe(it.id))) out.push(`${w}: the id "${xmlSafe(it.id).slice(0, 60)}" is used twice`);
+    else ids.add(xmlSafe(it.id));
+    if (!it.title || isBlank(it.title)) out.push(`${w}: a title is required`);
     if (it.link !== undefined && !isHttp(it.link)) out.push(`${w}: the link must be an absolute http or https address`);
     if (it.commentsUrl !== undefined && !isHttp(it.commentsUrl)) out.push(`${w}: commentsUrl must be an absolute http or https address`);
     if (it.image !== undefined && !isHttp(it.image)) out.push(`${w}: the image must be an absolute http or https address`);
@@ -283,16 +294,16 @@ export function feedProblems(f: Feed, o: WriteOptions = {}): string[] {
   if (sp) {
     if (sp.image !== undefined && !isHttp(sp.image)) out.push('the podcast image must be an absolute http or https address');
     if (sp.newFeedUrl !== undefined && !isHttp(sp.newFeedUrl)) out.push('newFeedUrl must be an absolute http or https address');
-    if (sp.owner && (!sp.owner.name.trim() || !EMAIL.test(sp.owner.email))) out.push('the podcast owner needs a name and an email address');
-    for (const c of sp.categories ?? []) if (c.some((x) => !x.trim())) out.push('a podcast category cannot be empty');
-    for (const fu of sp.funding ?? []) if (!isHttp(fu.url) || !fu.text.trim()) out.push('podcast funding needs an address and a text');
+    if (sp.owner && (isBlank(sp.owner.name) || !EMAIL.test(sp.owner.email))) out.push('the podcast owner needs a name and an email address');
+    for (const c of sp.categories ?? []) if (c.some((x) => isBlank(x))) out.push('a podcast category cannot be empty');
+    for (const fu of sp.funding ?? []) if (!isHttp(fu.url) || isBlank(fu.text)) out.push('podcast funding needs an address and a text');
     if (f.items.length && !f.items.every((i) => i.enclosure) && f.items.some((i) => i.podcast)) out.push('every podcast episode needs an enclosure with the audio');
   }
   return out;
 }
 
 function personProblems(p: Person, what: string, out: string[]) {
-  if (!p.name || !p.name.trim()) out.push(`${what}: a name is required`);
+  if (!p.name || isBlank(p.name)) out.push(`${what}: a name is required`);
   if (p.email !== undefined && !EMAIL.test(p.email)) out.push(`${what}: the email address is not valid`);
   if (p.url !== undefined && !isHttp(p.url)) out.push(`${what}: the url must be an absolute http or https address`);
   if (p.avatar !== undefined && !isHttp(p.avatar)) out.push(`${what}: the avatar must be an absolute http or https address`);
@@ -300,7 +311,9 @@ function personProblems(p: Person, what: string, out: string[]) {
 
 const newest = (f: Feed): Date | undefined => {
   const ds = [f.updated, ...f.items.flatMap((i) => [i.updated, i.published])].filter((x): x is DateLike => x !== undefined).map((x) => toDate(x)).filter((x): x is Date => x !== undefined);
-  return ds.length ? new Date(Math.max(...ds.map((d) => d.getTime()))) : undefined;
+  let top = -Infinity;
+  for (const d of ds) if (d.getTime() > top) top = d.getTime();
+  return ds.length ? new Date(top) : undefined;
 };
 
 /** The time of the newest change in the feed, for Last-Modified and for the feed's own date. */
@@ -311,13 +324,14 @@ export function lastChange(f: Feed): Date | undefined {
 function prepare(f: Feed, o: WriteOptions): Feed {
   const problems = feedProblems(f, o);
   if (problems.length) throw new FeedError(problems);
-  const sorted = [...f.items].sort((a, b) => (toDate(b.updated ?? b.published ?? 0)?.getTime() ?? 0) - (toDate(a.updated ?? a.published ?? 0)?.getTime() ?? 0));
+  const when = (i: Item) => toDate(i.updated ?? i.published ?? 0)!.getTime(); // every date was checked above
+  const sorted = [...f.items].sort((a, b) => when(b) - when(a));
   return { ...f, items: sorted.slice(0, o.maxItems ?? 100) };
 }
 
 // ================================================================== XML helpers
 
-const tag = (name: string, text: string | undefined, attrs?: Record<string, string>) => (text === undefined ? '' : `<${name}${attrString(attrs)}>${escapeText(text)}</${name}>`);
+const tag = (name: string, text: string, attrs?: Record<string, string>) => `<${name}${attrString(attrs)}>${escapeText(text)}</${name}>`;
 const attrString = (a?: Record<string, string | undefined>) => (a ? Object.entries(a).filter(([, v]) => v !== undefined).map(([k, v]) => ` ${k}="${escapeAttr(v!)}"`).join('') : '');
 const empty = (name: string, attrs: Record<string, string | undefined>) => `<${name}${attrString(attrs)}/>`;
 const yesNo = (b: boolean) => (b ? 'true' : 'false');
@@ -377,12 +391,13 @@ export function writeRss(feed: Feed, o: WriteOptions = {}): string {
 function rssItem(it: Item): string {
   const L: string[] = ['<item>', tag('title', it.title)];
   if (it.link) L.push(tag('link', it.link));
-  L.push(`<guid isPermaLink="${/^https?:\/\//.test(it.id) && it.id === it.link ? 'true' : 'false'}">${escapeText(it.id)}</guid>`);
+  L.push(`<guid isPermaLink="${it.id === it.link ? 'true' : 'false'}">${escapeText(it.id)}</guid>`);
   if (it.summary) L.push(tag('description', it.summary));
   else if (it.contentHtml) L.push(`<description>${cdata(it.contentHtml)}</description>`);
   if (it.contentHtml && it.summary) L.push(`<content:encoded>${cdata(it.contentHtml)}</content:encoded>`);
   else if (it.contentHtml && !it.summary) L.push(`<content:encoded>${cdata(it.contentHtml)}</content:encoded>`);
-  const pub = it.published !== undefined ? toDate(it.published) : it.updated !== undefined ? toDate(it.updated) : undefined;
+  const when = it.published ?? it.updated;
+  const pub = when === undefined ? undefined : toDate(when);
   if (pub) L.push(tag('pubDate', rfc822(pub)));
   const a = it.authors?.[0];
   if (a) L.push(a.email ? tag('author', `${a.email} (${a.name})`) : tag('dc:creator', a.name));
@@ -422,6 +437,8 @@ export function writeAtom(feed: Feed, o: WriteOptions = {}): string {
   if (!upd) throw new FeedError(['an Atom feed needs a date: give the feed or an item an updated time']);
   const itemsMissing = f.items.filter((i) => !toDate(i.updated ?? i.published ?? Number.NaN)).map((i) => i.id);
   if (itemsMissing.length) throw new FeedError([`Atom entries need an updated or published date: ${itemsMissing.slice(0, 5).join(', ')}`]);
+  const bare = f.items.filter((i) => !i.link && !i.contentHtml && !i.contentText).map((i) => i.id);
+  if (bare.length) throw new FeedError([`Atom entries need a link or content (RFC 4287 section 4.1.2): ${bare.slice(0, 5).join(', ')}`]);
   const usesMedia = f.items.some((i) => i.media);
   const L: string[] = [`<?xml version="1.0" encoding="UTF-8"?>`, `<feed xmlns="http://www.w3.org/2005/Atom"${f.language ? ` xml:lang="${escapeAttr(f.language)}"` : ''}${usesMedia ? ' xmlns:media="http://search.yahoo.com/mrss/"' : ''}>`];
   L.push(tag('id', f.id ?? f.selfUrl ?? f.link), tag('title', f.title, { type: 'text' }), tag('subtitle', f.description, { type: 'text' }), tag('updated', rfc3339(upd)));
@@ -490,7 +507,7 @@ export function writeJsonFeed(feed: Feed, o: WriteOptions = {}): string {
       ...(it.categories?.length ? { tags: [...it.categories] } : {}),
       ...(it.language ? { language: it.language } : {}),
       ...(it.enclosure
-        ? { attachments: [{ url: it.enclosure.url, mime_type: it.enclosure.type, size_in_bytes: it.enclosure.length, ...(it.podcast?.duration !== undefined ? { duration_in_seconds: durationSeconds(it.podcast.duration)! } : it.enclosure.duration !== undefined ? { duration_in_seconds: it.enclosure.duration } : {}) }] }
+        ? { attachments: [{ url: it.enclosure.url, mime_type: it.enclosure.type, size_in_bytes: it.enclosure.length, duration_in_seconds: it.podcast?.duration !== undefined ? durationSeconds(it.podcast.duration)! : it.enclosure.duration }] }
         : {}),
     })),
   };
