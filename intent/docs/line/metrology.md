@@ -277,7 +277,7 @@ The 299 blocks calibrated so far, of 310:
 | `password-generator` | not certified: 138 planted defects not rejected, and not ruled equivalent | 78.3% | 138 | 0 | 2026-11-29 |
 | `sequences` | not certified: 188 planted defects not rejected, and not ruled equivalent | 74.7% | 188 | 0 | 2026-11-29 |
 | `cohorts` | not certified: 76 planted defects not rejected, and not ruled equivalent | 85.2% | 76 | 0 | 2026-11-29 |
-| `slugs` | not certified: 176 planted defects not rejected, and not ruled equivalent | 66.1% | 176 | 0 | 2026-11-28 |
+| `slugs` | not certified: 17 planted defects not rejected, and not ruled equivalent | 97.1% | 17 | 0 | 2026-11-29 |
 | `permalinks` | not certified: 110 planted defects not rejected, and not ruled equivalent | 80.6% | 110 | 0 | 2026-11-28 |
 | `options-store` | not certified: 81 planted defects not rejected, and not ruled equivalent | 80.8% | 81 | 0 | 2026-11-29 |
 | `menus` | not certified: 122 planted defects not rejected, and not ruled equivalent | 83.0% | 122 | 0 | 2026-11-29 |
@@ -297,9 +297,9 @@ The 299 blocks calibrated so far, of 310:
 | `embed-protocol` | not certified: 250 planted defects not rejected, and not ruled equivalent | 74.4% | 250 | 0 | 2026-11-28 |
 | `inventory` | not certified: 285 planted defects not rejected, and not ruled equivalent | 71.6% | 285 | 0 | 2026-11-28 |
 | `cart` | not certified: 128 planted defects not rejected, and not ruled equivalent | 74.1% | 128 | 0 | 2026-11-29 |
-| `checkout` | not certified: 162 planted defects not rejected, and not ruled equivalent | 66.5% | 162 | 0 | 2026-11-29 |
+| `checkout` | not certified: 15 planted defects not rejected, and not ruled equivalent | 97.0% | 15 | 0 | 2026-11-29 |
 | `formula-engine` | not certified: 823 planted defects not rejected, and not ruled equivalent | 71.6% | 823 | 0 | 2026-11-29 |
-| `form-builder` | not certified: 392 planted defects not rejected, and not ruled equivalent | 66.5% | 392 | 0 | 2026-11-29 |
+| `form-builder` | not certified: 65 planted defects not rejected, and not ruled equivalent | 94.7% | 65 | 0 | 2026-11-29 |
 | `mail-tracking` | not certified: 122 planted defects not rejected, and not ruled equivalent | 77.5% | 122 | 0 | 2026-11-28 |
 | `campaigns` | not certified: 207 planted defects not rejected, and not ruled equivalent | 75.7% | 207 | 0 | 2026-11-28 |
 | `experiments` | not certified: 227 planted defects not rejected, and not ruled equivalent | 74.5% | 227 | 0 | 2026-11-29 |
@@ -359,7 +359,7 @@ The 299 blocks calibrated so far, of 310:
 | `perceptual-hash` | not certified: 69 planted defects not rejected, and not ruled equivalent | 81.8% | 69 | 0 | 2026-11-28 |
 | `face-cluster` | not certified: 165 planted defects not rejected, and not ruled equivalent | 73.3% | 165 | 0 | 2026-11-29 |
 | `http-signatures` | not certified: 43 planted defects not rejected, and not ruled equivalent | 97.7% | 43 | 0 | 2026-11-29 |
-| `jsonld` | not certified: 547 planted defects not rejected, and not ruled equivalent | 66.0% | 547 | 0 | 2026-11-28 |
+| `jsonld` | not certified: 130 planted defects not rejected, and not ruled equivalent | 92.5% | 130 | 0 | 2026-11-29 |
 | `invoices` | not certified: 276 planted defects not rejected, and not ruled equivalent | 68.2% | 276 | 0 | 2026-11-28 |
 | `recurring-billing` | not certified: 118 planted defects not rejected, and not ruled equivalent | 77.9% | 118 | 0 | 2026-11-29 |
 | `crdt-map` | not certified: 126 planted defects not rejected, and not ruled equivalent | 77.3% | 126 | 0 | 2026-11-29 |
