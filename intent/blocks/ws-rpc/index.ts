@@ -65,6 +65,8 @@ export interface ConnectionOptions {
   readonly resumeTtlMs?: number;
   readonly maxSubscriptions?: number;
   readonly maxInFlight?: number;
+  /** The longest text message accepted, in UTF-16 code units; a longer one closes the connection (default 1 MiB). */
+  readonly maxMessageChars?: number;
   /** True while the socket's buffer is full; an event for a connection that is backed up closes it (it can resume). */
   readonly backedUp?: () => boolean;
   /** Failed authentications per remote address are counted here and refused once over the limit. */
@@ -146,6 +148,7 @@ export class Connection {
   /** One text message from the client. */
   async receive(text: string): Promise<void> {
     if (this.stage === 'closed') return;
+    if (text.length > (this.o.maxMessageChars ?? 1_048_576)) return this.end(4400, 'message too large');
     let m: unknown;
     try {
       m = JSON.parse(text);
@@ -305,6 +308,8 @@ export interface ClientOptions {
   readonly requestTimeoutMs?: number;
   /** Requests made before the connection is ready wait here, up to this many. */
   readonly maxQueued?: number;
+  /** Requests waiting for an answer, sent or not, up to this many (default 1000); more are refused at once. */
+  readonly maxPending?: number;
   /** Events were missed and cannot be replayed: refetch what this subscription shows. */
   readonly onResync?: (sub: string) => void;
   readonly onState?: (state: ClientState) => void;
@@ -318,6 +323,8 @@ interface Pending {
   readonly at: number;
   readonly sent: boolean;
   readonly text: string;
+  /** The subscription id when this is a subscribe message, so a reconnect can tell it is already on its way. */
+  readonly sub: string | undefined;
 }
 
 interface ClientSub {
@@ -381,8 +388,9 @@ export class RpcClient {
     const text = JSON.stringify({ ...body, id });
     return new Promise((resolve, reject) => {
       const ready = this.st === 'ready';
+      if (this.pending.size >= (this.o.maxPending ?? 1000)) return reject(new RpcFailed('too_many', 'too many requests are waiting for an answer'));
       if (!ready && [...this.pending.values()].filter((p) => !p.sent).length >= (this.o.maxQueued ?? 100)) return reject(new RpcFailed('queue_full', 'too many requests waiting for the connection'));
-      this.pending.set(id, { resolve, reject, at: this.now(), sent: ready, text });
+      this.pending.set(id, { resolve, reject, at: this.now(), sent: ready, text, sub: body['t'] === 'sub' ? String(body['sub']) : undefined });
       if (ready) this.o.send(text);
     });
   }
@@ -496,7 +504,7 @@ export class RpcClient {
   }
 
   private hasPendingSub(sub: string): boolean {
-    for (const p of this.pending.values()) if (!p.sent && p.text.includes(`"sub":${JSON.stringify(sub)}`) && p.text.includes('"t":"sub"')) return true;
+    for (const p of this.pending.values()) if (!p.sent && p.sub === sub) return true;
     return false;
   }
 }
