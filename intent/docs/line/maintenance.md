@@ -151,7 +151,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `change-feed` | 95.9% | none | 33 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 97.0% | none | 15 | 0 |
-| `chunker` | 64.9% | none | 182 | 0 |
+| `chunker` | 88.6% | none | 79 | 0 |
 | `client-registry` | 72.0% | none | 216 | 0 |
 | `cmi5` | 70.9% | none | 59 | 0 |
 | `cohorts` | 85.2% | none | 76 | 0 |
@@ -217,7 +217,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `geo` | 78.8% | none | 44 | 0 |
 | `geoip` | 81.2% | none | 199 | 0 |
 | `grants` | 99.2% | none | 3 | 0 |
-| `graphql-schema` | 67.1% | none | 1150 | 0 |
+| `graphql-schema` | 86.5% | none | 480 | 0 |
 | `health` | 75.8% | none | 37 | 0 |
 | `history` | 81.6% | none | 18 | 0 |
 | `hls-dash` | 79.8% | none | 336 | 0 |
@@ -415,7 +415,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `ws-rpc` | 70.6% | none | 180 | 0 |
 | `xml-dsig` | 94.5% | none | 70 | 0 |
 | `xmltv-epg` | 96.9% | none | 48 | 0 |
-| `zip-write` | 68.1% | none | 321 | 0 |
+| `zip-write` | 92.9% | none | 82 | 0 |
 
 ### The crew
 

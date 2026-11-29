@@ -3,16 +3,16 @@
   "block": "chunker",
   "mutant": {
     "id": "502",
-    "line": 306,
-    "column": 7,
-    "endLine": 306,
-    "endColumn": 26,
+    "line": 312,
+    "column": 11,
+    "endLine": 312,
+    "endColumn": 36,
     "mutator": "ConditionalExpression",
-    "original": "words.length > 2000",
+    "original": "atoms[mid]!.start <= from",
     "replacement": "false",
-    "lineText": "if (words.length > 2000) return undefined;",
-    "prevText": "const words = q.split(/\\s+/).map((w) => w.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&'));",
-    "nextText": "const m = new RegExp(words.join('\\\\s+')).exec(source);"
+    "lineText": "if (atoms[mid]!.start <= from) lo = mid + 1;",
+    "prevText": "const mid = (lo + hi) >> 1;",
+    "nextText": "else hi = mid;"
   },
   "mayEdit": [
     "intent/blocks/chunker/chunker.test.ts"
@@ -21,9 +21,9 @@
   "budgetTokens": 40000,
   "tier": "worker",
   "priority": 1,
-  "prompt": "TASK kill-mutant. Block \"chunker\". Mutant: line 306:7-306:26, mutator ConditionalExpression: \"words.length > 2000\" becomes \"false\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/chunker/index.ts (> marks the mutated line):\n   300    const q = quote.trim();\n   301    if (q === '') return undefined;\n   302    const lineOf = (off: number) => source.slice(0, off).split('\\n').length;\n   303    const at = source.indexOf(q);\n   304    if (at >= 0) return { start: at, end: at + q.length, line: lineOf(at) };\n   305    const words = q.split(/\\s+/).map((w) => w.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&'));\n>  306    if (words.length > 2000) return undefined;\n   307    const m = new RegExp(words.join('\\\\s+')).exec(source);\n   308    return m ? { start: m.index, end: m.index + m[0].length, line: lineOf(m.index) } : undefined;\n   309  }\n   310  \n   311  /** The chunk that holds an offset's own text (not just overlap). */\n   312  export function chunkAt(chunks: readonly Chunk[], offset: number): Chunk | undefined {\n\nTest file style (intent/blocks/chunker/chunker.test.ts):\n13 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { ChunkError, chunk, chunkAt, cite, defaultCounter, locateQuote, verifyAnchor } from './index.ts';\n\nconst bytes = (t: string) => new TextEncoder().encode(t).length;\nconst doc = `---\ntitle: Guide\n---\n# Guide\n\nIntro paragraph about the guide.\n\n## Install\n\nRun the installer. It takes a minute.\n\n\\`\\`\\`sh\nnpm install thing\nnpm run setup\n\\`\\`\\`\n\n## Usage\n\nCall the function. It returns a value.\n\n### Options\n\n- one\n- two\n\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/chunker-502.json\nCommit only if it prints \"pass\": true.",
+  "prompt": "TASK kill-mutant. Block \"chunker\". Mutant: line 312:11-312:36, mutator ConditionalExpression: \"atoms[mid]!.start <= from\" becomes \"false\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/chunker/index.ts (> marks the mutated line):\n   306      for (const b of boundaries(source.slice(from, to), 'prose')) cands.add(from + b);\n   307      // atoms are in source order and do not overlap: find the first one starting after `from`\n   308      let lo = 0;\n   309      let hi = atoms.length;\n   310      while (lo < hi) {\n   311        const mid = (lo + hi) >> 1;\n>  312        if (atoms[mid]!.start <= from) lo = mid + 1;\n   313        else hi = mid;\n   314      }\n   315      const fenced: Atom[] = [];\n   316      if (lo > 0 && atoms[lo - 1]!.fenced && atoms[lo - 1]!.end > from) fenced.push(atoms[lo - 1]!);\n   317      for (let k = lo; k < atoms.length && atoms[k]!.start < to; k++) {\n   318        cands.add(atoms[k]!.start);\n\nTest file style (intent/blocks/chunker/chunker.test.ts):\n64 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createHash } from 'node:crypto';\nimport { ChunkError, chunk, chunkAt, cite, defaultCounter, locateQuote, verifyAnchor } from './index.ts';\n\nconst bytes = (t: string) => new TextEncoder().encode(t).length;\nconst doc = `---\ntitle: Guide\n---\n# Guide\n\nIntro paragraph about the guide.\n\n## Install\n\nRun the installer. It takes a minute.\n\n\\`\\`\\`sh\nnpm install thing\nnpm run setup\n\\`\\`\\`\n\n## Usage\n\nCall the function. It returns a value.\n\n### Options\n\n- one\n- two\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/chunker-502.json\nCommit only if it prints \"pass\": true.",
   "baseline": {
-    "tools/mutation/proposals/mutation-floors-2026-11-29.md": "e320d08d3ab8482b1a781bd6303124b59f2dbed5"
+    "tools/mutation/proposals/mutation-floors-2026-11-29.md": "a15b411f2803a8f8bd1c5f841bc7c2f7e46f82a0"
   },
-  "createdAt": "2026-11-29T01:17:42.836Z"
+  "createdAt": "2026-11-29T19:02:10.669Z"
 }
