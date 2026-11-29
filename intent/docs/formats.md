@@ -172,5 +172,5 @@ as the screens, so nothing the API can reach is outside what the journeys test.
 
 The reference build writes `factory/factory.json` (schema `zthr-factory/1`) from its own evidence: `commit`,
 `builtAt`, `readings[]`, `journeys[]` with each verdict, `phases[]` with features and certificates, `gates[]` with
-proofs, and `ratchets[]`. Mission control and the factory console read only this file; anything a build did not
-measure is `null` or `"not measured"`.
+proofs, and `ratchets[]`. The factory floor, QA, rework, manufacturing engineering, shipping, the fleet, deployment engineering and mission control
+read this file; anything a build did not measure is `null` or `"not measured"`.

@@ -113,6 +113,14 @@ Manufacturing engineering is the area that makes the line better, not only the p
 
 - **Fixtures before work.** The factory floor does not start from a blank page. Everything it needs to check its own work is in the build package, so a builder designs only the delta.
 - **A gate that cannot fail is not a gate.** Every gate is shown to fail on a planted defect before it counts, and goes back to unproven the day its proof stops holding.
-- **Enforcement is a record, not a promise.** The required checks are enforced on the branch only where the live branch rules are recorded and compared with GitHub's; until then the page says they are not.
+- **Enforcement is a record, not a promise.** The branch rules are recorded in `control/live-rules.json`, a file only a person changes, and the Governance workflow compares them with GitHub's live rules on every push and each night, so a rule loosened in GitHub shows as a failure. `main` takes changes only by pull request with the three required checks passing; `intent-surface` blocks force-pushes and deletion but takes direct pushes.
+
+```mermaid
+flowchart LR
+  R["control/live-rules.json<br><small>signed by a person</small>"] --> W["Governance workflow"]
+  G["GitHub's live rules"] --> W
+  W -->|"same"| OK["green"]
+  W -->|"differs"| X["red: the line stops"]
+```
 - **Capability is measured from the line.** Whether the process holds its own measures over many runs is read from the line's records and charted by [metrology](metrology.md); nothing is claimed before there are runs to chart.
 - **It serves the whole line.** It improves the [factory floor](factory.md)'s routing, [QA](qa.md)'s gates and [shipping](shipping.md)'s stages from what each measures, and hands the next product a better package.

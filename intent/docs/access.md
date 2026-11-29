@@ -1,6 +1,6 @@
 # Who can use the tools on zthr.ai
 
-The studio, the factory console and mission control on zthr.ai sit behind Google sign-in, by invitation. The code is open
+Every area's tool on zthr.ai (the intent studio, product engineering, the factory floor, mission control and the rest) sits behind Google sign-in, by invitation. The code is open
 source under Apache 2.0, and anyone can run their own copy; the hosted copy is for invited people while it is being proved.
 
 ```mermaid

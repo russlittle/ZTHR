@@ -264,7 +264,7 @@ const SAY: Readonly<Record<AreaKey, (f: Facts, met: readonly boolean[]) => { sta
     facts: [['Blocks built', `${n(f.blocks.own)}, plus ${n(f.blocks.plant)} that run the plant`], ['Block tests', `${n(f.blocks.tests)} written`], ['Top 50 app needs', `${f.top50.covered} of ${f.top50.total} covered, ${f.top50.partly} partly`]],
   }),
   process: (f) => ({
-    state: `The routing has ${f.deliveryStages} stages and ${f.requiredChecks} required checks run on every change; branch rules are not recorded here and process capability is not yet measured.`,
+    state: `The routing has ${f.deliveryStages} stages and ${f.requiredChecks} required checks run on every change; ${f.has('control/live-rules.json') ? 'the branch rules are recorded and compared with GitHub on every change' : 'branch rules are not recorded here'}, and process capability is ${f.has('intent/factory/capability.json') ? 'recorded' : 'not yet measured'}.`,
     facts: [['Routing stages defined', String(f.deliveryStages)], ['Gates proven able to fail', String(f.gates)], ['Required checks', String(f.requiredChecks)], ['Branch rules recorded', f.has('control/live-rules.json') ? 'Yes' : 'No: control holds proposals'], ['Process capability', f.has('intent/factory/capability.json') ? 'Recorded' : 'Not measured']],
   }),
   factory: (f) => ({

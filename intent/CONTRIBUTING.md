@@ -18,7 +18,7 @@ flowchart LR
    [docs/extending.md](docs/extending.md).
 3. **Keep it deterministic.** The same words, answers and journeys must give the same bytes. Nothing new may call a
    model; a model only ever reads, and a single reading is never taken as fact.
-4. **Run `npm run verify`.** Types, tests, a secret scan and a build of all three surfaces.
+4. **Run `npm run verify`.** Types, tests, the gates (the secret scan among them) and a build of every page of the site.
 5. **Write for someone with no backstory.** Plain words in the interface, and in the docs; no jargon a person would
    have to look up, unless the glossary defines it.
 

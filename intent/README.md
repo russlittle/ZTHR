@@ -163,7 +163,7 @@ Node 22.18 or later.
 
 ```
 npm ci
-npm run verify     # types, tests, secret scan, and a build of every page of the site
+npm run verify     # types, tests, gates (secret scan among them), and a build of every page of the site
 npm run build      # writes every page of the site into ../docs, behind Google sign-in by invitation
 npm run build -- --open   # the same, with no sign-in, for local checks or your own copy
 ```
