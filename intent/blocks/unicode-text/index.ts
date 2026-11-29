@@ -36,12 +36,22 @@ export const isNormalised = (s: string, form: Form = 'NFC') => guard(s).normaliz
 
 /**
  * One form for comparing text that differs only in case or compatibility variants: compatibility-normalised,
- * case-folded (ß becomes ss, final sigma becomes sigma), normalised again. Locale-free, so Turkish dotless i is
- * not special-cased; use collation for locale-aware comparison.
+ * case-folded one character at a time (ß and capital ẞ become ss, final sigma becomes sigma, as in CaseFolding.txt),
+ * normalised again. Folding looks at one character at a time, so it never depends on what stands next to it and
+ * folding a joined text equals joining the folded parts. Locale-free: Turkish dotless i is left alone and capital
+ * I folds to i; use collation for locale-aware comparison.
  */
 export function fold(s: string): string {
-  const a = guard(s).normalize('NFKC');
-  return a.toUpperCase().toLowerCase().normalize('NFKC');
+  let out = '';
+  for (const ch of guard(s).normalize('NFKC')) out += foldChar(ch);
+  return out.normalize('NFKC');
+}
+
+/** Upper then lower case of one character, without the context rules String.prototype.toLowerCase applies to sigma. */
+function foldChar(ch: string): string {
+  if (ch === '\u0131') return ch;
+  const lower = ch.toUpperCase().toLowerCase();
+  return lower === '\u00df' ? 'ss' : lower;
 }
 
 export const equalFolded = (a: string, b: string) => fold(a) === fold(b);
@@ -92,7 +102,28 @@ export const sortedFor = (locale: string, list: readonly string[], o: CollationO
 
 // ---------------------------------------------------------------- scripts
 
-const SCRIPTS = ['Latin', 'Cyrillic', 'Greek', 'Han', 'Hiragana', 'Katakana', 'Hangul', 'Arabic', 'Hebrew', 'Devanagari', 'Thai', 'Armenian', 'Georgian', 'Bopomofo'] as const;
+/** Script property values (Unicode 14) that have characters; a character of none of them is "Other" (unassigned). */
+const SCRIPTS = [
+  'Latin', 'Adlam', 'Ahom', 'Anatolian_Hieroglyphs', 'Arabic', 'Armenian', 'Avestan', 'Balinese', 'Bamum',
+  'Bassa_Vah', 'Batak', 'Bengali', 'Bhaiksuki', 'Bopomofo', 'Brahmi', 'Braille', 'Buginese', 'Buhid',
+  'Canadian_Aboriginal', 'Carian', 'Caucasian_Albanian', 'Chakma', 'Cham', 'Cherokee', 'Chorasmian', 'Coptic',
+  'Cuneiform', 'Cypriot', 'Cypro_Minoan', 'Cyrillic', 'Deseret', 'Devanagari', 'Dives_Akuru', 'Dogra',
+  'Duployan', 'Egyptian_Hieroglyphs', 'Elbasan', 'Elymaic', 'Ethiopic', 'Georgian', 'Glagolitic', 'Gothic',
+  'Grantha', 'Greek', 'Gujarati', 'Gunjala_Gondi', 'Gurmukhi', 'Han', 'Hangul', 'Hanifi_Rohingya', 'Hanunoo',
+  'Hatran', 'Hebrew', 'Hiragana', 'Imperial_Aramaic', 'Inscriptional_Pahlavi', 'Inscriptional_Parthian',
+  'Javanese', 'Kaithi', 'Kannada', 'Katakana', 'Kayah_Li', 'Kharoshthi', 'Khitan_Small_Script', 'Khmer',
+  'Khojki', 'Khudawadi', 'Lao', 'Lepcha', 'Limbu', 'Linear_A', 'Linear_B', 'Lisu', 'Lycian', 'Lydian',
+  'Mahajani', 'Makasar', 'Malayalam', 'Mandaic', 'Manichaean', 'Marchen', 'Masaram_Gondi', 'Medefaidrin',
+  'Meetei_Mayek', 'Mende_Kikakui', 'Meroitic_Cursive', 'Meroitic_Hieroglyphs', 'Miao', 'Modi', 'Mongolian',
+  'Mro', 'Multani', 'Myanmar', 'Nabataean', 'Nandinagari', 'New_Tai_Lue', 'Newa', 'Nko', 'Nushu',
+  'Nyiakeng_Puachue_Hmong', 'Ogham', 'Ol_Chiki', 'Old_Hungarian', 'Old_Italic', 'Old_North_Arabian',
+  'Old_Permic', 'Old_Persian', 'Old_Sogdian', 'Old_South_Arabian', 'Old_Turkic', 'Old_Uyghur', 'Oriya', 'Osage',
+  'Osmanya', 'Pahawh_Hmong', 'Palmyrene', 'Pau_Cin_Hau', 'Phags_Pa', 'Phoenician', 'Psalter_Pahlavi', 'Rejang',
+  'Runic', 'Samaritan', 'Saurashtra', 'Sharada', 'Shavian', 'Siddham', 'SignWriting', 'Sinhala', 'Sogdian',
+  'Sora_Sompeng', 'Soyombo', 'Sundanese', 'Syloti_Nagri', 'Syriac', 'Tagalog', 'Tagbanwa', 'Tai_Le', 'Tai_Tham',
+  'Tai_Viet', 'Takri', 'Tamil', 'Tangsa', 'Tangut', 'Telugu', 'Thaana', 'Thai', 'Tibetan', 'Tifinagh', 'Tirhuta',
+  'Toto', 'Ugaritic', 'Vai', 'Vithkuqi', 'Wancho', 'Warang_Citi', 'Yezidi', 'Yi', 'Zanabazar_Square',
+] as const;
 const scriptRes = SCRIPTS.map((n) => [n, new RegExp(`\\p{Script=${n}}`, 'u')] as const);
 
 export function scriptOf(ch: string): string {
@@ -103,7 +134,7 @@ export function scriptOf(ch: string): string {
 /** Scripts used, ignoring digits, punctuation and combining marks (Common and Inherited). */
 export function scriptsOf(s: string): string[] {
   const out = new Set<string>();
-  for (const ch of guard(s)) {
+  for (const ch of new Set(guard(s))) {
     const x = scriptOf(ch);
     if (x !== 'Common') out.add(x);
   }
@@ -133,9 +164,11 @@ const PAIRS: readonly [string, string][] = [
   // Latin look-alikes
   ['ı', 'i'], ['ɡ', 'g'], ['ǀ', 'l'], ['ⅼ', 'l'], ['ο', 'o'], ['０', '0'], ['ᴏ', 'o'], ['ƅ', 'b'], ['ɑ', 'a'],
   // Digits and letters that look alike in many fonts
-  ['O', '0'], ['I', 'l'], ['1', 'l'], ['|', 'l'],
+  ['0', 'O'], ['I', 'l'], ['1', 'l'], ['|', 'l'],
 ];
 const MAP = new Map(PAIRS);
+// A letter that imitates a letter which itself imitates another (Cyrillic І for I for l) goes straight to the last one.
+for (const [k, v] of MAP) MAP.set(k, MAP.get(v) ?? v);
 const SEQUENCES: readonly [string, string][] = [['rn', 'm'], ['vv', 'w'], ['cl', 'd']];
 const IGNORABLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
 
@@ -169,6 +202,8 @@ export interface IdentifierProblem {
   readonly message: string;
 }
 
+/** Invisible characters other than the direction controls, which have their own problem code. */
+const INVISIBLE = /(?![\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069])[\p{Default_Ignorable_Code_Point}\p{Cf}]/u;
 const BIDI = /[‎‏‪-‮⁦-⁩؜]/u;
 
 /** Everything wrong with a proposed name or handle, so a form can show it all at once. */
@@ -179,7 +214,7 @@ export function checkIdentifier(s: string, o: { maxGraphemes?: number } = {}): I
   if (graphemeLength(t) > (o.maxGraphemes ?? 64)) out.push({ code: 'too-long', message: `it is longer than ${o.maxGraphemes ?? 64} characters` });
   if (!isNormalised(t, 'NFC')) out.push({ code: 'not-normalised', message: 'it is not in normalised form (NFC)' });
   if (BIDI.test(t)) out.push({ code: 'bidi-control', message: 'it has text-direction controls' });
-  else if (/[\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(t)) out.push({ code: 'invisible', message: 'it has characters that do not show' });
+  if (INVISIBLE.test(t)) out.push({ code: 'invisible', message: 'it has characters that do not show' });
   if (/[\p{Z}\p{Cc}]/u.test(t)) out.push({ code: 'whitespace', message: 'it has spaces or control characters' });
   if (/[\p{Co}\p{Cn}\p{Cs}]/u.test(t)) out.push({ code: 'unassigned-or-private', message: 'it has unassigned or private-use characters' });
   if (isMixedScript(t)) out.push({ code: 'mixed-script', message: `it mixes scripts (${scriptsOf(t).join(', ')}), which is how look-alike names are made` });

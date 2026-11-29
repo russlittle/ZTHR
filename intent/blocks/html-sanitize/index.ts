@@ -82,18 +82,25 @@ const URL_ATTRS = new Set(['href', 'src', 'cite']);
 // ---------------------------------------------------------------- entities
 
 const NAMED: Readonly<Record<string, string>> = {
-  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', copy: '\u00a9', reg: '\u00ae', trade: '\u2122', hellip: '\u2026', mdash: '\u2014', ndash: '\u2013', lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d', bull: '\u2022', middot: '\u00b7', euro: '\u20ac', pound: '\u00a3', yen: '\u00a5', cent: '\u00a2', deg: '\u00b0', plusmn: '\u00b1', times: '\u00d7', divide: '\u00f7', laquo: '\u00ab', raquo: '\u00bb', sect: '\u00a7', para: '\u00b6', colon: ':', Tab: '\t', NewLine: '\n', lpar: '(', rpar: ')', sol: '/', bsol: '\\', num: '#', excl: '!', quest: '?', semi: ';', comma: ',', period: '.', equals: '=', percnt: '%', lbrack: '[', rbrack: ']', lowbar: '_', grave: '`', commat: '@', dollar: '$', ast: '*', plus: '+', hyphen: '-',
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', copy: '\u00a9', reg: '\u00ae', trade: '\u2122', hellip: '\u2026', mdash: '\u2014', ndash: '\u2013', lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d', bull: '\u2022', middot: '\u00b7', euro: '\u20ac', pound: '\u00a3', yen: '\u00a5', cent: '\u00a2', deg: '\u00b0', plusmn: '\u00b1', times: '\u00d7', divide: '\u00f7', laquo: '\u00ab', raquo: '\u00bb', sect: '\u00a7', para: '\u00b6', colon: ':', Tab: '\t', NewLine: '\n', lpar: '(', rpar: ')', sol: '/', bsol: '\\', num: '#', excl: '!', quest: '?', semi: ';', comma: ',', period: '.', equals: '=', percnt: '%', lbrack: '[', rbrack: ']', lowbar: '_', grave: '`', commat: '@', dollar: '$', ast: '*', plus: '+', hyphen: '\u2010',
 };
 
-/** Decodes character references: decimal, hex, and the common named ones. Unknown names stay as written. */
-export function decodeEntities(s: string): string {
-  return s.replace(/&(?:#(\d{1,8})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]{1,31}));?/g, (m, dec: string | undefined, hex: string | undefined, name: string | undefined) => {
+/**
+ * Decodes character references: decimal and hex of any length, and the common named ones. Unknown names stay as
+ * written. In an attribute value (`inAttribute`) a named reference without its semicolon that is followed by "="
+ * stays as written, as in a browser, so that "?a=1&copy=2" is not turned into "?a=1\u00a9=2".
+ */
+export function decodeEntities(s: string, inAttribute = false): string {
+  return s.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([A-Za-z][A-Za-z0-9]{1,31}));?/g, (m, dec: string | undefined, hex: string | undefined, name: string | undefined, at: number, whole: string) => {
     if (dec !== undefined || hex !== undefined) {
       const cp = dec !== undefined ? Number(dec) : parseInt(hex!, 16);
       if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return '\ufffd';
       return String.fromCodePoint(cp);
     }
-    if (name !== undefined && Object.hasOwn(NAMED, name) && (m.endsWith(';') || ['amp', 'lt', 'gt', 'quot', 'nbsp', 'copy', 'reg'].includes(name))) return NAMED[name]!;
+    if (name !== undefined && Object.hasOwn(NAMED, name) && (m.endsWith(';') || ['amp', 'lt', 'gt', 'quot', 'nbsp', 'copy', 'reg'].includes(name))) {
+      if (inAttribute && !m.endsWith(';') && whole[at + m.length] === '=') return m;
+      return NAMED[name]!;
+    }
     return m;
   });
 }
@@ -101,19 +108,28 @@ export function decodeEntities(s: string): string {
 export const escapeText = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const escapeAttr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/`/g, '&#96;');
 
+/** The first `n` code units of `s`, without leaving half of a surrogate pair at the end. */
+function cut(s: string, n: number): string {
+  const t = s.slice(0, n);
+  return /[\ud800-\udbff]$/.test(t) ? t.slice(0, -1) : t;
+}
+
 // ---------------------------------------------------------------- URLs and styles
 
 /**
  * Whether a URL may be used where `schemes` apply: its scheme (after the cleaning a browser does) is listed, or
  * it is a plain relative address. Returns the cleaned URL to output, or null.
  */
-export function cleanUrl(raw: string, o: { schemes: readonly string[]; allowRelative?: boolean; allowProtocolRelative?: boolean; dataImages?: boolean; maxDataBytes?: number }): string | null {
+export function cleanUrl(raw: string, o: { schemes: readonly string[]; allowRelative?: boolean; allowProtocolRelative?: boolean; dataImages?: boolean; maxDataBytes?: number; decoded?: boolean }): string | null {
   // Browsers drop tabs and newlines anywhere in a URL, trim control characters and spaces at both ends, and read \ as /.
   // eslint-disable-next-line no-control-regex
   const TRIM = new RegExp('^[\\u0000-\\u0020\\u007f-\\u009f\\u00a0\\u1680\\u2000-\\u200f\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|[\\u0000-\\u0020\\u007f-\\u009f\\u00a0\\u1680\\u2000-\\u200f\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+$', 'g');
-  let u = decodeEntities(raw).replace(/[\t\n\r]/g, '').replace(TRIM, '');
+  // A value taken from a parsed attribute has had its character references decoded once already; decoding it again would change it.
+  let u = (o.decoded ? raw : decodeEntities(raw, true)).replace(/[\t\n\r]/g, '').replace(TRIM, '');
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(u) || u.length > 8192) return null;
+  // A data image may be as long as its byte limit needs; every other address is cut off at 8192 characters.
+  const longest = o.dataImages && /^data:/i.test(u) ? Math.max(8192, Math.ceil(((o.maxDataBytes ?? 100_000) * 4) / 3) + 64) : 8192;
+  if (/[\u0000-\u001f\u007f]/.test(u) || u.length > longest) return null;
   const m = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(u);
   if (m) {
     const scheme = m[1]!.toLowerCase();
@@ -136,7 +152,7 @@ export function cleanUrl(raw: string, o: { schemes: readonly string[]; allowRela
 }
 
 const STYLE_VALUE = /^[A-Za-z0-9#%.,()+\- "']*$/;
-const STYLE_BAD = /url\s*\(|expression|javascript|vbscript|behaviou?r|binding|@import|\\|\/\*|!\s*important/i;
+const STYLE_BAD = /url\s*\(|image-set|cross-fade|\bimage\s*\(|\bsrc\s*\(|\belement\s*\(|\bpaint\s*\(|\battr\s*\(|expression|javascript|vbscript|behaviou?r|binding|@import|\\|\/\*|!\s*important/i;
 
 /** Keeps only the listed properties, with plain values; returns the cleaned declarations or null when none remain. */
 export function cleanStyle(raw: string, allowed: readonly string[]): string | null {
@@ -301,7 +317,7 @@ function readAttrs(src: string, from: number): { attrs: [string, string][]; end:
     // The first of two equal attribute names wins, as in a browser.
     if (!seen.has(name)) {
       seen.add(name);
-      attrs.push([name, decodeEntities(value)]);
+      attrs.push([name, decodeEntities(value, true)]);
     }
   }
 }
@@ -359,7 +375,7 @@ export function sanitize(html: string, policy: Policy = BASIC): string {
       let hasSrc = false;
       for (const [k, v] of tok.attrs) {
         if (!/^[a-z][a-z0-9:_-]*$/.test(k)) continue;
-        if (k === 'class' && policy.classes) {
+        if (k === 'class' && policy.classes && allowed.has('class')) {
           const ok = v.split(/\s+/).filter((c) => /^[A-Za-z0-9_-]+$/.test(c) && policy.classes!.some((p) => (p.endsWith('*') ? c.startsWith(p.slice(0, -1)) : c === p)));
           if (ok.length) kept.push(`class="${escapeAttr(ok.join(' '))}"`);
           continue;
@@ -371,7 +387,7 @@ export function sanitize(html: string, policy: Policy = BASIC): string {
         }
         if (NEVER_ATTR.test(k) || !allowed.has(k)) continue;
         if (URL_ATTRS.has(k)) {
-          const u = cleanUrl(v, { schemes: policy.schemes?.[k] ?? [], allowRelative: policy.allowRelative ?? true, allowProtocolRelative: policy.allowProtocolRelative ?? false, dataImages: k === 'src' && tok.name === 'img' && !!policy.allowDataImages, ...(policy.maxDataImageBytes ? { maxDataBytes: policy.maxDataImageBytes } : {}) });
+          const u = cleanUrl(v, { schemes: policy.schemes?.[k] ?? [], allowRelative: policy.allowRelative ?? true, allowProtocolRelative: policy.allowProtocolRelative ?? false, dataImages: k === 'src' && tok.name === 'img' && !!policy.allowDataImages, decoded: true, ...(policy.maxDataImageBytes ? { maxDataBytes: policy.maxDataImageBytes } : {}) });
           if (u === null) continue;
           if (k === 'href') href = u;
           if (k === 'src') hasSrc = true;
@@ -398,7 +414,7 @@ export function sanitize(html: string, policy: Policy = BASIC): string {
           if (/^[A-Za-z0-9]{1,10}$/.test(v)) kept.push(`${k}="${v}"`);
           continue;
         }
-        kept.push(`${k}="${escapeAttr(v.slice(0, 2000))}"`);
+        kept.push(`${k}="${escapeAttr(cut(v, 2000))}"`);
       }
       if (tok.name === 'img' && !hasSrc) continue;
       if (tok.name === 'a') {
@@ -437,22 +453,25 @@ export function toText(html: string, o: { maxLength?: number; links?: boolean } 
   };
   for (const tok of tokenize(src)) {
     if (skipping) {
-      if (tok.t === 'start' && tok.name === skipping && !RAW_TEXT.has(skipping)) skipDepth++;
+      if (tok.t === 'start' && tok.name === skipping && !tok.selfClosing && !RAW_TEXT.has(skipping)) skipDepth++;
       else if (tok.t === 'end' && tok.name === skipping && --skipDepth === 0) skipping = null;
       continue;
     }
     if (tok.t === 'text') out += decodeEntities(tok.v).replace(/[ \t\r\n\f]+/g, ' ');
     else if (tok.t === 'start') {
       if (DROP_CONTENT.has(tok.name) && !['meta', 'link', 'base', 'input', 'button', 'form', 'select', 'option', 'fieldset', 'datalist', 'dialog', 'audio', 'video', 'canvas'].includes(tok.name)) {
-        skipping = tok.name;
-        skipDepth = 1;
+        // An element with no content, or one written as <svg/>, has nothing to skip.
+        if (!NO_CONTENT.has(tok.name) && !tok.selfClosing) {
+          skipping = tok.name;
+          skipDepth = 1;
+        }
         continue;
       }
       if (BLOCK.has(tok.name)) brk();
       if (tok.name === 'li') out += '- ';
       if (tok.name === 'a' && o.links) {
         const h = tok.attrs.find(([k]) => k === 'href')?.[1];
-        hrefs.push(h !== undefined ? cleanUrl(h, { schemes: ['http', 'https', 'mailto', 'tel'] }) : null);
+        hrefs.push(h !== undefined ? cleanUrl(h, { schemes: ['http', 'https', 'mailto', 'tel'], decoded: true }) : null);
       } else if (tok.name === 'a') hrefs.push(null);
     } else {
       if (BLOCK.has(tok.name)) brk();
@@ -469,5 +488,5 @@ export function toText(html: string, o: { maxLength?: number; links?: boolean } 
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   const max = o.maxLength;
-  return max !== undefined && text.length > max ? `${text.slice(0, Math.max(0, max - 1)).trimEnd()}\u2026` : text;
+  return max !== undefined && text.length > max ? `${cut(text, Math.max(0, max - 1)).trimEnd()}\u2026` : text;
 }
