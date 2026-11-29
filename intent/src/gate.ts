@@ -65,38 +65,8 @@ function open(user: User, workspace: Workspace) {
   window.dispatchEvent(new CustomEvent('zthr:access', { detail: { email: user.email } }));
 }
 
-/** Open to everyone: no sign-in, and the workspace lives in this browser only. */
-function openToAll() {
-  const key = 'zthr.workspace';
-  const workspace: Workspace = {
-    get: async () => {
-      let d: Record<string, unknown> | undefined;
-      try {
-        const raw = localStorage.getItem(key);
-        d = raw ? (JSON.parse(raw) as Record<string, unknown>) : undefined;
-      } catch {
-        d = undefined;
-      }
-      return { exists: d !== undefined, data: () => d };
-    },
-    set: async (d) => {
-      try {
-        localStorage.setItem(key, JSON.stringify({ ...d, at: new Date().toISOString() }));
-      } catch {
-        /* a browser without storage keeps the work for this visit only */
-      }
-    },
-  };
-  window.zthrAccess = { email: 'guest', workspace };
-  root.classList.remove('gated');
-  document.getElementById('zgate')?.remove();
-  window.dispatchEvent(new CustomEvent('zthr:access', { detail: { email: 'guest' } }));
-}
-
 async function start() {
   if (!root.classList.contains('gated')) return;
-  openToAll();
-  return;
   show('Checking who you are', 'One moment.');
   let config: Record<string, string>;
   try {
