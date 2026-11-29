@@ -321,7 +321,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `reading-time` | 75.6% | none | 87 | 0 |
 | `realm-model` | 82.1% | none | 103 | 0 |
 | `recurring-billing` | 77.9% | none | 118 | 0 |
-| `redirects` | 68.1% | none | 476 | 0 |
+| `redirects` | 92.4% | none | 118 | 0 |
 | `refdata` | 79.6% | none | 34 | 0 |
 | `relations` | 80.4% | none | 197 | 0 |
 | `reports` | 81.9% | none | 41 | 0 |

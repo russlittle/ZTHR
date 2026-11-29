@@ -248,7 +248,7 @@ The 299 blocks calibrated so far, of 310:
 | `feed-write` | not certified: 21 planted defects not rejected, and not ruled equivalent | 98.4% | 21 | 0 | 2026-11-29 |
 | `theme-resolver` | not certified: 185 planted defects not rejected, and not ruled equivalent | 74.5% | 185 | 0 | 2026-11-29 |
 | `webmention` | not certified: 91 planted defects not rejected, and not ruled equivalent | 95.2% | 91 | 0 | 2026-11-29 |
-| `redirects` | not certified: 476 planted defects not rejected, and not ruled equivalent | 68.1% | 476 | 0 | 2026-11-29 |
+| `redirects` | not certified: 118 planted defects not rejected, and not ruled equivalent | 92.4% | 118 | 0 | 2026-11-29 |
 | `signing-keys` | not certified: 69 planted defects not rejected, and not ruled equivalent | 80.6% | 69 | 0 | 2026-11-29 |
 | `bounce-classify` | not certified: 27 planted defects not rejected, and not ruled equivalent | 95.9% | 27 | 0 | 2026-11-29 |
 | `realm-model` | not certified: 103 planted defects not rejected, and not ruled equivalent | 82.1% | 103 | 0 | 2026-11-29 |
