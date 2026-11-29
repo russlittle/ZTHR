@@ -53,7 +53,25 @@ function* files(dir: string): Generator<string> {
 }
 
 /** The working tree and every commit's changes. A secret removed in a later commit is still a finding. */
+/** Removes history folders left by scans that were killed before they could clean up, once they are an hour old. */
+export function sweepStale(dir = tmpdir(), now = Date.now(), maxAgeMs = 3_600_000): string[] {
+  const gone: string[] = [];
+  for (const name of readdirSync(dir)) {
+    if (!name.startsWith('secret-scan-')) continue;
+    const p = join(dir, name);
+    try {
+      if (now - statSync(p).mtimeMs < maxAgeMs) continue;
+      rmSync(p, { recursive: true, force: true });
+      gone.push(p);
+    } catch {
+      // Another scan may be removing it at the same moment.
+    }
+  }
+  return gone;
+}
+
 export function scanRepo(root: string): Finding[] {
+  sweepStale();
   const out: Finding[] = [];
   for (const f of files(root)) out.push(...scan(readFileSync(f, 'utf8'), relative(root, f)));
   // The history is streamed through a temporary file and read in chunks: its patch text outgrows any in-memory buffer.

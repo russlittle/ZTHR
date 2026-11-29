@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { SHAPES, scan, scanRepo } from '../tools/secret-scan.ts';
+import { SHAPES, scan, scanRepo, sweepStale } from '../tools/secret-scan.ts';
 
 // Fake keys are assembled at run time, so this file never contains one and the scanner never flags its own test.
 const fake = (...parts: string[]) => parts.join('');
@@ -59,4 +59,24 @@ test('a key committed and then removed is still caught in the history', () => {
   const found = scanRepo(dir);
   assert.equal(found.filter((f) => f.where.startsWith('config.ts')).length, 0, 'the working tree is clean');
   assert.ok(found.some((f) => f.where.startsWith('history') && f.shape === 'Google API key'), 'the removed key in history was missed');
+});
+
+test('a scan killed mid-history leaves a temporary folder; the next scan removes it once it is an hour old, and leaves fresh ones and other folders alone', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sweep-'));
+  const now = Date.now();
+  const make = (name: string, ageMs: number) => {
+    const p = join(dir, name);
+    mkdirSync(p);
+    writeFileSync(join(p, 'history.patch'), 'x');
+    const t = (now - ageMs) / 1000;
+    utimesSync(p, t, t);
+    return p;
+  };
+  const stale = make('secret-scan-old', 2 * 3600_000);
+  const fresh = make('secret-scan-new', 60_000);
+  const other = make('unrelated-old', 2 * 3600_000);
+  assert.deepEqual(sweepStale(dir, now), [stale]);
+  assert.equal(existsSync(stale), false);
+  assert.equal(existsSync(fresh), true);
+  assert.equal(existsSync(other), true);
 });
