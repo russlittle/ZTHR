@@ -15,7 +15,7 @@
  */
 import { check, Workflow } from '../workflow/index.ts';
 import type { Definition, Instance } from '../workflow/index.ts';
-import { occurrences, parseRule, wallOf } from '../time/index.ts';
+import { instant, occurrences, parseRule, wallOf } from '../time/index.ts';
 
 export class TaskError extends Error {}
 
@@ -89,6 +89,9 @@ export interface TaskOptions {
   readonly maxLabels?: number;
   readonly maxChecklist?: number;
   readonly maxTasks?: number;
+  readonly maxReminders?: number;
+  /** How many log entries to keep; the oldest go first. */
+  readonly maxLog?: number;
 }
 
 export interface LogEntry {
@@ -156,9 +159,9 @@ const normLabel = (l: string) => l.trim().toLowerCase().replace(/\s+/g, '-');
 export class Tasks {
   private readonly tasks = new Map<string, Task>();
   private readonly flows = new Map<string, Instance>();
-  private readonly sent = new Set<string>();
+  private readonly sent = new Map<string, Set<string>>();
   readonly log: LogEntry[] = [];
-  private readonly o: Required<Pick<TaskOptions, 'maxDepth' | 'maxChildren' | 'maxAssignees' | 'maxLabels' | 'maxChecklist' | 'maxTasks'>>;
+  private readonly o: Required<Pick<TaskOptions, 'maxDepth' | 'maxChildren' | 'maxAssignees' | 'maxLabels' | 'maxChecklist' | 'maxTasks' | 'maxReminders' | 'maxLog'>>;
   private readonly now: () => number;
   private readonly newId: () => string;
   private readonly wf: Workflow;
@@ -167,7 +170,7 @@ export class Tasks {
   constructor(o: TaskOptions = {}) {
     this.now = o.now ?? Date.now;
     this.newId = o.newId ?? (() => `t${++this.seq}`);
-    this.o = { maxDepth: o.maxDepth ?? 8, maxChildren: o.maxChildren ?? 500, maxAssignees: o.maxAssignees ?? 20, maxLabels: o.maxLabels ?? 30, maxChecklist: o.maxChecklist ?? 200, maxTasks: o.maxTasks ?? 1_000_000 };
+    this.o = { maxDepth: o.maxDepth ?? 8, maxChildren: o.maxChildren ?? 500, maxAssignees: o.maxAssignees ?? 20, maxLabels: o.maxLabels ?? 30, maxChecklist: o.maxChecklist ?? 200, maxTasks: o.maxTasks ?? 1_000_000, maxReminders: o.maxReminders ?? 20, maxLog: o.maxLog ?? 100_000 };
     const problems = check(DEFINITION);
     if (problems.length) throw new Error(problems.join('; '));
     this.wf = new Workflow(DEFINITION, this.now);
@@ -175,6 +178,9 @@ export class Tasks {
 
   private note(by: string, task: string, what: string) {
     this.log.push({ at: this.now(), by, task, what });
+    // trim in steps of a tenth, so a full log does not shift its whole array on every entry
+    const slack = Math.max(1, Math.floor(this.o.maxLog / 10));
+    if (this.log.length >= this.o.maxLog + slack) this.log.splice(0, this.log.length - this.o.maxLog);
   }
 
   get(id: string): Task | undefined {
@@ -204,11 +210,14 @@ export class Tasks {
 
   private checkFields(t: { title?: string; assignees?: readonly string[]; labels?: readonly string[]; priority?: Priority; reminders?: readonly number[]; start?: number | undefined; due?: number | undefined; recurrence?: Recurrence | undefined }) {
     if (t.title !== undefined && (!t.title.trim() || t.title.length > 500)) throw new TaskError('a title is 1 to 500 characters');
+    if (t.assignees?.some((a) => !a.trim())) throw new TaskError('an assignee is a name');
     if (t.assignees && new Set(t.assignees).size > this.o.maxAssignees) throw new TaskError(`at most ${this.o.maxAssignees} assignees`);
     if (t.labels && new Set(t.labels.map(normLabel)).size > this.o.maxLabels) throw new TaskError(`at most ${this.o.maxLabels} labels`);
     if (t.labels?.some((l) => !normLabel(l) || normLabel(l).length > 50)) throw new TaskError('a label is 1 to 50 characters');
     if (t.priority !== undefined && !PRIORITIES.includes(t.priority)) throw new TaskError(`priority must be one of ${PRIORITIES.join(', ')}`);
+    if (t.reminders && new Set(t.reminders).size > this.o.maxReminders) throw new TaskError(`at most ${this.o.maxReminders} reminders`);
     if (t.reminders?.some((r) => !Number.isFinite(r) || r < 0 || r > 366 * 86_400_000)) throw new TaskError('a reminder is 0 to 366 days before the due date');
+    if ((t.start !== undefined && !Number.isFinite(t.start)) || (t.due !== undefined && !Number.isFinite(t.due))) throw new TaskError('a start or due date is a time in milliseconds');
     if (t.start !== undefined && t.due !== undefined && t.start > t.due) throw new TaskError('the start is after the due date');
     if (t.recurrence) {
       if (t.due === undefined) throw new TaskError('a recurring task needs a due date');
@@ -221,15 +230,21 @@ export class Tasks {
     }
   }
 
-  create(input: NewTask, by: string): Task {
+  /** Throws if one more task under `parent` would break a limit. */
+  private checkRoom(parent: string | undefined) {
     if (this.tasks.size >= this.o.maxTasks) throw new TaskError('too many tasks');
-    this.checkFields(input);
-    if (input.parent !== undefined) {
-      this.must(input.parent);
-      if (this.depthOf(input.parent) + 1 > this.o.maxDepth) throw new TaskError(`subtasks go at most ${this.o.maxDepth} levels deep`);
-      if (this.children(input.parent).length >= this.o.maxChildren) throw new TaskError(`a task has at most ${this.o.maxChildren} subtasks`);
+    if (parent !== undefined) {
+      this.must(parent);
+      if (this.depthOf(parent) + 1 > this.o.maxDepth) throw new TaskError(`subtasks go at most ${this.o.maxDepth} levels deep`);
+      if (this.children(parent).length >= this.o.maxChildren) throw new TaskError(`a task has at most ${this.o.maxChildren} subtasks`);
     }
+  }
+
+  create(input: NewTask, by: string): Task {
+    this.checkRoom(input.parent);
+    this.checkFields(input);
     if ((input.checklist?.length ?? 0) > this.o.maxChecklist) throw new TaskError(`at most ${this.o.maxChecklist} checklist items`);
+    if (input.checklist?.some((c) => !c.trim() || c.length > 500)) throw new TaskError('a checklist item is 1 to 500 characters');
     const sibs = this.children(input.parent);
     const t: Task = {
       id: this.newId(),
@@ -244,7 +259,7 @@ export class Tasks {
       due: input.due,
       recurrence: input.recurrence,
       reminders: [...new Set(input.reminders ?? [])].sort((a, b) => b - a),
-      checklist: (input.checklist ?? []).map((text, i) => ({ id: `c${i + 1}`, text, done: false })),
+      checklist: (input.checklist ?? []).map((text, i) => ({ id: `c${i + 1}`, text: text.trim(), done: false })),
       rank: rankBetween(sibs.length ? sibs[sibs.length - 1]!.rank : undefined, undefined),
       createdAt: this.now(),
       createdBy: by,
@@ -269,7 +284,7 @@ export class Tasks {
     if (patch.notes !== undefined) (t.notes = patch.notes, changed.push('notes'));
     if (patch.priority !== undefined) (t.priority = patch.priority, changed.push('priority'));
     if ('start' in patch) (t.start = patch.start, changed.push('start'));
-    if ('due' in patch) (t.due = patch.due, changed.push('due'));
+    if ('due' in patch) (t.due = patch.due, this.sent.delete(id), changed.push('due'));
     if ('recurrence' in patch) (t.recurrence = patch.recurrence, changed.push('recurrence'));
     if (patch.reminders) (t.reminders = [...new Set(patch.reminders)].sort((a, b) => b - a), changed.push('reminders'));
     t.updatedAt = this.now();
@@ -348,6 +363,9 @@ export class Tasks {
    */
   complete(id: string, by: string, o: { withSubtasks?: boolean } = {}): { task: Task; next: Task | undefined } {
     const t = this.must(id);
+    // refuse before changing anything: completing the subtasks of a task that cannot itself be completed would strand them
+    if (t.status !== 'todo' && t.status !== 'doing') throw new TaskError(`complete is not possible from ${t.status}`);
+    if (t.recurrence && t.due !== undefined && this.nextDue(t) !== undefined) this.checkRoom(t.parent);
     if (o.withSubtasks) {
       for (const d of this.descendants(id).reverse())
         if (d.status === 'todo' || d.status === 'doing') {
@@ -363,7 +381,7 @@ export class Tasks {
     if (t.recurrence && t.due !== undefined) {
       const due = this.nextDue(t);
       if (due !== undefined) {
-        next = this.create({ title: t.title, notes: t.notes, ...(t.parent !== undefined ? { parent: t.parent } : {}), assignees: t.assignees, labels: t.labels, priority: t.priority, due, recurrence: t.recurrence, reminders: t.reminders, checklist: t.checklist.map((c) => c.text), ...(t.start !== undefined ? { start: due - (t.due - t.start) } : {}) }, by);
+        next = this.create({ title: t.title, notes: t.notes, ...(t.parent !== undefined ? { parent: t.parent } : {}), assignees: t.assignees, labels: t.labels, priority: t.priority, due, recurrence: t.recurrence, reminders: t.reminders, checklist: t.checklist.map((c) => c.text), ...(t.start !== undefined ? { start: this.shiftStart(t, due) } : {}) }, by);
         (next as { previous: string | undefined }).previous = t.id;
         (next as { seriesIndex: number }).seriesIndex = t.seriesIndex + 1;
         (next as { seriesStart: number | undefined }).seriesStart = t.seriesStart;
@@ -372,6 +390,18 @@ export class Tasks {
       }
     }
     return { task: t, next };
+  }
+
+  /** The start of the next task: the same number of calendar days before its due date, at the same local time. */
+  private shiftStart(t: Task, due: number): number {
+    const tz = t.recurrence!.tz;
+    const ws = wallOf(new Date(t.start!), tz);
+    const wd = wallOf(new Date(t.due!), tz);
+    const days = Math.round((Date.UTC(wd.y, wd.m - 1, wd.d) - Date.UTC(ws.y, ws.m - 1, ws.d)) / 86_400_000);
+    const nd = wallOf(new Date(due), tz);
+    const day = new Date(Date.UTC(nd.y, nd.m - 1, nd.d - days));
+    const start = instant({ y: day.getUTCFullYear(), m: day.getUTCMonth() + 1, d: day.getUTCDate(), h: ws.h, min: ws.min }, tz).getTime() + (((t.start! % 60_000) + 60_000) % 60_000);
+    return Math.min(start, due);
   }
 
   /** The due date of the next task in a recurring series, or undefined when the rule has ended. */
@@ -415,6 +445,7 @@ export class Tasks {
     for (const t of all) {
       this.tasks.delete(t.id);
       this.flows.delete(t.id);
+      this.sent.delete(t.id);
     }
     this.note(by, id, `deleted with ${all.length - 1} subtask(s)`);
     return all.length;
@@ -524,9 +555,9 @@ export class Tasks {
       for (const before of t.reminders) {
         const when = t.due - before;
         const key = `${t.id}|${t.due}|${before}`;
-        if (when <= at && !this.sent.has(key)) {
+        if (when <= at && !this.sent.get(t.id)?.has(key)) {
           out.push({ task: t.id, title: t.title, due: t.due, at: when, assignees: [...t.assignees] });
-          if (o.mark ?? true) this.sent.add(key);
+          if (o.mark ?? true) this.sent.set(t.id, (this.sent.get(t.id) ?? new Set<string>()).add(key));
         }
       }
     }
