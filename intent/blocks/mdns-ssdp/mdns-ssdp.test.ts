@@ -144,7 +144,7 @@ test('records expire by TTL; the 120 second records go first and the service dis
   assert.equal(c.services().length, 0);
   const gone = c.expire();
   assert.equal(gone.length, 1);
-  assert.equal(gone[0].kind, 'removed');
+  assert.equal(gone[0]?.kind, 'removed');
   assert.deepEqual(c.expire(), []);
 });
 
@@ -158,7 +158,7 @@ test('a goodbye leaves the record for one second, then it is gone', () => {
   assert.equal(c.services().length, 0);
   const gone = c.expire();
   assert.equal(gone.length, 1);
-  assert.equal(gone[0].kind, 'removed');
+  assert.equal(gone[0]?.kind, 'removed');
   assert.deepEqual(c.expire(), []);
 });
 
