@@ -186,7 +186,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `dns-wire` | 73.9% | none | 514 | 0 |
 | `doc-classify` | 72.3% | none | 188 | 0 |
 | `docparse` | 92.8% | none | 50 | 0 |
-| `document-seal` | 70.7% | none | 122 | 0 |
+| `document-seal` | 96.8% | none | 14 | 0 |
 | `document-templates` | 74.3% | none | 277 | 0 |
 | `drafts` | 82.1% | none | 15 | 0 |
 | `email-address` | 81.5% | none | 177 | 0 |
@@ -239,7 +239,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `invoices` | 68.2% | none | 276 | 0 |
 | `iso-bmff-probe` | 90.4% | none | 162 | 0 |
 | `jobs` | 99.4% | none | 2 | 0 |
-| `json-patch` | 71.1% | none | 252 | 0 |
+| `json-patch` | 95.0% | none | 46 | 0 |
 | `json-schema` | 87.2% | none | 302 | 0 |
 | `jsonld` | 94.2% | none | 101 | 0 |
 | `jsonpath` | 72.1% | none | 785 | 0 |

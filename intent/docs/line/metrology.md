@@ -203,7 +203,7 @@ The 299 blocks calibrated so far, of 310:
 | `credential-vault` | not certified: 16 planted defects not rejected, and not ruled equivalent | 98.0% | 16 | 0 | 2026-11-29 |
 | `workflow-graph` | not certified: 288 planted defects not rejected, and not ruled equivalent | 72.8% | 288 | 0 | 2026-11-29 |
 | `timeseries` | not certified: 159 planted defects not rejected, and not ruled equivalent | 80.0% | 159 | 0 | 2026-11-29 |
-| `json-patch` | not certified: 252 planted defects not rejected, and not ruled equivalent | 71.1% | 252 | 0 | 2026-11-29 |
+| `json-patch` | not certified: 46 planted defects not rejected, and not ruled equivalent | 95.0% | 46 | 0 | 2026-11-29 |
 | `websocket-frames` | not certified: 135 planted defects not rejected, and not ruled equivalent | 79.2% | 135 | 0 | 2026-11-29 |
 | `ws-rpc` | not certified: 20 planted defects not rejected, and not ruled equivalent | 96.8% | 20 | 0 | 2026-11-29 |
 | `magic-links` | not certified: 36 planted defects not rejected, and not ruled equivalent | 86.5% | 36 | 0 | 2026-11-29 |
@@ -260,7 +260,7 @@ The 299 blocks calibrated so far, of 310:
 | `email-address` | not certified: 177 planted defects not rejected, and not ruled equivalent | 81.5% | 177 | 0 | 2026-11-29 |
 | `dkim-sign` | not certified: 200 planted defects not rejected, and not ruled equivalent | 77.6% | 200 | 0 | 2026-11-29 |
 | `trusted-timestamp` | not certified: 50 planted defects not rejected, and not ruled equivalent | 95.7% | 50 | 0 | 2026-11-29 |
-| `document-seal` | not certified: 122 planted defects not rejected, and not ruled equivalent | 70.7% | 122 | 0 | 2026-11-29 |
+| `document-seal` | not certified: 14 planted defects not rejected, and not ruled equivalent | 96.8% | 14 | 0 | 2026-11-29 |
 | `mqtt` | not certified: 271 planted defects not rejected, and not ruled equivalent | 78.2% | 271 | 0 | 2026-11-29 |
 | `mdns-ssdp` | not certified: 434 planted defects not rejected, and not ruled equivalent | 70.4% | 434 | 0 | 2026-11-29 |
 | `state-store` | not certified: 78 planted defects not rejected, and not ruled equivalent | 82.9% | 78 | 0 | 2026-11-29 |
