@@ -338,7 +338,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `search` | 95.3% | none | 16 | 0 |
 | `secheaders` | 98.0% | none | 3 | 0 |
 | `secret-sharing` | 73.3% | none | 101 | 0 |
-| `semver` | 70.3% | none | 282 | 0 |
+| `semver` | 96.3% | none | 36 | 0 |
 | `sequences` | 74.7% | none | 188 | 0 |
 | `session-replay-plan` | 93.3% | none | 85 | 0 |
 | `sessions` | 98.3% | none | 5 | 0 |
@@ -414,7 +414,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `workflow-graph` | 72.8% | none | 288 | 0 |
 | `ws-rpc` | 70.6% | none | 180 | 0 |
 | `xml-dsig` | 94.5% | none | 70 | 0 |
-| `xmltv-epg` | 68.8% | none | 466 | 0 |
+| `xmltv-epg` | 96.9% | none | 48 | 0 |
 | `zip-write` | 68.1% | none | 321 | 0 |
 
 ### The crew

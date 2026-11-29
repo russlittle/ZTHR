@@ -282,7 +282,7 @@ The 299 blocks calibrated so far, of 310:
 | `options-store` | not certified: 81 planted defects not rejected, and not ruled equivalent | 80.8% | 81 | 0 | 2026-11-29 |
 | `menus` | not certified: 122 planted defects not rejected, and not ruled equivalent | 83.0% | 122 | 0 | 2026-11-29 |
 | `shortcodes` | not certified: 165 planted defects not rejected, and not ruled equivalent | 77.4% | 165 | 0 | 2026-11-29 |
-| `semver` | not certified: 282 planted defects not rejected, and not ruled equivalent | 70.3% | 282 | 0 | 2026-11-29 |
+| `semver` | not certified: 36 planted defects not rejected, and not ruled equivalent | 96.3% | 36 | 0 | 2026-11-29 |
 | `reading-time` | not certified: 87 planted defects not rejected, and not ruled equivalent | 75.6% | 87 | 0 | 2026-11-29 |
 | `openapi` | not certified: 89 planted defects not rejected, and not ruled equivalent | 97.7% | 89 | 0 | 2026-11-29 |
 | `crud-from-schema` | not certified: 121 planted defects not rejected, and not ruled equivalent | 91.5% | 121 | 0 | 2026-11-29 |
@@ -372,7 +372,7 @@ The 299 blocks calibrated so far, of 310:
 | `playlists` | not certified: 35 planted defects not rejected, and not ruled equivalent | 97.4% | 35 | 0 | 2026-11-29 |
 | `opds-epub` | not certified: 53 planted defects not rejected, and not ruled equivalent | 96.9% | 53 | 0 | 2026-11-29 |
 | `subtitles` | not certified: 264 planted defects not rejected, and not ruled equivalent | 89.1% | 264 | 0 | 2026-11-29 |
-| `xmltv-epg` | not certified: 466 planted defects not rejected, and not ruled equivalent | 68.8% | 466 | 0 | 2026-11-29 |
+| `xmltv-epg` | not certified: 48 planted defects not rejected, and not ruled equivalent | 96.9% | 48 | 0 | 2026-11-29 |
 | `media-name-parse` | not certified: 248 planted defects not rejected, and not ruled equivalent | 85.9% | 248 | 0 | 2026-11-29 |
 | `matroska-probe` | not certified: 68 planted defects not rejected, and not ruled equivalent | 95.8% | 68 | 0 | 2026-11-29 |
 
