@@ -7,83 +7,131 @@
  * against everything. Scores run from 0 (nothing alike) to 1 (the same after folding case and accents). `suggest`
  * ranks candidates for a query using all of these, says why each matched, and applies a threshold that depends
  * on the length of the word, because one wrong letter in three is a different word and one in twelve is a typo.
- * Strings over 10,000 characters are refused, since edit distance grows with their product.
+ * Strings over 10,000 characters are refused, and so are two strings whose edit-distance table would pass 25 million
+ * cells (after the part they share at the start and at the end is set aside), since the work grows with their product.
  */
 
 export class TooLong extends Error {
-  constructor() {
-    super('text over 10,000 characters is not compared');
+  constructor(message = 'text over 10,000 characters is not compared') {
+    super(message);
   }
 }
 
 const MAX = 10_000;
+/** The most cells an edit-distance table may have once the shared start and end are dropped (5,000 by 5,000). */
+const MAX_CELLS = 25_000_000;
 
-/** Lower-case, accents removed, punctuation made into single spaces. */
+function refuseHuge(x: Int32Array, y: Int32Array): void {
+  if (x.length * y.length > MAX_CELLS) throw new TooLong('the two texts are too long to compare with each other');
+}
+
+/**
+ * Lower-case, accents removed, punctuation made into single spaces. Marks are removed only where they are accents
+ * (on Latin, Greek, Cyrillic, Hebrew and Arabic letters); in other scripts (Devanagari, Thai, kana with a voicing
+ * mark) a mark is part of the letter and stays, so that different words are not folded into one. Pictographs stay
+ * (without their text/emoji selector), so that two different emoji are not "the same".
+ */
 export function normalise(s: string): string {
   if (s.length > MAX) throw new TooLong();
-  return s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/ß/g, 'ss').replace(/[^\p{L}\p{Nd}]+/gu, ' ').trim();
+  return s
+    .normalize('NFKD')
+    .replace(/(?<=[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Hebrew}\p{Script=Arabic}]\p{M}*)\p{M}/gu, '')
+    .replace(/(?<!\p{L}\p{M}*)\p{M}/gu, '')
+    .replace(/[\uFE0E\uFE0F]/g, '')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/[^\p{L}\p{M}\p{Nd}\p{So}]+/gu, ' ')
+    .trim();
 }
 
 const chars = (s: string) => Array.from(s);
+
+/** Code points as numbers: compares faster than strings and keeps a surrogate pair as one character. */
+function codes(s: string): Int32Array {
+  const out = new Int32Array(s.length);
+  let n = 0;
+  for (const c of s) out[n++] = c.codePointAt(0)!;
+  return out.subarray(0, n);
+}
+
+/** Drop what the two share at the start and at the end: it never changes an edit distance and it can be most of the work. */
+function trimShared(x: Int32Array, y: Int32Array): [Int32Array, Int32Array] {
+  let p = 0;
+  while (p < x.length && p < y.length && x[p] === y[p]) p++;
+  let e = 0;
+  while (e < x.length - p && e < y.length - p && x[x.length - 1 - e] === y[y.length - 1 - e]) e++;
+  return [x.subarray(p, x.length - e), y.subarray(p, y.length - e)];
+}
 
 // ---------------------------------------------------------------- edit distance
 
 /** Insert, delete, substitute. With `max`, returns max+1 as soon as the distance must exceed it. */
 export function levenshtein(a: string, b: string, max = Infinity): number {
   if (a.length > MAX || b.length > MAX) throw new TooLong();
-  const x = chars(a);
-  const y = chars(b);
+  const [x, y] = trimShared(codes(a), codes(b));
   if (Math.abs(x.length - y.length) > max) return max + 1;
   if (!x.length) return y.length;
   if (!y.length) return x.length;
-  let prev = Array.from({ length: y.length + 1 }, (_, j) => j);
+  refuseHuge(x, y);
+  let prev = Int32Array.from({ length: y.length + 1 }, (_, j) => j);
+  let cur = new Int32Array(y.length + 1);
   for (let i = 1; i <= x.length; i++) {
-    const cur = [i];
+    cur[0] = i;
     let rowMin = i;
+    const xi = x[i - 1]!;
     for (let j = 1; j <= y.length; j++) {
-      const v = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (x[i - 1] === y[j - 1] ? 0 : 1));
-      cur.push(v);
+      const v = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (xi === y[j - 1] ? 0 : 1));
+      cur[j] = v;
       if (v < rowMin) rowMin = v;
     }
     if (rowMin > max) return max + 1;
-    prev = cur;
+    [prev, cur] = [cur, prev];
   }
-  return prev[y.length]!;
+  return prev[y.length]! > max ? max + 1 : prev[y.length]!;
 }
 
 /** Optimal string alignment: like Levenshtein, plus swapping two neighbours; no substring is edited twice. */
 export function osa(a: string, b: string): number {
   if (a.length > MAX || b.length > MAX) throw new TooLong();
-  const x = chars(a);
-  const y = chars(b);
-  const d: number[][] = Array.from({ length: x.length + 1 }, (_, i) => [i, ...Array<number>(y.length).fill(0)]);
-  for (let j = 0; j <= y.length; j++) d[0]![j] = j;
-  for (let i = 1; i <= x.length; i++)
+  const [x, y] = trimShared(codes(a), codes(b));
+  if (!x.length) return y.length;
+  if (!y.length) return x.length;
+  refuseHuge(x, y);
+  let older = new Int32Array(y.length + 1);
+  let prev = Int32Array.from({ length: y.length + 1 }, (_, j) => j);
+  let cur = new Int32Array(y.length + 1);
+  for (let i = 1; i <= x.length; i++) {
+    cur[0] = i;
     for (let j = 1; j <= y.length; j++) {
       const cost = x[i - 1] === y[j - 1] ? 0 : 1;
-      let v = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
-      if (i > 1 && j > 1 && x[i - 1] === y[j - 2] && x[i - 2] === y[j - 1]) v = Math.min(v, d[i - 2]![j - 2]! + 1);
-      d[i]![j] = v;
+      let v = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + cost);
+      if (i > 1 && j > 1 && x[i - 1] === y[j - 2] && x[i - 2] === y[j - 1]) v = Math.min(v, older[j - 2]! + 1);
+      cur[j] = v;
     }
-  return d[x.length]![y.length]!;
+    [older, prev, cur] = [prev, cur, older];
+  }
+  return prev[y.length]!;
 }
 
 /** True Damerau-Levenshtein (Lowrance-Wagner): a transposition counts once even if edited further. */
 export function damerauLevenshtein(a: string, b: string): number {
   if (a.length > MAX || b.length > MAX) throw new TooLong();
-  const x = chars(a);
-  const y = chars(b);
-  const last = new Map<string, number>();
+  const [x, y] = trimShared(codes(a), codes(b));
+  if (!x.length) return y.length;
+  if (!y.length) return x.length;
+  refuseHuge(x, y);
+  const last = new Map<number, number>();
   const inf = x.length + y.length;
-  const d: number[][] = Array.from({ length: x.length + 2 }, () => Array<number>(y.length + 2).fill(0));
-  d[0]![0] = inf;
+  const w = y.length + 2;
+  const d = new Int32Array((x.length + 2) * w);
+  d[0] = inf;
   for (let i = 0; i <= x.length; i++) {
-    d[i + 1]![0] = inf;
-    d[i + 1]![1] = i;
+    d[(i + 1) * w] = inf;
+    d[(i + 1) * w + 1] = i;
   }
   for (let j = 0; j <= y.length; j++) {
-    d[0]![j + 1] = inf;
-    d[1]![j + 1] = j;
+    d[j + 1] = inf;
+    d[w + j + 1] = j;
   }
   for (let i = 1; i <= x.length; i++) {
     let db = 0;
@@ -95,11 +143,11 @@ export function damerauLevenshtein(a: string, b: string): number {
         cost = 0;
         db = j;
       }
-      d[i + 1]![j + 1] = Math.min(d[i]![j]! + cost, d[i + 1]![j]! + 1, d[i]![j + 1]! + 1, d[i1]![j1]! + (i - i1 - 1) + 1 + (j - j1 - 1));
+      d[(i + 1) * w + j + 1] = Math.min(d[i * w + j]! + cost, d[(i + 1) * w + j]! + 1, d[i * w + j + 1]! + 1, d[i1 * w + j1]! + (i - i1 - 1) + 1 + (j - j1 - 1));
     }
     last.set(x[i - 1]!, i);
   }
-  return d[x.length + 1]![y.length + 1]!;
+  return d[(x.length + 1) * w + y.length + 1]!;
 }
 
 /** 1 for identical, 0 for nothing in common, from the Damerau-Levenshtein distance over the longer length. */
@@ -148,7 +196,9 @@ export function jaroWinkler(a: string, b: string, scale = 0.1): number {
   const y = chars(b);
   let p = 0;
   while (p < 4 && p < x.length && p < y.length && x[p] === y[p]) p++;
-  return j + p * scale * (1 - j);
+  // with four shared characters a scale over 0.25 would push the score past 1, and a negative one below the plain Jaro
+  const sc = scale > 0 ? Math.min(scale, 0.25) : 0;
+  return j + p * sc * (1 - j);
 }
 
 // ---------------------------------------------------------------- trigrams
@@ -173,6 +223,12 @@ export function trigramSimilarity(a: string, b: string): number {
   return shared / (x.size + y.size - shared);
 }
 
+/** Ties are broken the same way on every machine: by code units, not by the locale's collation. */
+const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The first `limit` items; no limit means all, and a limit of zero (or less) means none. */
+const take = <T>(xs: T[], limit: number | undefined): T[] => (limit === undefined ? xs : xs.slice(0, Math.max(0, Math.floor(limit))));
+
 export interface TrigramHit {
   readonly id: string;
   readonly text: string;
@@ -186,8 +242,8 @@ export class TrigramIndex {
   private readonly postings = new Map<string, Set<string>>();
 
   add(id: string, text: string): void {
+    const g = trigrams(text); // may refuse an oversized text: do that before the old entry is dropped
     this.remove(id);
-    const g = trigrams(text);
     this.texts.set(id, text);
     this.grams.set(id, g);
     for (const t of g) {
@@ -221,8 +277,8 @@ export class TrigramIndex {
       const score = n / (q.size + this.grams.get(id)!.size - n);
       if (score >= (o.threshold ?? 0.3)) hits.push({ id, text: this.texts.get(id)!, score });
     }
-    hits.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
-    return o.limit ? hits.slice(0, o.limit) : hits;
+    hits.sort((a, b) => b.score - a.score || byCodeUnits(a.id, b.id));
+    return take(hits, o.limit);
   }
 }
 
@@ -289,7 +345,8 @@ export function metaphone(word: string): string {
         out += 'EIY'.includes(n) && n && at(i - 1) !== 'G' ? 'J' : 'K';
         break;
       case 'H':
-        if (V.includes(n) && n && !'CGPST'.includes(at(i - 1))) out += 'H';
+        // `at` gives '' off the start, and every string includes '': without the check no word-initial H would be kept
+        if (V.includes(n) && n && !(at(i - 1) && 'CGPST'.includes(at(i - 1)))) out += 'H';
         break;
       case 'K':
         if (at(i - 1) !== 'C') out += 'K';
@@ -419,6 +476,6 @@ export function suggest(query: string, candidates: readonly string[], o: Suggest
     }
     if (score >= (o.threshold ?? 0.6)) out.push({ text: c, score: Math.round(Math.min(1, score) * 1000) / 1000, why });
   }
-  out.sort((a, b) => b.score - a.score || a.text.localeCompare(b.text));
-  return o.limit ? out.slice(0, o.limit) : out;
+  out.sort((a, b) => b.score - a.score || byCodeUnits(a.text, b.text));
+  return take(out, o.limit);
 }

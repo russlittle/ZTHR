@@ -700,10 +700,10 @@ directive @cost(value: Int = 1, multipliers: [String!]) on FIELD_DEFINITION
 const INTROSPECTION = `
 type __Schema { description: String types: [__Type!]! queryType: __Type! mutationType: __Type subscriptionType: __Type directives: [__Directive!]! }
 type __Type { kind: __TypeKind! name: String description: String fields(includeDeprecated: Boolean = false): [__Field!] interfaces: [__Type!] possibleTypes: [__Type!] enumValues(includeDeprecated: Boolean = false): [__EnumValue!] inputFields(includeDeprecated: Boolean = false): [__InputValue!] ofType: __Type specifiedByURL: String }
-type __Field { name: String! description: String args: [__InputValue!]! type: __Type! isDeprecated: Boolean! deprecationReason: String }
+type __Field { name: String! description: String args(includeDeprecated: Boolean = false): [__InputValue!]! type: __Type! isDeprecated: Boolean! deprecationReason: String }
 type __InputValue { name: String! description: String type: __Type! defaultValue: String isDeprecated: Boolean! deprecationReason: String }
 type __EnumValue { name: String! description: String isDeprecated: Boolean! deprecationReason: String }
-type __Directive { name: String! description: String locations: [__DirectiveLocation!]! args: [__InputValue!]! isRepeatable: Boolean! }
+type __Directive { name: String! description: String locations: [__DirectiveLocation!]! args(includeDeprecated: Boolean = false): [__InputValue!]! isRepeatable: Boolean! }
 enum __TypeKind { SCALAR OBJECT INTERFACE UNION ENUM INPUT_OBJECT LIST NON_NULL }
 enum __DirectiveLocation { QUERY MUTATION SUBSCRIPTION FIELD FRAGMENT_DEFINITION FRAGMENT_SPREAD INLINE_FRAGMENT VARIABLE_DEFINITION SCHEMA SCALAR OBJECT FIELD_DEFINITION ARGUMENT_DEFINITION INTERFACE UNION ENUM ENUM_VALUE INPUT_OBJECT INPUT_FIELD_DEFINITION }
 `;
@@ -1009,7 +1009,7 @@ function coerceInput(schema: Schema, value: unknown, t: TypeRef, path: string, e
     const out: Record<string, unknown> = {};
     for (const k of Object.keys(src)) if (!def.inputFields.has(k)) errs.push(`${path}: Field "${k}" is not defined by type "${t.name}".`);
     for (const fd of def.inputFields.values()) {
-      if (src[fd.name] === undefined) {
+      if (!Object.hasOwn(src, fd.name) || src[fd.name] === undefined) {
         if (fd.defaultValue) out[fd.name] = valueFromLiteral(schema, fd.defaultValue, fd.type, {}, scalars);
         else if (fd.type.kind === 'nonNull') errs.push(`${path}.${fd.name}: Expected non-nullable type "${typeName(fd.type)}" not to be null.`);
       } else out[fd.name] = coerceInput(schema, src[fd.name], fd.type, `${path}.${fd.name}`, errs, scalars);
@@ -1221,17 +1221,24 @@ export function validate(schema: Schema, doc: Document, o: ValidateOptions = {})
     }
     collect(sels, parent, new Set());
     for (const [key, list] of responseFields) {
-      const first = list[0]!;
-      for (const other of list.slice(1)) {
-        const bothObjects = schema.types.get(first.parent)?.kind === 'object' && schema.types.get(other.parent)?.kind === 'object';
-        const sameParent = first.parent === other.parent || !bothObjects;
-        if (!sameParent) continue;
-        if (first.field.name !== other.field.name) err(`Fields "${key}" conflict because "${first.field.name}" and "${other.field.name}" are different fields.`, other.field);
-        else if (JSON.stringify(first.field.args.map((a) => [a.name, a.value]).sort()) !== JSON.stringify(other.field.args.map((a) => [a.name, a.value]).sort())) err(`Fields "${key}" conflict because they have differing arguments.`, other.field);
-        else if (first.def && other.def) {
-          const leaf = (d: FieldDef) => ['scalar', 'enum'].includes(schema.types.get(named(d.type))?.kind ?? '');
-          if (typeName(first.def.type) !== typeName(other.def.type) && (leaf(first.def) || leaf(other.def))) err(`Fields "${key}" conflict because they return conflicting types "${typeName(first.def.type)}" and "${typeName(other.def.type)}".`, other.field);
+      // Every pair that must be compared is: two fields under the same parent type, or where either parent is not an
+      // object type. Each field is compared with the first one seen for each parent type, which covers every pair
+      // because "same field, same arguments" holds through a shared member.
+      const reps: typeof list = [];
+      for (const other of list) {
+        const sameParentRep = reps.find((r) => r.parent === other.parent);
+        for (const first of reps) {
+          const bothObjects = schema.types.get(first.parent)?.kind === 'object' && schema.types.get(other.parent)?.kind === 'object';
+          const sameParent = first.parent === other.parent || !bothObjects;
+          if (!sameParent) continue;
+          if (first.field.name !== other.field.name) err(`Fields "${key}" conflict because "${first.field.name}" and "${other.field.name}" are different fields.`, other.field);
+          else if (JSON.stringify(first.field.args.map((a) => [a.name, a.value]).sort()) !== JSON.stringify(other.field.args.map((a) => [a.name, a.value]).sort())) err(`Fields "${key}" conflict because they have differing arguments.`, other.field);
+          else if (first.def && other.def) {
+            const leaf = (d: FieldDef) => ['scalar', 'enum'].includes(schema.types.get(named(d.type))?.kind ?? '');
+            if (typeName(first.def.type) !== typeName(other.def.type) && (leaf(first.def) || leaf(other.def))) err(`Fields "${key}" conflict because they return conflicting types "${typeName(first.def.type)}" and "${typeName(other.def.type)}".`, other.field);
+          }
         }
+        if (!sameParentRep) reps.push(other);
       }
     }
   };
@@ -1357,8 +1364,22 @@ export function validate(schema: Schema, doc: Document, o: ValidateOptions = {})
       checkDirectives(v.directives, 'VARIABLE_DEFINITION');
     }
     if (op.operation === 'subscription') {
-      const keys = new Set(op.selections.filter((s): s is FieldNode => s.kind === 'field').map((s) => s.alias ?? s.name));
-      if (op.selections.length !== 1 || keys.size !== 1) err(op.name ? `Subscription "${op.name}" must select only one top level field.` : 'Anonymous Subscription must select only one top level field.', op);
+      // The fields the operation selects once fragments are spread, grouped by response key: there must be exactly one.
+      const keys = new Set<string>();
+      const spread = new Set<string>();
+      const gather = (ss: readonly SelectionNode[]) => {
+        for (const s of ss) {
+          if (s.kind === 'field') keys.add(s.alias ?? s.name);
+          else if (s.kind === 'inline') gather(s.selections);
+          else if (!spread.has(s.name)) {
+            spread.add(s.name);
+            const f = frags.get(s.name);
+            if (f) gather(f.selections);
+          }
+        }
+      };
+      gather(op.selections);
+      if (keys.size !== 1) err(op.name ? `Subscription "${op.name}" must select only one top level field.` : 'Anonymous Subscription must select only one top level field.', op);
     }
     checkSelections(op.selections, root);
     const used = new Set<string>();
@@ -1411,34 +1432,50 @@ function analyzeOperation(schema: Schema, op: OperationNode, frags: ReadonlyMap<
   const vars = o.variables ?? {};
   const defaultSize = o.defaultListSize ?? 10;
   const maxList = o.maxListSize ?? 1000;
-  let aliases = 0;
-  let fields = 0;
-  let maxDepth = 0;
+  // A variable the request leaves out takes its default, so a list length hidden in a default still counts.
+  const defaults = new Map<string, number>();
+  for (const vd of op.variables) if (vd.defaultValue?.kind === 'int') defaults.set(vd.name, Number(vd.defaultValue.value));
   const argInt = (f: FieldNode, name: string): number | undefined => {
     const a = f.args.find((x) => x.name === name);
     if (!a) return undefined;
-    const v = a.value.kind === 'variable' ? vars[a.value.name] : a.value.kind === 'int' ? Number(a.value.value) : undefined;
+    const v = a.value.kind === 'variable' ? (Object.hasOwn(vars, a.value.name) ? vars[a.value.name] : defaults.get(a.value.name)) : a.value.kind === 'int' ? Number(a.value.value) : undefined;
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
   };
-  const walk = (sels: readonly SelectionNode[], parent: TypeDef | undefined, depth: number, stack: readonly string[]): number => {
-    let total = 0;
+  // What a selection set adds, with its depth counted from where it starts. A fragment's figures are worked out once
+  // and reused at every spread, so a document in which each fragment spreads the next one twice (a fragment bomb)
+  // costs one pass over its text, not two to the power of its length. Cycles are skipped, as validation reports them.
+  interface Stat { cost: number; aliases: number; fields: number; depth: number }
+  const memo = new Map<string, Stat>();
+  const walk = (sels: readonly SelectionNode[], parent: TypeDef | undefined, depth: number, stack: readonly string[]): Stat => {
+    const st: Stat = { cost: 0, aliases: 0, fields: 0, depth };
+    const join = (x: Stat, at: number) => {
+      st.aliases += x.aliases;
+      st.fields += x.fields;
+      st.depth = Math.max(st.depth, at + x.depth);
+    };
     for (const s of sels) {
       if (!truthy(s.directives, vars)) continue;
       if (s.kind === 'field') {
-        fields++;
-        if (s.alias && s.alias !== s.name) aliases++;
+        st.fields++;
+        if (s.alias && s.alias !== s.name) st.aliases++;
         if (s.name === '__typename') {
-          maxDepth = Math.max(maxDepth, depth + 1);
+          st.depth = Math.max(st.depth, depth + 1);
           continue;
         }
         const fd = parent?.kind === 'object' || parent?.kind === 'interface' ? parent.fields.get(s.name) : undefined;
         const meta = s.name === '__schema' || s.name === '__type';
         const d = depth + 1;
-        maxDepth = Math.max(maxDepth, d);
-        const unitCost = fd?.cost?.value ?? (meta ? 1 : 1);
+        st.depth = Math.max(st.depth, d);
+        const unitCost = fd?.cost?.value ?? 1;
         let child = 0;
         const rt = fd ? schema.types.get(named(fd.type)) : meta ? schema.types.get(s.name === '__schema' ? '__Schema' : '__Type') : undefined;
-        if (s.selections) child = walk(s.selections, rt, d, stack);
+        if (s.selections) {
+          const c = walk(s.selections, rt, d, stack);
+          child = c.cost;
+          st.aliases += c.aliases;
+          st.fields += c.fields;
+          st.depth = Math.max(st.depth, c.depth);
+        }
         let mult = 1;
         const isList = fd ? (fd.type.kind === 'nonNull' ? fd.type.of.kind === 'list' : fd.type.kind === 'list') : meta;
         if (isList) {
@@ -1450,21 +1487,31 @@ function analyzeOperation(schema: Schema, op: OperationNode, frags: ReadonlyMap<
           }
           mult = Math.min(maxList, Math.max(0, n ?? defaultSize));
         }
-        total += unitCost + mult * child;
+        // A list of length 0 costs nothing below it, even where the estimate below it is infinite (0 * Infinity is NaN,
+        // and a NaN never exceeds a limit).
+        st.cost += unitCost + (mult === 0 ? 0 : mult * child);
       } else if (s.kind === 'inline') {
         const tc = s.typeCondition ? schema.types.get(s.typeCondition) : parent;
-        total += walk(s.selections, tc, depth, stack);
+        const c = walk(s.selections, tc, depth, stack);
+        st.cost += c.cost;
+        join(c, 0);
       } else {
         const f = frags.get(s.name);
         if (!f || stack.includes(s.name)) continue;
-        total += walk(f.selections, schema.types.get(f.typeCondition), depth, [...stack, s.name]);
+        let m = memo.get(s.name);
+        if (!m) {
+          m = walk(f.selections, schema.types.get(f.typeCondition), 0, [...stack, s.name]);
+          memo.set(s.name, m);
+        }
+        st.cost += m.cost;
+        join(m, depth);
       }
     }
-    return total;
+    return st;
   };
   const root = schema.types.get(op.operation === 'query' ? schema.query : (op.operation === 'mutation' ? schema.mutation : schema.subscription) ?? '');
-  const cost = walk(op.selections, root, 0, []);
-  return { depth: maxDepth, aliases, cost, fields };
+  const top = walk(op.selections, root, 0, []);
+  return { depth: top.depth, aliases: top.aliases, cost: top.cost, fields: top.fields };
 }
 
 /** Depth, alias count and cost of an operation (the named one, or the only one). Variables feed the list multipliers. */
@@ -1529,7 +1576,7 @@ export interface ExecutionResult {
 }
 
 function coerceVariables(schema: Schema, op: OperationNode, given: Variables, scalars: Readonly<Record<string, ScalarCoercion>>): { vars: Variables; errors: GraphQLError[] } {
-  const out: Record<string, unknown> = {};
+  const out: Record<string, unknown> = Object.create(null);
   const problems: string[] = [];
   for (const d of op.variables) {
     const present = Object.prototype.hasOwnProperty.call(given, d.name) && given[d.name] !== undefined;
@@ -1647,11 +1694,13 @@ class Exec {
       else {
         const args = argValues(this.schema, def, node, this.vars, this.scalars);
         const info: ResolveInfo = { fieldName: node.name, parentType: parent.name, returnType: typeName(def.type), path, schema: this.schema, operation: this.op, variables: this.vars };
-        const resolver = this.o.resolvers?.[parent.name]?.[node.name];
+        const byType = this.o.resolvers && Object.hasOwn(this.o.resolvers, parent.name) ? this.o.resolvers[parent.name] : undefined;
+        const resolver = byType && Object.hasOwn(byType, node.name) ? byType[node.name] : undefined;
         if (parent.name === this.schema.query && (node.name === '__schema' || node.name === '__type')) result = node.name === '__schema' ? introspectionSchema(this.schema) : (args['name'] !== undefined && this.schema.types.has(String(args['name'])) ? typeObj(this.schema, { kind: 'named', name: String(args['name']) }) : null);
         else if (resolver) result = await resolver(source, args, this.o.context, info);
         else if (source !== null && typeof source === 'object') {
-          const p = (source as Record<string, unknown>)[node.name];
+          const inherited = (source as Record<string, unknown>)[node.name];
+          const p = inherited === (Object.prototype as unknown as Record<string, unknown>)[node.name] ? undefined : inherited;
           result = typeof p === 'function' ? await (p as Resolver).call(source, source, args, this.o.context, info) : p;
         } else result = undefined;
       }
@@ -1852,7 +1901,7 @@ function typeObj(schema: Schema, t: TypeRef): Record<string, unknown> {
     ofType: null,
     fields: (_s: unknown, a: { includeDeprecated?: boolean }) =>
       d.kind === 'object' || d.kind === 'interface'
-        ? [...d.fields.values()].filter((f) => dep(!!a.includeDeprecated, f)).map((f) => ({ name: f.name, description: f.description ?? null, args: [...f.args.values()].map((x) => inputValueObj(schema, x)), type: () => typeObj(schema, f.type), isDeprecated: f.deprecated !== undefined, deprecationReason: f.deprecated ?? null }))
+        ? [...d.fields.values()].filter((f) => dep(!!a.includeDeprecated, f)).map((f) => ({ name: f.name, description: f.description ?? null, args: (_a: unknown, o: { includeDeprecated?: boolean }) => [...f.args.values()].filter((x) => dep(!!o.includeDeprecated, x)).map((x) => inputValueObj(schema, x)), type: () => typeObj(schema, f.type), isDeprecated: f.deprecated !== undefined, deprecationReason: f.deprecated ?? null }))
         : null,
     interfaces: () => (d.kind === 'object' || d.kind === 'interface' ? d.interfaces.map((i) => typeObj(schema, { kind: 'named', name: i })) : null),
     possibleTypes: () => (d.kind === 'interface' || d.kind === 'union' ? schema.possibleTypes(d.name).map((i) => typeObj(schema, { kind: 'named', name: i })) : null),
@@ -1869,6 +1918,6 @@ function introspectionSchema(schema: Schema): Record<string, unknown> {
     queryType: () => typeObj(schema, { kind: 'named', name: schema.query }),
     mutationType: () => (schema.mutation ? typeObj(schema, { kind: 'named', name: schema.mutation }) : null),
     subscriptionType: () => (schema.subscription ? typeObj(schema, { kind: 'named', name: schema.subscription }) : null),
-    directives: [...schema.directives.values()].map((d) => ({ name: d.name, description: d.description ?? null, locations: d.locations, args: [...d.args.values()].map((a) => inputValueObj(schema, a)), isRepeatable: d.repeatable })),
+    directives: [...schema.directives.values()].map((d) => ({ name: d.name, description: d.description ?? null, locations: d.locations, args: (_a: unknown, o: { includeDeprecated?: boolean }) => [...d.args.values()].filter((a) => o.includeDeprecated || a.deprecated === undefined).map((a) => inputValueObj(schema, a)), isRepeatable: d.repeatable })),
   };
 }
