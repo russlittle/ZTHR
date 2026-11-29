@@ -159,15 +159,15 @@ test('oversized input is refused before it can cost quadratic time', () => {
 function refLevenshtein(a: string, b: string): number {
   const x = Array.from(a);
   const y = Array.from(b);
-  const memo = new Map<string, number>();
+  const memo = new Int32Array((x.length + 1) * (y.length + 1)).fill(-1);
   const go = (i: number, j: number): number => {
     if (i === 0) return j;
     if (j === 0) return i;
-    const k = `${i},${j}`;
-    const hit = memo.get(k);
-    if (hit !== undefined) return hit;
+    const k = i * (y.length + 1) + j;
+    const hit = memo[k]!;
+    if (hit >= 0) return hit;
     const v = Math.min(go(i - 1, j) + 1, go(i, j - 1) + 1, go(i - 1, j - 1) + (x[i - 1] === y[j - 1] ? 0 : 1));
-    memo.set(k, v);
+    memo[k] = v;
     return v;
   };
   return go(x.length, y.length);
@@ -176,28 +176,31 @@ function refLevenshtein(a: string, b: string): number {
 function refOsa(a: string, b: string): number {
   const x = Array.from(a);
   const y = Array.from(b);
-  const memo = new Map<string, number>();
+  const memo = new Int32Array((x.length + 1) * (y.length + 1)).fill(-1);
   const go = (i: number, j: number): number => {
     if (i === 0) return j;
     if (j === 0) return i;
-    const k = `${i},${j}`;
-    const hit = memo.get(k);
-    if (hit !== undefined) return hit;
+    const k = i * (y.length + 1) + j;
+    const hit = memo[k]!;
+    if (hit >= 0) return hit;
     let v = Math.min(go(i - 1, j) + 1, go(i, j - 1) + 1, go(i - 1, j - 1) + (x[i - 1] === y[j - 1] ? 0 : 1));
     if (i > 1 && j > 1 && x[i - 1] === y[j - 2] && x[i - 2] === y[j - 1]) v = Math.min(v, go(i - 2, j - 2) + 1);
-    memo.set(k, v);
+    memo[k] = v;
     return v;
   };
   return go(x.length, y.length);
 }
 
-/** True Damerau-Levenshtein as a shortest path: insert, delete, replace or swap two neighbours, any number of times. */
-function refDamerau(a: string, b: string, alphabet: string[]): number {
-  if (a === b) return 0;
-  let frontier = new Set([a]);
-  const seen = new Set([a]);
-  for (let depth = 1; depth <= a.length + b.length; depth++) {
-    const next = new Set<string>();
+/**
+ * True Damerau-Levenshtein as a shortest path: insert, delete, replace or swap two neighbours, any number of times.
+ * One search from `a` finds the distance to every string of up to `maxLength` characters, so a whole list of
+ * targets shares it; a shortest path never needs to pass through a string longer than the longer of its two ends.
+ */
+function refDamerauFrom(a: string, alphabet: string[], maxLength: number): Map<string, number> {
+  const dist = new Map<string, number>([[a, 0]]);
+  let frontier = [a];
+  for (let depth = 1; frontier.length > 0; depth++) {
+    const next: string[] = [];
     for (const s of frontier) {
       const c = Array.from(s);
       const out: string[] = [];
@@ -207,12 +210,11 @@ function refDamerau(a: string, b: string, alphabet: string[]): number {
         for (const l of alphabet) if (l !== c[i]) out.push([...c.slice(0, i), l, ...c.slice(i + 1)].join(''));
         if (i + 1 < c.length) out.push([...c.slice(0, i), c[i + 1]!, c[i]!, ...c.slice(i + 2)].join(''));
       }
-      for (const o of out) if (!seen.has(o) && o.length <= Math.max(a.length, b.length) + 1) (seen.add(o), next.add(o));
+      for (const o of out) if (!dist.has(o) && Array.from(o).length <= maxLength) (dist.set(o, depth), next.push(o));
     }
-    if (next.has(b)) return depth;
     frontier = next;
   }
-  return -1;
+  return dist;
 }
 
 function refJaro(a: string, b: string): number {
@@ -254,9 +256,9 @@ test('the edit distances agree with the textbook definitions on many small strin
   const ws = [...words(60, 7, alphabet, 6), 'ab', 'ba', 'abc', 'acb', 'ca', 'abcd', 'badc', 'aaa', ''];
   for (const a of ws) {
     for (const b of ws) {
-      assert.equal(levenshtein(a, b), refLevenshtein(a, b), `levenshtein ${a} ${b}`);
-      assert.equal(osa(a, b), refOsa(a, b), `osa ${a} ${b}`);
       const d = refLevenshtein(a, b);
+      assert.equal(levenshtein(a, b), d, `levenshtein ${a} ${b}`);
+      assert.equal(osa(a, b), refOsa(a, b), `osa ${a} ${b}`);
       if (d <= 2) assert.equal(levenshtein(a, b, 2), d, `levenshtein cut at 2: ${a} ${b}`);
       else assert.ok(levenshtein(a, b, 2) >= 3, `levenshtein cut at 2: ${a} ${b}`);
     }
@@ -266,7 +268,11 @@ test('the edit distances agree with the textbook definitions on many small strin
 test('true Damerau-Levenshtein is the shortest path of inserts, deletes, replacements and neighbour swaps', () => {
   const alphabet = ['a', 'b', 'c'];
   const ws = [...new Set([...words(34, 11, alphabet, 5), 'ca', 'abc', 'ab', 'ba', 'a', '', 'acb', 'bca'])];
-  for (const a of ws) for (const b of ws) assert.equal(damerauLevenshtein(a, b), refDamerau(a, b, alphabet), `${a} -> ${b}`);
+  const longest = Math.max(...ws.map((w) => w.length));
+  for (const a of ws) {
+    const dist = refDamerauFrom(a, alphabet, longest);
+    for (const b of ws) assert.equal(damerauLevenshtein(a, b), dist.get(b), `${a} -> ${b}`);
+  }
   assert.equal(damerauLevenshtein('a', 'bcd'), 3, 'the last column of the table counts');
   assert.equal(damerauLevenshtein('abc', 'xyz'), 3);
   assert.equal(damerauLevenshtein('😀a', 'a😀'), 1, 'a swap of two characters, one of them an emoji');

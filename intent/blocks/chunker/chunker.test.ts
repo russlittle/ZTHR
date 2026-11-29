@@ -162,12 +162,26 @@ test('bad options and oversized documents are refused; the default counter is a 
   assert.equal(defaultCounter(''), 0);
 });
 
+/** Total length of the text the counter was asked about: a measure of how much work was done that does not depend on the machine. */
+function countingWork() {
+  const work = { chars: 0 };
+  return { work, count: (t: string): number => ((work.chars += t.length), bytes(t)) };
+}
+
 test('a long document chunks in reasonable time', () => {
-  const text = Array.from({ length: 2000 }, (_, i) => `## Part ${i}\n\nParagraph ${i} with some words in it. Another sentence follows here.`).join('\n\n');
-  const t = Date.now();
-  const cs = chunk(text, { maxTokens: 80, overlapTokens: 10 });
-  assert.equal(cs.length, 2000);
-  assert.ok(Date.now() - t < 10_000, `took ${Date.now() - t} ms`);
+  const doc = (n: number) => Array.from({ length: n }, (_, i) => `## Part ${i}\n\nParagraph ${i} with some words in it. Another sentence follows here.`).join('\n\n');
+  const run = (n: number) => {
+    const { work, count } = countingWork();
+    const t = Date.now();
+    const cs = chunk(doc(n), { maxTokens: 80, overlapTokens: 10, count });
+    return { cs, work: work.chars, ms: Date.now() - t };
+  };
+  const a = run(300);
+  assert.equal(a.cs.length, 300);
+  assert.ok(a.ms < 1_500, `took ${a.ms} ms`);
+  // four times the parts is about four times the work, not sixteen times
+  const ratio = run(1_200).work / a.work;
+  assert.ok(ratio < 6, `four times the parts took ${ratio.toFixed(1)} times the work`);
 });
 
 // ------------------------------------------------------------------------------------------------------------
@@ -487,18 +501,36 @@ test('defect: the number of chunks is bounded, so a document of tiny chunks is r
 });
 
 test('defect: one huge paragraph and many small chunks both take time that grows with the size, not with its square', () => {
-  const para = 'Short sentence here. '.repeat(100_000);
-  let t = Date.now();
-  const big = chunk(para, { maxTokens: 100_000, count: bytes, format: 'text' });
-  assert.ok(big.length >= 5 && big.every((c) => c.tokens <= 100_000));
-  assert.ok(Date.now() - t < 15_000, `one big paragraph took ${Date.now() - t} ms`);
-  const small = chunk(para.slice(0, 400_000), { maxTokens: 60, count: bytes, format: 'text' });
+  const sentence = 'Short sentence here. ';
+  // One paragraph cut into five big chunks. A cut that re-reads the text sentence by sentence does work that grows
+  // with the square of the chunk, so four times the paragraph (and chunk) is sixteen times the counted work.
+  const bigRun = (sentences: number) => {
+    const { work, count } = countingWork();
+    const para = sentence.repeat(sentences);
+    const maxTokens = Math.floor(para.length / 4.2);
+    const t = Date.now();
+    const big = chunk(para, { maxTokens, count, format: 'text' });
+    assert.ok(big.length >= 5 && big.every((c) => c.tokens <= maxTokens));
+    return { work: work.chars, ms: Date.now() - t };
+  };
+  const big = bigRun(10_000);
+  assert.ok(big.ms < 1_500, `one big paragraph took ${big.ms} ms`);
+  const ratio = big.work / bigRun(2_500).work;
+  assert.ok(ratio < 8, `four times the paragraph took ${ratio.toFixed(1)} times the work`);
+  const small = chunk(sentence.repeat(5_000), { maxTokens: 60, count: bytes, format: 'text' });
   assert.ok(small.length > 1_000 && small.every((c) => c.tokens <= 60));
-  const many = Array.from({ length: 6_000 }, (_, i) => `Paragraph ${i} has words in it. And more words follow.`).join('\n\n');
-  t = Date.now();
-  const cs = chunk(many, { maxTokens: 24, overlapTokens: 8, count: bytes });
-  assert.ok(cs.length > 6_000);
-  assert.ok(Date.now() - t < 20_000, `many chunks took ${Date.now() - t} ms`);
+  const manyRun = (n: number) => {
+    const { work, count } = countingWork();
+    const many = Array.from({ length: n }, (_, i) => `Item ${i} is here. Ok ${i}.`).join('\n\n');
+    const t = Date.now();
+    const cs = chunk(many, { maxTokens: 24, overlapTokens: 8, count });
+    assert.ok(cs.length > n);
+    return { work: work.chars, ms: Date.now() - t };
+  };
+  const many = manyRun(500);
+  assert.ok(many.ms < 1_700, `many chunks took ${many.ms} ms`);
+  const manyRatio = manyRun(2_000).work / many.work;
+  assert.ok(manyRatio < 6, `four times the paragraphs took ${manyRatio.toFixed(1)} times the work`);
 });
 
 test('anchors: verifyAnchor needs the exact slice; cite shortens the quote; locateQuote finds exact text first', () => {
@@ -769,7 +801,8 @@ test('a chunk id is the first sixteen hex digits of a hash of the document id, t
 });
 
 test('a document of more than two million characters is chunked: the parser is given room for it', () => {
-  const big = 'abcdefg '.repeat(262_000);
+  // a code block is the cheapest thing for the parser to read at this size; the parser's own limit is 2,000,000
+  const big = '```\n' + 'abcdefgh\n'.repeat(222_223) + '```';
   assert.ok(big.length > 2_000_000);
   const cs = chunk(big, { maxTokens: 1_200_000, count: bytes });
   assert.equal(cs.length, 2);
