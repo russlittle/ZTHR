@@ -36,6 +36,8 @@ export interface Rules {
   readonly maskHeaders: readonly string[];
   /** Headers compared by value. */
   readonly headers: readonly string[];
+  /** XML properties whose text holds a part that differs rightly (a time in a name): that part is replaced before comparing. */
+  readonly rewrites?: readonly { readonly prop: string; readonly pattern: RegExp; readonly as: string }[];
 }
 
 export interface Answer {
@@ -69,7 +71,10 @@ const canonXml = (e: El, rules: Rules): unknown => {
   // Multistatus responses and the properties in a prop come in any order: sort them so order never shows as a change.
   const sortable = (e.ns === 'DAV:' && (e.name === 'multistatus' || e.name === 'prop')) || e.name === 'share-types';
   const ordered = sortable ? [...kids].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)) : kids;
-  return kids.length ? { [k]: ordered } : { [k]: e.text.trim() };
+  if (kids.length) return { [k]: ordered };
+  let text = e.text.trim();
+  for (const r of rules.rewrites ?? []) if (r.prop === k) text = text.replace(r.pattern, r.as);
+  return { [k]: text };
 };
 
 const canonJson = (v: unknown, rules: Rules, at = ''): unknown => {
@@ -198,4 +203,6 @@ export const NEXTCLOUD_RULES: Rules = {
   maskJson: ['id', 'token', 'url', 'stime', 'expiration', 'file_source', 'item_source', 'file_parent', 'storage', 'storage_id', 'parent', 'mail_send', 'uid_file_owner', 'displayname_file_owner', 'uid_owner', 'displayname_owner', 'version', 'versionstring', 'edition', 'productname', 'extendedSupport', 'installed', 'maintenance', 'needsDbUpgrade'],
   maskHeaders: ['etag', 'oc-etag', 'oc-fileid', 'last-modified', 'x-request-id', 'date'],
   headers: ['content-type', 'dav'],
+  // A trash entry is named for the second it was deleted: "<name>.d<unix seconds>".
+  rewrites: [{ prop: '{DAV:}href', pattern: /^(\/remote\.php\/dav\/trashbin\/[^/]+\/trash\/.+)\.d\d+(\/?)$/, as: '$1.d<time>$2' }],
 };

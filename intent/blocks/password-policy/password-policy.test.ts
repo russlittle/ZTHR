@@ -94,7 +94,7 @@ test('evaluate: length, breach, score, control characters, no echo of the passwo
   assert.ok(!evaluate(pw).problems.join(' ').includes(pw));
   assert.match(evaluate('a\u0000b-long-enough-xyz').problems.join(' '), /control/);
   assert.match(evaluate('x'.repeat(200)).problems.join(' '), /at most 128/);
-  assert.equal(evaluate('Kj7!vQ2#pL9@wZ', { policy: { ...DEFAULT_POLICY, requireClasses: 4 } }).ok, true);
+  assert.equal(evaluate('Kj7!vQ2#pL9@wZ', { policy: { ...DEFAULT_POLICY, requireClasses: 4 }, breachCount: 0 }).ok, true);
   assert.match(evaluate('lanternorbitvelvetquarry', { policy: { ...DEFAULT_POLICY, requireClasses: 3 } }).problems.join(' '), /3 kinds/);
 });
 
@@ -183,7 +183,7 @@ test('text that is not well-formed Unicode is refused, not silently repaired', (
     assert.equal(v.ok, false, JSON.stringify(bad));
     assert.match(v.problems.join(' '), /not valid text/);
   }
-  assert.equal(evaluate('lantern-orbit-velvet-\u{1f600}-quarry').ok, true, 'a real surrogate pair is fine');
+  assert.equal(evaluate('lantern-orbit-velvet-\u{1f600}-quarry', { breachCount: 0 }).ok, true, 'a real surrogate pair is fine');
   assert.equal(evaluate('lantern-orbit-velvet-quarry').problems.join(' ').includes('not valid text'), false);
 });
 
@@ -203,7 +203,7 @@ test('the length floor of 8 and the ceiling of at least 64 hold whatever the pol
   const tight = { ...DEFAULT_POLICY, maxLength: 10, minScore: 0 as const };
   const long64 = 'lantern-orbit-velvet-quarry-ember-harbor-willow-prism-cobalt-fjord1'.slice(0, 64);
   assert.equal(long64.length, 64);
-  assert.equal(evaluate(long64, { policy: tight }).ok, true, '64 characters are always accepted');
+  assert.equal(evaluate(long64, { policy: tight, breachCount: 0 }).ok, true, '64 characters are always accepted');
   assert.match(evaluate(`${long64}x`, { policy: { ...tight, maxLength: 64 } }).problems.join(' '), /at most 64/);
   assert.match(evaluate('x'.repeat(65), { policy: tight }).problems.join(' '), /at most 64/);
   assert.match(describePolicy(lax)[0]!, /At least 8 characters/);
@@ -504,7 +504,7 @@ test('estimator bounds: score thresholds at 10^3, 10^6, 10^8 and 10^10 guesses',
 
 test('evaluate: each rule on its own, with exact messages', () => {
   const lax = { ...DEFAULT_POLICY, minScore: 0 as const, blockBreached: false, blockContext: false };
-  assert.deepEqual(evaluate('lantern-orbit-velvet-quarry').problems, []);
+  assert.deepEqual(evaluate('lantern-orbit-velvet-quarry', { breachCount: 0 }).problems, []);
   assert.deepEqual(evaluate('abcdefghijkl', { policy: lax }).problems, []);
   assert.deepEqual(evaluate('short', { policy: lax }).problems, ['Use at least 12 characters.']);
   assert.deepEqual(evaluate('x'.repeat(11), { policy: lax }).problems, ['Use at least 12 characters.']);
@@ -533,7 +533,7 @@ test('evaluate: each rule on its own, with exact messages', () => {
   // breach
   const br = { ...lax, blockBreached: true };
   assert.deepEqual(evaluate('lantern-orbit-velvet-quarry', { policy: br, breachCount: 1 }).problems, ['This password has appeared in a data breach. Choose another.']);
-  assert.deepEqual(evaluate('lantern-orbit-velvet-quarry', { policy: br }).problems, []);
+  assert.deepEqual(evaluate('lantern-orbit-velvet-quarry', { policy: br, breachCount: 0 }).problems, []);
   assert.deepEqual(evaluate('lantern-orbit-velvet-quarry', { policy: { ...br, blockBreached: false }, breachCount: 9 }).problems, []);
   // context only matters when the policy blocks it, and the caller's lists reach the estimator
   const ctxPw = 'xxmariaxxqj';
@@ -637,4 +637,128 @@ test('mustChange with each input', () => {
   assert.equal(mustChange(p, 0, Number.POSITIVE_INFINITY), true);
   assert.equal(mustChange(p, Number.NEGATIVE_INFINITY, 0), true);
   assert.equal(mustChange(DEFAULT_POLICY, 0, 10 ** 15, true), true);
+});
+
+// ---------------------------------------------------------------- failing-first: the breach check fails closed
+
+test('NIST 5.1.1.2: with the breach check on and no count supplied, the password is not accepted', () => {
+  const good = 'lantern-orbit-velvet-quarry';
+  const v = evaluate(good);
+  assert.equal(v.ok, false, 'a forgotten range query must not read as "not breached"');
+  assert.deepEqual(v.problems, ['This password has not been checked against known breaches, so it cannot be accepted yet. Try again.']);
+  assert.equal(evaluate(good, { breachCount: undefined as unknown as number }).ok, false);
+  assert.equal(evaluate(good, { breachCount: 0 }).ok, true);
+  assert.equal(evaluate(good, { policy: { ...DEFAULT_POLICY, blockBreached: false } }).ok, true, 'a policy that does not check needs no count');
+  assert.ok(!v.problems.join(' ').includes(good));
+});
+
+// ---------------------------------------------------------------- failing-first: a long, strong password must not crash the estimator
+
+test('estimate does not throw when the brute-force cost overflows a double', () => {
+  const char = (i: number) => String.fromCharCode(33 + ((i * 37 + 11) % 94));
+  for (const n of [155, 157, 160, 300]) {
+    const pw = Array.from({ length: n }, (_, i) => char(i + (i % 3 === 0 ? 5 : 0) + Math.floor(i / 7))).join('');
+    const e = estimate(pw);
+    assert.equal(e.score, 4, `length ${n}`);
+    assert.ok(e.matches.length >= 1 && e.matches.every((m) => m !== undefined), `length ${n}`);
+    assert.ok(e.guesses >= 1e300, `length ${n}`);
+  }
+  const wide = { ...DEFAULT_POLICY, maxLength: 400, minScore: 4 as const };
+  const pw = Array.from({ length: 200 }, (_, i) => char(i * 7 + Math.floor(i / 5))).join('');
+  assert.equal(evaluate(pw, { policy: wide, breachCount: 0 }).ok, true, 'a 200-character random password is accepted where the policy allows it');
+});
+
+// ---------------------------------------------------------------- estimator: what each rule contributes
+
+test('every l33t substitution reads back as its letter', () => {
+  for (const [sub, letter] of [['0', 'o'], ['1', 'l'], ['3', 'e'], ['4', 'a'], ['5', 's'], ['7', 't'], ['8', 'b'], ['@', 'a'], ['$', 's'], ['!', 'i'], ['+', 't'], ['(', 'c'], ['9', 'g']] as const) {
+    const e = estimate(`x${sub}x`, { common: [`x${letter}x`] });
+    assert.equal(e.matches[0]!.kind, 'common', `${sub} reads as ${letter}`);
+    assert.equal(e.matches.length, 1, sub);
+    assert.equal(e.guesses, 2, `${sub}: rank 1, substituted, so doubled`);
+  }
+  // the alternative reading of 1 as i, found inside a longer password rather than only when it is the whole of it
+  const inner = estimate('zzzh1tzzz', { common: ['hit', 'zzz'] });
+  assert.ok(inner.matches.some((m) => m.kind === 'common' && m.token === 'h1t'));
+  assert.equal(inner.guesses, 48);
+});
+
+test('a word list entry that already holds the substituted character is not charged for a substitution', () => {
+  assert.equal(estimate('p@ss', { common: ['p@ss'] }).guesses, 1);
+  assert.equal(estimate('p@ss', { context: ['p@ss'] }).guesses, 10, 'a context word written with its own symbols costs the base price');
+  assert.equal(estimate('pass', { context: ['pass'] }).guesses, 10);
+  assert.equal(estimate('p@ss', { context: ['pass'] }).guesses, 20, 'and a substituted one costs double');
+});
+
+test('capitals: first letter only and all capitals cost less than a scattering of them', () => {
+  const c = { common: ['dragon'] };
+  assert.equal(estimate('dragon', c).guesses, 1);
+  assert.equal(estimate('Dragon', c).guesses, 2);
+  assert.equal(estimate('DRAGON', c).guesses, 2);
+  assert.equal(estimate('dRagon', c).guesses, 4);
+  assert.equal(estimate('DrAGON', c).guesses, 4, 'a capital first letter does not excuse capitals after it');
+});
+
+test('context and the default word list are used only when given or bundled', () => {
+  assert.ok(!estimate('stryker was here').matches.some((m) => m.kind === 'context' || m.kind === 'common'));
+  assert.ok(!estimate('abc', { context: ['ab'] }).matches.some((m) => m.kind === 'context'));
+});
+
+test('sequences: steps of one to three in either direction, and only of letters and digits', () => {
+  for (const s of ['abcd', 'dcba', 'acegi', 'adgj', 'jgda', '1357', '9753', '147']) assert.equal(estimate(s).matches[0]!.kind, 'sequence', s);
+  assert.equal(estimate('adgj').guesses, 208);
+  // a run of ASCII that steps by one but runs through punctuation is not a sequence
+  for (const s of ['/01', '89:', '`ab']) assert.ok(!estimate(s).matches.some((m) => m.kind === 'sequence'), s);
+  assert.equal(estimate('/01').guesses, 43 ** 3);
+  assert.equal(estimate('89:').guesses, 43 ** 3);
+  assert.ok(!estimate('adgjm').matches.some((m) => m.kind === 'keyboard'));
+});
+
+test('repeats: found after other characters and priced by the unit and the count', () => {
+  const a = estimate('Xabababab');
+  assert.deepEqual(a.matches.map((m) => [m.kind, m.token]), [['brute', 'X'], ['repeat', 'abababab']]);
+  assert.equal(a.guesses, 52 * (26 * 26 * 4) * 2);
+  const b = estimate('Xkmpkmp');
+  assert.deepEqual(b.matches.map((m) => [m.kind, m.token]), [['brute', 'X'], ['repeat', 'kmpkmp']]);
+  assert.equal(b.guesses, 52 * (26 ** 3 * 2) * 2, 'a unit of three starting at the second character');
+  assert.equal(estimate('9aaaaaa').matches[1]!.guesses, 26 * 6);
+});
+
+test('keyboard walks are priced by their length wherever they start', () => {
+  const e = estimate('9wertyu');
+  assert.deepEqual(e.matches.map((m) => [m.kind, m.token]), [['brute', '9'], ['keyboard', 'wertyu']]);
+  assert.equal(e.guesses, 36 * (40 * 6 * 2) * 2);
+});
+
+test('dates: only whole runs of 4, 6 or 8 digits are dates', () => {
+  for (const pw of ['1203987', '120398765', '12039876543', '9120398', '9120398765']) {
+    for (const m of estimate(pw).matches) if (m.kind === 'date') assert.ok([4, 6, 8].includes(m.token.length), `${pw}: ${m.token}`);
+  }
+  assert.equal(estimate('120398765').guesses, 365 * 60 * 10 * 2);
+  assert.equal(estimate('12039876').matches[0]!.kind, 'date');
+  assert.equal(estimate('310784').matches[0]!.kind, 'date');
+});
+
+test('on a tie the plain brute-force reading stands, and the score steps at exact powers of ten', () => {
+  const words = Array.from({ length: 17575 }, (_, i) => `w${i.toString(36).padStart(5, '0')}`);
+  words.push('zqx');
+  const tie = estimate('zqx', { common: words });
+  assert.equal(tie.guesses, 26 ** 3);
+  assert.equal(tie.matches[0]!.kind, 'brute');
+  assert.equal(estimate('739').guesses, 1000);
+  assert.equal(estimate('739').score, 1, '10^3 is score 1');
+  assert.equal(estimate('73951846').score, 3, '10^8 is score 3');
+  assert.equal(estimate('7395184620').score, 4, '10^10 is score 4');
+  assert.equal(estimate('73').score, 0);
+});
+
+test('History: a negative size is refused with a message that says why', () => {
+  assert.throws(() => new History(hasher, -1), /whole number, 0 or more/);
+  assert.throws(() => new History(hasher, 1.5), /whole number, 0 or more/);
+});
+
+test('mustChange: a maximum age below zero cannot be met, even by a password dated in the future', () => {
+  const day = 86_400_000;
+  assert.equal(mustChange({ ...DEFAULT_POLICY, maxAgeDays: -5 }, 10 * day, 0), true);
+  assert.equal(mustChange({ ...DEFAULT_POLICY, maxAgeDays: 0 }, 0, 0), false, 'zero is a real (if strict) limit');
 });

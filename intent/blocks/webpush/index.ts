@@ -83,7 +83,8 @@ export function endpointOrigin(endpoint: string): string {
 export function vapidToken(k: VapidKeys, endpoint: string, o: VapidOptions): string {
   if (!/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/.test(o.subject)) throw new PushError('vapid', 'the subject must be a mailto: or https: URL');
   const life = o.ttlSeconds ?? 12 * 3600;
-  if (!(life > 0 && life <= MAX_TOKEN_LIFE_S)) throw new PushError('vapid', 'the token lifetime must be between 1 second and 24 hours');
+  if (!(Number.isInteger(life) && life > 0 && life <= MAX_TOKEN_LIFE_S)) throw new PushError('vapid', 'the token lifetime must be between 1 second and 24 hours');
+  checkVapid(k);
   const now = Math.floor((o.now ?? Date.now)() / 1000);
   const head = b64u(Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const body = b64u(Buffer.from(JSON.stringify({ aud: endpointOrigin(endpoint), exp: now + life, sub: o.subject })));
@@ -130,6 +131,7 @@ export function encryptPayload(keys: Keys, plaintext: Uint8Array | string, o: En
   const rs = o.recordSize ?? 4096;
   if (!Number.isInteger(rs) || rs < 18 || rs > 0x7fffffff) throw new PushError('payload', 'bad record size');
   const padding = o.padding ?? 0;
+  if (!Number.isInteger(padding) || padding < 0) throw new PushError('payload', 'padding must be a whole number of bytes, 0 or more');
   const room = rs - 17;
   if (pt.length + padding + 1 > room) throw new PushError('payload', `the payload is ${pt.length + padding} bytes, over the ${room - 1} that fit in a record of ${rs}`);
   const ua = unb64u(keys.p256dh);
@@ -137,7 +139,10 @@ export function encryptPayload(keys: Keys, plaintext: Uint8Array | string, o: En
   checkPublic(ua, 'p256dh');
   if (auth.length !== 16) throw new PushError('key', 'the auth secret must be 16 bytes');
   const e = createECDH('prime256v1');
-  if (o.senderPrivate) e.setPrivateKey(o.senderPrivate);
+  if (o.senderPrivate) {
+    if (o.senderPrivate.length !== 32) throw new PushError('key', 'the sender private key must be 32 bytes');
+    e.setPrivateKey(o.senderPrivate);
+  }
   else e.generateKeys();
   const asPublic = e.getPublicKey();
   const salt = o.salt ?? randomBytes(16);
@@ -162,7 +167,9 @@ export function decryptPayload(body: Uint8Array, uaPrivate: Buffer, auth: Buffer
   const idlen = b[20]!;
   if (idlen !== 65 || b.length < 21 + idlen) throw new PushError('payload', 'the key id must be a 65 byte public key');
   const asPublic = b.subarray(21, 21 + idlen);
+  checkPublic(asPublic, 'the sender key');
   const data = b.subarray(21 + idlen);
+  if (data.length < 17) throw new PushError('payload', 'too short');
   if (data.length > rs) throw new PushError('payload', 'more than one record is not supported');
   const e = createECDH('prime256v1');
   e.setPrivateKey(uaPrivate);
@@ -210,13 +217,13 @@ export function checkEndpoint(endpoint: string): URL {
   }
   if (u.protocol !== 'https:') throw new PushError('endpoint', 'the endpoint must be https');
   if (u.username || u.password) throw new PushError('endpoint', 'the endpoint must not carry credentials');
-  const h = u.hostname.toLowerCase();
+  const h = u.hostname.toLowerCase().replace(/\.+$/, '');
   if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.internal') || h.endsWith('.local') || !/[.:]/.test(h)) throw new PushError('endpoint', 'the endpoint host is not public');
-  if (/^\[?(::1?|f[cd][0-9a-f]{2}:|fe80:|::ffff:)/i.test(h)) throw new PushError('endpoint', 'the endpoint host is not public');
+  if (/^\[?(::1?|f[cd][0-9a-f]{2}:|fe[89a-f][0-9a-f]:|64:ff9b:|::ffff:)/i.test(h)) throw new PushError('endpoint', 'the endpoint host is not public');
   const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
   if (v4) {
     const [a, b] = [Number(v4[1]), Number(v4[2])];
-    if (a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127) || a >= 224) throw new PushError('endpoint', 'the endpoint host is not public');
+    if (a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127) || (a === 192 && b === 0 && Number(v4[3]) === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224) throw new PushError('endpoint', 'the endpoint host is not public');
   }
   if (endpoint.length > 2048) throw new PushError('endpoint', 'the endpoint is too long');
   return u;

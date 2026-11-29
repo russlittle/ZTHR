@@ -292,3 +292,13 @@ test('the Nextcloud rules mask exactly the values that rightly differ, and keep 
   for (const h of ['etag', 'oc-etag', 'oc-fileid', 'last-modified', 'x-request-id', 'date']) assert.deepEqual(differences('s', hdr(h, 'aaa'), hdr(h, 'bbb')), [], `${h} is masked`);
   for (const h of ['content-type', 'dav']) assert.equal(differences('s', hdr(h, 'aaa'), hdr(h, 'bbb')).length, 1, `${h} is compared by value`);
 });
+
+test('a trash entry named for its deletion time compares by shape, so two servers that deleted the same file a second apart agree', () => {
+  const trash = (href: string) =>
+    normalise(207, { 'content-type': 'application/xml' }, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>${href}</d:href></d:response></d:multistatus>`, NEXTCLOUD_RULES);
+  const at = (t: number) => trash(`/remote.php/dav/trashbin/ana/trash/c.txt.d${t}`);
+  assert.deepEqual(differences('the trash', at(1795939028), at(1795939029)), []);
+  assert.deepEqual(differences('the trash', at(1795939028), at(1795939028)), []);
+  assert.notDeepEqual(differences('the trash', trash('/remote.php/dav/trashbin/ana/trash/c.txt.d1795939028'), trash('/remote.php/dav/trashbin/ana/trash/b.txt.d1795939028')), [], 'the name still counts');
+  assert.notDeepEqual(differences('the trash', trash('/remote.php/dav/files/ana/c.txt.d1795939028'), trash('/remote.php/dav/files/ana/c.txt.d1795939029')), [], 'only trash entries carry a deletion time');
+});

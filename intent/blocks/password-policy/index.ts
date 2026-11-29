@@ -151,7 +151,8 @@ export function estimate(password: string, o: EstimateOptions = {}): Estimate {
     // one brute-force character
     const ch = pw[k - 1]!;
     const bc = best[k - 1]!.cost * charCard(pw);
-    if (bc < best[k]!.cost) best[k] = { cost: bc, via: { kind: 'brute', token: ch, guesses: charCard(pw), start: k - 1, end: k }, from: k - 1 };
+    // Always set, even when the cost has overflowed to Infinity: every position needs a way to be reached.
+    best[k] = { cost: bc, via: { kind: 'brute', token: ch, guesses: charCard(pw), start: k - 1, end: k }, from: k - 1 };
     for (const m of byEnd.get(k) ?? []) {
       const c = best[m.start]!.cost * m.guesses;
       if (c < best[k]!.cost) best[k] = { cost: c, via: m, from: m.start };
@@ -349,7 +350,8 @@ export function evaluate(password: string, o: Evaluation = {}): Verdict {
   if (p.requireClasses && classesIn(password) < p.requireClasses) problems.push(`Use at least ${p.requireClasses} kinds of character (lowercase, uppercase, digits, symbols).`);
   if (p.blockBreached) {
     const c = o.breachCount;
-    if (c !== undefined && !(typeof c === 'number' && Number.isInteger(c) && c >= 0)) problems.push('The breach check could not be read, so this password cannot be accepted yet. Try again.');
+    if (c === undefined) problems.push('This password has not been checked against known breaches, so it cannot be accepted yet. Try again.');
+    else if (!(typeof c === 'number' && Number.isInteger(c) && c >= 0)) problems.push('The breach check could not be read, so this password cannot be accepted yet. Try again.');
     else if ((c ?? 0) > 0) problems.push('This password has appeared in a data breach. Choose another.');
   }
   return { ok: problems.length === 0, problems, estimate: est };

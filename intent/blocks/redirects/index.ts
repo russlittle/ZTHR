@@ -245,11 +245,27 @@ function inferKind(from: string): Kind {
   return from.startsWith('^') ? 'regex' : /[*]|\/:[A-Za-z_]/.test(from) ? 'glob' : 'exact';
 }
 
-/** A destination that is safe to send in a Location header, or undefined. */
+/** Text with everything outside ASCII percent-encoded as UTF-8, so a header can carry it; undefined for a lone surrogate. */
+function asciiOnly(s: string): string | undefined {
+  try {
+    return s.replace(/[^\x00-\x7f]+/g, (run) => encodeURIComponent(run));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A destination that is safe to send in a Location header, or undefined. A path keeps one leading slash (so it can
+ * never read as //host), has its backslashes escaped and its non-ASCII text percent-encoded, and is refused when it
+ * holds an encoded CR or LF, which a decoding proxy would turn into a header break. An absolute URL must be http(s) with a host and no credentials.
+ */
 export function safeLocation(loc: string): string | undefined {
   if (!loc || loc.length > 4096 || /[\u0000-\u001f\u007f\s]/.test(loc)) return undefined;
   if (loc.startsWith('/')) {
-    const fixed = `/${loc.replace(/^[/\\]+/, '')}`.replace(/\\/g, '%5C');
+    const ascii = asciiOnly(loc);
+    if (ascii === undefined) return undefined;
+    const fixed = `/${ascii.replace(/^[/\\]+/, '')}`.replace(/\\/g, '%5C');
+    if (/%0[da]/i.test(fixed)) return undefined;
     return fixed;
   }
   try {
@@ -356,6 +372,7 @@ export class RuleSet {
   readonly #hits = new Map<string, { count: number; last: number }>();
 
   constructor(rules: readonly Rule[] = [], o: Options = {}) {
+    if (o.maxRules !== undefined && !(Number.isInteger(o.maxRules) && o.maxRules >= 0)) throw new RangeError('maxRules must be a whole number, 0 or more');
     this.#o = {
       now: o.now ?? (() => Date.now()),
       maxRules: o.maxRules ?? 50_000,
@@ -425,6 +442,23 @@ export class RuleSet {
       if (/^\/[/\\]/.test(r.to)) out.push('a protocol-relative destination is not allowed');
       else if (safeLocation(filled) === undefined) out.push('the destination is not a path or an http(s) URL without credentials');
     }
+    if (r.to && !r.to.startsWith('/')) {
+      if (r.to.includes('\\')) out.push('an absolute destination cannot contain a backslash');
+      else if (kind !== 'exact') {
+        const hostOf = (v: string) => {
+          try {
+            return new URL(r.to!.replace(/\$[1-9]/g, v).replace(PLACEHOLDER, v)).host;
+          } catch {
+            return undefined;
+          }
+        };
+        if (hostOf('a') !== hostOf('b')) out.push('the host part of the destination cannot be filled from the request');
+      }
+    }
+    if (r.id !== undefined && (typeof r.id !== 'string' || r.id === '' || r.id.length > 200)) out.push('id must be 1 to 200 characters');
+    if (r.note !== undefined && (typeof r.note !== 'string' || r.note.length > 1000)) out.push('note is longer than 1000 characters');
+    if (r.methods && r.methods.length > 20) out.push('methods lists more than 20 methods');
+    if (r.hosts && r.hosts.length > 100) out.push('hosts lists more than 100 hosts');
     if (r.methods?.some((m) => !/^[A-Za-z]{3,10}$/.test(m))) out.push('methods must be HTTP method names');
     if (r.hosts?.some((h) => !/^[A-Za-z0-9.-]{1,253}(?::\d{1,5})?$/.test(h))) out.push('hosts must be host names');
     if (r.priority !== undefined && !Number.isFinite(r.priority)) out.push('priority must be a number');
@@ -525,8 +559,14 @@ export class RuleSet {
       const safe = safeLocation(loc);
       if (safe === undefined) continue;
       loc = safe;
-      const q = (req.query ?? '').replace(/^\?/, '');
-      if (r.query === 'keep' && q && !/[\u0000-\u001f\u007f\s#]/.test(q)) loc += `${loc.includes('?') ? '&' : '?'}${q}`;
+      // A rule that sends a request to the path it already asked for would loop forever; the next rule gets its turn.
+      if (loc.startsWith('/') && normalizePath(loc)?.path === n.path) continue;
+      const q = asciiOnly((req.query ?? '').replace(/^\?/, ''));
+      if (r.query === 'keep' && q && !/[\u0000-\u001f\u007f\s#]/.test(q)) {
+        const hash = loc.indexOf('#');
+        const head = hash < 0 ? loc : loc.slice(0, hash);
+        loc = `${head}${head.includes('?') ? '&' : '?'}${q}${hash < 0 ? '' : loc.slice(hash)}`;
+      }
       return { rule: r, status, location: loc };
     }
     return undefined;

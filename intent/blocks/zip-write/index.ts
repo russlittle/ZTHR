@@ -320,6 +320,18 @@ export interface ZipEntryInfo {
   readonly dir: boolean;
 }
 
+/** A 64-bit field as a number, refused when it cannot be held exactly (or could never fit in a file we can read). */
+function safeNumber(v: bigint, what: string): number {
+  if (v > BigInt(Number.MAX_SAFE_INTEGER)) throw new ArchiveError(`${what} is too large (${v})`);
+  return Number(v);
+}
+
+/** Names that would write outside the folder an archive is unpacked into: absolute, drive-lettered, backslashed, with "..", or holding control characters. */
+function unsafeName(n: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return n.startsWith('/') || /^[A-Za-z]:/.test(n) || /[\u0000-\u001f\u007f\\]/.test(n) || n.split('/').includes('..');
+}
+
 /** The entries of a ZIP from its central directory, reading ZIP64 where present. Throws ArchiveError when damaged. */
 export function listZip(buf: Buffer): { entries: ZipEntryInfo[]; zip64: boolean; comment: string } {
   let eocd = -1;
@@ -340,12 +352,13 @@ export function listZip(buf: Buffer): { entries: ZipEntryInfo[]; zip64: boolean;
     if (loc < 0 || buf.readUInt32LE(loc) !== 0x07064b50) throw new ArchiveError('ZIP64 is signalled but the locator is missing');
     const z = Number(buf.readBigUInt64LE(loc + 8));
     if (z + 56 > buf.length || buf.readUInt32LE(z) !== 0x06064b50) throw new ArchiveError('the ZIP64 end record is missing');
-    count = Number(buf.readBigUInt64LE(z + 32));
-    cdSize = Number(buf.readBigUInt64LE(z + 40));
-    cdOffset = Number(buf.readBigUInt64LE(z + 48));
+    count = safeNumber(buf.readBigUInt64LE(z + 32), 'the entry count');
+    cdSize = safeNumber(buf.readBigUInt64LE(z + 40), 'the central directory size');
+    cdOffset = safeNumber(buf.readBigUInt64LE(z + 48), 'the central directory offset');
     zip64 = true;
   }
   if (cdOffset + cdSize > buf.length) throw new ArchiveError('the central directory is outside the file');
+  if (count * 46 > cdSize) throw new ArchiveError(`the central directory holds fewer than ${count} entries`);
   const entries: ZipEntryInfo[] = [];
   let p = cdOffset;
   for (let i = 0; i < count; i++) {
@@ -362,7 +375,9 @@ export function listZip(buf: Buffer): { entries: ZipEntryInfo[]; zip64: boolean;
     const clen = buf.readUInt16LE(p + 32);
     const attrs = buf.readUInt32LE(p + 38);
     let offset = buf.readUInt32LE(p + 42);
+    if (p + 46 + nlen + xlen + clen > cdOffset + cdSize) throw new ArchiveError('the central directory is damaged');
     const name = buf.subarray(p + 46, p + 46 + nlen).toString((flags & 0x0800) !== 0 ? 'utf8' : 'latin1');
+    if (unsafeName(name)) throw new ArchiveError(`unsafe name ${JSON.stringify(name.slice(0, 60))}: it could write outside the folder it is unpacked into`);
     let mtime = FROM_DOS(date, time);
     for (let x = p + 46 + nlen, end = x + xlen; x + 4 <= end; ) {
       const id = buf.readUInt16LE(x);
@@ -370,32 +385,69 @@ export function listZip(buf: Buffer): { entries: ZipEntryInfo[]; zip64: boolean;
       if (x + 4 + len > end) throw new ArchiveError('an extra field runs past its entry');
       let q = x + 4;
       if (id === 1) {
+        const need = 8 * ((usize === 0xffffffff ? 1 : 0) + (csize === 0xffffffff ? 1 : 0) + (offset === 0xffffffff ? 1 : 0));
+        if (len < need) throw new ArchiveError(`${name}: the ZIP64 field is too short for the sizes that need it`);
         if (usize === 0xffffffff) {
-          usize = Number(buf.readBigUInt64LE(q));
+          usize = safeNumber(buf.readBigUInt64LE(q), `${name}: the size`);
           q += 8;
         }
         if (csize === 0xffffffff) {
-          csize = Number(buf.readBigUInt64LE(q));
+          csize = safeNumber(buf.readBigUInt64LE(q), `${name}: the compressed size`);
           q += 8;
         }
-        if (offset === 0xffffffff) offset = Number(buf.readBigUInt64LE(q));
+        if (offset === 0xffffffff) offset = safeNumber(buf.readBigUInt64LE(q), `${name}: the offset`);
       } else if (id === 0x5455 && (buf[q]! & 1) !== 0) mtime = new Date(buf.readUInt32LE(q + 1) * 1000);
       x += 4 + len;
     }
+    if (offset + 30 + csize > cdOffset) throw new ArchiveError(`${name}: its data overlaps the central directory or runs past it`);
     entries.push({ name, method, flags, crc32: crc, compressedSize: csize, uncompressedSize: usize, offset, mode: (attrs >>> 16) & 0o7777, mtime, dir: name.endsWith('/') });
     p += 46 + nlen + xlen + clen;
   }
   return { entries, zip64, comment: buf.subarray(eocd + 22).toString('utf8') };
 }
 
-/** The bytes of one entry, inflated and checked against its CRC-32 and size. */
-export function readZipEntry(buf: Buffer, e: ZipEntryInfo): Buffer {
+export interface ReadOptions {
+  /** The most bytes one entry may inflate to; larger declared sizes are refused before any inflating. Default 1 GiB. */
+  readonly maxBytes?: number;
+}
+
+/**
+ * The bytes of one entry, inflated and checked against its CRC-32 and size. The local header must agree with the
+ * directory (name, method, flags and, unless a descriptor follows, CRC and sizes), the declared size must be within
+ * maxBytes, and inflating stops at the declared size, so a small declared size cannot be a decompression bomb.
+ */
+export function readZipEntry(buf: Buffer, e: ZipEntryInfo, o: ReadOptions = {}): Buffer {
+  const cap = o.maxBytes ?? 1024 ** 3;
   const p = e.offset;
+  if (!Number.isSafeInteger(p) || p < 0) throw new ArchiveError(`${e.name}: no local header at its offset`);
+  if ((e.flags & 1) !== 0) throw new ArchiveError(`${e.name}: the entry is encrypted`);
+  if (!Number.isSafeInteger(e.uncompressedSize) || e.uncompressedSize < 0 || e.uncompressedSize > cap) throw new ArchiveError(`${e.name}: it declares ${e.uncompressedSize} bytes, over the limit of ${cap}`);
   if (p + 30 > buf.length || buf.readUInt32LE(p) !== 0x04034b50) throw new ArchiveError(`${e.name}: no local header at its offset`);
-  const start = p + 30 + buf.readUInt16LE(p + 26) + buf.readUInt16LE(p + 28);
+  const lflags = buf.readUInt16LE(p + 6);
+  const nlen = buf.readUInt16LE(p + 26);
+  const start = p + 30 + nlen + buf.readUInt16LE(p + 28);
+  const lname = buf.subarray(p + 30, p + 30 + nlen).toString((lflags & 0x0800) !== 0 ? 'utf8' : 'latin1');
+  if (lname !== e.name) throw new ArchiveError(`${e.name}: the local header's name differs from the directory`);
+  if (buf.readUInt16LE(p + 8) !== e.method) throw new ArchiveError(`${e.name}: the local header's method differs from the directory`);
+  if (((lflags ^ e.flags) & 0x0809) !== 0) throw new ArchiveError(`${e.name}: the local header's flags differ from the directory`);
+  if ((lflags & 0x0008) === 0) {
+    if (buf.readUInt32LE(p + 14) !== e.crc32) throw new ArchiveError(`${e.name}: the local header's CRC-32 differs from the directory`);
+    const lc = buf.readUInt32LE(p + 18);
+    const lu = buf.readUInt32LE(p + 22);
+    if ((lc !== 0xffffffff && lc !== e.compressedSize) || (lu !== 0xffffffff && lu !== e.uncompressedSize)) throw new ArchiveError(`${e.name}: the local header's sizes differ from the directory`);
+  }
   const raw = buf.subarray(start, start + e.compressedSize);
   if (raw.length !== e.compressedSize) throw new ArchiveError(`${e.name}: the data runs past the end of the file`);
-  const data = e.method === 0 ? raw : e.method === 8 ? inflateRawSync(raw) : (() => { throw new ArchiveError(`${e.name}: unsupported method ${e.method}`); })();
+  let data: Buffer;
+  if (e.method === 0) data = raw;
+  else if (e.method === 8) {
+    try {
+      data = inflateRawSync(raw, { maxOutputLength: Math.max(1, e.uncompressedSize) });
+    } catch (err) {
+      if ((err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') throw new ArchiveError(`${e.name}: it inflates to more than the ${e.uncompressedSize} bytes the directory says`);
+      throw new ArchiveError(`${e.name}: the compressed data is damaged`);
+    }
+  } else throw new ArchiveError(`${e.name}: unsupported method ${e.method}`);
   if (data.length !== e.uncompressedSize) throw new ArchiveError(`${e.name}: the size is ${data.length}, the directory says ${e.uncompressedSize}`);
   if (crc32(data) !== e.crc32) throw new ArchiveError(`${e.name}: the CRC-32 does not match`);
   return data;
