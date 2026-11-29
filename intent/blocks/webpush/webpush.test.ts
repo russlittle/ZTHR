@@ -611,7 +611,7 @@ test('the sender aborts a slow push service at its timeout, and not before, and 
     st.add('u', { endpoint: EP, keys: b.keys });
     return { st, sub: { endpoint: EP, keys: b.keys }, sender: new PushSender({ vapid: generateVapid(), subject: 'mailto:o@ex.com', store: st, transport, ...(timeoutMs === undefined ? {} : { timeoutMs }) }) };
   };
-  const hang = mk(20, (_r, s) => new Promise((_res, rej) => s.addEventListener('abort', () => rej(new Error('aborted')))));
+  const hang = mk(20, (_r, s) => new Promise((_res, rej) => (s.aborted ? rej(new Error('aborted')) : s.addEventListener('abort', () => rej(new Error('aborted'))))));
   const out = await hang.sender.send(hang.sub, 'a', { ttl: 1 });
   assert.equal(out.kind, 'retry');
   assert.equal(hang.st.info(EP)!.failures, 1);
@@ -622,8 +622,9 @@ test('the sender aborts a slow push service at its timeout, and not before, and 
   assert.equal(signal!.aborted, false, 'the default timeout is far longer than 40 ms');
 
   let sig2: AbortSignal | undefined;
-  const quick = mk(30, async (_r, s) => { sig2 = s; return { status: 201 }; });
+  // The timeout leaves room for encryption on a loaded machine; the wait outlasts it, so only a cleared timer passes.
+  const quick = mk(250, async (_r, s) => { sig2 = s; return { status: 201 }; });
   await quick.sender.send(quick.sub, 'a', { ttl: 1 });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 500));
   assert.equal(sig2!.aborted, false, 'the timer is cleared once the answer is in');
 });
