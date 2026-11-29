@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "token-count",
+  "mutant": {
+    "id": "546",
+    "line": 345,
+    "column": 18,
+    "endLine": 345,
+    "endColumn": 54,
+    "mutator": "LogicalOperator",
+    "original": "isLow(s.charCodeAt(i - 1)) && i >= 2",
+    "replacement": "isLow(s.charCodeAt(i - 1)) || i >= 2",
+    "lineText": "const before = isLow(s.charCodeAt(i - 1)) && i >= 2 && isHigh(s.charCodeAt(i - 2)) ? i - 2 : i - 1;",
+    "prevText": "if (JOINS_BACK.test(s.slice(i, i + 2))) return false;",
+    "nextText": "if (s.charCodeAt(before) === 0x200d) return false;"
+  },
+  "mayEdit": [
+    "intent/blocks/token-count/token-count.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/token-count-546.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"token-count\". Mutant: line 345:18-345:54, mutator LogicalOperator: \"isLow(s.charCodeAt(i - 1)) && i >= 2\" becomes \"isLow(s.charCodeAt(i - 1)) || i >= 2\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/token-count/index.ts (> marks the mutated line):\n   339  /** Whether a text may be cut before index i: not inside a surrogate pair, a combining sequence, a ZWJ sequence or a flag. */\n   340  const cutOk = (s: string, i: number): boolean => {\n   341    if (i <= 0 || i >= s.length) return true;\n   342    const c = s.charCodeAt(i);\n   343    if (isLow(c) && isHigh(s.charCodeAt(i - 1))) return false;\n   344    if (JOINS_BACK.test(s.slice(i, i + 2))) return false;\n>  345    const before = isLow(s.charCodeAt(i - 1)) && i >= 2 && isHigh(s.charCodeAt(i - 2)) ? i - 2 : i - 1;\n   346    if (s.charCodeAt(before) === 0x200d) return false;\n   347    if (isRegional(s.codePointAt(i))) {\n   348      let run = 0;\n   349      for (let j = before; j >= 0 && isRegional(s.codePointAt(j)); j -= 2) run++;\n   350      if (run % 2 === 1) return false;\n   351    }\n\nTest file style (intent/blocks/token-count/token-count.test.ts):\n47 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { BpeTokenizer, DEFAULT_SPLIT, TokenCountError, VENDORS, countMessages, estimate, estimator, fitMessages, parseTiktokenRanks, promptBudget, truncate, upperBound } from './index.ts';\n\nconst bytesKey = (s: string) => String.fromCharCode(...new TextEncoder().encode(s));\nconst vocabText = (merges: string[]) => {\n  const lines: string[] = [];\n  for (let b = 0; b < 256; b++) lines.push(`${Buffer.from([b]).toString('base64')} ${b}`);\n  merges.forEach((m, i) => lines.push(`${Buffer.from(m).toString('base64')} ${256 + i}`));\n  return lines.join('\\n');\n};\nconst ranks = (merges: string[]) => parseTiktokenRanks(vocabText(merges));\n\ntest('the byte bound is the UTF-8 length and no estimate exceeds it', () => {\n  assert.equal(upperBound(''), 0);\n  assert.equal(upperBound('abc'), 3);\n  assert.equal(upperBound('é'), 2);\n  assert.equal(upperBound('日本'), 6);\n  assert.equal(upperBound('😀'), 4);\n  for (const t of ['a', 'hello world', '日本語のテキスト', '😀😀😀', '12345678901234567890', '\\n\\n\\n']) {\n    for (const v of Object.keys(VENDORS)) assert.ok(estimate(t, v) <= upperBound(t), `${v} on ${JSON.stringify(t)}`);\n  }\n});\n\ntest('estimates for plain English land near four characters a token and grow with the text', () => {\n  const sentence = 'The quick brown fox jumps over the lazy dog while the rain keeps falling on the quiet town.';\n  const n = estimate(sentence, 'openai-o200k');\n  assert.ok(n >= 15 && n <= 25, `got ${n}`);\n  assert.equal(estimate('', 'anthropic'), 0);\n  assert.equal(estimate('a', 'anthropic'), 1);\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/token-count-546.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-11-29.md": "e833c9c1e91d220a593a3446a8ac8ea44ea338a4"
+  },
+  "createdAt": "2026-11-29T20:27:27.864Z"
+}

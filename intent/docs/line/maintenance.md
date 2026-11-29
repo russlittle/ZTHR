@@ -260,7 +260,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `markdown` | 69.8% | none | 758 | 0 |
 | `matroska-probe` | 95.8% | none | 68 | 0 |
 | `mcp` | 97.8% | none | 8 | 0 |
-| `mdns-ssdp` | 70.4% | none | 434 | 0 |
+| `mdns-ssdp` | 95.4% | none | 70 | 0 |
 | `media-assets` | 74.1% | none | 367 | 0 |
 | `media-name-parse` | 85.9% | none | 248 | 0 |
 | `menus` | 83.0% | none | 122 | 0 |
@@ -380,7 +380,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `timeline-assembly` | 76.9% | none | 120 | 0 |
 | `timeseries` | 80.0% | none | 159 | 0 |
 | `toc-outline` | 80.3% | none | 88 | 0 |
-| `token-count` | 70.3% | none | 171 | 0 |
+| `token-count` | 91.1% | none | 71 | 0 |
 | `token-service` | 97.6% | none | 15 | 0 |
 | `transcode-plan` | 91.5% | none | 120 | 0 |
 | `tree` | 95.4% | none | 19 | 0 |

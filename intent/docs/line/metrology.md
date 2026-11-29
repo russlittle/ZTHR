@@ -262,7 +262,7 @@ The 299 blocks calibrated so far, of 310:
 | `trusted-timestamp` | not certified: 50 planted defects not rejected, and not ruled equivalent | 95.7% | 50 | 0 | 2026-11-29 |
 | `document-seal` | not certified: 14 planted defects not rejected, and not ruled equivalent | 96.8% | 14 | 0 | 2026-11-29 |
 | `mqtt` | not certified: 271 planted defects not rejected, and not ruled equivalent | 78.2% | 271 | 0 | 2026-11-29 |
-| `mdns-ssdp` | not certified: 434 planted defects not rejected, and not ruled equivalent | 70.4% | 434 | 0 | 2026-11-29 |
+| `mdns-ssdp` | not certified: 70 planted defects not rejected, and not ruled equivalent | 95.4% | 70 | 0 | 2026-11-29 |
 | `state-store` | not certified: 78 planted defects not rejected, and not ruled equivalent | 82.9% | 78 | 0 | 2026-11-29 |
 | `status-pages` | not certified: 75 planted defects not rejected, and not ruled equivalent | 79.0% | 75 | 0 | 2026-11-29 |
 | `push-monitors` | not certified: 101 planted defects not rejected, and not ruled equivalent | 77.8% | 101 | 0 | 2026-11-29 |
@@ -313,7 +313,7 @@ The 299 blocks calibrated so far, of 310:
 | `chunker` | not certified: 79 planted defects not rejected, and not ruled equivalent | 88.6% | 79 | 0 | 2026-11-29 |
 | `rag` | not certified: 51 planted defects not rejected, and not ruled equivalent | 92.6% | 51 | 0 | 2026-11-29 |
 | `message-search` | not certified: 223 planted defects not rejected, and not ruled equivalent | 71.2% | 223 | 0 | 2026-11-29 |
-| `token-count` | not certified: 171 planted defects not rejected, and not ruled equivalent | 70.3% | 171 | 0 | 2026-11-29 |
+| `token-count` | not certified: 71 planted defects not rejected, and not ruled equivalent | 91.1% | 71 | 0 | 2026-11-29 |
 | `prompt-store` | not certified: 155 planted defects not rejected, and not ruled equivalent | 80.4% | 155 | 0 | 2026-11-28 |
 | `moderation-model` | not certified: 137 planted defects not rejected, and not ruled equivalent | 77.9% | 137 | 0 | 2026-11-29 |
 | `rate-plans` | not certified: 123 planted defects not rejected, and not ruled equivalent | 76.3% | 123 | 0 | 2026-11-29 |
