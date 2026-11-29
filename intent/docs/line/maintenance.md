@@ -171,7 +171,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `crdt-map` | 77.3% | none | 126 | 0 |
 | `crdt-text` | 79.9% | none | 131 | 0 |
 | `credential-vault` | 98.0% | none | 16 | 0 |
-| `crm-pipeline` | 68.7% | none | 309 | 0 |
+| `crm-pipeline` | 96.6% | none | 36 | 0 |
 | `crud-from-schema` | 91.5% | none | 121 | 0 |
 | `crypto` | 97.7% | none | 3 | 0 |
 | `custom-fields` | 71.7% | none | 279 | 0 |
@@ -266,7 +266,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `menus` | 83.0% | none | 122 | 0 |
 | `message-search` | 71.2% | none | 223 | 0 |
 | `metadata-match` | 70.9% | none | 159 | 0 |
-| `microblog` | 69.0% | none | 313 | 0 |
+| `microblog` | 96.5% | none | 43 | 0 |
 | `migrations` | 81.1% | none | 30 | 0 |
 | `mime` | 72.7% | none | 379 | 0 |
 | `moderation-model` | 77.9% | none | 137 | 0 |
@@ -340,7 +340,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `secret-sharing` | 73.3% | none | 101 | 0 |
 | `semver` | 70.3% | none | 282 | 0 |
 | `sequences` | 74.7% | none | 188 | 0 |
-| `session-replay-plan` | 69.5% | none | 348 | 0 |
+| `session-replay-plan` | 93.3% | none | 85 | 0 |
 | `sessions` | 98.3% | none | 5 | 0 |
 | `shortcodes` | 77.4% | none | 165 | 0 |
 | `signature-capture` | 73.5% | none | 160 | 0 |
@@ -353,7 +353,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `slugs` | 97.3% | none | 16 | 0 |
 | `smtp-protocol` | 71.0% | none | 511 | 0 |
 | `snapshot-restore` | 72.1% | none | 143 | 0 |
-| `spam-heuristics` | 70.2% | none | 254 | 0 |
+| `spam-heuristics` | 94.2% | none | 55 | 0 |
 | `speech` | 93.5% | none | 74 | 0 |
 | `sql-builder` | 96.0% | none | 119 | 0 |
 | `state-store` | 82.9% | none | 78 | 0 |

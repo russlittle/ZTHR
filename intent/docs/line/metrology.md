@@ -244,7 +244,7 @@ The 299 blocks calibrated so far, of 310:
 | `emoji` | not certified: 306 planted defects not rejected, and not ruled equivalent | 78.8% | 306 | 0 | 2026-11-29 |
 | `content-versions` | not certified: 144 planted defects not rejected, and not ruled equivalent | 79.6% | 144 | 0 | 2026-11-29 |
 | `hooks` | not certified: 89 planted defects not rejected, and not ruled equivalent | 83.4% | 89 | 0 | 2026-11-29 |
-| `spam-heuristics` | not certified: 254 planted defects not rejected, and not ruled equivalent | 70.2% | 254 | 0 | 2026-11-29 |
+| `spam-heuristics` | not certified: 55 planted defects not rejected, and not ruled equivalent | 94.2% | 55 | 0 | 2026-11-29 |
 | `feed-write` | not certified: 21 planted defects not rejected, and not ruled equivalent | 98.4% | 21 | 0 | 2026-11-29 |
 | `theme-resolver` | not certified: 185 planted defects not rejected, and not ruled equivalent | 74.5% | 185 | 0 | 2026-11-29 |
 | `webmention` | not certified: 91 planted defects not rejected, and not ruled equivalent | 95.2% | 91 | 0 | 2026-11-29 |
@@ -305,9 +305,9 @@ The 299 blocks calibrated so far, of 310:
 | `experiments` | not certified: 227 planted defects not rejected, and not ruled equivalent | 74.5% | 227 | 0 | 2026-11-29 |
 | `uptime-probes` | not certified: 404 planted defects not rejected, and not ruled equivalent | 72.5% | 404 | 0 | 2026-11-29 |
 | `activitypub` | not certified: 342 planted defects not rejected, and not ruled equivalent | 69.5% | 342 | 0 | 2026-11-29 |
-| `microblog` | not certified: 313 planted defects not rejected, and not ruled equivalent | 69.0% | 313 | 0 | 2026-11-28 |
+| `microblog` | not certified: 43 planted defects not rejected, and not ruled equivalent | 96.5% | 43 | 0 | 2026-11-29 |
 | `timeline-assembly` | not certified: 120 planted defects not rejected, and not ruled equivalent | 76.9% | 120 | 0 | 2026-11-29 |
-| `session-replay-plan` | not certified: 348 planted defects not rejected, and not ruled equivalent | 69.5% | 348 | 0 | 2026-11-29 |
+| `session-replay-plan` | not certified: 85 planted defects not rejected, and not ruled equivalent | 93.3% | 85 | 0 | 2026-11-29 |
 | `dns-filter` | not certified: 189 planted defects not rejected, and not ruled equivalent | 72.0% | 189 | 0 | 2026-11-29 |
 | `adblock-rules` | not certified: 133 planted defects not rejected, and not ruled equivalent | 77.2% | 133 | 0 | 2026-11-29 |
 | `chunker` | not certified: 182 planted defects not rejected, and not ruled equivalent | 64.9% | 182 | 0 | 2026-11-29 |
@@ -331,7 +331,7 @@ The 299 blocks calibrated so far, of 310:
 | `log-shipping` | not certified: 136 planted defects not rejected, and not ruled equivalent | 74.3% | 136 | 0 | 2026-11-29 |
 | `change-feed` | not certified: 33 planted defects not rejected, and not ruled equivalent | 95.9% | 33 | 0 | 2026-11-29 |
 | `sbom` | not certified: 165 planted defects not rejected, and not ruled equivalent | 89.1% | 165 | 0 | 2026-11-29 |
-| `crm-pipeline` | not certified: 309 planted defects not rejected, and not ruled equivalent | 68.7% | 309 | 0 | 2026-11-29 |
+| `crm-pipeline` | not certified: 36 planted defects not rejected, and not ruled equivalent | 96.6% | 36 | 0 | 2026-11-29 |
 | `datasource-queries` | not certified: 93 planted defects not rejected, and not ruled equivalent | 90.7% | 93 | 0 | 2026-11-29 |
 | `sigv4` | not certified: 17 planted defects not rejected, and not ruled equivalent | 97.7% | 17 | 0 | 2026-11-29 |
 | `graphql-schema` | not certified: 1150 planted defects not rejected, and not ruled equivalent | 67.1% | 1150 | 0 | 2026-11-29 |
