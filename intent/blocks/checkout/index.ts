@@ -18,7 +18,7 @@
 import { checkAddress, type Address } from '../contact/index.ts';
 import { add, money, times, type Money } from '../money/index.ts';
 import type { Cart, Carts, Issue } from '../cart/index.ts';
-import type { Provider } from '../payments/index.ts';
+import type { Charge, Provider } from '../payments/index.ts';
 import type { Quote } from '../pricing/index.ts';
 
 export class CheckoutError extends Error {
@@ -122,6 +122,7 @@ export class Checkouts {
   private readonly orders = new Map<string, Order>();
   private readonly byKey = new Map<string, string>();
   private readonly inflight = new Map<string, Promise<Order>>();
+  private readonly paying = new Map<string, Promise<Checkout>>();
   private readonly o: Options & { ttlMs: number };
 
   constructor(o: Options) {
@@ -131,8 +132,12 @@ export class Checkouts {
   private rec(id: string): Rec {
     const c = this.all.get(id);
     if (!c) throw new CheckoutError('unknown-checkout', `no checkout ${id}`);
-    if (c.step !== 'placed' && c.step !== 'cancelled' && c.step !== 'expired' && this.o.now() > c.expiresAt) this.lapse(c);
+    if (c.step !== 'placed' && c.step !== 'cancelled' && c.step !== 'expired' && this.idle(c)) this.lapse(c);
     return c;
+  }
+  /** Idle past its time. A checkout whose payment has been taken never lapses: it is placed or cancelled (and refunded), not forgotten with the money held. */
+  private idle(c: Rec): boolean {
+    return c.payment.status !== 'succeeded' && this.o.now() > c.expiresAt;
   }
   private live(id: string): Rec {
     const c = this.rec(id);
@@ -156,9 +161,6 @@ export class Checkouts {
     }
     c.trail.push({ at: this.o.now(), step: 'expired', note: 'idle too long' });
   }
-  private leftOf(m: Money, cur: string): Money {
-    return m.currency === cur ? m : money(0, cur);
-  }
   private payMoney(m: Money): { amount: number; currency: string } {
     if (m.minor > BigInt(Number.MAX_SAFE_INTEGER)) throw new CheckoutError('too-large', 'the amount is too large to charge');
     return { amount: Number(m.minor), currency: m.currency };
@@ -168,7 +170,7 @@ export class Checkouts {
 
   /** Begin (or resume) checkout for a cart. The cart is priced afresh and its stock held; problems stop it here, with the list. */
   start(cartId: string, o: { email?: string } = {}): Checkout {
-    for (const c of this.all.values()) if (c.cartId === cartId && (c.step === 'address' || c.step === 'shipping' || c.step === 'payment' || c.step === 'review') && this.o.now() <= c.expiresAt) return this.snap(c);
+    for (const c of this.all.values()) if (c.cartId === cartId && (c.step === 'address' || c.step === 'shipping' || c.step === 'payment' || c.step === 'review') && !this.idle(c)) return this.snap(c);
     if (o.email !== undefined && !EMAIL.test(o.email)) throw new CheckoutError('bad-email', 'that does not look like an email address');
     const r = this.o.carts.recalc(cartId);
     if (!r.cart.lines.length) throw new CheckoutError('empty-cart', 'the cart is empty');
@@ -219,6 +221,7 @@ export class Checkouts {
     c.billingTo = structuredClone(billing);
     c.options = [...this.o.shippingOptions(a.shippingTo, q.total)].map((x) => ({ ...x }));
     if (!c.options.length) throw new CheckoutError('no-shipping', 'we cannot ship to that address');
+    for (const x of c.options) if (x.price.currency !== q.currency || x.price.minor < 0n) throw new CheckoutError('bad-shipping', `the shipping option ${x.id} has a price that cannot be charged`);
     if (c.shipping && !c.options.some((x) => x.id === c.shipping!.id && x.price.minor === c.shipping!.price.minor)) {
       c.notices.push(`the ${c.shipping.label} option is not available for this address`);
       delete c.shipping;
@@ -263,7 +266,7 @@ export class Checkouts {
   private price(c: Rec, q: Quote): void {
     const cur = q.currency;
     const goods = q.total;
-    const ship = c.shipping ? this.leftOf(c.shipping.price, cur) : money(0, cur);
+    const ship = c.shipping ? c.shipping.price : money(0, cur);
     const rate = this.o.taxFor(c.shippingTo!);
     if (!Number.isInteger(rate.bps) || rate.bps < 0 || rate.bps > 10000) throw new CheckoutError('bad-tax', 'a tax rate is whole basis points from 0 to 10000');
     const base = this.o.taxShipping ? add(goods, ship) : goods;
@@ -277,7 +280,15 @@ export class Checkouts {
    * Take payment for the total as it stands now. The cart is checked again first; if it changed, nothing is charged
    * and the new total is returned for the shopper to accept. The same attempt with the same amount is the same charge.
    */
-  async pay(id: string, method: string): Promise<Checkout> {
+  pay(id: string, method: string): Promise<Checkout> {
+    const running = this.paying.get(id);
+    if (running) return running;
+    const p = this.doPay(id, method).finally(() => this.paying.delete(id));
+    this.paying.set(id, p);
+    return p;
+  }
+
+  private async doPay(id: string, method: string): Promise<Checkout> {
     const c = this.live(id);
     if (c.step !== 'payment' && c.step !== 'review') throw new CheckoutError('out-of-order', `choose shipping before paying (now at ${c.step})`);
     if (c.payment.status === 'succeeded') return this.snap(c);
@@ -300,7 +311,14 @@ export class Checkouts {
     c.payment.attempt = attempt;
     const key = `checkout:${c.id}:${attempt}:${amount.minor}:${method}`;
     const customer = this.o.carts.cart(c.cartId).owner.customer ?? c.email!;
-    const ch = await this.o.provider.charge(customer, method, this.payMoney(amount), key);
+    let ch: Charge;
+    try {
+      ch = await this.o.provider.charge(customer, method, this.payMoney(amount), key);
+    } catch (e) {
+      // no answer is not a decline: the retry must carry the same key, so the provider can say whether it already charged
+      c.payment.attempt = attempt - 1;
+      throw e;
+    }
     c.payment.chargeId = ch.id;
     c.payment.amount = amount;
     if (ch.state === 'succeeded') {
@@ -336,7 +354,12 @@ export class Checkouts {
 
   /** Make the order. The same checkout or key always returns the same order, even when called at the same moment. */
   place(id: string, key?: string): Promise<Order> {
-    const c = this.rec(id);
+    let c: Rec;
+    try {
+      c = this.rec(id);
+    } catch (e) {
+      return Promise.reject(e);
+    }
     if (key !== undefined) {
       const prior = this.byKey.get(key);
       if (prior !== undefined && prior !== id) return Promise.reject(new CheckoutError('key-conflict', `key ${key} belongs to another checkout`));
@@ -386,7 +409,7 @@ export class Checkouts {
       // money was taken but no order exists: give it back
       let refunded = false;
       try {
-        await this.o.provider.refund(c.payment.chargeId, Number(c.payment.amount!.minor), `refund:${c.id}`);
+        await this.o.provider.refund(c.payment.chargeId, Number(c.payment.amount!.minor), `refund:${c.id}:${c.payment.chargeId}`);
         refunded = true;
       } catch {
         /* reported below */
@@ -404,8 +427,9 @@ export class Checkouts {
 
   /** Give up. Stock is released, and a payment already taken is refunded in full. */
   async cancel(id: string): Promise<Checkout> {
+    await this.paying.get(id)?.catch(() => undefined);
     const c = this.live(id);
-    if (c.payment.chargeId && c.payment.status === 'succeeded') await this.o.provider.refund(c.payment.chargeId, Number(c.payment.amount!.minor), `cancel:${c.id}`);
+    if (c.payment.chargeId && c.payment.status === 'succeeded') await this.o.provider.refund(c.payment.chargeId, Number(c.payment.amount!.minor), `cancel:${c.id}:${c.payment.chargeId}`);
     this.o.carts.releaseStock(c.cartId);
     c.step = 'cancelled';
     c.payment = { attempt: c.payment.attempt, status: 'none' };
