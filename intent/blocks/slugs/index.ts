@@ -57,9 +57,13 @@ const GREEK: Readonly<Record<string, string>> = {
 
 /** Latin letters, digits and punctuation from any text the tables cover; other scripts and emoji are dropped unless kept. */
 export function transliterate(text: string, o: { locale?: string; keepUnicode?: boolean } = {}): string {
+  return fold(text.normalize('NFC'), o);
+}
+
+function fold(text: string, o: { locale?: string; keepUnicode?: boolean }): string {
   const german = (o.locale ?? '').toLowerCase().split(/[-_]/)[0] === 'de';
   let out = '';
-  for (const ch of text.normalize('NFC')) {
+  for (const ch of text) {
     if (german && GERMAN[ch]) {
       out += GERMAN[ch];
       continue;
@@ -84,10 +88,17 @@ export function transliterate(text: string, o: { locale?: string; keepUnicode?: 
       out += SYMBOLS[ch];
       continue;
     }
+    // A combining mark that follows a kept non-Latin letter belongs to it (Devanagari vowel signs, for one).
+    if (/\p{M}/u.test(ch) && /[^\x00-\x7f]/.test(out.slice(-1))) {
+      out += ch;
+      continue;
+    }
     const base = ch.normalize('NFKD').replace(/\p{M}/gu, '');
-    if (/^[\x00-\x7f]*$/.test(base)) out += base;
+    // What a character folds to goes through the tables again (Ǣ folds to æ, µ to μ), so a slug never changes when slugged again.
+    // NFKD is stable, so the characters of a fold fold to themselves and this goes one level deep at most.
+    if (base !== ch) out += fold(base, o);
+    else if (/^[\x00-\x7f]*$/.test(base)) out += base;
     else if (o.keepUnicode && /^[\p{L}\p{N}]+$/u.test(base)) out += base;
-    else if (o.keepUnicode && /\p{M}/u.test(ch)) out += ch;
     else out += ' ';
   }
   return out;
@@ -106,14 +117,19 @@ export interface SlugOptions {
   readonly fallback?: string;
 }
 
+const SEPARATOR = /^[a-z0-9_.~-]$/;
+
 /** A slug for a title. Deterministic: the same title always gives the same slug. */
 export function slugify(title: string, o: SlugOptions = {}): string {
   const sep = o.separator ?? '-';
-  if (!/^[a-z0-9_.~-]$/.test(sep)) throw new InvalidSlug(sep, 'the separator must be one of a-z 0-9 _ . ~ -');
+  if (!SEPARATOR.test(sep)) throw new InvalidSlug(sep, 'the separator must be one of a-z 0-9 _ . ~ -');
   const max = o.maxLength ?? 80;
   if (!(max >= 1)) throw new InvalidSlug('', 'maxLength must be at least 1');
   const apostrophes = /['\u2019\u02bc\u2018`]/g;
-  const t = transliterate((title.length > 10_000 ? title.slice(0, 10_000) : title).replace(apostrophes, ''), { ...(o.locale ? { locale: o.locale } : {}), ...(o.allowUnicode ? { keepUnicode: true } : {}) }).toLowerCase();
+  const fallback = o.fallback ?? 'n-a';
+  if (!/^[a-z0-9][a-z0-9_.~-]*$/.test(fallback)) throw new InvalidSlug(fallback, 'the fallback must start with a lower-case letter or digit and use only a-z 0-9 _ . ~ -');
+  // Apostrophes go before and after transliteration: some letters (ŉ) fold to a word with an apostrophe in it.
+  const t = transliterate((title.length > 10_000 ? title.slice(0, 10_000) : title).replace(apostrophes, ''), { ...(o.locale ? { locale: o.locale } : {}), ...(o.allowUnicode ? { keepUnicode: true } : {}) }).replace(apostrophes, '').toLowerCase();
   const words = (o.allowUnicode ? t.match(/[\p{L}\p{N}\p{M}]+/gu) : t.match(/[a-z0-9]+/g)) ?? [];
   let slug = words.join(sep);
   if ([...slug].length > max) {
@@ -122,14 +138,14 @@ export function slugify(title: string, o: SlugOptions = {}): string {
     slug = at > 0 && [...slug][max] !== undefined && [...slug][max] !== sep ? cut.slice(0, at) : cut.replace(new RegExp(`${escapeRe(sep)}+$`), '');
     if (!slug) slug = [...words.join(sep)].slice(0, max).join('');
   }
-  return slug || (o.fallback ?? 'n-a');
+  return slug || fallback;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\\-~]/g, '\\$&');
 
 /** Whether a string is a well-formed slug: lower-case words joined by single hyphens. */
 export function isValidSlug(slug: string, o: { allowUnicode?: boolean } = {}): boolean {
-  return o.allowUnicode ? /^[\p{Ll}\p{Lo}\p{N}\p{M}]+(?:-[\p{Ll}\p{Lo}\p{N}\p{M}]+)*$/u.test(slug) : /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+  return o.allowUnicode ? /^[\p{Ll}\p{Lm}\p{Lo}\p{N}\p{M}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{N}\p{M}]+)*$/u.test(slug) : /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
 }
 
 // ---------------------------------------------------------------- reserved words
@@ -174,25 +190,42 @@ export interface UniqueOptions {
  */
 export async function uniqueSlug(base: string, taken: (slug: string) => boolean | Promise<boolean>, o: UniqueOptions = {}): Promise<string> {
   const sep = o.separator ?? '-';
+  if (!SEPARATOR.test(sep)) throw new InvalidSlug(sep, 'the separator must be one of a-z 0-9 _ . ~ -');
   const max = o.maxLength ?? 80;
+  if (!(max >= 1)) throw new InvalidSlug('', 'maxLength must be at least 1');
   const res = o.reserved;
+  if (unsafeReason(base)) throw new InvalidSlug(base, unsafeReason(base)!);
   const ok = async (s: string) => !(res && reservedReason(s, res)) && !(await taken(s));
   const first = [...base].slice(0, max).join('');
   if (await ok(first)) return first;
   const attempts = o.attempts ?? 1000;
   for (let n = 2; n < 2 + attempts; n++) {
     const suffix = `${sep}${n}`;
-    const cut = [...base].slice(0, Math.max(1, max - [...suffix].length)).join('').replace(new RegExp(`${escapeRe(sep)}+$`), '');
-    const candidate = `${cut}${suffix}`;
-    if (await ok(candidate)) return candidate;
+    const candidate = withSuffix(base, suffix, max, sep);
+    if (candidate !== null && (await ok(candidate))) return candidate;
   }
   const rnd = o.random ?? (() => { throw new Error('every numbered slug is taken and no randomness was given'); });
   for (let i = 0; i < 20; i++) {
     const suffix = `${sep}${Math.floor(rnd() * 36 ** 6).toString(36).padStart(6, '0')}`;
-    const candidate = `${[...base].slice(0, Math.max(1, max - [...suffix].length)).join('')}${suffix}`;
-    if (await ok(candidate)) return candidate;
+    const candidate = withSuffix(base, suffix, max, sep);
+    if (candidate !== null && (await ok(candidate))) return candidate;
   }
   throw new SlugTaken(base, 'every attempt');
+}
+
+/** The base cut so base and suffix fit in max, or null when not even one character of the base would fit. */
+function withSuffix(base: string, suffix: string, max: number, sep: string): string | null {
+  const cut = [...base].slice(0, Math.max(0, max - suffix.length)).join('').replace(new RegExp(`${escapeRe(sep)}+$`), '');
+  return cut ? `${cut}${suffix}` : null;
+}
+
+/** Why a slug could never be a safe single path segment (separators, dot segments, control, format or space characters), or null. */
+export function unsafeReason(slug: string): string | null {
+  if (slug === '') return 'it is empty';
+  if (/[/\\]/.test(slug)) return 'it contains a path separator';
+  if (slug === '.' || slug === '..') return 'it is a dot segment';
+  if (/[\p{Cc}\p{Cf}\p{Zs}\p{Zl}\p{Zp}\p{Co}\p{Cs}\p{Cn}]/u.test(slug)) return 'it contains a control, format, space or unassigned character';
+  return null;
 }
 
 // ---------------------------------------------------------------- the registry
@@ -322,6 +355,10 @@ export class SlugRegistry {
   static restore(records: readonly Record_[], o: RegistryOptions = {}): SlugRegistry {
     const reg = new SlugRegistry(o);
     for (const r of records) {
+      for (const sl of [r.slug, ...r.history]) {
+        const why = unsafeReason(sl);
+        if (why) throw new InvalidSlug(sl, why);
+      }
       if (reg.byId.has(r.id) || reg.isTaken(r.scope, r.slug)) throw new SlugTaken(r.slug, r.scope);
       reg.byId.set(r.id, { id: r.id, scope: r.scope, slug: r.slug, history: [...r.history] });
       reg.bySlug.set(reg.key(r.scope, r.slug), r.id);
