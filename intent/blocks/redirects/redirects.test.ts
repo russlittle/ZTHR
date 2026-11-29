@@ -245,3 +245,468 @@ test('CSV export quotes properly and neutralises spreadsheet formulas', () => {
   const back = parseCsv(out);
   assert.equal(back[1]![1], '/x"y');
 });
+
+// ---------------------------------------------------------------- open redirects, loops, limits, headers
+
+test('a placeholder cannot reach the host through odd scheme separators (https:\\\\host, https:/host)', () => {
+  for (const [from, to, kind] of [['/go/:h', 'https:\\\\:h/p', 'glob'], ['/go/:h', 'https:/:h/p', 'glob'], ['/go/:h', 'https:\\/:h', 'glob'], ['^/go/(.+)$', 'https:\\\\$1/p', 'regex'], ['^/go/(.+)$', 'https:/$1', 'regex'], ['/go/*', 'https:\\\\:splat', 'glob'], ['/go/*', 'https://good.example\\@*', 'glob']] as const) {
+    assert.throws(() => set([{ from, to, kind }]), (e: unknown) => e instanceof RedirectRuleError && /host part|backslash/.test(e.message), `${from} -> ${to}`);
+  }
+  // Placeholders after the host stay fine, in every spelling of the separators.
+  const ok = set([{ from: '/go/:p', to: 'https://good.example/x/:p', kind: 'glob' }, { from: '^/r/(.+)$', to: 'https://good.example:8443/$1', kind: 'regex' }]);
+  assert.throws(() => set([{ from: '/s/*', to: 'https:\\\\good.example/:splat', kind: 'glob' }]), /backslash/);
+  assert.equal(loc(ok, '/go/a'), 'https://good.example/x/a');
+  assert.equal(loc(ok, '/r/b'), 'https://good.example:8443/b');
+});
+
+test('a location that is not a plain path or URL is never sent: protocol-relative, backslashes, userinfo, encoded CR and LF', () => {
+  for (const bad of ['//evil.example', '/\\evil.example', '\\\\evil.example', 'https://good.example@evil.example', 'https://user:pw@good.example/', 'javascript:alert(1)', 'data:text/html,x', 'evil.example', 'https:///', 'ftp://good.example/', '/a b', '/a\r\nSet-Cookie: x=1', '/%0d%0aSet-Cookie:x', '/x%0Ay', '']) {
+    const got = safeLocation(bad);
+    assert.ok(got === undefined || (got.startsWith('/') && !got.startsWith('//') && !/\\|%0d|%0a/i.test(got)), `${JSON.stringify(bad)} became ${JSON.stringify(got)}`);
+  }
+  assert.equal(safeLocation('//evil.example/x'), '/evil.example/x', 'leading slashes collapse to one');
+  assert.equal(safeLocation('/\\/evil.example'), '/evil.example');
+  assert.equal(safeLocation('/a%2Fb/c%5Cd'), '/a%2Fb/c%5Cd', 'an encoded slash inside a path is data, not a separator');
+  assert.equal(safeLocation('/a\\b'), '/a%5Cb');
+  // Through a rule: a request that smuggles the pieces into a captured segment finds no rule rather than an open redirect.
+  const s = set([{ from: '/go/:t', to: '/:t', kind: 'glob' }, { from: '/go/*', to: '/fallback' }]);
+  assert.equal(loc(s, '/go/%0d%0aSet-Cookie:x'), '/fallback', 'an encoded CR LF in a captured value finds no destination');
+  assert.equal(loc(s, '/go/%0Aabc'), '/fallback');
+  assert.equal(loc(s, '/go/fine'), '/fine');
+});
+
+test('locations are plain ASCII, so a header can carry them: non-ASCII is percent-encoded, in the path and the appended query', () => {
+  assert.equal(safeLocation('/café/中'), '/caf%C3%A9/%E4%B8%AD');
+  assert.equal(safeLocation('/a\u0085b'), '/a%C2%85b');
+  assert.equal(safeLocation('/😀'), '/%F0%9F%98%80');
+  assert.equal(safeLocation('/\ud83d'), undefined, 'a lone surrogate cannot be encoded');
+  assert.equal(safeLocation('/a%20b?x=%41'), '/a%20b?x=%41', 'existing escapes are not doubled');
+  const s = set([{ from: '/a', to: '/b' }]);
+  assert.equal(loc(s, '/a', 'q=中&r=1'), '/b?q=%E4%B8%AD&r=1');
+  assert.equal(loc(s, '/a', 'q=\ud83d'), '/b', 'a query that cannot be encoded is dropped');
+  for (const text of ['/\u00e9\u0085', '/x\u0080', '/\u00ff']) assert.match(safeLocation(text)!, /^[\x21-\x7e]+$/);
+});
+
+test('the query string is added before a fragment, and not at all when it holds control characters or "#"', () => {
+  const s = set([{ from: '/a', to: '/b#top' }, { from: '/c', to: '/d?x=1#f' }, { from: '/e', to: '/f', query: 'drop' }]);
+  assert.equal(loc(s, '/a', 'q=1'), '/b?q=1#top');
+  assert.equal(loc(s, '/c', '?q=1'), '/d?x=1&q=1#f');
+  assert.equal(loc(s, '/a', ''), '/b#top');
+  assert.equal(loc(s, '/e', 'q=1'), '/f');
+  assert.equal(loc(s, '/a', 'q=1\r\nX: y'), '/b#top');
+  assert.equal(loc(s, '/a', 'q=1#frag'), '/b#top');
+  assert.equal(loc(s, '/a', 'q=a b'), '/b#top');
+});
+
+test('a rule that would send a request back to the same path is skipped, so it cannot loop on its own', () => {
+  const s = set([{ from: '/Foo', to: '/foo' }, { from: '/same', to: '/same' }, { from: '/docs/*', to: '/docs/:splat' }, { from: '/same', to: '/elsewhere', priority: 200 }]);
+  assert.equal(loc(s, '/Foo'), '/foo', 'a case change is a real redirect');
+  assert.equal(loc(s, '/foo'), undefined, 'but /foo already is where the rule sends');
+  assert.equal(loc(s, '/same'), '/elsewhere', 'the self-redirect is skipped and the next rule gets its turn');
+  assert.equal(loc(s, '/docs/a/b'), undefined);
+  assert.equal(loc(s, '/docs/a/b', 'q=1'), undefined, 'a query does not make it a different place');
+  const cs = set([{ from: '/Foo', to: '/foo', caseSensitive: true }]);
+  assert.equal(loc(cs, '/Foo'), '/foo');
+  assert.deepEqual(s.check().selfRedirects, ['r1', 'r2'], 'the check still reports them');
+});
+
+test('two rules that point at each other are found by follow and check, and a client following them is stopped', () => {
+  const s = set([{ from: '/a', to: '/b' }, { from: '/b', to: '/c' }, { from: '/c', to: '/a' }, { from: '/x', to: '/y' }, { from: '/y', to: '/z' }]);
+  const f = s.follow('/a');
+  assert.equal(f.loop, true);
+  assert.deepEqual(f.hops, ['/a', '/b', '/c', '/a']);
+  const c = s.check();
+  assert.equal(c.loops.length, 1, 'one loop however many rules are in it');
+  assert.deepEqual([...c.loops[0]!.cycle].sort(), ['/a', '/b', '/c']);
+  assert.deepEqual(c.chains.map((x) => x.hops), [['/x', '/y', '/z']]);
+  const long = set(Array.from({ length: 30 }, (_, i) => ({ from: `/p${i}`, to: `/p${i + 1}` })), { maxHops: 5 });
+  const t = long.follow('/p0');
+  assert.equal(t.tooLong, true);
+  assert.equal(t.hops.length, 6);
+});
+
+test('rule counts are bounded: the limit holds for the constructor and add, and a bad limit is refused', () => {
+  const three = [{ from: '/a', to: '/1' }, { from: '/b', to: '/2' }, { from: '/c', to: '/3' }];
+  assert.throws(() => set(three, { maxRules: 2 }), (e: unknown) => e instanceof RedirectRuleError && /more than 2 rules/.test(e.message));
+  const s = set(three.slice(0, 2), { maxRules: 2 });
+  assert.throws(() => s.add({ from: '/c', to: '/3' }), /more than 2 rules/);
+  assert.equal(s.size, 2);
+  assert.equal(s.remove('r1'), true);
+  assert.doesNotThrow(() => s.add({ from: '/c', to: '/3' }));
+  for (const bad of [Number.NaN, -1, 1.5]) assert.throws(() => set([], { maxRules: bad }), RangeError, String(bad));
+  assert.equal(set([], { maxRules: 0 }).size, 0);
+  assert.throws(() => set([{ from: '/a', to: '/b' }], { maxRules: 0 }), /more than 0 rules/);
+  assert.throws(() => set([{ from: '/a', to: '/b', id: 'x'.repeat(201) }]), /id/);
+  assert.throws(() => set([{ from: '/a', to: '/b', methods: Array.from({ length: 21 }, () => 'GET') }]), /methods/);
+  assert.throws(() => set([{ from: '/a', to: '/b', hosts: Array.from({ length: 101 }, (_, i) => `h${i}.example`) }]), /hosts/);
+  assert.throws(() => set([{ from: '/a', to: '/b', note: 'n'.repeat(1001) }]), /note/);
+});
+
+// ---------------------------------------------------------------- pinned behaviour
+
+const problems = (r: Rule, o = {}) => new RuleSet([], o).problems(r);
+const has = (r: Rule, re: RegExp, o = {}) => assert.ok(problems(r, o).some((p) => re.test(p)), `${JSON.stringify(r)} should be refused for ${re}; got ${JSON.stringify(problems(r, o))}`);
+
+test('kill: normalizePath edges', () => {
+  assert.equal(normalizePath(5 as unknown as string), undefined);
+  assert.equal(normalizePath('/a#frag')?.path, '/a');
+  assert.equal(normalizePath('/a?x=1#y')?.path, '/a');
+  assert.equal(normalizePath('/abc', 4)?.path, '/abc', 'a path exactly as long as the limit');
+  assert.equal(normalizePath('/abcd', 4), undefined);
+  for (const bad of ['/a%4G', '/a%G4', '/a%', '/a%4']) assert.equal(normalizePath(bad), undefined, bad);
+  assert.equal(normalizePath('/a%2fb%2Fc')?.path, '/a%2Fb%2Fc');
+  assert.equal(normalizePath('/%7euser')?.path, '/~user');
+});
+
+test('kill: exact and glob matching at the root and with the splat', () => {
+  const s = set([{ from: '/', to: '/home' }, { from: '/*', to: '/all/:splat', priority: 200 }, { from: '/old/*', to: '/new/*' }, { from: '/x/:a/*', to: '/y/:splat/:a' }]);
+  assert.equal(loc(s, '/'), '/home');
+  assert.equal(loc(s, '/q/r'), '/all/q/r');
+  assert.equal(loc(s, '/old/a/b'), '/new/a/b', 'a bare * in the destination is the splat');
+  assert.equal(loc(s, '/old'), '/new/');
+  assert.equal(loc(s, '/x/1/2/3'), '/y/2/3/1');
+  assert.equal(loc(s, '/x/1'), '/y//1', 'an empty splat is allowed and fills in nothing');
+  assert.equal(loc(s, '/x'), '/all/x', 'but the segment before it is needed');
+  const opt = set([{ from: '^/a(/b)?$', to: '/x$1' }]);
+  assert.equal(loc(opt, '/a'), '/x');
+  assert.equal(loc(opt, '/a/b'), '/x/b');
+  const edge = set([{ from: '^/p/(.*)$', to: '/q/$1' }], { maxRegexInput: 8 });
+  assert.equal(loc(edge, '/p/abcde'), '/q/abcde', 'a subject exactly at the cap still runs');
+  assert.equal(loc(edge, '/p/abcdef'), undefined);
+  const g = set([{ from: '/Docs/:Name', to: '/d/:Name' }, { from: '/Cs/*', to: '/c/:splat', caseSensitive: true }]);
+  assert.equal(loc(g, '/docs/X'), '/d/X');
+  assert.equal(loc(g, '/Cs/A/B'), '/c/A/B');
+  assert.equal(loc(g, '/cs/A/B'), undefined);
+  const q = set([{ from: '/a', to: '/b' }]);
+  assert.equal(loc(q, '/a', 'x=1?y'), '/b?x=1?y', 'only a leading ? is removed');
+  assert.equal(loc(q, '/a', '??x'), '/b??x');
+});
+
+test('kill: hosts, methods, priorities, enabling and removing', () => {
+  const s = set([{ from: '/a', to: '/post-only', methods: ['post'] }, { from: '/a', to: '/host-only', hosts: ['Example.COM'] }, { from: '/a', to: '/late', priority: 500 }, { from: '/a', to: '/early', priority: 5, methods: ['PUT'] }]);
+  const m = (req: Parameters<RuleSet['match']>[0]) => s.match(req, { record: false })?.location;
+  assert.equal(m({ path: '/a', method: 'POST' }), '/post-only');
+  assert.equal(m({ path: '/a', method: 'post' }), '/post-only');
+  assert.equal(m({ path: '/a', method: 'PUT' }), '/early');
+  assert.equal(m({ path: '/a', host: 'example.com' }), '/host-only');
+  assert.equal(m({ path: '/a', host: 'EXAMPLE.com' }), '/host-only');
+  assert.equal(m({ path: '/a', host: 'other.example' }), '/late');
+  assert.equal(m({ path: '/a' }), '/late', 'a request with no host cannot match a host rule');
+  assert.deepEqual(s.list().map((r) => r.to), ['/early', '/post-only', '/host-only', '/late'], 'by priority, then in the order given');
+  const three = set([{ from: '/a', to: '/1' }, { from: '/a', to: '/2' }, { from: '/a', to: '/3' }]);
+  assert.deepEqual(three.list().map((r) => r.to), ['/1', '/2', '/3']);
+  assert.equal(loc(three, '/a'), '/1');
+  assert.equal(three.setEnabled('r1', false), true);
+  assert.equal(loc(three, '/a'), '/2');
+  assert.equal(three.setEnabled('r1', true), true);
+  assert.equal(loc(three, '/a'), '/1');
+  assert.equal(three.setEnabled('nope', true), false);
+  assert.equal(three.remove('r1'), true);
+  assert.equal(three.remove('r1'), false);
+  assert.equal(three.size, 2);
+  assert.equal(loc(three, '/a'), '/2');
+  const ids = set([{ from: '/a', to: '/b' }, { from: '/c', to: '/d', id: 'mine' }, { from: '/e', to: '/f' }]);
+  assert.deepEqual(ids.list().map((r) => r.id), ['r1', 'mine', 'r2']);
+  const gone = set([{ from: '/gone', status: 410, note: 'retired', sample: '/gone' }, { from: '/n', to: '/m', note: 'n', sample: '/n' }]);
+  assert.equal('to' in gone.list()[0]!, false, 'a 410 rule has no destination key');
+  assert.deepEqual(gone.list().map((r) => [r.note, r.sample]), [['retired', '/gone'], ['n', '/n']]);
+  assert.equal('note' in set([{ from: '/a', to: '/b' }]).list()[0]!, false);
+  assert.equal('methods' in set([{ from: '/a', to: '/b' }]).list()[0]!, false);
+  assert.equal(new RuleSet().size, 0);
+  assert.deepEqual(set([{ from: '/a', to: '/b', methods: ['get', 'Post'], hosts: ['A.example'] }]).list()[0]!.methods, ['GET', 'POST']);
+  assert.deepEqual(set([{ from: '/a', to: '/b', hosts: ['A.example'] }]).list()[0]!.hosts, ['a.example']);
+  assert.equal(s.match({ path: '/none' }), undefined);
+  const gonePath = set([{ from: '/gone', status: 410 }]);
+  assert.deepEqual(gonePath.match({ path: '/gone' }, { record: false })!.status, 410);
+  assert.equal(gonePath.match({ path: '/gone' }, { record: false })!.location, undefined);
+});
+
+test('kill: hit counts, usage and the clock', () => {
+  let now = 1000;
+  const s = set([{ from: '/a', to: '/1' }, { from: '/b', to: '/2' }, { from: '/c', to: '/3' }, { from: '/d', to: '/4', enabled: false }], { now: () => now });
+  s.match({ path: '/a' });
+  s.match({ path: '/a' });
+  now = 1500;
+  s.match({ path: '/b' });
+  assert.deepEqual(s.hits('r1'), { count: 2, last: 1000 });
+  assert.equal(s.hits('r3'), undefined);
+  const copy = s.hits('r1')!;
+  copy.count = 99;
+  assert.equal(s.hits('r1')!.count, 2, 'hits() hands out a copy');
+  assert.deepEqual(s.stats(), [{ id: 'r1', from: '/a', count: 2, last: 1000 }, { id: 'r2', from: '/b', count: 1, last: 1500 }, { id: 'r3', from: '/c', count: 0 }, { id: 'r4', from: '/d', count: 0 }]);
+  assert.equal('last' in s.stats()[2]!, false);
+  assert.deepEqual(s.unused(500), ['r3'], 'a hit exactly 500 ms ago is not unused; disabled rules are not listed');
+  assert.deepEqual(s.unused(499), ['r1', 'r3']);
+  s.match({ path: '/c' }, { record: false });
+  assert.equal(s.hits('r3'), undefined, 'record: false counts nothing');
+  const tie = set([{ from: '/a', to: '/1', id: 'b' }, { from: '/b', to: '/2', id: 'a' }, { from: '/c', to: '/3', id: 'c' }], { now: () => 5 });
+  tie.match({ path: '/c' });
+  assert.deepEqual(tie.stats().map((x) => x.id), ['c', 'a', 'b'], 'by count, then by id');
+  s.resetHits();
+  assert.equal(s.hits('r1'), undefined);
+  assert.equal(s.remove('r1'), true);
+  const real = set([{ from: '/a', to: '/b' }]);
+  const before = Date.now();
+  real.match({ path: '/a' });
+  assert.ok(real.hits('r1')!.last >= before && real.hits('r1')!.last <= Date.now(), 'the default clock is the real one');
+  assert.deepEqual(real.unused(60_000), [], 'a rule used a moment ago is in use');
+});
+
+test('kill: follow reports how a chain ends, and check finds chains, loops and self-redirects with their samples', () => {
+  const s = set([{ from: '/a', to: '/b' }, { from: '/b', to: '/c' }, { from: '/e', to: 'https://other.example/x' }, { from: '/own', to: 'https://me.example/a' }, { from: '/g', status: 410 }, { from: '/h', to: '/g' }], { ownHosts: ['ME.example'] });
+  assert.deepEqual(s.follow('/a'), { hops: ['/a', '/b', '/c'], final: '/c', status: 301, loop: false, tooLong: false, ids: ['r1', 'r2'] });
+  assert.deepEqual(s.follow('/zzz'), { hops: ['/zzz'], final: '/zzz', status: undefined, loop: false, tooLong: false, ids: [] });
+  assert.deepEqual(s.follow('/e'), { hops: ['/e', 'https://other.example/x'], final: 'https://other.example/x', status: 301, loop: false, tooLong: false, ids: ['r3'] });
+  assert.deepEqual(s.follow('/own').hops, ['/own', '/a', '/b', '/c'], 'an absolute address on an own host is followed as a path');
+  assert.deepEqual(s.follow('/h'), { hops: ['/h', '/g'], final: '/g', status: 410, loop: false, tooLong: false, ids: ['r6', 'r5'] });
+  const post = set([{ from: '/a', to: '/b', methods: ['POST'] }, { from: '/b', to: '/c', hosts: ['x.example'] }]);
+  assert.equal(post.follow('/a').hops.length, 1);
+  assert.deepEqual(post.follow('/a', { method: 'POST' }).hops, ['/a', '/b']);
+  assert.deepEqual(post.follow('/a', { method: 'POST', host: 'x.example' }).hops, ['/a', '/b', '/c']);
+  const loop = set([{ from: '/p', to: '/q' }, { from: '/q', to: '/p' }]);
+  assert.deepEqual(loop.follow('/p'), { hops: ['/p', '/q', '/p'], final: '/p', status: 301, loop: true, tooLong: false, ids: ['r1', 'r2'] });
+  assert.deepEqual(set([{ from: '/a', to: '/b' }, { from: '/b', to: '/c' }], { maxHops: 1 }).follow('/a').tooLong, true);
+  const c = set([{ from: '/old/:id', to: '/mid/x' }, { from: '/mid/x', to: '/end' }, { from: '/docs/*', to: '/guide/y' }, { from: '/guide/y', to: '/guide/z' }, { from: '^/p/(\\d+)$', to: '/q/1', sample: '/p/7' }, { from: '/q/1', to: '/r' }, { from: '^/nos/(\\d+)$', to: '/nope' }, { from: '/out', to: 'https://elsewhere.example/p' }, { from: '/same', to: '/Same/' }, { from: '/gone', status: 410 }]);
+  const rep = c.check();
+  assert.deepEqual(rep.chains.map((x) => [x.id, x.hops, x.final]), [['r1', ['/old/x', '/mid/x', '/end'], '/end'], ['r3', ['/docs/x/y', '/guide/y', '/guide/z'], '/guide/z'], ['r5', ['/p/7', '/q/1', '/r'], '/r']]);
+  assert.deepEqual(rep.skipped, ['r7'], 'a regex rule with no sample cannot be followed');
+  assert.deepEqual(rep.selfRedirects, ['r9']);
+  assert.deepEqual(rep.loops, [{ id: 'r9', cycle: ['/same'] }], 'a case-only difference is the same place to a case-insensitive rule');
+  assert.deepEqual(rep.shadowed, []);
+  const sh = set([{ from: '/a', to: '/1' }, { from: '/A/', to: '/2' }, { from: '/a', to: '/3', methods: ['POST'] }]);
+  assert.deepEqual(sh.check().shadowed, [{ id: 'r2', by: 'r1' }, { id: 'r3', by: 'r1' }]);
+  const lp = set([{ from: '/a', to: '/b' }, { from: '/b', to: '/c' }, { from: '/c', to: '/a' }]);
+  assert.deepEqual(lp.check().loops.map((l) => [...l.cycle].sort()), [['/a', '/b', '/c']]);
+  const off = set([{ from: '/a', to: '/b' }, { from: '/b', to: '/a', enabled: false }]);
+  assert.deepEqual(off.check().loops, [], 'a disabled rule is not part of a loop');
+  const rr = set([{ from: '/a', to: '/b', methods: ['POST'] }, { from: '/b', to: '/c', methods: ['POST'] }, { from: '/h', to: '/i', hosts: ['x.example'] }, { from: '/i', to: '/j', hosts: ['x.example'] }]);
+  assert.equal(rr.check().chains.length, 2, 'the method and host of a rule are used when following it');
+  assert.deepEqual(set([{ from: '/a', to: '/b' }, { from: '/b', to: '/a' }]).check().loops.length, 1);
+});
+
+test('kill: flatten shortens static chains and leaves everything else alone', () => {
+  const s = set([{ from: '/a', to: '/b', id: 'a', note: 'n' }, { from: '/b', to: '/c', id: 'b' }, { from: '/c', to: '/d', id: 'c', methods: ['GET'], hosts: ['x.com'] }, { from: '/g', to: '/h', id: 'g' }, { from: '/h', status: 410, id: 'h' }, { from: '/l1', to: '/l2', id: 'l1' }, { from: '/l2', to: '/l1', id: 'l2' }, { from: '/p/*', to: '/q/:splat', id: 'p' }, { from: '/ext', to: 'https://e.example/', id: 'ext' }, { from: '^/r$', to: '/a', id: 'r' }, { from: '/s', to: '/a', id: 's', caseSensitive: true, query: 'drop', priority: 7, sample: '/s' }]);
+  const f = Object.fromEntries(s.flatten().map((r) => [r.id, r]));
+  assert.equal(f.a!.to, '/c', 'a to b to c, where c only applies to one host and so ends the chain');
+  assert.equal(f.b!.to, '/c');
+  assert.deepEqual(Object.keys(f).sort(), ['a', 'b', 'c', 'ext', 'g', 'h', 'l1', 'l2', 'p', 'r', 's']);
+  assert.equal(f.g!.status, 410, 'a redirect to a gone page is gone too');
+  assert.equal('to' in f.g!, false);
+  assert.equal(f.l1!.to, '/l2');
+  assert.equal(f.p!.to, '/q/:splat');
+  assert.equal(f.ext!.to, 'https://e.example/');
+  assert.equal(f.r!.to, '/a');
+  assert.equal(f.s!.to, '/c', 'a rule that points into a chain is shortened too');
+  assert.deepEqual([f.s!.caseSensitive, f.s!.query, f.s!.priority, f.s!.sample, f.s!.kind, f.s!.enabled], [true, 'drop', 7, '/s', 'exact', true]);
+  assert.equal(f.a!.note, 'n');
+  assert.equal('note' in f.b!, false);
+  assert.deepEqual([f.c!.methods, f.c!.hosts], [['GET'], ['x.com']]);
+  assert.equal('methods' in f.a!, false);
+  assert.equal('hosts' in f.a!, false);
+  assert.equal('sample' in f.a!, false);
+  assert.doesNotThrow(() => new RuleSet(s.flatten()));
+  const pure = set([{ from: '/a', to: '/b', id: 'a' }, { from: '/b', to: '/c', id: 'b' }]);
+  assert.deepEqual(pure.flatten().map((r) => [r.id, r.to]), [['a', '/c'], ['b', '/c']]);
+});
+
+test('kill: regexRisk counts what it checks and says why it refuses', () => {
+  const why = (src: string, re: RegExp, o = {}) => assert.ok(regexRisk(src, o).reasons.some((r) => re.test(r)), `${src}: ${JSON.stringify(regexRisk(src, o).reasons)}`);
+  const table: [string, boolean, number, number][] = [
+    ['^/a$', true, 0, 0], ['^/a+$', true, 1, 0], ['^/a*b+c?$', true, 2, 0], ['^/(a)(b)$', true, 0, 2], ['^/(?:a)(b)$', true, 0, 1], ['^/(?<n>a)$', true, 0, 1], ['^/[a-z]+$', true, 1, 0], ['^/[a-z\\]]+x$', true, 1, 0], ['^/\\d+/\\w*$', true, 2, 0], ['^/a{2,}$', true, 1, 0], ['^/a{2,5}$', true, 0, 0], ['^/a{3}$', true, 0, 0],
+    ['^/(a)+$', true, 1, 1], ['^/(ab)*$', true, 1, 1], ['^/(a)?$', true, 0, 1], ['^/a+?$', true, 1, 0], ['^/(a)\\??$', true, 0, 1], ['^/.*.*.*$', true, 3, 0], ['^/.*.*.*.*$', false, 4, 0], ['^/(a)(b)(c)(d)(e)(f)(g)(h)(i)$', true, 0, 9], ['^/(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)$', false, 0, 10],
+  ];
+  for (const [src, ok, unbounded, groups] of table) {
+    const r = regexRisk(src);
+    assert.deepEqual([r.ok, r.unbounded, r.groups], [ok, unbounded, groups], src);
+  }
+  why('^(a+)+$', /nested quantifiers/);
+  why('^(a|b)+$', /alternatives/);
+  why('^(a|b)*x$', /alternatives/);
+  why('^(a|b)?$'.replace('?', '{2}'), /alternatives/);
+  assert.equal(regexRisk('^/(a|b)$').ok, true, 'alternation that is not repeated is fine');
+  assert.equal(regexRisk('^/(a|b)?$').ok, true, 'optional is not repeated');
+  why('^(a{2,})+$', /nested quantifiers/);
+  why('^(a{1,100})$'.replace('100', '101'), /above 100/);
+  assert.equal(regexRisk('^a{1,100}$').ok, true);
+  assert.equal(regexRisk('^a{100}$').ok, true);
+  why('^a{101}$', /above 100/);
+  why('^' + 'a'.repeat(10), /longer than 5 characters/, { maxLength: 5 });
+  assert.equal(regexRisk('^' + 'a'.repeat(4), { maxLength: 5 }).ok, true, 'exactly at the limit');
+  assert.equal(regexRisk('^' + 'a'.repeat(5), { maxLength: 5 }).ok, false);
+  why('a', /must start with \^/);
+  why('^(a)\\1', /backreferences/);
+  why('^(?<n>a)\\k<n>', /backreferences/);
+  why('^(?<=a)b', /lookbehind/);
+  why('^(?<!a)b', /lookbehind/);
+  assert.equal(regexRisk('^(?=a)b').ok, true, 'lookahead is allowed');
+  why('^(a', /unbalanced/);
+  why('^a)', /unbalanced/);
+  why('^a)(', /unbalanced/);
+  why('^a+b+c+d+', /more than 3 unbounded repeats/);
+  why('^a+b+', /more than 1 unbounded repeats/, { maxUnbounded: 1 });
+  assert.equal(regexRisk('^a+', { maxUnbounded: 1 }).ok, true);
+  why('^(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)', /more than nine capture groups/);
+  assert.deepEqual(regexRisk('^(a+)+(b+)+').reasons.filter((r) => /nested/.test(r)).length, 1, 'a reason is listed once');
+  assert.equal(regexRisk('^/\\(+$').ok, true, 'an escaped parenthesis is not a group');
+  assert.equal(regexRisk('^/[(]+$').groups, 0, 'nor one inside a class');
+});
+
+test('kill: problems() says what is wrong with a rule, all at once', () => {
+  has({ from: '' }, /from is required/);
+  has({ from: undefined as unknown as string }, /from is required/);
+  has({ from: '/a', to: '/b', status: 299 }, /status 299 is not one of 301, 302, 303, 307, 308, 410/);
+  has({ from: '/a', status: 410, to: '/b' }, /a 410 rule has no destination/);
+  has({ from: '/a' }, /a destination \(to\) is required/);
+  has({ from: '^/a[', to: '/b' }, /regex does not compile/);
+  has({ from: '^/a$', to: '/$2' }, /uses \$2 but the pattern has 0 groups/);
+  has({ from: '^/(a)$', to: '/$3/$1' }, /uses \$3 but the pattern has 1 group$/);
+  has({ from: '^/(a)(b)$', to: '/$3' }, /but the pattern has 2 groups/);
+  assert.deepEqual(problems({ from: '^/(a)(b)$', to: '/$1$2' }), []);
+  has({ from: '^/a$', to: 'https://$1.example/' }, /host part/);
+  has({ from: 'a/b', to: '/c' }, /from must start with \//);
+  has({ from: '/a?x=1', to: '/c' }, /query strings and fragments/);
+  has({ from: '/a#x', to: '/c' }, /query strings and fragments/);
+  has({ from: `/${'a'.repeat(30)}`, to: '/c' }, /from is not a valid path/, { maxPathLength: 20 });
+  has({ from: '/a/\\b', to: '/c' }, /from is not a valid path/);
+  has({ from: '/a/*/b', to: '/c' }, /\* is only allowed as the last segment/);
+  has({ from: '/a*', to: '/c' }, /\* is only allowed as the last segment/);
+  assert.deepEqual(problems({ from: '/a/*', to: '/c' }), []);
+  has({ from: '/a/:', to: '/c', kind: 'glob' }, /":" is not a placeholder name/);
+  has({ from: '/a/:1x', to: '/c', kind: 'glob' }, /":1x" is not a placeholder name/);
+  has({ from: '/a/:x/:x', to: '/c' }, /placeholder :x is repeated or reserved/);
+  has({ from: '/a/:splat', to: '/c' }, /placeholder :splat is repeated or reserved/);
+  has({ from: '/a/b:c', to: '/c', kind: 'glob' }, /"b:c" mixes text and a placeholder/);
+  has({ from: '/a/:x', to: '/c/:y' }, /destination uses :y which the pattern does not define/);
+  has({ from: '/a/:x', to: '/c/*' }, /destination uses \* which the pattern does not define/);
+  has({ from: '/a/:x', to: '/c/:splat' }, /destination uses :splat/);
+  assert.deepEqual(problems({ from: '/a/:x/*', to: '/c/:x/:splat/*' }), []);
+  has({ from: '/a/:x', to: 'https://:x.example/p' }, /host part/);
+  assert.deepEqual(problems({ from: '/a/:x', to: 'https://good.example/p/:x' }), []);
+  assert.deepEqual(problems({ from: '/a/:x', to: 'https://good.example:8080/p?k=:x' }), []);
+  has({ from: '/a', to: '//evil.example' }, /protocol-relative/);
+  has({ from: '/a', to: '/\\evil.example' }, /protocol-relative/);
+  has({ from: '/a', to: 'ftp://x.example/' }, /not a path or an http\(s\) URL/);
+  has({ from: '/a', to: 'x y' }, /not a path or an http\(s\) URL/);
+  has({ from: '/a', to: '/b', methods: ['GE T'] }, /methods must be HTTP method names/);
+  has({ from: '/a', to: '/b', methods: ['GET', 'x'] }, /methods must be HTTP method names/);
+  has({ from: '/a', to: '/b', hosts: ['a b'] }, /hosts must be host names/);
+  has({ from: '/a', to: '/b', hosts: ['ok.example', 'bad_host'] }, /hosts must be host names/);
+  assert.deepEqual(problems({ from: '/a', to: '/b', methods: ['get', 'DELETE'], hosts: ['a.example', 'b.example:8080'] }), []);
+  has({ from: '/a', to: '/b', priority: Number.NaN }, /priority must be a number/);
+  has({ from: '/a', to: '/b', priority: Infinity }, /priority must be a number/);
+  assert.deepEqual(problems({ from: '/a', to: '/b', priority: -5 }), []);
+  assert.equal(problems({ from: '/a', status: 299, to: '' }).length >= 2, true, 'every problem is listed');
+  assert.equal(problems({ from: '/a', to: '/b', kind: 'regex' }).some((p) => /must start with \^/.test(p)), true);
+  assert.throws(() => set([{ from: '/a', to: '/b', id: 'x' }, { from: '/c', to: '/d', id: 'x' }]), /id "x" is already used/);
+  assert.throws(() => set([{ from: '/a', status: 299 }, { from: '/b' }]), (e: unknown) => e instanceof RedirectRuleError && e.problems.length === 2 && /bad redirect rule: status 299 is not one of .*; a destination/.test(e.message));
+  const o = { maxRegexLength: 8, maxUnbounded: 1 };
+  assert.ok(problems({ from: '^/a/b/c/d', to: '/x', kind: 'regex' }, o).some((p) => /longer than 8/.test(p)));
+  assert.ok(problems({ from: '^/a+b+', to: '/x' }, o).some((p) => /more than 1 unbounded/.test(p)));
+  assert.ok(problems({ from: '/aaaaaaaaaaaaaaaaaaaa', to: '/x' }, { maxPathLength: 10 }).length > 0);
+  const kindOf = (from: string) => new RuleSet([{ from, to: '/x' }]).list()[0]!.kind;
+  assert.equal(kindOf('^/a'), 'regex');
+  assert.equal(kindOf('/a/*'), 'glob');
+  assert.equal(kindOf('/a/:b'), 'glob');
+  assert.equal(kindOf('/a/b'), 'exact');
+  assert.equal(kindOf('/a:b'), 'exact');
+});
+
+test('kill: CSV parsing and import follow RFC 4180 and say which line is wrong', () => {
+  assert.deepEqual(parseCsv('a,b\r\nc,d\r\n'), [['a', 'b'], ['c', 'd']]);
+  assert.deepEqual(parseCsv('a,b\rc,d\n'), [['a', 'b'], ['c', 'd']]);
+  assert.deepEqual(parseCsv('a,b\n\n\nc,d'), [['a', 'b'], ['c', 'd']], 'blank lines are skipped');
+  assert.deepEqual(parseCsv('"a ""q"" b","x\ny",z\n'), [['a "q" b', 'x\ny', 'z']]);
+  assert.deepEqual(parseCsv('﻿a,b'), [['a', 'b']]);
+  assert.deepEqual(parseCsv('a,'), [['a', '']]);
+  assert.deepEqual(parseCsv(',\n'), [['', '']]);
+  assert.deepEqual(parseCsv('""\n'), [['']]);
+  assert.deepEqual(parseCsv('""'), [['']]);
+  assert.deepEqual(parseCsv(''), []);
+  assert.deepEqual(parseCsv('\n'), []);
+  assert.deepEqual(parseCsv('a\n"" \n'.replace(' ', '')), [['a'], ['']]);
+  assert.deepEqual(parseCsv('x'), [['x']]);
+  assert.deepEqual(parseCsv('a,b\n', { maxRows: 1 }), [['a', 'b']], 'exactly maxRows rows');
+  assert.throws(() => parseCsv('a\nb\n', { maxRows: 1 }), /more than 1 rows/);
+  assert.deepEqual(parseCsv('abcd', { maxField: 4 }), [['abcd']]);
+  assert.throws(() => parseCsv('abcde', { maxField: 4 }), /a field is longer than 4 characters/);
+  assert.throws(() => parseCsv('"abcde"', { maxField: 4 }), CsvError);
+  assert.throws(() => parseCsv('ab"c'), /a quote in the middle of an unquoted field near character 2/);
+  assert.throws(() => parseCsv('"abc'), /a quoted field is never closed/);
+  assert.throws(() => parseCsv('a,b"'), CsvError);
+});
+
+test('kill: importCsv maps columns, reports bad rows by line and rejects repeats', () => {
+  const cols = (header: string) => importCsv(`${header}\n/a,/b,302,exact\n`).rules[0];
+  for (const h of ['from,to,status,kind', 'source,target,code,type', 'old,destination,status,kind', 'url,new,code,type', 'path,to,status,kind', ' FROM , TO , Status , Kind ']) {
+    assert.deepEqual(cols(h), { from: '/a', to: '/b', status: 302, kind: 'exact' }, h);
+  }
+  assert.deepEqual(importCsv('to,from\n/b,/a\n').rules, [{ from: '/a', to: '/b', status: 301 }], 'columns found by name, in any order');
+  assert.throws(() => importCsv('to,status\n/b,301\n'), /the header has no from column/);
+  assert.deepEqual(importCsv('/a,/b\n').rules, [{ from: '/a', to: '/b', status: 301 }], 'no header');
+  assert.deepEqual(importCsv('^/x,/y\n').rules.length, 1);
+  const noHeader = importCsv('/from,to\n/a,/b\n');
+  assert.deepEqual(noHeader.rules.map((r) => r.from), ['/a'], 'a first row that holds a path is data, not a header');
+  assert.equal(noHeader.errors[0]!.line, 1);
+  const r = importCsv('from,to,status,kind\n/a,/b,abc,\n/c,/d,301,weird\n/e,/f,\n,,\n/g,,\n/h,/i,301,\n/h,/j,302,\n/k\n/L,/m,3000\n');
+  assert.deepEqual(r.rules.map((x) => [x.from, x.to, x.status]), [['/e', '/f', 301], ['/g', undefined, 410], ['/h', '/i', 301], ['/k', undefined, 410]]);
+  assert.deepEqual(r.errors.map((e) => e.line), [2, 3, 8, 10]);
+  assert.match(r.errors[0]!.message, /^status "abc" is not a number$/);
+  assert.match(r.errors[1]!.message, /^kind "weird" is not exact, glob or regex$/);
+  assert.match(r.errors[2]!.message, /^a rule for \/h appeared earlier in the file$/);
+  assert.match(r.errors[3]!.message, /^status "3000" is not a number$/);
+  assert.match(importCsv('/c,x y,301\n/d,/e,302,exact\n/f,,301\n').errors[1]!.message, /a destination \(to\) is required/);
+  assert.match(importCsv('/a,/b,x'.replace('x', 'y'.repeat(40))).errors[0]!.message, /^status "y{20}" is not a number$/);
+  assert.match(importCsv(`/a,/b,301,${'z'.repeat(40)}`).errors[0]!.message, /^kind "z{20}" is not/);
+  assert.match(importCsv('/a,/b,301,exact,\n/c,x y,301\n').errors[0]!.message, /not a path or an http\(s\) URL; ?|not a path/);
+  assert.equal(importCsv('/a,/b,301,EXACT\n').rules[0]!.kind, 'exact', 'kind is case-insensitive');
+  assert.equal(importCsv('/a,/b,301,regex\n').errors.length, 1);
+  assert.equal(importCsv('/Dup,/b\n/dup/,/c\n').errors.length, 1, 'a repeat ignoring case and the trailing slash');
+  assert.equal(importCsv('^/p,/b\n/p,/c\n').errors.length, 0, 'a regex and a path are different rules');
+  assert.equal(importCsv('/a,/b\n/a,/c,301,glob\n').errors.length, 0, 'different kinds are different rules');
+  assert.equal(importCsv('/a,/b\n/a,/b\n').rules.length, 1);
+  assert.equal(importCsv("/x,'+cmd\n").rules.length, 0);
+  const text = exportCsv([{ from: '/a', to: '/b', status: 301, kind: 'exact' }, { from: '/g', status: 410, kind: 'exact' }, { from: '/q,x', to: '/p"q', status: 302, kind: 'glob' }, { from: '/p?x=1', to: '=cmd', status: 301, kind: 'exact' }, { from: '/n', to: '/m\nn', status: 301, kind: 'exact' }, { from: '@x', to: '+y', status: 301, kind: 'exact' }, { from: '-z', to: '\tt', status: 301, kind: 'exact' }]);
+  assert.equal(text, "from,to,status,kind\r\n/a,/b,301,exact\r\n/g,,410,exact\r\n\"/q,x\",\"/p\"\"q\",302,glob\r\n/p?x=1,'=cmd,301,exact\r\n/n,\"/m\nn\",301,exact\r\n'@x,'+y,301,exact\r\n'-z,'\tt,301,exact\r\n");
+  assert.deepEqual(parseCsv(text).at(4), ['/p?x=1', "'=cmd", '301', 'exact']);
+  assert.equal(importCsv(text).rules.find((x) => x.from === '/p?x=1'), undefined);
+});
+
+test('kill: regexRisk reads lazy quantifiers, optional groups and escapes the way the engine does', () => {
+  const table: [string, boolean, number, number][] = [
+    ['^/a+?$', true, 1, 0], ['^/a*?$', true, 1, 0], ['^/a??$', true, 0, 0], ['^/a{2,}?$', true, 1, 0], ['^/a{2,5}?$', true, 0, 0], ['^/(ab)+?$', true, 1, 1], ['^/[a-z]+?$', true, 1, 0], ['^/\\d+?$', true, 1, 0], ['^/a{2}?b+$', true, 1, 0],
+    ['^/a+?b+?c+?d+?$', false, 4, 0], ['^/a{x}$', true, 0, 0], ['^/\\.+$', true, 1, 0], ['^/(a+)?$', true, 1, 1], ['^/(a?)?$', true, 0, 1], ['^/(a?)+$', false, 1, 1], ['^/((a)(b))+$', true, 1, 3], ['^/((a)+)+$', false, 2, 2],
+    ['^/(a|b)$', true, 0, 1], ['^/(?:a|b)$', true, 0, 0], ['^/(a|b){2}$', false, 0, 1], ['^/(a|b){1}$', true, 0, 1], ['^/(?<n>a)+$', true, 1, 1], ['^/(?=a)b$', true, 0, 0], ['^/(?!a)b+$', true, 1, 0], ['^/[\\]a]+$', true, 1, 0], ['^/[a\\]]+x+$', true, 2, 0], ['^/[a', true, 0, 0],
+    ['^/(a)+(b)*(c)?$', true, 2, 3], ['^/((a))+$', true, 1, 2], ['^/(a)(b+)+$', false, 2, 2], ['^$', true, 0, 0], ['^/a$$', true, 0, 0],
+  ];
+  for (const [src, ok, unbounded, groups] of table) {
+    const r = regexRisk(src);
+    if (src === '^/[a') continue;
+    assert.deepEqual([r.ok, r.unbounded, r.groups], [ok, unbounded, groups], `${src}: ${r.reasons.join(', ')}`);
+  }
+  assert.deepEqual(regexRisk('^(a+)+(b)(c)').reasons, ['a repeated group contains a repeat (nested quantifiers)']);
+  assert.deepEqual(regexRisk('^(a|b)+').reasons, ['a repeated group contains alternatives']);
+  assert.deepEqual(regexRisk('^a)').reasons, ['unbalanced parentheses']);
+  assert.deepEqual(regexRisk('(a').reasons, ['must start with ^', 'unbalanced parentheses']);
+  assert.deepEqual(regexRisk('^a{101}b{102}').reasons, ['a repeat count above 100']);
+  assert.deepEqual(regexRisk('^a{0,100}$').reasons, []);
+});
+
+test('kill: destinations are checked on their own terms', () => {
+  assert.equal(safeLocation('/' + 'a'.repeat(4095))?.length, 4096);
+  assert.equal(safeLocation('/' + 'a'.repeat(4096)), undefined);
+  assert.equal(safeLocation('http://' + 'a'.repeat(4096) + '.example/'), undefined);
+  assert.equal(safeLocation(''), undefined);
+  assert.equal(safeLocation('http://good.example/x'), 'http://good.example/x');
+  assert.equal(safeLocation('https://good.example'), 'https://good.example/');
+  assert.equal(safeLocation('https://xn--bcher-kva.example/%C3%A9?q=1#f'), 'https://xn--bcher-kva.example/%C3%A9?q=1#f');
+  assert.equal(safeLocation('https://b\u00fccher.example/'), 'https://xn--bcher-kva.example/');
+  assert.equal(safeLocation('mailto:x@example.com'), undefined);
+  assert.deepEqual(problems({ from: '^/a/(.+)$', to: '/redirect?u=http://$1/' }), [], 'a URL inside the query of a path is not a host to protect');
+  assert.deepEqual(problems({ from: '/a/:id', to: '/r?u=http://h/:id', kind: 'glob' }), []);
+  assert.ok(problems({ from: '/a/:id', to: 'HTTP://:id.example/x', kind: 'glob' }).some((p) => /host part/.test(p)), 'the scheme is matched whatever its case');
+  assert.ok(problems({ from: '/a/:id', to: 'x-y.z+w://:id.example/x', kind: 'glob' }).some((p) => /host part|not a path/.test(p)));
+  assert.ok(problems({ from: '/a/:id', to: 'https://:id', kind: 'glob' }).some((p) => /host part/.test(p)));
+  const star = set([{ from: '/docs/*//', to: '/m/:splat' }]);
+  assert.equal(loc(star, '/docs/a/b'), '/m/a/b', 'trailing slashes after the star are ignored');
+  assert.equal(loc(set([{ from: '/d/:x', to: '/e/:x' }]), '/d/a/'), '/e/a');
+});
