@@ -39,6 +39,8 @@ export class BadArguments extends Error {
 }
 export class Forbidden extends Error {}
 export class BadCursor extends Error {}
+/** The data source failed. The text of its own error is dropped: drivers put connection strings and credentials in it. */
+export class SourceError extends Error {}
 export { TimedOut };
 
 export interface Session {
@@ -207,7 +209,8 @@ function bindWhere(w: TWhere, args: Readonly<Record<string, unknown>>): Where | 
   }
   const val = w.value;
   if (val && typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && '$param' in val) {
-    const a = args[(val as ParamRef).$param];
+    const name = (val as ParamRef).$param;
+    const a = Object.hasOwn(args, name) ? args[name] : undefined;
     if (a === undefined || a === null) {
       if (w.optional) return undefined;
       throw new BadArguments([{ path: (val as ParamRef).$param, code: 'required', message: `${(val as ParamRef).$param} is needed` }]);
@@ -259,6 +262,7 @@ export class Engine {
     const pg = q.pagination;
     if (pg) {
       if ((pg.defaultSize ?? 25) > (pg.maxSize ?? 100)) throw new QueryDefError(`${q.id}: the default page size is above the maximum`);
+      if ((pg.maxSize ?? 100) > (q.maxRows ?? 1000)) throw new QueryDefError(`${q.id}: the largest page size is above maxRows`);
       if (pg.mode === 'keyset' && !q.spec?.orderBy?.length) throw new QueryDefError(`${q.id}: keyset paging needs an orderBy on a spec query, ending in a unique column`);
       if (pg.mode === 'keyset' && q.spec) {
         const cols = q.spec.columns?.length ? q.spec.columns.filter((c): c is string => typeof c === 'string') : undefined;
@@ -282,7 +286,7 @@ export class Engine {
       const pieces = splitTemplate(q.sql!);
       for (const pc of pieces) if (pc.param && !pc.param.startsWith('session.') && !names.has(pc.param)) throw new QueryDefError(`${q.id}: {{${pc.param}}} is not a declared parameter`);
       const all = src.collections.map((c) => c.name.toLowerCase());
-      const probe = this.compileTemplate(pieces, this.sample(q), { user: 'u', roles: [], attrs: {} }, src.dialect);
+      const probe = this.compileTemplate(pieces, this.sample(q), { user: 'u', roles: [], attrs: Object.fromEntries(pieces.filter((pc) => pc.param?.startsWith('session.')).map((pc) => [pc.param!.slice(8), 'x'])) }, src.dialect);
       const chk = checkReadOnly(probe.text, { tables: all, maxLimit: q.maxRows ?? 1000, requireLimit: false });
       if (!chk.ok) throw new QueryDefError(`${q.id}: ${chk.problems.join('; ')}`);
     }
@@ -354,7 +358,25 @@ export class Engine {
     for (const c of asked) {
       if (typeof c !== 'string') continue;
       const [t, f] = c.includes('.') ? (c.split('.') as [string, string]) : [spec.from, c];
+      if (dry && allowed.has(t) && !Object.hasOwn(src.collections.find((x) => x.name === t)!.fields, f)) throw new SqlError(`there is no column ${JSON.stringify(`${t}.${f}`.slice(0, 80))}`);
       if (allowed.has(t) && !allowed.get(t)!.has(f) && spec.columns?.length) throw new Forbidden(`you cannot read ${t}.${f}`);
+    }
+    // What a column may be used to ask is what it may be used to show: an aggregate, an ordering or a filter taken from
+    // an argument would otherwise let a role probe values it cannot read. A fixed filter written into the definition is fine.
+    const refs: string[] = [];
+    for (const c of spec.columns ?? []) if (typeof c !== 'string' && c.column) refs.push(c.column);
+    refs.push(...(spec.groupBy ?? []), ...(spec.orderBy ?? []).map((o) => o.column));
+    if (spec.having?.column) refs.push(spec.having.column);
+    walkWhere(spec.where, (leaf) => {
+      const val = leaf.value;
+      if (val && typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && '$param' in val) {
+        const given = Object.hasOwn(args, (val as ParamRef).$param) ? args[(val as ParamRef).$param] : undefined;
+        if (given !== undefined && given !== null) refs.push(leaf.column);
+      }
+    });
+    for (const r of refs) {
+      const [t, f] = r.includes('.') ? (r.split('.') as [string, string]) : [spec.from, r];
+      if (f !== '*' && allowed.has(t) && !allowed.get(t)!.has(f)) throw new Forbidden(`you cannot read ${t}.${f}`);
     }
     const base = spec.where ? bindWhere(spec.where, args) : undefined;
     const conds = [...(base ? [base] : []), ...filters, ...(keyset ? [keyset] : [])];
@@ -377,11 +399,11 @@ export class Engine {
         const nm = pc.param!;
         if (nm.startsWith('session.')) {
           const k = nm.slice(8);
-          const val = k === 'user' ? s.user : s.attrs?.[k];
+          const val = k === 'user' ? s.user : s.attrs && Object.hasOwn(s.attrs, k) ? s.attrs[k] : undefined;
           if (val === undefined) throw new Forbidden(`the session has no ${k}`);
           text += bind(val);
         } else {
-          const a = args[nm];
+          const a = Object.hasOwn(args, nm) ? args[nm] : undefined;
           if (Array.isArray(a)) {
             if (!a.length) throw new BadArguments([{ path: nm, code: 'min', message: `${nm} needs at least one value` }]);
             text += a.map(bind).join(', ');
@@ -430,7 +452,7 @@ export class Engine {
   private tablesOf(q: QueryDef, src: DataSource): string[] {
     if (q.spec) return [q.spec.from, ...(q.spec.joins ?? []).map((j) => j.table)];
     const text = (q.sql ?? '').toLowerCase();
-    return src.collections.map((c) => c.name).filter((n) => new RegExp(`\\b${n}\\b`).test(text));
+    return src.collections.map((c) => c.name).filter((n) => new RegExp(`\\b${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text));
   }
 
   /** Drops every cached result that read `table`. */
@@ -473,7 +495,7 @@ export class Engine {
             keyset = ors.length === 1 ? ors[0]! : { or: ors };
           }
         }
-        built = this.buildSpec(q, src, s, args, size + 1, pg?.mode === 'offset' ? (page - 1) * size : 0, keyset);
+        built = this.buildSpec(q, src, s, args, pg ? size + 1 : q.maxRows ?? 1000, pg?.mode === 'offset' ? (page - 1) * size : 0, keyset);
       } else {
         const compiled = this.compileTemplate(splitTemplate(q.sql!), args, s, src.dialect);
         const denied: string[] = [];
@@ -488,7 +510,10 @@ export class Engine {
         built = { text: limitTo(compiled.text, pg?.mode === 'offset' ? size + 1 : cap), params: compiled.params };
         if (pg?.mode === 'offset') built = { text: `${built.text} OFFSET ${(page - 1) * size}`, params: built.params };
       }
-      const rows = await withTimeout(q.timeoutMs ?? 10_000, (signal) => src.run(built, { datasource: src.name, query: q.id, signal }));
+      const rows = await withTimeout(q.timeoutMs ?? 10_000, (signal) => src.run(built, { datasource: src.name, query: q.id, signal })).catch((e: unknown) => {
+        if (e instanceof TimedOut) throw e;
+        throw new SourceError(`query ${q.id}: the data source ${src.name} failed`);
+      });
       const more = pg ? rows.length > size : false;
       const shown = pg ? rows.slice(0, size) : rows.slice(0, q.maxRows ?? 1000);
       let next: string | undefined;
