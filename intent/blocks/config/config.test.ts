@@ -65,3 +65,107 @@ test('an unreadable rotation date marks the secret overdue instead of breaking t
   assert.equal(key.overdue, true);
   assert.equal(key.lastRotated, 'last spring');
 });
+
+const one = (s: Partial<Omit<Setting, 'name'>> & Pick<Setting, 'kind'>, raw: string, name = 'X') => load([{ name, description: 'd', ...s }], { [name]: raw }, envSecrets({ [name]: raw }), { production: false });
+const problemsOf = async (p: Promise<unknown>) => {
+  try {
+    await p;
+  } catch (e) {
+    return (e as Unsafe).problems;
+  }
+  return [];
+};
+
+test('durations must be the whole value: a number and a unit, nothing around them', async () => {
+  assert.equal((await one({ kind: 'duration' }, ' 5 m '))['X'], 300_000);
+  assert.equal((await one({ kind: 'duration' }, '250ms'))['X'], 250);
+  for (const [raw, ms] of [['2s', 2000], ['3m', 180_000], ['1h', 3_600_000], ['1d', 86_400_000]] as const) assert.equal((await one({ kind: 'duration' }, raw))['X'], ms);
+  for (const bad of ['x5m', '5mx', '5 x m', '5m 6m', '-5m']) assert.deepEqual(await problemsOf(one({ kind: 'duration' }, bad)), ['X must be a duration like 30s, 5m or 2h'], bad);
+});
+
+test('numbers: blank and whitespace are not zero', async () => {
+  assert.equal((await one({ kind: 'number' }, ' 7 '))['X'], 7);
+  assert.deepEqual(await one({ kind: 'number' }, '   '), {}, 'blank is unset, never zero');
+  assert.deepEqual(await problemsOf(one({ kind: 'number' }, 'Infinity')), ['X must be a number, not "Infinity"']);
+});
+
+test('booleans accept only whole recognised words, and say so otherwise', async () => {
+  for (const t of ['true', 'TRUE', '1', 'yes', 'On']) assert.equal((await one({ kind: 'boolean' }, t))['X'], true, t);
+  for (const f of ['false', 'False', '0', 'no', 'OFF']) assert.equal((await one({ kind: 'boolean' }, f))['X'], false, f);
+  for (const bad of ['nottrue', 'trueish', 'xfalse', 'falsey', 'maybe', '10', '2']) assert.deepEqual(await problemsOf(one({ kind: 'boolean' }, bad)), ['X must be true or false'], bad);
+});
+
+test('urls: http and https only, whole scheme, and a clear message for what is not an address', async () => {
+  assert.equal((await one({ kind: 'url' }, 'http://a.org'))['X'], 'http://a.org');
+  assert.equal((await one({ kind: 'url' }, 'https://a.org'))['X'], 'https://a.org');
+  assert.deepEqual(await problemsOf(one({ kind: 'url' }, 'not a url')), ['X must be an address, like https://example.org']);
+  for (const bad of ['xhttps://a.org', 'javascript:alert(1)', 'ftp://a.org']) assert.deepEqual(await problemsOf(one({ kind: 'url' }, bad)), ['X must be an http or https address'], bad);
+});
+
+test('lists are split on commas, trimmed, and drop empty entries', async () => {
+  assert.deepEqual((await one({ kind: 'list' }, ' a , b,,c ,'))['X'], ['a', 'b', 'c']);
+  assert.deepEqual((await one({ kind: 'list' }, ' ; , '))['X'], [';']);
+});
+
+test('a setting declared twice, or a secret that is malformed, is reported without its value', async () => {
+  const d: Setting = { name: 'X', kind: 'text', description: 'd' };
+  assert.ok((await problemsOf(load([d, d], { X: 'a' }, envSecrets({}), { production: false }))).includes('X is declared twice'));
+  const secretNum: Setting = { name: 'S', kind: 'number', description: 'd', secret: true };
+  assert.deepEqual(await problemsOf(load([secretNum], {}, envSecrets({ S: 'hunter2' }), { production: false })), ['S is not in the expected form']);
+  const e = await load([d], {}, envSecrets({}), { production: false });
+  assert.deepEqual(e, {});
+});
+
+test('the error lists problems one per line', async () => {
+  const d: Setting[] = [{ name: 'A', kind: 'number', description: 'd' }, { name: 'B', kind: 'number', description: 'd' }];
+  await assert.rejects(load(d, { A: 'x', B: 'y' }, envSecrets({}), { production: false }), (e: Error) => e.message === 'the service will not start:\n- A must be a number, not "x"\n- B must be a number, not "y"');
+});
+
+test('only secrets are redacted', () => {
+  assert.deepEqual(redacted(DECL, { WORKERS: 2, PAYMENTS_KEY: 'k' }), { WORKERS: 2, PAYMENTS_KEY: '[secret]' });
+});
+
+test('inventory: secrets with and without rotation, due dates, and never-rotated secrets', () => {
+  const now = new Date('2026-11-26');
+  const decl: Setting[] = [
+    { name: 'PLAIN', kind: 'text', description: 'd', rotateDays: 5 },
+    { name: 'NOROT', kind: 'text', description: 'd', secret: true },
+    { name: 'S', kind: 'text', description: 'd', secret: true, rotateDays: 10 },
+  ];
+  const [plain, norot, s] = inventory(decl, { PLAIN: 'x' }, { PLAIN: '2020-01-01' }, now);
+  assert.deepEqual(plain, { name: 'PLAIN', kind: 'text', secret: false, set: true, usedBy: [] });
+  assert.deepEqual(norot, { name: 'NOROT', kind: 'text', secret: true, set: false, usedBy: [] });
+  assert.deepEqual(s, { name: 'S', kind: 'text', secret: true, set: false, usedBy: [], overdue: true }, 'never rotated is overdue');
+  assert.equal(inventory(decl, {}, { S: '2026-11-16' }, now)[2]!.overdue, false, 'due today is not yet overdue');
+  assert.equal(inventory(decl, {}, { S: '2026-11-15' }, now)[2]!.overdue, true);
+  assert.equal(inventory(decl, {}, { S: '2026-11-20' }, now)[2]!.overdue, false);
+  assert.deepEqual(inventory(decl, {}, { S: 'junk' }, now)[2], { name: 'S', kind: 'text', secret: true, set: false, usedBy: [], lastRotated: 'junk', overdue: true });
+});
+
+test('drift is sorted by name', () => {
+  assert.deepEqual(drift({ B: 1, A: 1 }, { B: 2, A: 2 }).map((d) => d.name), ['A', 'B']);
+});
+
+test('names that exist on every object cannot be read from the environment or smuggled into the result', async () => {
+  const decl: Setting[] = [{ name: 'constructor', kind: 'text', description: 'd' }, { name: 'toString', kind: 'text', description: 'd', required: true }, { name: '__proto__', kind: 'list', description: 'd', default: 'a' }];
+  const problems = await problemsOf(load(decl, {}, envSecrets({}), { production: false }));
+  assert.deepEqual(problems, ['toString is required: d']);
+  const v = await load(decl.slice(2), {}, envSecrets({}), { production: false });
+  assert.equal(Object.getPrototypeOf(v), Object.prototype);
+  assert.deepEqual(Object.keys(v), ['__proto__']);
+  assert.deepEqual(drift({}, JSON.parse('{"__proto__":1}')).map((d) => d.name), ['__proto__']);
+  assert.deepEqual(drift({}, {}), []);
+  assert.deepEqual(await load([{ name: 'S', kind: 'text', description: 'd', secret: true }], {}, envSecrets({}), { production: false }), {});
+  assert.equal(await envSecrets({}).get('hasOwnProperty'), undefined);
+});
+
+test('an unsafe-value message that quotes a secret does not reach the error', async () => {
+  const decl: Setting[] = [{ name: 'K', kind: 'text', description: 'd', secret: true, unsafeInProduction: (v) => `looks like a test key (${v})` }];
+  const problems = await problemsOf(load(decl, {}, envSecrets({ K: 'sk_zzz_value' }), { production: true }));
+  assert.equal(problems.length, 1);
+  assert.ok(!problems[0]!.includes('sk_zzz_value'));
+});
+
+test('a required setting that is only spaces is missing', async () => {
+  assert.deepEqual(await problemsOf(one({ kind: 'text', required: true, description: 'must be there' }, '   ')), ['X is required: must be there']);
+});
