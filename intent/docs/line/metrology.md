@@ -195,7 +195,7 @@ The 299 blocks calibrated so far, of 310:
 | `smtp-protocol` | not certified: 511 planted defects not rejected, and not ruled equivalent | 71.0% | 511 | 0 | 2026-11-28 |
 | `mail-queue` | not certified: 142 planted defects not rejected, and not ruled equivalent | 79.8% | 142 | 0 | 2026-11-29 |
 | `api-client` | not certified: 344 planted defects not rejected, and not ruled equivalent | 68.8% | 344 | 0 | 2026-11-28 |
-| `html-sanitize` | not certified: 550 planted defects not rejected, and not ruled equivalent | 57.9% | 550 | 0 | 2026-11-29 |
+| `html-sanitize` | not certified: 126 planted defects not rejected, and not ruled equivalent | 90.7% | 126 | 0 | 2026-11-29 |
 | `zip-write` | not certified: 321 planted defects not rejected, and not ruled equivalent | 68.1% | 321 | 0 | 2026-11-29 |
 | `jwt` | not certified: 198 planted defects not rejected, and not ruled equivalent | 78.7% | 198 | 0 | 2026-11-28 |
 | `ldap` | not certified: 442 planted defects not rejected, and not ruled equivalent | 71.7% | 442 | 0 | 2026-11-29 |
@@ -253,7 +253,7 @@ The 299 blocks calibrated so far, of 310:
 | `bounce-classify` | not certified: 213 planted defects not rejected, and not ruled equivalent | 66.6% | 213 | 0 | 2026-11-28 |
 | `realm-model` | not certified: 103 planted defects not rejected, and not ruled equivalent | 82.1% | 103 | 0 | 2026-11-29 |
 | `signature-capture` | not certified: 160 planted defects not rejected, and not ruled equivalent | 73.5% | 160 | 0 | 2026-11-29 |
-| `unicode-text` | not certified: 188 planted defects not rejected, and not ruled equivalent | 54.4% | 188 | 0 | 2026-11-29 |
+| `unicode-text` | not certified: 12 planted defects not rejected, and not ruled equivalent | 97.2% | 12 | 0 | 2026-11-29 |
 | `fuzzy-match` | not certified: 319 planted defects not rejected, and not ruled equivalent | 64.2% | 319 | 0 | 2026-11-29 |
 | `doc-classify` | not certified: 188 planted defects not rejected, and not ruled equivalent | 72.3% | 188 | 0 | 2026-11-28 |
 | `consume-inbox` | not certified: 151 planted defects not rejected, and not ruled equivalent | 74.0% | 151 | 0 | 2026-11-28 |

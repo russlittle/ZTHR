@@ -222,7 +222,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `history` | 81.6% | none | 18 | 0 |
 | `hls-dash` | 79.8% | none | 336 | 0 |
 | `hooks` | 83.4% | none | 89 | 0 |
-| `html-sanitize` | 57.9% | none | 550 | 0 |
+| `html-sanitize` | 90.7% | none | 126 | 0 |
 | `http-cache` | 79.6% | none | 241 | 0 |
 | `http-signatures` | 97.7% | none | 43 | 0 |
 | `i18n` | 98.2% | none | 4 | 0 |
@@ -388,7 +388,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `trusted-timestamp` | 69.2% | none | 338 | 0 |
 | `ua-parse` | 56.1% | none | 424 | 0 |
 | `uat` | 75.6% | none | 57 | 0 |
-| `unicode-text` | 54.4% | none | 188 | 0 |
+| `unicode-text` | 97.2% | none | 12 | 0 |
 | `upkeep` | 97.6% | none | 8 | 0 |
 | `uploads` | 63.7% | none | 93 | 0 |
 | `uploadsafe` | 98.5% | none | 3 | 0 |
