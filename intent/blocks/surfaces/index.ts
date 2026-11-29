@@ -74,7 +74,7 @@ export class Surfaces {
   forPath(path: string): Surface | undefined {
     let best: { s: Surface; params: number } | undefined;
     for (const s of this.list.values()) {
-      const re = new RegExp(`^${s.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\:\w+|:\w+/g, '[^/]+')}$`);
+      const re = new RegExp(`^${s.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:\w+/g, '[^/]+')}$`);
       if (!re.test(path)) continue;
       const params = (s.path.match(/:\w+/g) ?? []).length;
       if (!best || params < best.params) best = { s, params };
@@ -95,8 +95,9 @@ export class Surfaces {
   }
 
   markSeen(who: string, ids: readonly string[]): void {
+    const known = new Set(this.news.map((n) => n.id));
     const s = this.seen.get(who) ?? new Set();
-    for (const id of ids) s.add(id);
+    for (const id of ids) if (known.has(id)) s.add(id);
     this.seen.set(who, s);
   }
 
@@ -106,10 +107,22 @@ export class Surfaces {
   }
 }
 
+/** A link is kept only if it stays on this site (`/path`) or is plain http(s); anything else (`javascript:`, `//host`, control characters) falls back. */
+function safeHref(href: string | undefined): string | undefined {
+  if (href === undefined || href.length > 2048 || /[\u0000-\u001f\u007f\s\\]/.test(href)) return undefined;
+  return /^\/(?!\/)/.test(href) || /^https?:\/\/[^/]/i.test(href) ? href : undefined;
+}
+
+/** The reference is quoted in a page and in support mail: keep it to a short, plain token. */
+function safeRef(ref: string): string {
+  return ref.replace(/[^\w.:-]/g, '').slice(0, 64);
+}
+
 /** A friendly error page for a status: what happened, what to do, and a reference to quote. */
 export function errorPage(status: number, ref: string, o: { home?: string; statusPage?: string } = {}): { title: string; body: string; actions: { label: string; href: string }[] } {
-  const home = { label: 'Go to the home page', href: o.home ?? '/' };
-  const status_ = o.statusPage ? [{ label: 'Check service status', href: o.statusPage }] : [];
+  const home = { label: 'Go to the home page', href: safeHref(o.home) ?? '/' };
+  const statusHref = safeHref(o.statusPage);
+  const status_ = statusHref ? [{ label: 'Check service status', href: statusHref }] : [];
   const pages: Record<number, { title: string; body: string; actions: { label: string; href: string }[] }> = {
     400: { title: 'That request did not make sense', body: 'Something in the link or form was not in the form we expect. Go back and try again.', actions: [home] },
     401: { title: 'Sign in to continue', body: 'This page needs you to be signed in.', actions: [{ label: 'Sign in', href: '/login' }] },
@@ -121,5 +134,5 @@ export function errorPage(status: number, ref: string, o: { home?: string; statu
     503: { title: 'We are down for maintenance', body: 'We will be back shortly.', actions: [...status_, home] },
   };
   const p = pages[status] ?? (status >= 500 ? { title: 'Something went wrong on our side', body: 'It is not something you did. Try again in a moment; if it keeps happening, tell us and quote the reference below.', actions: [...status_, home] } : pages[400]!);
-  return { ...p, body: `${p.body} Reference: ${ref}.` };
+  return { ...p, body: `${p.body} Reference: ${safeRef(ref)}.` };
 }

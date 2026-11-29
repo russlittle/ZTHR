@@ -220,8 +220,8 @@ export function cleanText(s: string, max = 2000): string {
 function str(t: Tiff, e: Entry | undefined): string | undefined {
   if (!e || (e.type !== 2 && e.type !== 7)) return undefined;
   let end = e.at + e.bytes;
-  const nul = t.buf.indexOf(0, e.at);
-  if (nul >= 0 && nul < end) end = nul;
+  const nul = t.buf.subarray(e.at, end).indexOf(0);
+  if (nul >= 0) end = e.at + nul;
   const s = cleanText(t.buf.toString('utf8', e.at, end));
   return s || undefined;
 }
@@ -599,6 +599,12 @@ export interface Iptc {
   readonly warnings: readonly string[];
 }
 
+/** A calendar date that exists: no 30 February, no month 13. */
+function realDate(y: number, mo: number, d: number): boolean {
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return y >= 1 && t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
+
 export function parseIptc(b: Buffer, o: { maxDatasets?: number } = {}): Iptc {
   const max = o.maxDatasets ?? 2000;
   const warnings: string[] = [];
@@ -638,7 +644,7 @@ export function parseIptc(b: Buffer, o: { maxDatasets?: number } = {}): Iptc {
   return {
     title: one(5), caption: one(120), headline: one(105), keywords: many(25), creators: many(80), credit: one(110), source: one(115), copyright: one(116),
     city: one(90), sublocation: one(92), state: one(95), country: one(101),
-    dateCreated: dc && /^\d{8}$/.test(dc) && !Number.isNaN(Date.parse(`${dc.slice(0, 4)}-${dc.slice(4, 6)}-${dc.slice(6, 8)}T00:00:00Z`)) ? `${dc.slice(0, 4)}-${dc.slice(4, 6)}-${dc.slice(6, 8)}` : undefined,
+    dateCreated: dc && /^\d{8}$/.test(dc) && realDate(Number(dc.slice(0, 4)), Number(dc.slice(4, 6)), Number(dc.slice(6, 8))) ? `${dc.slice(0, 4)}-${dc.slice(4, 6)}-${dc.slice(6, 8)}` : undefined,
     warnings,
   };
 }
