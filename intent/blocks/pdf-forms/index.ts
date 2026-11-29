@@ -42,6 +42,7 @@ export const dict = (o: Record<string, PdfObj>): PdfDict => ({ kind: 'dict', ent
 const isDict = (o: PdfObj | undefined): o is PdfDict => typeof o === 'object' && o !== null && !Array.isArray(o) && o.kind === 'dict';
 const isRef = (o: PdfObj | undefined): o is PdfRef => typeof o === 'object' && o !== null && !Array.isArray(o) && o.kind === 'ref';
 const isName = (o: PdfObj | undefined): o is PdfName => typeof o === 'object' && o !== null && !Array.isArray(o) && o.kind === 'name';
+const isNameValue = (o: PdfObj | undefined, v: string): boolean => isName(o) && o.value === v;
 const isString = (o: PdfObj | undefined): o is PdfString => typeof o === 'object' && o !== null && !Array.isArray(o) && o.kind === 'string';
 
 const WS = new Set([0, 9, 10, 12, 13, 32]);
@@ -192,6 +193,7 @@ export function serialize(o: PdfObj): string {
   if (typeof o === 'boolean') return String(o);
   if (typeof o === 'number') {
     if (!Number.isFinite(o)) throw new FormsError('a PDF number must be finite');
+    if (Math.abs(o) > Number.MAX_SAFE_INTEGER) throw new FormsError('a PDF number is too large to write');
     return Number.isInteger(o) ? String(o) : String(Math.round(o * 1e4) / 1e4);
   }
   if (Array.isArray(o)) return `[${o.map(serialize).join(' ')}]`;
@@ -228,6 +230,8 @@ export interface Doc {
 }
 
 const MAX_INFLATE = 64 * 1024 * 1024;
+/** Most objects one cross-reference stream may describe. */
+const MAX_XREF_ROWS = 10_000_000;
 
 function unpredict(data: Uint8Array, parms: PdfDict | undefined): Uint8Array {
   const predictor = Number(parms?.entries.get('Predictor') ?? 1);
@@ -324,9 +328,11 @@ export function readDoc(bytes: Uint8Array): Doc {
       lex.word();
       for (;;) {
         if (lex.peekWord() === 'trailer') break;
-        const s = Number(lex.word());
-        const c = Number(lex.word());
-        if (!Number.isInteger(s) || !Number.isInteger(c) || c < 0 || c > 10_000_000) throw new FormsError('a cross-reference subsection is not valid');
+        const sw = lex.word();
+        const cw = lex.word();
+        if (!/^\d+$/.test(sw) || !/^\d+$/.test(cw) || Number(cw) > 10_000_000) throw new FormsError('a cross-reference subsection is not valid');
+        const s = Number(sw);
+        const c = Number(cw);
         for (let i = 0; i < c; i++) {
           const off = lex.word();
           const gen = lex.word();
@@ -356,7 +362,11 @@ export function readDoc(bytes: Uint8Array): Doc {
       if (w.length !== 3 || w.some((x) => typeof x !== 'number' || x < 0 || x > 8)) throw new FormsError('a cross-reference stream has bad field widths');
       const [w0, w1, w2] = w as [number, number, number];
       const size = Number(o.entries.get('Size'));
-      const index = (o.entries.get('Index') as number[] | undefined) ?? [0, size];
+      const index = (o.entries.get('Index') as PdfObj[] | undefined) ?? [0, Number.isInteger(size) && size >= 0 ? size : 0];
+      if (!Array.isArray(index) || !index.every((x) => typeof x === 'number' && Number.isInteger(x) && x >= 0)) throw new FormsError('a cross-reference stream has a bad index');
+      let rows = 0;
+      for (let i = 1; i < index.length; i += 2) rows += index[i] as number;
+      if (rows > MAX_XREF_ROWS) throw new FormsError('a cross-reference stream lists too many objects');
       const rec = w0 + w1 + w2;
       let q = 0;
       const num = (n: number) => {
@@ -365,12 +375,12 @@ export function readDoc(bytes: Uint8Array): Doc {
         return v;
       };
       for (let i = 0; i + 1 < index.length; i += 2) {
-        for (let k = 0; k < index[i + 1]!; k++) {
+        for (let k = 0; k < (index[i + 1] as number); k++) {
           if (q + rec > data.length) throw new FormsError('a cross-reference stream is cut short');
           const type = w0 === 0 ? 1 : num(w0);
           const a = num(w1);
           const b = num(w2);
-          const n = index[i]! + k;
+          const n = (index[i] as number) + k;
           if (entries.has(n)) continue;
           if (type === 1) entries.set(n, { type: 1, a, b });
           else if (type === 2) entries.set(n, { type: 2, a, b });
@@ -395,7 +405,8 @@ export function readDoc(bytes: Uint8Array): Doc {
   if (!isRef(tr.entries.get('Root'))) throw new FormsError('the PDF has no document catalog');
 
   const cache = new Map<number, PdfObj>();
-  const objstm = new Map<number, { objs: Map<number, PdfObj> }>();
+  const objstm = new Map<number, { data: Uint8Array; first: number; offs: Map<number, number> }>();
+  const loading = new Set<number>();
   const doc: Doc = {
     bytes,
     entries,
@@ -412,27 +423,40 @@ export function readDoc(bytes: Uint8Array): Doc {
         v = at.lex.object();
       } else if (e && e.type === 2) {
         if (!objstm.has(e.a)) {
-          const holder = doc.get(e.a);
+          // The holder must be a plainly stored object: one that is itself compressed, or that is being read right now, would send this round and round.
           const pos = entries.get(e.a);
-          if (!isDict(holder) || !pos || pos.type !== 1) throw new FormsError(`object stream ${e.a} is missing`);
-          const lex = indirectAt(bytes, pos.a).lex;
-          lex.object();
-          if (lex.word() !== 'stream') throw new FormsError('an object stream has no data');
-          let p = lex.pos;
-          if (bytes[p] === 13) p++;
-          if (bytes[p] === 10) p++;
-          const data = streamData(bytes, holder, p, doc);
-          const n = Number(doc.resolve(holder.entries.get('N')));
-          const firstOff = Number(doc.resolve(holder.entries.get('First')));
-          if (!(n >= 0 && n <= 1_000_000) || !(firstOff >= 0)) throw new FormsError('an object stream header is not valid');
-          const hl = new Lexer(data, 0);
-          const pairs: [number, number][] = [];
-          for (let i = 0; i < n; i++) pairs.push([Number(hl.word()), Number(hl.word())]);
-          const objs = new Map<number, PdfObj>();
-          for (const [on, off] of pairs) objs.set(on, new Lexer(data, firstOff + off).object());
-          objstm.set(e.a, { objs });
+          if (!pos || pos.type !== 1 || pos.a < 0 || loading.has(e.a)) throw new FormsError(`object stream ${e.a} is missing`);
+          loading.add(e.a);
+          try {
+            const holder = doc.get(e.a);
+            if (!isDict(holder)) throw new FormsError(`object stream ${e.a} is missing`);
+            const lex = indirectAt(bytes, pos.a).lex;
+            lex.object();
+            if (lex.word() !== 'stream') throw new FormsError('an object stream has no data');
+            let p = lex.pos;
+            if (bytes[p] === 13) p++;
+            if (bytes[p] === 10) p++;
+            const data = streamData(bytes, holder, p, doc);
+            const n = Number(doc.resolve(holder.entries.get('N')));
+            const firstOff = Number(doc.resolve(holder.entries.get('First')));
+            if (!(n >= 0 && n <= 1_000_000) || !(firstOff >= 0)) throw new FormsError('an object stream header is not valid');
+            const hl = new Lexer(data, 0);
+            const offs = new Map<number, number>();
+            for (let i = 0; i < n; i++) {
+              const on = Number(hl.word());
+              const off = Number(hl.word());
+              if (!Number.isInteger(on) || !Number.isInteger(off) || off < 0) throw new FormsError('an object stream header is not valid');
+              offs.set(on, off);
+            }
+            objstm.set(e.a, { data, first: firstOff, offs });
+          } finally {
+            loading.delete(e.a);
+          }
         }
-        v = objstm.get(e.a)!.objs.get(num) ?? null;
+        // Only the object asked for is parsed, so a stream that lists a million objects at one huge offset costs one parse, not a million.
+        const st = objstm.get(e.a)!;
+        const at = st.offs.get(num);
+        v = at === undefined ? null : new Lexer(st.data, st.first + at).object();
       }
       cache.set(num, v);
       return v;
@@ -508,7 +532,9 @@ function appendUpdate(doc: Doc, objs: readonly NewObj[]): Uint8Array {
     chunks.push(c);
     at += c.length;
   }
-  const size = Math.max(Number(doc.trailer.entries.get('Size')), ...doc.entries.keys(), ...offsets.keys()) + 1;
+  let top = highestObject(doc);
+  for (const n of offsets.keys()) if (n > top) top = n;
+  const size = top + 1;
   const total = doc.usesXrefStream ? size + 1 : size;
   const tr = doc.trailer.entries;
   const common: Record<string, PdfObj> = { Root: tr.get('Root')! };
@@ -544,6 +570,14 @@ function appendUpdate(doc: Doc, objs: readonly NewObj[]): Uint8Array {
   return concat([input, ...chunks]);
 }
 
+/** The highest object number the file mentions: its declared Size (less one) and every cross-reference entry. Counted in a loop, so a big file cannot overflow the call stack. */
+function highestObject(doc: Doc): number {
+  const declared = doc.trailer.entries.get('Size');
+  let top = typeof declared === 'number' && Number.isFinite(declared) ? declared : 0;
+  for (const n of doc.entries.keys()) if (n > top) top = n;
+  return top;
+}
+
 const genOf = (doc: Doc, n: number): number => {
   const e = doc.entries.get(n);
   return e && e.type === 1 && e.a >= 0 ? e.b : 0;
@@ -552,7 +586,7 @@ const genOf = (doc: Doc, n: number): number => {
 class Numbers {
   private next: number;
   constructor(doc: Doc) {
-    this.next = Math.max(Number(doc.trailer.entries.get('Size')), ...doc.entries.keys()) + 1;
+    this.next = highestObject(doc) + 1;
   }
   take(): number {
     return this.next++;
@@ -615,12 +649,45 @@ function inherited(doc: Doc, n: Node, key: string): PdfObj {
   return null;
 }
 
-function strings(doc: Doc, o: PdfObj): string | string[] | null {
+function strings(doc: Doc, o: PdfObj, depth = 0): string | string[] | null {
+  if (depth > 8) return null;
   const v = doc.resolve(o);
   if (isString(v)) return textOf(v);
   if (isName(v)) return v.value;
-  if (Array.isArray(v)) return v.map((x) => strings(doc, x)).filter((x): x is string => typeof x === 'string');
+  if (Array.isArray(v)) return v.map((x) => strings(doc, x, depth + 1)).filter((x): x is string => typeof x === 'string');
   return null;
+}
+
+// ================================================================ scripts
+
+/** Whether an action, or any action chained after it (/Next), runs JavaScript. A chain too deep to follow counts as a script. */
+function isScript(doc: Doc, action: PdfObj, depth = 0): boolean {
+  if (depth > 16) return true;
+  const a = doc.resolve(action);
+  if (Array.isArray(a)) return a.some((x) => isScript(doc, x, depth + 1));
+  if (!isDict(a)) return false;
+  const s = doc.resolve(a.entries.get('S'));
+  if (isName(s) && s.value === 'JavaScript') return true;
+  return a.entries.has('Next') && isScript(doc, a.entries.get('Next')!, depth + 1);
+}
+
+/** The dictionary without its JavaScript actions: a script in /A, in any entry of /AA, or as the catalog's /OpenAction. The same object comes back when there is none. */
+function withoutScripts(doc: Doc, d: PdfDict): PdfDict {
+  let e: Map<string, PdfObj> | null = null;
+  for (const k of ['A', 'OpenAction']) {
+    const v = d.entries.get(k);
+    if (v !== undefined && isScript(doc, v)) (e ??= new Map(d.entries)).delete(k);
+  }
+  const aa = doc.resolve(d.entries.get('AA'));
+  if (isDict(aa)) {
+    const keep = [...aa.entries].filter(([, v]) => !isScript(doc, v));
+    if (keep.length !== aa.entries.size) {
+      e ??= new Map(d.entries);
+      if (keep.length) e.set('AA', { kind: 'dict', entries: new Map(keep) });
+      else e.delete('AA');
+    }
+  }
+  return e ? { kind: 'dict', entries: e } : d;
 }
 
 interface Collected {
@@ -652,7 +719,10 @@ function collect(doc: Doc): { fields: Collected[]; acroNum: number | null; acro:
     });
     if (fieldKids.length) fieldKids.forEach((k) => walk(k, node, depth + 1));
     else {
-      const widgets = kidRefs.map((k) => ({ num: k.num, gen: k.gen, dict: doc.get(k.num) })).filter((k): k is { num: number; gen: number; dict: PdfDict } => isDict(k.dict));
+      // Only widget annotations are widgets: a kid that is a page, the catalog or any other object is not read as one, and is never rewritten.
+      const widgets = kidRefs
+        .map((k) => ({ num: k.num, gen: k.gen, dict: doc.get(k.num) }))
+        .filter((k): k is { num: number; gen: number; dict: PdfDict } => isDict(k.dict) && isNameValue(doc.resolve(k.dict.entries.get('Subtype')), 'Widget'));
       out.push({ node, kids: widgets.length ? widgets : [{ num: node.num, gen: node.gen, dict: d }] });
     }
   };
@@ -793,9 +863,9 @@ function styleOf(doc: Doc, c: Collected, widget: PdfDict): Style {
   const mk = doc.resolve(widget.entries.get('MK'));
   const col = (k: string): number[] | null => {
     const a = isDict(mk) ? doc.resolve(mk.entries.get(k)) : null;
-    return Array.isArray(a) && (a.length === 1 || a.length === 3) && a.every((x) => typeof x === 'number') ? (a as number[]) : null;
+    return Array.isArray(a) && (a.length === 1 || a.length === 3) && a.every((x) => typeof x === 'number' && Number.isFinite(x)) ? (a as number[]) : null;
   };
-  return { size: m ? Number(m[1]) : 0, quad: num(inherited(doc, c.node, 'Q')), bg: col('BG'), bc: col('BC') };
+  return { size: m && Number.isFinite(Number(m[1])) ? Number(m[1]) : 0, quad: num(inherited(doc, c.node, 'Q')), bg: col('BG'), bc: col('BC') };
 }
 
 const colorOp = (c: number[], stroke: boolean): string => (c.length === 1 ? `${c[0]} ${stroke ? 'G' : 'g'}` : `${c.join(' ')} ${stroke ? 'RG' : 'rg'}`);
@@ -920,7 +990,7 @@ export function fill(bytes: Uint8Array, values: Readonly<Record<string, FieldVal
 
   const numbers = new Numbers(doc);
   const out: NewObj[] = [];
-  const emit = (n: number, d: PdfDict) => out.push({ num: n, gen: genOf(doc, n), body: Buffer.from(serialize(d), 'latin1') });
+  const emit = (n: number, d: PdfDict) => out.push({ num: n, gen: genOf(doc, n), body: Buffer.from(serialize(withoutScripts(doc, d)), 'latin1') });
   const addStream = (a: { dict: Record<string, PdfObj>; data: string }): PdfRef => {
     const n = numbers.take();
     out.push({ num: n, gen: 0, body: streamBody(a.dict, a.data) });
@@ -978,6 +1048,39 @@ export function fill(bytes: Uint8Array, values: Readonly<Record<string, FieldVal
     }
     emit(c.node.num, flagged({ kind: 'dict', entries: fieldEntries }, c));
     for (const [n, e] of widgetUpdates) emit(n, { kind: 'dict', entries: e });
+  }
+  // A form handed on carries no script: every field and widget that still has one, and the catalog, are rewritten without it.
+  const written = new Set(out.map((o) => o.num));
+  const sweep = (n: number, d: PdfDict) => {
+    if (written.has(n)) return;
+    const clean = withoutScripts(doc, d);
+    if (clean === d) return;
+    emit(n, clean);
+    written.add(n);
+  };
+  for (const { node, kids } of fields) {
+    for (let p: Node | null = node; p; p = p.parent) sweep(p.num, p.dict);
+    for (const k of kids) sweep(k.num, k.dict);
+  }
+  const catalog = doc.resolve(doc.trailer.entries.get('Root'));
+  if (isDict(catalog)) {
+    const rootNum = (doc.trailer.entries.get('Root') as PdfRef).num;
+    let cat = withoutScripts(doc, catalog);
+    const namesRaw = catalog.entries.get('Names');
+    const names = doc.resolve(namesRaw);
+    if (isDict(names) && names.entries.has('JavaScript')) {
+      const n2 = new Map(names.entries);
+      n2.delete('JavaScript');
+      if (isRef(namesRaw)) {
+        emit(namesRaw.num, { kind: 'dict', entries: n2 });
+        written.add(namesRaw.num);
+      }
+      else cat = { kind: 'dict', entries: new Map(cat.entries).set('Names', { kind: 'dict', entries: n2 }) };
+    }
+    if (cat !== catalog && !written.has(rootNum)) {
+      emit(rootNum, cat);
+      written.add(rootNum);
+    }
   }
   return { pdf: appendUpdate(doc, out), filled: plan.map((p) => p.field.name) };
 }
@@ -1073,7 +1176,12 @@ export function flatten(bytes: Uint8Array, only?: readonly string[]): FlattenRes
         reason ??= 'the appearance is not a drawing';
         continue;
       }
-      const bbox = (doc.resolve(sd.entries.get('BBox')) as PdfObj[]).map((x) => num(doc.resolve(x)));
+      const bboxRaw = doc.resolve(sd.entries.get('BBox'));
+      if (!Array.isArray(bboxRaw) || bboxRaw.length !== 4) {
+        reason ??= 'the appearance is not a drawing';
+        continue;
+      }
+      const bbox = bboxRaw.map((x) => num(doc.resolve(x)));
       const mat = doc.resolve(sd.entries.get('Matrix'));
       const matrix = appearanceMatrix(bbox, Array.isArray(mat) ? mat.map((x) => num(doc.resolve(x))) : [], rectOf(doc, k.dict));
       draws.push({ widget: k.num, page, ap: stream, matrix });
@@ -1097,7 +1205,7 @@ export function flatten(bytes: Uint8Array, only?: readonly string[]): FlattenRes
 
   const numbers = new Numbers(doc);
   const out: NewObj[] = [];
-  const emit = (n: number, d: PdfDict) => out.push({ num: n, gen: genOf(doc, n), body: Buffer.from(serialize(d), 'latin1') });
+  const emit = (n: number, d: PdfDict) => out.push({ num: n, gen: genOf(doc, n), body: Buffer.from(serialize(withoutScripts(doc, d)), 'latin1') });
   const touched = new Set<number>([...perPage.keys()]);
   for (const [i, p] of pages.entries()) {
     const d = doc.get(p.num);
@@ -1114,8 +1222,11 @@ export function flatten(bytes: Uint8Array, only?: readonly string[]): FlattenRes
       const xo = doc.resolve(resEntries.get('XObject'));
       const xoEntries = isDict(xo) ? new Map(xo.entries) : new Map<string, PdfObj>();
       const ops: string[] = [];
-      draws.forEach((dr, j) => {
-        const n = `FlatFm${j}`;
+      let serial = 0;
+      draws.forEach((dr) => {
+        // A page flattened before already uses FlatFm0, FlatFm1, ...: take names that are free, so earlier drawings are not replaced.
+        while (xoEntries.has(`FlatFm${serial}`)) serial++;
+        const n = `FlatFm${serial}`;
         xoEntries.set(n, dr.ap);
         ops.push(`q ${dr.matrix.map(r4).join(' ')} cm /${n} Do Q`);
       });
@@ -1232,6 +1343,7 @@ const PER_POINT: Record<string, number> = { pt: 1, px: 72 / 96, mm: 72 / 25.4, i
 /** Turns a place on the displayed page into a rectangle in the page's own coordinates, for any rotation and crop. */
 export function placement(g: PageGeometry, s: PlacementSpec): Rect {
   const unit = s.unit ?? 'pt';
+  if (unit !== 'fraction' && !Object.hasOwn(PER_POINT, unit)) throw new FormsError(`${JSON.stringify(unit)} is not a unit: use pt, px, mm, in or fraction`);
   if (![s.x, s.y, s.width, s.height].every(Number.isFinite)) throw new FormsError('a placement needs finite numbers');
   if (!(s.width > 0 && s.height > 0)) throw new FormsError('a placement needs a width and height above zero');
   const w = g.box[2] - g.box[0];
@@ -1313,6 +1425,7 @@ export function addFields(bytes: Uint8Array, specs: readonly NewField[]): Uint8A
     existing.add(s.name);
     if (!s.rect && !s.at) problems.push({ field: s.name, why: 'give a rect or a place (at)' });
     if (s.maxLen !== undefined && (!Number.isInteger(s.maxLen) || s.maxLen < 1)) problems.push({ field: s.name, why: 'maxLen is a whole number above zero' });
+    if (s.fontSize !== undefined && !(Number.isFinite(s.fontSize) && s.fontSize >= 0)) problems.push({ field: s.name, why: 'fontSize is a number, zero (automatic) or more' });
     if (s.value !== undefined && s.type !== 'text') problems.push({ field: s.name, why: 'only text fields start with a value' });
   }
   if (problems.length) throw new FormError(problems);
@@ -1378,7 +1491,7 @@ export function addFields(bytes: Uint8Array, specs: readonly NewField[]): Uint8A
     const e = new Map(page.entries);
     const old = doc.resolve(page.entries.get('Annots'));
     e.set('Annots', [...(Array.isArray(old) ? old : []), ...added]);
-    out.push({ num: pages[i]!.num, gen: genOf(doc, pages[i]!.num), body: Buffer.from(serialize({ kind: 'dict', entries: e }), 'latin1') });
+    out.push({ num: pages[i]!.num, gen: genOf(doc, pages[i]!.num), body: Buffer.from(serialize(withoutScripts(doc, { kind: 'dict', entries: e })), 'latin1') });
   }
   acroEntries.set('Fields', fields);
   const dr = doc.resolve(acroEntries.get('DR'));
@@ -1395,7 +1508,7 @@ export function addFields(bytes: Uint8Array, specs: readonly NewField[]): Uint8A
   else {
     const c = new Map(root.entries);
     c.set('AcroForm', newAcro);
-    out.push({ num: rootRef.num, gen: genOf(doc, rootRef.num), body: Buffer.from(serialize({ kind: 'dict', entries: c }), 'latin1') });
+    out.push({ num: rootRef.num, gen: genOf(doc, rootRef.num), body: Buffer.from(serialize(withoutScripts(doc, { kind: 'dict', entries: c })), 'latin1') });
   }
   return appendUpdate(doc, out);
 }

@@ -326,21 +326,38 @@ function ascii85(data: Buffer): Buffer {
   return Buffer.from(out);
 }
 
-function runLength(data: Buffer): Buffer {
-  const out: number[] = [];
+function runLength(data: Buffer, maxBytes: number): Buffer {
+  // First the size it will have, so a few bytes that claim a great run cannot make a great buffer.
+  let size = 0;
   for (let i = 0; i < data.length; ) {
     const n = data[i++]!;
     if (n === 128) break;
     if (n < 128) {
-      for (let k = 0; k <= n && i < data.length; k++) out.push(data[i++]!);
+      const take = Math.min(n + 1, data.length - i);
+      size += take;
+      i += take;
+    } else {
+      if (i >= data.length) break;
+      i++;
+      size += 257 - n;
+    }
+    if (size > maxBytes) throw new PdfError('a stream that expands past the limit');
+  }
+  const out = Buffer.alloc(size);
+  let o = 0;
+  for (let i = 0; i < data.length; ) {
+    const n = data[i++]!;
+    if (n === 128) break;
+    if (n < 128) {
+      for (let k = 0; k <= n && i < data.length; k++) out[o++] = data[i++]!;
     } else {
       const v = data[i++];
       if (v === undefined) break;
-      for (let k = 0; k < 257 - n; k++) out.push(v);
+      out.fill(v, o, o + 257 - n);
+      o += 257 - n;
     }
-    if (out.length > 1 << 28) throw new PdfError('a run-length stream that is too large');
   }
-  return Buffer.from(out);
+  return out;
 }
 
 export class UnsupportedFilter extends PdfError {
@@ -378,7 +395,7 @@ export function decodeStream(s: Stream, maxBytes = DEFAULT_LIMITS.maxStreamBytes
         break;
       case 'RunLengthDecode':
       case 'RL':
-        data = runLength(data);
+        data = runLength(data, maxBytes);
         break;
       default:
         throw new UnsupportedFilter(f.name);
@@ -423,7 +440,7 @@ export class PdfDocument {
   private readonly xref = new Map<number, XEntry>();
   private trailer: Dict = new Map();
   private readonly cache = new Map<number, Obj>();
-  private readonly objstm = new Map<number, Map<number, Obj>>();
+  private readonly objstm = new Map<number, { data: Buffer; first: number; offs: Map<number, number> }>();
   private readonly resolving = new Set<number>();
   private readonly limits: Limits;
   private pageList: PageInfo[] | undefined;
@@ -511,9 +528,13 @@ export class PdfDocument {
           const t = lx.object();
           return isDict(t) ? t : undefined;
         }
-        const start = Number(lx.word());
-        const count = Number(lx.word());
-        if (!Number.isInteger(start) || !Number.isInteger(count) || count < 0 || count > this.limits.maxObjects) return undefined;
+        const sw = lx.word();
+        const cw = lx.word();
+        // A word that is not a whole number (a delimiter, the end of the data) ends the section: reading it as zero would never move on.
+        if (!/^\d+$/.test(sw) || !/^\d+$/.test(cw)) return undefined;
+        const start = Number(sw);
+        const count = Number(cw);
+        if (count > this.limits.maxObjects) return undefined;
         for (let k = 0; k < count; k++) {
           const off = Number(lx.word());
           const gen = Number(lx.word());
@@ -529,10 +550,19 @@ export class PdfDocument {
     if (!obj || !isStream(obj.value) || !isName(obj.value.dict.get('Type'), 'XRef')) return undefined;
     const st = obj.value;
     const data = decodeStream(st, this.limits.maxStreamBytes);
-    const w = (st.dict.get('W') as Obj[] | undefined)?.map(Number);
+    const rawW = st.dict.get('W');
+    const w = Array.isArray(rawW) ? rawW.map(Number) : undefined;
     if (!w || w.length !== 3 || w.some((x) => !(x >= 0 && x <= 8))) return undefined;
     const size = Number(st.dict.get('Size'));
-    const index = (st.dict.get('Index') as Obj[] | undefined)?.map(Number) ?? [0, size];
+    const rawIndex = st.dict.get('Index');
+    if (rawIndex !== undefined && !Array.isArray(rawIndex)) return undefined;
+    const index = rawIndex?.map(Number) ?? [0, Number.isInteger(size) && size >= 0 ? size : 0];
+    let listed = 0;
+    for (let s = 0; s + 1 < index.length; s += 2) {
+      if (!Number.isInteger(index[s]) || !Number.isInteger(index[s + 1]) || index[s]! < 0 || index[s + 1]! < 0) return undefined;
+      listed += index[s + 1]!;
+    }
+    if (listed > this.limits.maxObjects) return undefined;
     const rowLen = w[0]! + w[1]! + w[2]!;
     let p = 0;
     const field = (n: number, dflt: number) => {
@@ -590,7 +620,7 @@ export class PdfDocument {
         if (isName(ty, 'XRef') && !t && o.dict.has('Root')) t = o.dict;
         if (isName(ty, 'ObjStm')) {
           try {
-            const objs = this.loadObjStm(num);
+            const objs = this.loadObjStm(num).offs;
             let k = 0;
             for (const n of objs.keys()) if (!this.xref.has(n) || this.xref.get(n)!.type !== 1) this.xref.set(n, { type: 2, a: num, b: k++ });
           } catch {
@@ -658,7 +688,8 @@ export class PdfDocument {
     return { num, gen, value };
   }
 
-  private loadObjStm(num: number): Map<number, Obj> {
+  /** The decoded data of an object stream and where each of its objects starts. Objects are parsed one at a time, when asked for. */
+  private loadObjStm(num: number): { data: Buffer; first: number; offs: Map<number, number> } {
     const hit = this.objstm.get(num);
     if (hit) return hit;
     const st = this.get(new Ref(num, 0));
@@ -668,13 +699,14 @@ export class PdfDocument {
     const first = Number(st.dict.get('First'));
     if (!(n >= 0 && n <= this.limits.maxObjects) || !(first >= 0 && first <= data.length)) throw new PdfError('a malformed object stream');
     const lx = new Lexer(data, 0, this.limits.maxDepth);
-    const heads: [number, number][] = [];
-    for (let i = 0; i < n; i++) heads.push([Number(lx.word()), Number(lx.word())]);
-    const out = new Map<number, Obj>();
-    for (const [onum, off] of heads) {
-      if (!Number.isInteger(onum) || !Number.isFinite(off)) throw new PdfError('a malformed object stream');
-      out.set(onum, new Lexer(data, first + off, this.limits.maxDepth).object() as Obj);
+    const offs = new Map<number, number>();
+    for (let i = 0; i < n; i++) {
+      const onum = Number(lx.word());
+      const off = Number(lx.word());
+      if (!Number.isInteger(onum) || !Number.isInteger(off) || off < 0) throw new PdfError('a malformed object stream');
+      offs.set(onum, off);
     }
+    const out = { data, first, offs };
     this.objstm.set(num, out);
     return out;
   }
@@ -701,7 +733,11 @@ export class PdfDocument {
         const r = this.parseIndirectAt(e.a, num);
         if (!r) throw new PdfError(`object ${num} is not where the cross-reference table says`);
         v = r.value;
-      } else v = this.loadObjStm(e.a).get(num) ?? null;
+      } else {
+        const st = this.loadObjStm(e.a);
+        const at = st.offs.get(num);
+        v = at === undefined ? null : (new Lexer(st.data, st.first + at, this.limits.maxDepth).object() as Obj);
+      }
       if (this.cache.size > this.limits.maxObjects) throw new PdfError('too many objects read');
       this.cache.set(num, v);
       return v;
@@ -849,6 +885,13 @@ interface FontInfo {
   readonly encoding: string | undefined;
 }
 
+/** Most entries a character map may hold: a map of many ranges of 65 thousand codes each would otherwise fill memory. */
+const MAX_CMAP_ENTRIES = 1 << 20;
+
+/** Form XObjects one page may draw in all, and the decoded bytes of them: past these, the page is refused. */
+const MAX_FORMS_PER_PAGE = 20_000;
+const MAX_FORM_BYTES_PER_PAGE = 256 * 1024 * 1024;
+
 const MAC_ROMAN = new TextDecoder('macintosh');
 const WIN_ANSI = new TextDecoder('windows-1252');
 
@@ -878,8 +921,12 @@ export function parseToUnicode(cmap: string): { map: Map<number, string>; twoByt
   for (const m of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
     for (const e of m[1]!.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>/g)) {
       map.set(parseInt(e[1]!, 16), u16(e[2]!));
+      if (map.size > MAX_CMAP_ENTRIES) throw new PdfError('a character map with too many entries');
       if (e[1]!.length >= 4) twoByte = true;
     }
+  const room = () => {
+    if (map.size > MAX_CMAP_ENTRIES) throw new PdfError('a character map with too many entries');
+  };
   for (const m of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
     for (const e of m[1]!.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(\[[^\]]*\]|<[0-9A-Fa-f]*>)/g)) {
       const lo = parseInt(e[1]!, 16);
@@ -888,14 +935,20 @@ export function parseToUnicode(cmap: string): { map: Map<number, string>; twoByt
       if (hi < lo || hi - lo > 0xffff) continue;
       if (e[3]!.startsWith('[')) {
         [...e[3]!.matchAll(/<([0-9A-Fa-f]*)>/g)].forEach((d, i) => lo + i <= hi && map.set(lo + i, u16(d[1]!)));
+        room();
       } else {
         const base = e[3]!.slice(1, -1);
+        const chars = [...u16(base)];
+        if (!chars.length) continue;
+        const last = chars.pop()!;
+        const head = chars.join('');
+        const from = last.codePointAt(0)!;
         for (let c = lo; c <= hi; c++) {
-          const chars = [...u16(base)];
-          if (!chars.length) continue;
-          const last = chars.pop()!;
-          map.set(c, chars.join('') + String.fromCodePoint(last.codePointAt(0)! + (c - lo)));
+          // a run that would climb past the last code point stops there
+          if (from + (c - lo) > 0x10ffff) break;
+          map.set(c, head + String.fromCodePoint(from + (c - lo)));
         }
+        room();
       }
     }
   }
@@ -964,8 +1017,9 @@ function decodeText(font: FontInfo, bytes: Buffer): string {
   }
   const fallback = font.encoding === 'MacRomanEncoding' ? MAC_ROMAN.decode(bytes) : WIN_ANSI.decode(bytes);
   if (!font.map) return fallback;
+  const plain = [...fallback];
   let out = '';
-  for (let i = 0; i < bytes.length; i++) out += font.map.get(bytes[i]!) ?? [...fallback][i] ?? '';
+  for (let i = 0; i < bytes.length; i++) out += font.map.get(bytes[i]!) ?? plain[i] ?? '';
   return out;
 }
 
@@ -979,6 +1033,8 @@ function extractItems(doc: PdfDocument, page: PageInfo): TextItem[] {
   const streams = (Array.isArray(contents) ? contents : [contents]).map((c) => doc.get(c as Obj)).filter(isStream);
   const resources = doc.get(page.dict.get('Resources'));
   const fontCache = new Map<string, FontInfo>();
+  // A form that draws itself several times over, five levels down, is a few kilobytes that ask for billions of drawings.
+  const budget = { forms: 0, bytes: 0, over: false };
   const run = (data: Buffer, res: Obj, ctm0: M, depth: number) => {
     const fonts = isDict(res) ? doc.get(res.get('Font')) : null;
     const xobjs = isDict(res) ? doc.get(res.get('XObject')) : null;
@@ -999,7 +1055,11 @@ function extractItems(doc: PdfDocument, page: PageInfo): TextItem[] {
       if (!fontCache.has(key) && isDict(fonts)) fontCache.set(key, loadFont(doc, n, fonts.get(n) ?? null));
       return fontCache.get(key);
     };
-    const num = (i: number) => Number(stack[i] ?? 0);
+    // An operand that is not a number counts as zero: one stray name or string must not turn every position after it into NaN.
+    const num = (i: number) => {
+      const v = stack[i];
+      return typeof v === 'number' ? v : 0;
+    };
     const show = (bytes: Buffer) => {
       if (!font) return;
       const text = decodeText(font, bytes);
@@ -1059,11 +1119,21 @@ function extractItems(doc: PdfDocument, page: PageInfo): TextItem[] {
           case 'Do': {
             const n = stack[0];
             const x = isName(n) && isDict(xobjs) ? doc.get(xobjs.get(n.name) ?? null) : null;
-            if (isStream(x) && isName(doc.get(x.dict.get('Subtype')), 'Form') && depth < 5) {
+            if (isStream(x) && isName(doc.get(x.dict.get('Subtype')), 'Form') && depth < 5 && !budget.over) {
+              if (++budget.forms > MAX_FORMS_PER_PAGE) {
+                budget.over = true;
+                break;
+              }
               const mat = doc.get(x.dict.get('Matrix'));
               const fm: M = Array.isArray(mat) && mat.length === 6 ? (mat.map((v) => Number(doc.get(v))) as M) : ID;
               try {
-                run(doc.streamData(x), doc.get(x.dict.get('Resources')) ?? res, mul(fm, ctm), depth + 1);
+                const inner = doc.streamData(x);
+                budget.bytes += inner.length;
+                if (budget.bytes > MAX_FORM_BYTES_PER_PAGE) {
+                  budget.over = true;
+                  break;
+                }
+                run(inner, doc.get(x.dict.get('Resources')) ?? res, mul(fm, ctm), depth + 1);
               } catch {
                 // a form we cannot read contributes no text
               }
@@ -1092,6 +1162,7 @@ function extractItems(doc: PdfDocument, page: PageInfo): TextItem[] {
       if (!(e instanceof PdfError)) throw e;
     }
   }
+  if (budget.over) throw new PdfError('a page that draws too many form XObjects');
   return items;
 }
 
@@ -1209,6 +1280,9 @@ function build(picks: readonly PagePick[], docs: readonly PdfDocument[]): Buffer
   const pagesNum = 1;
   const mapping = new Map<string, number>();
   for (const p of picks) if (!docs[p.doc]?.pages()[p.page]) throw new PdfError(`no page ${p.page + 1} in document ${p.doc + 1}`);
+  // Objects reached through references are copied from a work list, not by calling down the chain: a file that links ten
+  // thousand objects one to the next would otherwise overflow the stack.
+  const pending: { di: number; n: number; target: Obj }[] = [];
   const copy = (di: number, o: Obj): Obj => {
     const doc = docs[di]!;
     if (o instanceof Ref) {
@@ -1221,7 +1295,7 @@ function build(picks: readonly PagePick[], docs: readonly PdfDocument[]): Buffer
       const n = objects.length;
       objects.push(null);
       mapping.set(key, n);
-      objects[n] = copy(di, target);
+      pending.push({ di, n, target });
       return new Ref(n, 0);
     }
     if (Array.isArray(o)) return o.map((x) => copy(di, x));
@@ -1233,11 +1307,15 @@ function build(picks: readonly PagePick[], docs: readonly PdfDocument[]): Buffer
     }
     return o;
   };
+  const drain = () => {
+    for (let p = pending.pop(); p; p = pending.pop()) objects[p.n] = copy(p.di, p.target);
+  };
   const kids: Ref[] = [];
   for (const p of picks) {
     const src = docs[p.doc]!.pages()[p.page]!;
     const d: Dict = new Map();
     for (const [k, v] of src.dict) if (!DROP_FROM_PAGES.has(k)) d.set(k, copy(p.doc, v));
+    drain();
     d.set('Type', new Name('Page'));
     d.set('Parent', new Ref(pagesNum, 0));
     if (p.rotate) d.set('Rotate', (src.rotate + p.rotate) % 360);
