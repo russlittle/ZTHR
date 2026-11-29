@@ -405,3 +405,25 @@ test('a saved registry with an unsafe slug or old slug is refused', () => {
   }
   assert.deepEqual(SlugRegistry.restore([{ id: 'a', scope: 's', slug: 'ok', history: ['old'] }]).resolve('s', 'old'), { kind: 'redirect', id: 'a', from: 'old', to: 'ok' });
 });
+
+test('every precomposed Greek letter folds like its bare base letter, in every case, locale and mode', () => {
+  const modes = [{}, { allowUnicode: true }, { locale: 'de' }, { locale: 'de-AT', allowUnicode: true }];
+  let accented = 0;
+  for (const [lo, hi] of [[0x370, 0x3ff], [0x1f00, 0x1fff]] as const) {
+    for (let cp = lo; cp <= hi; cp++) {
+      const ch = String.fromCodePoint(cp);
+      const base = ch.normalize('NFD').replace(/\p{M}/gu, '');
+      if (base === ch || !/^\p{Script=Greek}+$/u.test(base) || /[^\p{L}]/u.test(base)) continue;
+      accented++;
+      for (const o of modes) {
+        assert.equal(transliterate(ch, o), transliterate(base, o), `U+${cp.toString(16)} ${JSON.stringify(o)}`);
+        assert.equal(slugify(`x ${ch} y`, o), slugify(`x ${base} y`, o), `U+${cp.toString(16)} slug ${JSON.stringify(o)}`);
+      }
+    }
+  }
+  assert.ok(accented > 200, `only ${accented} accented Greek letters were checked`);
+  assert.equal(transliterate('Άέήίόύώ'), 'Aeiioyo');
+  assert.equal(transliterate('ΐΰ ϊϋ ΪΫ'), 'iy iy IY');
+  assert.equal(transliterate('Ὰ ᾼ ᾳ ῼ'), 'A A a O');
+  assert.equal(slugify('Ὀδυσσεύς ΟΔΟΣ ὁδός', { locale: 'de' }), 'odysseys-odos-odos');
+});

@@ -75,7 +75,7 @@ function fold(text: string, o: { locale?: string; keepUnicode?: boolean }): stri
       out += isUpper && cyr ? cyr[0]!.toUpperCase() + cyr.slice(1) : cyr;
       continue;
     }
-    const grk = GREEK[lower.normalize('NFD').replace(/\p{M}/gu, '')];
+    const grk = GREEK[lower];
     if (grk !== undefined) {
       out += isUpper && grk ? grk[0]!.toUpperCase() + grk.slice(1) : grk;
       continue;
