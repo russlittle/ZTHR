@@ -77,21 +77,42 @@ function sameJson(a: unknown, b: unknown): boolean {
   return ak.length === bk.length && ak.every((k) => Object.hasOwn(b as Obj, k) && sameJson((a as Obj)[k], (b as Obj)[k]));
 }
 
+const daysIn = (y: number, m: number): number => (m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31);
+const realDate = (y: number, m: number, d: number): boolean => m >= 1 && m <= 12 && d >= 1 && d <= daysIn(y, m);
+/** RFC 3339 date-time: a real date, hour 0 to 23, minute and second in range, and a leap second only at 23:59:60 UTC. */
+function isDateTime(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|([+-])(\d{2}):(\d{2}))$/.exec(s);
+  if (!m) return false;
+  const [y, mo, d, h, mi, sec, oh, om] = [m[1], m[2], m[3], m[4], m[5], m[6], m[8] ?? '0', m[9] ?? '0'].map(Number) as [number, number, number, number, number, number, number, number];
+  if (!realDate(y, mo, d) || h > 23 || mi > 59 || oh > 23 || om > 59 || sec > 60) return false;
+  if (sec < 60) return true;
+  const utc = h * 60 + mi - (m[7] === '-' ? -1 : 1) * (oh * 60 + om);
+  return (((utc % 1440) + 1440) % 1440) === 1439;
+}
+
 const FORMATS: Readonly<Record<string, (s: string) => boolean>> = {
-  'date-time': (s) => /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/.test(s) && !Number.isNaN(Date.parse(s)),
-  date: (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s,
-  email: (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 254,
+  'date-time': isDateTime,
+  date: (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    return !!m && realDate(Number(m[1]), Number(m[2]), Number(m[3]));
+  },
+  // A dot-separated local part and a dotted domain: no empty parts, so no leading, trailing or doubled dots.
+  email: (s) => /^[^\s@.]+(?:\.[^\s@.]+)*@(?:[^\s@.]+\.)+[^\s@.]+$/.test(s) && s.length <= 254,
   uuid: (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s),
   uri: (s) => {
     try {
-      return /^[A-Za-z][A-Za-z0-9+.-]*:/.test(s) && !!new URL(s);
+      // RFC 3986: a scheme, then only unreserved, reserved and percent-encoded characters (no spaces, no non-ASCII, no stray %).
+      return /^[A-Za-z][A-Za-z0-9+.-]*:(?:[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=]|%[0-9A-Fa-f]{2})*$/.test(s) && !!new URL(s);
     } catch {
       return false;
     }
   },
-  ipv4: (s) => /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(s),
+  ipv4: (s) => /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/.test(s),
 };
 
+const JSON_TYPES = ['string', 'number', 'integer', 'boolean', 'object', 'array', 'null'];
+/** Keywords that assert something this validator cannot check; it says so rather than letting a value pass. */
+const UNSUPPORTED = ['unevaluatedProperties', 'unevaluatedItems', 'dependentSchemas', 'minContains', 'maxContains', '$dynamicRef', '$recursiveRef'];
 const cpLength = (s: string) => [...s].length;
 
 /** Checks a value against a schema. Returns every problem with its JSON path; empty means it fits. */
@@ -111,12 +132,21 @@ export function validateValue(schema: Schema, value: unknown, resolve: Resolver 
     const t = resolve(s['$ref']);
     if (t === undefined) bad(`the reference ${s['$ref']} does not exist`);
     else validateValue(t, value, resolve, path, depth + 1, out);
-    return out;
   }
+  for (const k of UNSUPPORTED) if (k in s) bad(`the keyword ${k} is not supported`);
   const types = s['type'] === undefined ? null : Array.isArray(s['type']) ? (s['type'] as string[]) : [s['type'] as string];
   if (types) {
+    if (!types.length || !types.every((x) => typeof x === 'string')) {
+      bad('type must be a type name or a non-empty list of them');
+      return out;
+    }
+    const unknown = types.find((x) => !JSON_TYPES.includes(x));
+    if (unknown !== undefined) {
+      bad(`the type "${unknown}" is not a JSON Schema type`);
+      return out;
+    }
     const t = typeOf(value);
-    const ok = types.some((x) => x === t || (x === 'integer' && t === 'number' && Number.isInteger(value)) || (x === 'number' && t === 'number'));
+    const ok = types.some((x) => x === t || (x === 'integer' && t === 'number' && Number.isInteger(value)));
     if (!ok || (t === 'number' && !Number.isFinite(value as number))) {
       bad(`must be ${types.join(' or ')}, not ${t === 'number' && !Number.isFinite(value as number) ? 'a non-finite number' : t}`);
       return out;
@@ -128,7 +158,8 @@ export function validateValue(schema: Schema, value: unknown, resolve: Resolver 
     const n = cpLength(value);
     if (typeof s['minLength'] === 'number' && n < s['minLength']) bad(`must be at least ${s['minLength']} characters`);
     if (typeof s['maxLength'] === 'number' && n > s['maxLength']) bad(`must be at most ${s['maxLength']} characters`);
-    if (typeof s['pattern'] === 'string' && s['pattern'].length <= 500) {
+    if (typeof s['pattern'] === 'string' && s['pattern'].length > 500) bad('the pattern is too long to check');
+    else if (typeof s['pattern'] === 'string') {
       try {
         if (!new RegExp(s['pattern'], 'u').test(value)) bad(`must match ${s['pattern']}`);
       } catch {
@@ -144,20 +175,47 @@ export function validateValue(schema: Schema, value: unknown, resolve: Resolver 
     if (typeof s['exclusiveMaximum'] === 'number' && value >= s['exclusiveMaximum']) bad(`must be less than ${s['exclusiveMaximum']}`);
     if (typeof s['multipleOf'] === 'number' && s['multipleOf'] > 0) {
       const q = value / s['multipleOf'];
-      if (Math.abs(q - Math.round(q)) > 1e-9) bad(`must be a multiple of ${s['multipleOf']}`);
+      const n = Math.round(q);
+      // Float division is a little off for large quotients, so the allowance grows with them; zero is the only multiple that is 0.
+      if (n === 0 ? value !== 0 : Math.abs(q - n) > Math.max(1e-9, Math.abs(q) * 8 * Number.EPSILON)) bad(`must be a multiple of ${s['multipleOf']}`);
     }
   }
   if (Array.isArray(value)) {
     if (typeof s['minItems'] === 'number' && value.length < s['minItems']) bad(`must have at least ${s['minItems']} items`);
     if (typeof s['maxItems'] === 'number' && value.length > s['maxItems']) bad(`must have at most ${s['maxItems']} items`);
     if (s['uniqueItems'] === true && value.some((x, i) => value.findIndex((y) => sameJson(x, y)) !== i)) bad('items must be unique');
-    if (s['items'] !== undefined) value.forEach((v, i) => validateValue(s['items'] as Schema, v, resolve, `${path}/${i}`, depth + 1, out));
+    const prefix = Array.isArray(s['prefixItems']) ? (s['prefixItems'] as Schema[]) : [];
+    if (Array.isArray(s['items'])) bad('items must be a schema, not a list');
+    value.forEach((v, i) => {
+      const sub = i < prefix.length ? prefix[i] : s['items'];
+      if (sub !== undefined && !Array.isArray(sub)) validateValue(sub as Schema, v, resolve, `${path}/${i}`, depth + 1, out);
+    });
+    if (s['contains'] !== undefined && !value.some((v) => validateValue(s['contains'] as Schema, v, resolve, path, depth + 1, []).length === 0)) bad('must contain at least one item that fits');
   }
   if (isObj(value)) {
     const props = isObj(s['properties']) ? (s['properties'] as Record<string, Schema>) : {};
+    const count = (n: number) => `${n} propert${n === 1 ? 'y' : 'ies'}`;
+    const n = Object.keys(value).length;
+    if (typeof s['minProperties'] === 'number' && n < s['minProperties']) bad(`must have at least ${count(s['minProperties'])}`);
+    if (typeof s['maxProperties'] === 'number' && n > s['maxProperties']) bad(`must have at most ${count(s['maxProperties'])}`);
     for (const r of Array.isArray(s['required']) ? (s['required'] as string[]) : []) if (!Object.hasOwn(value, r)) out.push({ path: `${path}/${r}`, message: 'is required' });
+    if (isObj(s['dependentRequired'])) for (const [k, list] of Object.entries(s['dependentRequired'])) if (Object.hasOwn(value, k) && Array.isArray(list)) for (const r of list) if (!Object.hasOwn(value, r)) out.push({ path: `${path}/${r}`, message: `is required when ${k} is present` });
+    const patterns: [string, RegExp, Schema][] = [];
+    if (isObj(s['patternProperties'])) {
+      for (const [pat, sub] of Object.entries(s['patternProperties'])) {
+        try {
+          patterns.push([pat, new RegExp(pat, 'u'), sub as Schema]);
+        } catch {
+          bad(`the pattern ${pat} is not a valid expression`);
+        }
+      }
+    }
     for (const [k, v] of Object.entries(value)) {
+      if (s['propertyNames'] !== undefined) for (const p of validateValue(s['propertyNames'] as Schema, k, resolve, '', depth + 1, [])) out.push({ path: `${path}/${k}`, message: `the property name ${p.message}` });
+      const hits = patterns.filter(([, re]) => re.test(k));
+      for (const [, , sub] of hits) validateValue(sub, v, resolve, `${path}/${k}`, depth + 1, out);
       if (Object.hasOwn(props, k)) validateValue(props[k]!, v, resolve, `${path}/${k}`, depth + 1, out);
+      else if (hits.length) continue;
       else if (s['additionalProperties'] === false) out.push({ path: `${path}/${k}`, message: 'is not allowed here' });
       else if (isObj(s['additionalProperties'])) validateValue(s['additionalProperties'] as Schema, v, resolve, `${path}/${k}`, depth + 1, out);
     }
@@ -168,13 +226,20 @@ export function validateValue(schema: Schema, value: unknown, resolve: Resolver 
     const n = (s['oneOf'] as Schema[]).filter((sub) => validateValue(sub, value, resolve, path, depth + 1, []).length === 0).length;
     if (n !== 1) bad(n === 0 ? 'must match one of the allowed shapes' : `matches ${n} of the allowed shapes; it must match exactly one`);
   }
-  if (s['not'] !== undefined && validateValue(s['not'] as Schema, value, resolve, path, depth + 1, []).length === 0) bad('must not match the excluded shape');
+  // A branch that is judged by whether it matches cannot be judged once it is too deep: say so rather than let "no match" pass as an answer.
+  if ((s['if'] !== undefined || s['not'] !== undefined) && depth >= 40) bad('the schema nests too deeply to check');
+  else if (s['if'] !== undefined) {
+    const matched = validateValue(s['if'] as Schema, value, resolve, path, depth + 1, []).length === 0;
+    const branch = matched ? s['then'] : s['else'];
+    if (branch !== undefined) validateValue(branch as Schema, value, resolve, path, depth + 1, out);
+  }
+  if (depth < 40 && s['not'] !== undefined && validateValue(s['not'] as Schema, value, resolve, path, depth + 1, []).length === 0) bad('must not match the excluded shape');
   return out;
 }
 
 /** A sample value that fits the schema: a declared example or default if there is one, else the simplest valid value. */
 export function exampleFor(schema: Schema, resolve: Resolver = () => undefined, depth = 0): unknown {
-  if (typeof schema === 'boolean' || depth > 6) return null;
+  if (!isObj(schema) || depth > 6) return null;
   const s = schema as Obj;
   if ('example' in s) return s['example'];
   if (Array.isArray(s['examples']) && s['examples'].length) return s['examples'][0];
@@ -204,8 +269,16 @@ export function exampleFor(schema: Schema, resolve: Resolver = () => undefined, 
     }
     case 'integer':
     case 'number': {
+      const max = typeof s['maximum'] === 'number' ? s['maximum'] : undefined;
+      const below = typeof s['exclusiveMaximum'] === 'number' ? s['exclusiveMaximum'] : undefined;
       let v = typeof s['minimum'] === 'number' ? s['minimum'] : typeof s['exclusiveMinimum'] === 'number' ? s['exclusiveMinimum'] + 1 : 0;
-      if (typeof s['maximum'] === 'number' && v > s['maximum']) v = s['maximum'];
+      if (max !== undefined && v > max) v = max;
+      if (below !== undefined && v >= below) v = below - 1;
+      if (t === 'integer') {
+        v = Math.ceil(v);
+        if (max !== undefined && v > max) v = Math.floor(max);
+        if (below !== undefined && v >= below) v = Math.ceil(below) - 1;
+      }
       if (typeof s['multipleOf'] === 'number' && s['multipleOf'] > 0) v = Math.ceil(v / s['multipleOf']) * s['multipleOf'];
       return v;
     }
@@ -215,7 +288,10 @@ export function exampleFor(schema: Schema, resolve: Resolver = () => undefined, 
       return null;
     case 'array': {
       const n = Math.max(typeof s['minItems'] === 'number' ? s['minItems'] : 0, s['items'] === undefined ? 0 : 1);
-      return Array.from({ length: n }, () => (s['items'] === undefined ? null : exampleFor(s['items'] as Schema, resolve, depth + 1)));
+      const item = s['items'] === undefined ? null : exampleFor(s['items'] as Schema, resolve, depth + 1);
+      // Items that must differ are made to: a number counts up, a string gets its position on the end.
+      const vary = (i: number) => (s['uniqueItems'] !== true || i === 0 ? item : typeof item === 'number' ? item + i : typeof item === 'string' ? `${item}${i}` : item);
+      return Array.from({ length: n }, (_, i) => vary(i));
     }
     case 'object': {
       const props = isObj(s['properties']) ? (s['properties'] as Record<string, Schema>) : {};
@@ -386,7 +462,52 @@ function resolverFor(doc: OpenApiDocument): Resolver {
   };
 }
 
-const ptr = (...parts: string[]) => `/${parts.map((p) => p.replace(/~/g, '~0').replace(/\//g, '~1')).join('/')}`;
+const esc = (p: string) => p.replace(/~/g, '~0').replace(/\//g, '~1');
+const ptr = (...parts: string[]) => `/${parts.map(esc).join('/')}`;
+const SCHEME_TYPES = ['apiKey', 'http', 'mutualTLS', 'oauth2', 'openIdConnect'];
+const templated = (path: string) => [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!);
+
+const URI_SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/;
+const MEDIA_TYPE = /^[A-Za-z0-9!#$&^_.+*-]+\/[A-Za-z0-9!#$&^_.+*-]+(?:\s*;.*)?$/;
+const COMPONENT_MAPS = ['schemas', 'responses', 'parameters', 'examples', 'requestBodies', 'headers', 'securitySchemes', 'links', 'callbacks', 'pathItems'];
+const NUMBER_KEYWORDS = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'];
+const COUNT_KEYWORDS = ['minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties'];
+const SCHEMA_LISTS = ['allOf', 'anyOf', 'oneOf'];
+const SCHEMA_MAPS = ['properties', 'patternProperties', '$defs', 'dependentSchemas'];
+
+/** The shape of each JSON Schema keyword's own value (the schemas inside are checked by the caller). Returns the problems. */
+function keywordProblems(s: Obj): string[] {
+  const out: string[] = [];
+  for (const k of NUMBER_KEYWORDS) if (k in s && typeof s[k] !== 'boolean' && (typeof s[k] !== 'number' || !Number.isFinite(s[k]))) out.push(`${k} must be a number`);
+  if ('multipleOf' in s && (typeof s['multipleOf'] !== 'number' || !(s['multipleOf'] > 0) || !Number.isFinite(s['multipleOf']))) out.push('multipleOf must be a number above 0');
+  for (const k of COUNT_KEYWORDS) if (k in s && (typeof s[k] !== 'number' || !Number.isInteger(s[k]) || s[k] < 0)) out.push(`${k} must be a whole number, 0 or more`);
+  if ('required' in s && (!Array.isArray(s['required']) || !s['required'].every((x) => typeof x === 'string') || new Set(s['required']).size !== s['required'].length)) out.push('required must be a list of different property names');
+  if ('enum' in s && !Array.isArray(s['enum'])) out.push('enum must be a list');
+  if ('uniqueItems' in s && typeof s['uniqueItems'] !== 'boolean') out.push('uniqueItems must be true or false');
+  if ('format' in s && typeof s['format'] !== 'string') out.push('format must be text');
+  if ('pattern' in s) {
+    if (typeof s['pattern'] !== 'string') out.push('pattern must be text');
+    else {
+      try {
+        new RegExp(s['pattern'], 'u');
+      } catch {
+        out.push(`the pattern ${s['pattern']} is not a valid expression`);
+      }
+    }
+  }
+  for (const k of SCHEMA_LISTS) if (k in s && (!Array.isArray(s[k]) || !s[k].length)) out.push(`${k} must be a non-empty list of schemas`);
+  if ('prefixItems' in s && !Array.isArray(s['prefixItems'])) out.push('prefixItems must be a list of schemas');
+  for (const k of SCHEMA_MAPS) if (k in s && !isObj(s[k])) out.push(`${k} must be an object of schemas`);
+  if (isObj(s['patternProperties'])) for (const pat of Object.keys(s['patternProperties'])) {
+    try {
+      new RegExp(pat, 'u');
+    } catch {
+      out.push(`the pattern ${pat} is not a valid expression`);
+    }
+  }
+  if ('dependentRequired' in s && (!isObj(s['dependentRequired']) || !Object.values(s['dependentRequired']).every((l) => Array.isArray(l) && l.every((x) => typeof x === 'string')))) out.push('dependentRequired must map a property name to a list of names');
+  return out;
+}
 
 /** Every rule the builder enforces, applied to any OpenAPI 3.1 document. */
 export function check(doc: OpenApiDocument): Findings {
@@ -394,92 +515,231 @@ export function check(doc: OpenApiDocument): Findings {
   const warnings: Problem[] = [];
   const err = (path: string, message: string) => errors.push({ path, message });
   const warn = (path: string, message: string) => warnings.push({ path, message });
+  if (!isObj(doc)) {
+    err('', 'must be an object');
+    return { errors, warnings };
+  }
   if (typeof doc.openapi !== 'string' || !/^3\.1\.\d+$/.test(doc.openapi)) err('/openapi', `must be 3.1.x, not ${JSON.stringify(doc.openapi)}`);
-  if (!isObj(doc.info) || !doc.info.title) err('/info/title', 'is required');
-  if (!isObj(doc.info) || !doc.info.version) err('/info/version', 'is required');
+  if (!isObj(doc.info) || typeof doc.info.title !== 'string' || !doc.info.title) err('/info/title', 'is required');
+  if (!isObj(doc.info) || typeof doc.info.version !== 'string' || !doc.info.version) err('/info/version', 'is required');
+  if (isObj(doc.info)) {
+    if ('license' in doc.info && (!isObj(doc.info['license']) || typeof doc.info['license']['name'] !== 'string' || !doc.info['license']['name'])) err('/info/license/name', 'is required');
+    if ('contact' in doc.info && !isObj(doc.info['contact'])) err('/info/contact', 'must be an object');
+    for (const k of ['description', 'summary', 'termsOfService']) if (k in doc.info && typeof doc.info[k] !== 'string') err(`/info/${k}`, 'must be text');
+  }
+  if ('jsonSchemaDialect' in doc && (typeof doc['jsonSchemaDialect'] !== 'string' || !URI_SCHEME.test(doc['jsonSchemaDialect']))) err('/jsonSchemaDialect', 'must be a URI');
+  if ('tags' in doc) {
+    if (!Array.isArray(doc.tags)) err('/tags', 'must be a list');
+    else {
+      const names = new Set<string>();
+      doc.tags.forEach((t: unknown, i) => {
+        if (!isObj(t) || typeof t['name'] !== 'string' || !t['name']) err(`/tags/${i}/name`, 'is required');
+        else if (names.has(t['name'])) err(`/tags/${i}/name`, `the tag "${t['name']}" is declared twice`);
+        else names.add(t['name']);
+      });
+    }
+  }
   if (!isObj(doc.paths)) {
     err('/paths', 'is required');
     return { errors, warnings };
   }
   const resolve = resolverFor(doc);
   const usedRefs = new Set<string>();
+  const schemaKeywords = (s: Obj, at: string) => {
+    for (const m of keywordProblems(s)) err(at, m);
+  };
   const schemaRefs = (s: unknown, at: string, depth = 0) => {
-    if (depth > 40 || !isObj(s)) {
-      if (Array.isArray(s)) s.forEach((x, i) => schemaRefs(x, `${at}/${i}`, depth + 1));
+    if (depth > 40 || typeof s === 'boolean' || s === undefined) return;
+    if (!isObj(s)) {
+      err(at, 'a schema must be an object, or true or false');
       return;
     }
+    schemaKeywords(s, at);
     if ('nullable' in s) err(at, '"nullable" is OpenAPI 3.0; in 3.1 use a type list such as ["string","null"]');
+    for (const k of ['exclusiveMinimum', 'exclusiveMaximum']) if (typeof s[k] === 'boolean') err(at, `"${k}" must be a number in 3.1 (a true/false flag is OpenAPI 3.0)`);
+    if (s['type'] !== undefined) {
+      const types = Array.isArray(s['type']) ? s['type'] : [s['type']];
+      if (!types.length || !types.every((t) => typeof t === 'string')) err(at, 'type must be a type name or a non-empty list of them');
+      else for (const t of types as string[]) if (!JSON_TYPES.includes(t)) err(at, `the type "${t}" is not a JSON Schema type`);
+    }
+    if (Array.isArray(s['items'])) err(at, 'items must be a schema, not a list');
+    if ('$ref' in s && typeof s['$ref'] !== 'string') err(at, '$ref must be text');
     if (typeof s['$ref'] === 'string') {
       const r = s['$ref'];
       if (!r.startsWith('#/')) err(at, `the reference ${r} is not inside this document`);
       else if (r.startsWith('#/components/schemas/')) {
         usedRefs.add(r.slice('#/components/schemas/'.length));
         if (!resolve(r)) err(at, `the reference ${r} does not exist`);
-      } else if (r.startsWith('#/components/parameters/')) {
-        if (!Object.hasOwn(doc.components?.parameters ?? {}, r.slice('#/components/parameters/'.length))) err(at, `the reference ${r} does not exist`);
-      } else err(at, `the reference ${r} is not a components reference`);
+      } else err(at, `the reference ${r} is not a schema reference`);
     }
-    for (const [k, v] of Object.entries(s)) if (['properties', 'patternProperties', '$defs'].includes(k) && isObj(v)) for (const [pk, pv] of Object.entries(v)) schemaRefs(pv, `${at}/${k}/${pk}`, depth + 1);
-    else if (['items', 'additionalProperties', 'not', 'if', 'then', 'else', 'contains'].includes(k)) schemaRefs(v, `${at}/${k}`, depth + 1);
-    else if (['allOf', 'anyOf', 'oneOf', 'prefixItems'].includes(k)) schemaRefs(v, `${at}/${k}`, depth + 1);
+    for (const [k, v] of Object.entries(s)) if (['properties', 'patternProperties', '$defs'].includes(k) && isObj(v)) for (const [pk, pv] of Object.entries(v)) schemaRefs(pv, `${at}/${k}/${esc(pk)}`, depth + 1);
+    else if (['items', 'additionalProperties', 'not', 'if', 'then', 'else', 'contains', 'propertyNames'].includes(k)) {
+      if (!Array.isArray(v)) schemaRefs(v, `${at}/${k}`, depth + 1);
+    } else if (['allOf', 'anyOf', 'oneOf', 'prefixItems'].includes(k) && Array.isArray(v)) v.forEach((x, i) => schemaRefs(x, `${at}/${k}/${i}`, depth + 1));
   };
   const checkExample = (schema: unknown, example: unknown, at: string) => {
     if (schema === undefined) return;
     for (const p of validateValue(schema as Schema, example, resolve)) err(`${at}${p.path}`, `the example ${p.message}`);
   };
-  for (const [name, s] of Object.entries(doc.components?.schemas ?? {})) schemaRefs(s, ptr('components', 'schemas', name));
+  /** The schema of a media type map, and its example and examples. */
+  const checkContent = (content: unknown, at: string) => {
+    if (content !== undefined && !isObj(content)) err(at, 'must be an object');
+    for (const [ct, media] of Object.entries(isObj(content) ? content : {})) {
+      const ma = `${at}/${esc(ct)}`;
+      if (!MEDIA_TYPE.test(ct)) err(ma, `"${ct}" is not a media type like application/json`);
+      if (!isObj(media)) err(ma, 'must be an object');
+      const m = isObj(media) ? media : {};
+      if ('example' in m && 'examples' in m) err(ma, 'has both example and examples; it may have only one');
+      schemaRefs(m['schema'], `${ma}/schema`);
+      if (m['example'] !== undefined) checkExample(m['schema'], m['example'], `${ma}/example`);
+      for (const [k, ex] of Object.entries(isObj(m['examples']) ? m['examples'] : {})) if (isObj(ex) && 'value' in ex) checkExample(m['schema'], ex['value'], `${ma}/examples/${esc(k)}/value`);
+    }
+  };
+  if ('components' in doc && !isObj(doc.components)) err('/components', 'must be an object');
+  else if (isObj(doc.components)) {
+    for (const map of COMPONENT_MAPS) {
+      const m = doc.components[map];
+      if (m === undefined) continue;
+      if (!isObj(m)) err(ptr('components', map), 'must be an object');
+      else if (map !== 'schemas') for (const name of Object.keys(m)) if (!/^[A-Za-z0-9._-]+$/.test(name)) err(ptr('components', map, name), 'the name may only have letters, digits, . - and _');
+    }
+  }
+  const schemas = isObj(doc.components?.schemas) ? doc.components!.schemas! : {};
+  for (const [name, s] of Object.entries(schemas)) {
+    if (!/^[A-Za-z0-9._-]+$/.test(name)) err(ptr('components', 'schemas', name), 'the name may only have letters, digits, . - and _');
+    schemaRefs(s, ptr('components', 'schemas', name));
+  }
+  const schemeMap = isObj(doc.components?.securitySchemes) ? doc.components!.securitySchemes! : {};
+  for (const [name, sc] of Object.entries(schemeMap)) {
+    if (!isObj(sc) || !SCHEME_TYPES.includes(sc['type'] as string)) {
+      err(ptr('components', 'securitySchemes', name, 'type'), 'must be apiKey, http, mutualTLS, oauth2 or openIdConnect');
+      continue;
+    }
+    const need = (k: string, ok: boolean, why: string) => ok || err(ptr('components', 'securitySchemes', name, k), why);
+    if (sc['type'] === 'apiKey') {
+      need('name', typeof sc['name'] === 'string' && sc['name'] !== '', 'is required');
+      need('in', ['query', 'header', 'cookie'].includes(sc['in'] as string), 'must be query, header or cookie');
+    } else if (sc['type'] === 'http') need('scheme', typeof sc['scheme'] === 'string' && sc['scheme'] !== '', 'is required');
+    else if (sc['type'] === 'oauth2') need('flows', isObj(sc['flows']), 'is required');
+    else if (sc['type'] === 'openIdConnect') need('openIdConnectUrl', typeof sc['openIdConnectUrl'] === 'string' && URI_SCHEME.test(sc['openIdConnectUrl']), 'must be a URL');
+  }
+  if ('servers' in doc) {
+    if (!Array.isArray(doc.servers)) err('/servers', 'must be a list');
+    else doc.servers.forEach((sv, i) => (isObj(sv) && typeof sv.url === 'string' && sv.url ? undefined : err(`/servers/${i}/url`, 'is required')));
+  }
   const opIds = new Map<string, string>();
-  const schemes = Object.keys(doc.components?.securitySchemes ?? {});
+  const schemes = Object.keys(schemeMap);
   const checkSecurity = (sec: unknown, at: string) => {
-    if (!Array.isArray(sec)) return;
-    for (const req of sec) if (isObj(req)) for (const n of Object.keys(req)) if (!schemes.includes(n)) err(at, `the security scheme "${n}" is not declared in components.securitySchemes`);
+    if (sec === undefined) return;
+    if (!Array.isArray(sec)) {
+      err(at, 'must be a list of security requirements');
+      return;
+    }
+    for (const req of sec) {
+      if (!isObj(req)) {
+        err(at, 'a security requirement must be an object');
+        continue;
+      }
+      for (const [n, scopes] of Object.entries(req)) {
+        if (!schemes.includes(n)) err(at, `the security scheme "${n}" is not declared in components.securitySchemes`);
+        if (!Array.isArray(scopes) || !scopes.every((x) => typeof x === 'string')) err(at, `the scopes of "${n}" must be a list of text`);
+      }
+    }
   };
   checkSecurity(doc.security, '/security');
+  /** One parameter list: each parameter is whole and none is declared twice. Returns the names of its path parameters. */
+  const checkParams = (list: unknown, at: string): Set<string> => {
+    const inPath = new Set<string>();
+    if (list === undefined) return inPath;
+    if (!Array.isArray(list)) {
+      err(at, 'must be a list');
+      return inPath;
+    }
+    const seen = new Set<string>();
+    list.forEach((p: unknown, i) => {
+      const pa = `${at}/${i}`;
+      if (!isObj(p)) {
+        err(pa, 'must be an object');
+        return;
+      }
+      if (typeof p['$ref'] === 'string') {
+        const r = p['$ref'];
+        if (!r.startsWith('#/')) err(pa, `the reference ${r} is not inside this document`);
+        else if (!r.startsWith('#/components/parameters/')) err(pa, `the reference ${r} is not a parameter reference`);
+        else if (!Object.hasOwn(doc.components?.parameters ?? {}, r.slice('#/components/parameters/'.length))) err(pa, `the reference ${r} does not exist`);
+        else {
+          const target = doc.components!.parameters![r.slice('#/components/parameters/'.length)];
+          if (isObj(target) && target['in'] === 'path') inPath.add(String(target['name']));
+        }
+        return;
+      }
+      const key = `${String(p['in'])}:${String(p['name'])}`;
+      if (seen.has(key)) err(pa, `the ${String(p['in'])} parameter "${String(p['name'])}" is declared twice`);
+      seen.add(key);
+      if (typeof p['name'] !== 'string' || !p['name']) err(`${pa}/name`, 'is required');
+      if ('required' in p && typeof p['required'] !== 'boolean') err(`${pa}/required`, 'must be true or false');
+      if ('example' in p && 'examples' in p) err(pa, 'has both example and examples; it may have only one');
+      if (!['path', 'query', 'header', 'cookie'].includes(p['in'] as string)) err(`${pa}/in`, 'must be path, query, header or cookie');
+      if (p['in'] === 'path') {
+        inPath.add(String(p['name']));
+        if (p['required'] !== true) err(`${pa}/required`, 'a path parameter is always required');
+      }
+      if (p['schema'] === undefined && p['content'] === undefined) err(pa, 'needs a schema or content');
+      else if (p['schema'] !== undefined && p['content'] !== undefined) err(pa, 'has both schema and content; it may have only one');
+      schemaRefs(p['schema'], `${pa}/schema`);
+      checkContent(p['content'], `${pa}/content`);
+      if (p['example'] !== undefined) checkExample(p['schema'], p['example'], `${pa}/example`);
+    });
+    return inPath;
+  };
+  const seenPaths = new Map<string, string>();
   for (const [path, item] of Object.entries(doc.paths)) {
+    if (path.startsWith('x-')) continue;
     if (!path.startsWith('/')) err(ptr('paths', path), 'a path must start with /');
-    const template = [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!);
+    if (/[?#]/.test(path)) err(ptr('paths', path), 'a path has no query string or fragment');
+    if (/[{}]/.test(path.replace(/\{[^{}]+\}/g, ''))) err(ptr('paths', path), 'the braces of a path template are unbalanced or empty');
+    if (new Set(templated(path)).size !== templated(path).length) err(ptr('paths', path), 'a path parameter name is used twice in the path');
+    if (!isObj(item)) {
+      err(ptr('paths', path), 'must be an object');
+      continue;
+    }
+    const shape = path.replace(/\{[^}]+\}/g, '{}');
+    const first = seenPaths.get(shape);
+    if (first !== undefined) err(ptr('paths', path), `is the same path as ${first}; templated paths that differ only in parameter names are ambiguous`);
+    else seenPaths.set(shape, path);
+    const template = templated(path);
+    const itemParams = checkParams(item['parameters'], `${ptr('paths', path)}/parameters`);
     for (const [method, opRaw] of Object.entries(item)) {
-      if (['parameters', 'summary', 'description', 'servers'].includes(method) || method.startsWith('x-')) continue;
+      if (['parameters', 'summary', 'description', 'servers', '$ref'].includes(method) || method.startsWith('x-')) continue;
       const at = ptr('paths', path, method);
       if (!METHODS.includes(method as Method)) {
         err(at, `"${method}" is not an HTTP method`);
         continue;
       }
-      const op = opRaw as Obj;
+      if (!isObj(opRaw)) {
+        err(at, 'must be an object');
+        continue;
+      }
+      const op = opRaw;
+      if ('operationId' in op && typeof op['operationId'] !== 'string') err(`${at}/operationId`, 'must be text');
+      if ('deprecated' in op && typeof op['deprecated'] !== 'boolean') err(`${at}/deprecated`, 'must be true or false');
+      if ('tags' in op && (!Array.isArray(op['tags']) || !op['tags'].every((t) => typeof t === 'string'))) err(`${at}/tags`, 'must be a list of text');
+      for (const k of ['summary', 'description']) if (k in op && typeof op[k] !== 'string') err(`${at}/${k}`, 'must be text');
       if (typeof op['operationId'] === 'string') {
         if (opIds.has(op['operationId'])) err(`${at}/operationId`, `"${op['operationId']}" is also used by ${opIds.get(op['operationId'])}`);
         opIds.set(op['operationId'], at);
-      } else warn(`${at}/operationId`, 'an operationId lets generated clients name this operation');
-      const params = Array.isArray(op['parameters']) ? (op['parameters'] as Obj[]) : [];
-      const seen = new Set<string>();
-      const inPath = new Set<string>();
-      params.forEach((p, i) => {
-        const pa = `${at}/parameters/${i}`;
-        if (typeof p['$ref'] === 'string') {
-          schemaRefs(p, pa);
-          return;
-        }
-        const key = `${String(p['in'])}:${String(p['name'])}`;
-        if (seen.has(key)) err(pa, `the ${String(p['in'])} parameter "${String(p['name'])}" is declared twice`);
-        seen.add(key);
-        if (!['path', 'query', 'header', 'cookie'].includes(p['in'] as string)) err(`${pa}/in`, 'must be path, query, header or cookie');
-        if (p['in'] === 'path') {
-          inPath.add(String(p['name']));
-          if (p['required'] !== true) err(`${pa}/required`, 'a path parameter is always required');
-        }
-        schemaRefs(p['schema'], `${pa}/schema`);
-        if (p['example'] !== undefined) checkExample(p['schema'], p['example'], `${pa}/example`);
-      });
+      } else if (!('operationId' in op)) warn(`${at}/operationId`, 'an operationId lets generated clients name this operation');
+      const inPath = new Set([...itemParams, ...checkParams(op['parameters'], `${at}/parameters`)]);
       for (const t of template) if (!inPath.has(t)) err(`${at}/parameters`, `the path has {${t}} but no path parameter "${t}" is declared`);
       for (const p of inPath) if (!template.includes(p)) err(`${at}/parameters`, `the path parameter "${p}" is not in the path`);
       const body = op['requestBody'];
+      if (body !== undefined && !isObj(body)) err(`${at}/requestBody`, 'must be an object');
       if (isObj(body)) {
+        if ('required' in body && typeof body['required'] !== 'boolean') err(`${at}/requestBody/required`, 'must be true or false');
         if (method === 'get' || method === 'head' || method === 'delete') warn(`${at}/requestBody`, `a request body on ${method.toUpperCase()} has no defined meaning`);
-        for (const [ct, media] of Object.entries(isObj(body['content']) ? body['content'] : {})) {
-          const m = media as Obj;
-          schemaRefs(m['schema'], `${at}/requestBody/content/${ct}/schema`);
-          if (m['example'] !== undefined) checkExample(m['schema'], m['example'], `${at}/requestBody/content/${ct}/example`);
-        }
+        if (!isObj(body['content'])) err(`${at}/requestBody/content`, 'is required');
+        else if (!Object.keys(body['content']).length) err(`${at}/requestBody/content`, 'needs at least one media type');
+        checkContent(body['content'], `${at}/requestBody/content`);
       }
       const responses = op['responses'];
       if (!isObj(responses) || !Object.keys(responses).length) err(`${at}/responses`, 'an operation needs at least one response');
@@ -488,20 +748,22 @@ export function check(doc: OpenApiDocument): Findings {
         for (const [code, rr] of Object.entries(responses)) {
           const ra = `${at}/responses/${code}`;
           if (!/^(?:[1-5]\d\d|[1-5]XX|default)$/.test(code)) err(ra, `"${code}" is not a status code, a range like 2XX, or default`);
-          const r = rr as Obj;
-          if (!r['description']) err(`${ra}/description`, 'is required');
-          if ((code === '204' || code === '304') && isObj(r['content'])) err(`${ra}/content`, `a ${code} response has no body`);
-          for (const [ct, media] of Object.entries(isObj(r['content']) ? r['content'] : {})) {
-            const m = media as Obj;
-            schemaRefs(m['schema'], `${ra}/content/${ct}/schema`);
-            if (m['example'] !== undefined) checkExample(m['schema'], m['example'], `${ra}/content/${ct}/example`);
+          if (!isObj(rr)) {
+            err(ra, 'must be an object');
+            continue;
           }
+          const r = rr;
+          if (!r['description'] || typeof r['description'] !== 'string') err(`${ra}/description`, 'is required');
+          if ('headers' in r && !isObj(r['headers'])) err(`${ra}/headers`, 'must be an object');
+          if ((code === '204' || code === '304') && isObj(r['content'])) err(`${ra}/content`, `a ${code} response has no body`);
+          for (const [h, hd] of Object.entries(isObj(r['headers']) ? r['headers'] : {})) if (isObj(hd)) schemaRefs(hd['schema'], `${ra}/headers/${esc(h)}/schema`);
+          checkContent(r['content'], `${ra}/content`);
         }
       }
       checkSecurity(op['security'], `${at}/security`);
     }
   }
-  for (const name of Object.keys(doc.components?.schemas ?? {})) if (!usedRefs.has(name) && name !== 'Problem') warn(ptr('components', 'schemas', name), 'is never referenced');
+  for (const name of Object.keys(schemas)) if (!usedRefs.has(name) && name !== 'Problem') warn(ptr('components', 'schemas', name), 'is never referenced');
   return { errors, warnings };
 }
 
@@ -597,12 +859,18 @@ function diffSchema(a: Schema, b: Schema, dir: Dir, where: string, ra: Resolver,
   limit('minLength', 'min');
   limit('maxItems', 'max');
   limit('minItems', 'min');
-  for (const k of ['pattern', 'format'] as const) {
-    if (x[k] !== y[k]) {
+  limit('maxProperties', 'max');
+  limit('minProperties', 'min');
+  for (const k of ['pattern', 'format', 'multipleOf', 'const'] as const) {
+    if (!sameJson(x[k], y[k])) {
       if (y[k] !== undefined && x[k] === undefined) tighten(`${k}-added`, `${k} ${JSON.stringify(y[k])} added`, dir === 'request');
       else if (y[k] === undefined) tighten(`${k}-removed`, `${k} ${JSON.stringify(x[k])} removed`, dir === 'response');
       else push('breaking', `${k}-changed`, `${k} changed from ${JSON.stringify(x[k])} to ${JSON.stringify(y[k])}`);
     }
+  }
+  if ((x['uniqueItems'] === true) !== (y['uniqueItems'] === true)) {
+    if (y['uniqueItems'] === true) tighten('uniqueItems-added', 'items must now be unique', dir === 'request');
+    else tighten('uniqueItems-removed', 'items no longer have to be unique', dir === 'response');
   }
 
   // Object properties.
@@ -631,6 +899,14 @@ function diffSchema(a: Schema, b: Schema, dir: Dir, where: string, ra: Resolver,
     if (y['additionalProperties'] === false) push(dir === 'request' ? 'breaking' : 'non-breaking', 'additional-properties-closed', 'unknown properties are no longer allowed');
     else push(dir === 'response' ? 'warning' : 'non-breaking', 'additional-properties-opened', 'unknown properties are now allowed');
   }
+  // A schema for the properties that are not listed: open (absent or true), closed (false) or a schema.
+  const sx = isObj(x['additionalProperties']);
+  const sy = isObj(y['additionalProperties']);
+  const openX = x['additionalProperties'] === undefined || x['additionalProperties'] === true;
+  const openY = y['additionalProperties'] === undefined || y['additionalProperties'] === true;
+  if (sx && sy) diffSchema(x['additionalProperties'] as Schema, y['additionalProperties'] as Schema, dir, `${where}/*`, ra, rb, out, depth + 1);
+  else if (openX && sy) push(dir === 'request' ? 'breaking' : 'non-breaking', 'additional-properties-constrained', 'unknown properties must now fit a schema');
+  else if (sx && openY) push(dir === 'response' ? 'warning' : 'non-breaking', 'additional-properties-unconstrained', 'unknown properties no longer have to fit a schema');
   if (x['items'] !== undefined && y['items'] !== undefined) diffSchema(x['items'] as Schema, y['items'] as Schema, dir, `${where}[]`, ra, rb, out, depth + 1);
 
   // Alternatives: a response that can be a new shape is a break for clients, a request that accepts one is not.
@@ -709,10 +985,12 @@ export function diff(before: OpenApiDocument, after: OpenApiDocument): Change[] 
     // Request body.
     const ba = a.op['requestBody'] as Obj | undefined;
     const bb = b.op['requestBody'] as Obj | undefined;
-    if (!ba && bb) add(bb['required'] !== false ? 'breaking' : 'non-breaking', bb['required'] !== false ? 'required-body-added' : 'body-added', '/body', 'a request body is now ' + (bb['required'] !== false ? 'required' : 'accepted'));
+    // A request body is optional unless it says required: true (OpenAPI 3.1, Request Body Object).
+    if (!ba && bb) add(bb['required'] === true ? 'breaking' : 'non-breaking', bb['required'] === true ? 'required-body-added' : 'body-added', '/body', 'a request body is now ' + (bb['required'] === true ? 'required' : 'accepted'));
     else if (ba && !bb) add('breaking', 'body-removed', '/body', 'the request body is no longer accepted');
     else if (ba && bb) {
-      if (ba['required'] === false && bb['required'] !== false) add('breaking', 'body-now-required', '/body', 'the request body is now required');
+      if (ba['required'] !== true && bb['required'] === true) add('breaking', 'body-now-required', '/body', 'the request body is now required');
+      if (ba['required'] === true && bb['required'] !== true) add('non-breaking', 'body-now-optional', '/body', 'the request body is now optional');
       const ca = isObj(ba['content']) ? (ba['content'] as Record<string, Obj>) : {};
       const cb = isObj(bb['content']) ? (bb['content'] as Record<string, Obj>) : {};
       for (const [ct, m] of Object.entries(ca)) {
@@ -780,8 +1058,7 @@ export interface Case {
   readonly statuses: readonly string[];
 }
 
-function exampleOf(media: Obj | undefined, resolve: Resolver): unknown {
-  if (!media) return undefined;
+function exampleOf(media: Obj, resolve: Resolver): unknown {
   if ('example' in media) return media['example'];
   if (isObj(media['examples'])) {
     const first = Object.values(media['examples'] as Obj)[0];
@@ -807,11 +1084,12 @@ export function contract(doc: OpenApiDocument): Case[] {
     const body = isObj(op['requestBody']) ? (op['requestBody'] as Obj) : undefined;
     const content = body && isObj(body['content']) ? (body['content'] as Record<string, Obj>) : {};
     const ct = Object.keys(content)[0];
+    const sample = ct && isObj(content[ct]) ? exampleOf(content[ct]!, resolve) : undefined;
     out.push({
       operationId: String(op['operationId'] ?? `${method} ${path}`),
       method: method.toUpperCase(),
       path,
-      request: { url, query, headers, ...(ct ? { body: exampleOf(content[ct], resolve), contentType: ct } : {}) },
+      request: { url, query, headers, ...(sample !== undefined ? { body: sample } : {}), ...(ct ? { contentType: ct } : {}) },
       statuses: Object.keys(isObj(op['responses']) ? (op['responses'] as Obj) : {}),
     });
   }
@@ -842,7 +1120,7 @@ export function verifyResponse(doc: OpenApiDocument, target: { operationId: stri
     } else if (hd['schema'] !== undefined) {
       const s = hd['schema'] as Obj;
       const t = s['type'];
-      const typed = t === 'integer' || t === 'number' ? Number(v) : t === 'boolean' ? v === 'true' : v;
+      const typed = (t === 'integer' || t === 'number') && /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(v) ? Number(v) : t === 'boolean' && (v === 'true' || v === 'false') ? v === 'true' : v;
       for (const p of validateValue(s, typed, resolve)) problems.push({ path: `/header/${h}${p.path}`, message: p.message });
     }
   }
