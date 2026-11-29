@@ -284,7 +284,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `oidc` | 98.3% | none | 4 | 0 |
 | `oidc-provider` | 75.8% | none | 414 | 0 |
 | `opds-epub` | 61.8% | none | 631 | 0 |
-| `openapi` | 42.8% | none | 1466 | 0 |
+| `openapi` | 97.7% | none | 89 | 0 |
 | `options-store` | 80.8% | none | 81 | 0 |
 | `oracle` | 97.2% | none | 9 | 0 |
 | `outbound` | 97.3% | none | 10 | 0 |
@@ -292,7 +292,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `palette` | 75.5% | none | 61 | 0 |
 | `password-generator` | 78.3% | none | 138 | 0 |
 | `password-hash` | 75.2% | none | 106 | 0 |
-| `password-policy` | 43.3% | none | 431 | 0 |
+| `password-policy` | 91.2% | none | 74 | 0 |
 | `payments` | 76.0% | none | 114 | 0 |
 | `pdf` | 96.8% | none | 9 | 0 |
 | `pdf-forms` | 60.5% | none | 1134 | 0 |
@@ -355,7 +355,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `snapshot-restore` | 72.1% | none | 143 | 0 |
 | `spam-heuristics` | 70.2% | none | 254 | 0 |
 | `speech` | 93.5% | none | 74 | 0 |
-| `sql-builder` | 44.4% | none | 1388 | 0 |
+| `sql-builder` | 85.8% | none | 418 | 0 |
 | `state-store` | 82.9% | none | 78 | 0 |
 | `stats-basic` | 78.0% | none | 308 | 0 |
 | `status-pages` | 79.0% | none | 75 | 0 |
@@ -366,7 +366,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `surfaces` | 66.3% | none | 64 | 0 |
 | `svg-writer` | 82.5% | none | 147 | 0 |
 | `sync` | 73.9% | none | 43 | 0 |
-| `table-schema` | 38.2% | none | 1089 | 0 |
+| `table-schema` | 98.4% | none | 32 | 0 |
 | `tabular` | 96.8% | none | 17 | 0 |
 | `tasks` | 70.1% | none | 240 | 0 |
 | `tax-engine` | 71.6% | none | 282 | 0 |
