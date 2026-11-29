@@ -618,15 +618,15 @@ test('refusals by the authority list the reasons, in order, and name the status'
     refuses(r, refusal(2, der.bits(bytes)), new RegExp(`^the authority refused \\(status rejection: ${names[bit]!.replace(/[()]/g, '\\$&')}\\)$`));
   }
   refuses(r, refusal(2, der.bits(Buffer.from([0x90, 0x01]))), /^the authority refused \(status rejection: badAlg, badRequest, systemFailure\)$/);
-  refuses(r, refusal(2, der.bits(Buffer.from([0x80, 0x00, 0x80]))), /^the authority refused \(status rejection: badAlg, unknown\)$/, 'a bit beyond the table');
-  refuses(r, refusal(2, hex('030100')), /^the authority refused \(status rejection\)$/, 'a failure field with no bits');
+  refuses(r, refusal(2, der.bits(Buffer.from([0x80, 0x00, 0x80]))), /^the authority refused \(status rejection: badAlg, unknown\)$/); // a bit beyond the table
+  refuses(r, refusal(2, hex('030100')), /^the authority refused \(status rejection\)$/); // a failure field with no bits
   refuses(r, refusal(2), /^the authority refused \(status rejection\)$/);
-  refuses(r, refusal(2, der.utf8('some words')), /^the authority refused \(status rejection\)$/, 'a text is not the failure bits');
+  refuses(r, refusal(2, der.utf8('some words')), /^the authority refused \(status rejection\)$/); // a text is not the failure bits
   refuses(r, refusal(3), /\(status waiting\)/);
   refuses(r, refusal(4), /\(status revocationWarning\)/);
   refuses(r, refusal(5), /\(status revocationNotification\)/);
   refuses(r, refusal(9), /\(status 9\)/);
-  refuses(r, der.seq(der.seq(der.int(2), der.utf8('words'), der.bits(Buffer.from([0x20, 0x00]), 0))), /status rejection: unknown\(2\)/, 'the failure bits are found among the other fields');
+  refuses(r, der.seq(der.seq(der.int(2), der.utf8('words'), der.bits(Buffer.from([0x20, 0x00]), 0))), /status rejection: unknown\(2\)/); // the failure bits are found among the other fields
   refuses(r, der.seq(der.int(0)), /granted but has no token/);
   refuses(r, hex('3000'), /a timestamp response is a sequence/);
   refuses(r, hex('0500'), /a timestamp response is a sequence/);
@@ -648,7 +648,7 @@ test('a token that is not CMS signed data is refused at the first part that is w
   refuses(r, wrap(der.seq(der.oid(OID_.signedData))), /the token has no signed data/);
   refuses(r, wrap(der.seq(der.oid(OID_.signedData), der.ctx(0))), /the token has no signed data/);
   refuses(r, wrap(der.seq(der.oid(OID_.signedData), der.ctx(0, der.int(3)))), /the token has no signed data/);
-  refuses(r, wrap(der.seq()), /the token is malformed/, 'a token with nothing in it is still a TimestampError');
+  refuses(r, wrap(der.seq()), /the token is malformed/); // a token with nothing in it is still a TimestampError
   refuses(r, forge(r, { sdVersion: der.int(0) }), /the signed data version is not valid/);
   assert.equal(accepts(r, forge(r, { sdVersion: der.int(1) })).serial, '7', 'version 1 is valid');
   refuses(r, forge(r, { eciOid: '1.2.840.113549.1.7.1' }), /does not carry timestamp information/);
@@ -667,11 +667,11 @@ test('a token has certificates, and exactly one signer', () => {
   const sd = parseDer(noSigners).children[1]!.children[1]!.children[0]!;
   const parts = sd.children;
   const rebuilt = der.seq(der.seq(der.int(0)), der.seq(der.oid(OID_.signedData), der.ctx(0, der.seq(parts[0]!.raw, parts[1]!.raw, parts[2]!.raw, parts[3]!.raw, retag(parts[4]!.raw, 0x30)))));
-  refuses(r, rebuilt, /a timestamp token has exactly one signer/, 'a signer list that is not a set');
+  refuses(r, rebuilt, /a timestamp token has exactly one signer/); // a signer list that is not a set
   const reordered = der.seq(der.seq(der.int(0)), der.seq(der.oid(OID_.signedData), der.ctx(0, der.seq(parts[0]!.raw, parts[1]!.raw, parts[2]!.raw))));
-  refuses(r, reordered, /a timestamp token has exactly one signer/, 'no signers at all');
+  refuses(r, reordered, /a timestamp token has exactly one signer/); // no signers at all
   const certsAsSet = der.seq(der.seq(der.int(0)), der.seq(der.oid(OID_.signedData), der.ctx(0, der.seq(parts[0]!.raw, parts[1]!.raw, parts[2]!.raw, retag(parts[3]!.raw, 0xa1), parts[4]!.raw))));
-  refuses(r, certsAsSet, /the signing certificate is not in the token|exactly one signer/, 'a context tag 1 is not the certificate set');
+  refuses(r, certsAsSet, /the signing certificate is not in the token|exactly one signer/); // a context tag 1 is not the certificate set
 });
 
 test('the timestamp information: version, algorithm, imprint, nonce, policy and time', () => {
