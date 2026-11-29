@@ -148,6 +148,15 @@ class ExprParser {
     }
     return filters.length ? { t: 'filtered', base, filters } : base;
   }
+  /** a, b or c: values separated by commas or "or" (the values of a {% when %}). */
+  list(): Expr[] {
+    const out = [this.value()];
+    while (this.is(',') || this.is('or')) {
+      this.i++;
+      out.push(this.value());
+    }
+    return out;
+  }
   /** a and b or c == d */
   condition(): Expr {
     return this.or();
@@ -240,9 +249,14 @@ function tokenize(src: string): Tok2[] {
     if (s) out.push({ k: 'text', text: s });
   };
   const count = (s: string) => (s.match(/\n/g) ?? []).length;
+  // The next '{{' and '{%' are looked for again only once passed, so a template with no '{%' is not searched to its end at every tag.
+  let na = src.indexOf('{{');
+  let nb = src.indexOf('{%');
   while (i < src.length) {
-    const a = src.indexOf('{{', i);
-    const b = src.indexOf('{%', i);
+    if (na !== -1 && na < i) na = src.indexOf('{{', i);
+    if (nb !== -1 && nb < i) nb = src.indexOf('{%', i);
+    const a = na;
+    const b = nb;
     const at = a < 0 ? b : b < 0 ? a : Math.min(a, b);
     if (at < 0) {
       text(src.slice(i));
@@ -255,7 +269,7 @@ function tokenize(src: string): Tok2[] {
     if (end < 0) throw new TemplateSyntaxError(`"${isOut ? '{{' : '{%'}" is never closed`, line + count(before));
     let inner = src.slice(at + 2, end);
     if (inner.startsWith('-')) {
-      before = before.replace(/\s+$/, '');
+      before = before.trimEnd();
       inner = inner.slice(1);
     }
     const trimAfter = inner.endsWith('-');
@@ -310,12 +324,10 @@ export interface Template {
   readonly nodes: readonly Node[];
 }
 
-const BLOCKS = new Set(['if', 'unless', 'for', 'case', 'capture']);
-
 function parseNodes(toks: Tok2[], known: (f: string) => boolean, maxDepth: number): Node[] {
   let i = 0;
   const body = (stops: readonly string[], depth: number, open?: { name: string; line: number }): { nodes: Node[]; stop?: Extract<Tok2, { k: 'tag' }> } => {
-    if (depth > maxDepth) throw new LimitExceeded('blocks are nested too deeply', toks[i] && toks[i]!.k !== 'text' ? (toks[i] as { line: number }).line : 0);
+    if (depth > maxDepth) throw new LimitExceeded('blocks are nested too deeply', open?.line ?? 0);
     const nodes: Node[] = [];
     while (i < toks.length) {
       const t = toks[i++]!;
@@ -367,7 +379,7 @@ function parseNodes(toks: Tok2[], known: (f: string) => boolean, maxDepth: numbe
     return out;
   };
   const valueOf = (src: string, line: number): Expr => {
-    const p = new ExprParser(src.replace(/\s*\.\s*/g, '.').replace(/\s*\[\s*/g, '[').replace(/\s*\]/g, ']'), line, known);
+    const p = new ExprParser(src, line, known);
     const e = p.value();
     if (!p.done()) throw new TemplateSyntaxError('something follows the value that does not belong', line);
     return e;
@@ -399,18 +411,28 @@ function parseNodes(toks: Tok2[], known: (f: string) => boolean, maxDepth: numbe
       case 'for': {
         const m = /^([A-Za-z_][\w-]*)\s+in\s+(.+)$/.exec(src);
         if (!m) throw new TemplateSyntaxError('a loop is written {% for item in items %}', line);
-        let rest = m[2]!;
+        // Strings are set aside and runs of whitespace squeezed to one space, so the patterns below see a single space
+        // between words and cannot be made to backtrack across a long run of them.
+        const strs: string[] = [];
+        const unmask = (x: string) => x.replace(/\u0000(\d+)\u0000/g, (_m, k: string) => strs[Number(k)]!);
+        let rest = m[2]!.replace(/"[^"]*"|'[^']*'/g, (q) => `\u0000${strs.push(q) - 1}\u0000`).replace(/\s+/g, ' ').trim();
         let reversed = false;
-        if (/\s+reversed\s*$/.test(rest)) {
+        if (rest.endsWith(' reversed')) {
           reversed = true;
-          rest = rest.replace(/\s+reversed\s*$/, '');
+          rest = rest.slice(0, -' reversed'.length).trimEnd();
         }
-        const om = /^(.*?)((?:\s+(?:limit|offset)\s*:\s*[^\s]+)*)\s*$/.exec(rest)!;
-        const opts: [string, Expr][] = [];
-        for (const o of om[2]!.matchAll(/(limit|offset)\s*:\s*([^\s]+)/g)) opts.push([o[1]!, valueOf(o[2]!, line)]);
-        const collSrc = om[1]!.trim();
-        const rm = /^\(\s*(.+?)\s*\.\.\s*(.+?)\s*\)$/.exec(collSrc);
-        const coll: Expr = rm ? { t: 'range', from: valueOf(rm[1]!, line), to: valueOf(rm[2]!, line) } : valueOf(collSrc, line);
+        // limit: n and offset: n close the header; take the longest run of them that reaches its end.
+        const found = [...rest.matchAll(/ (limit|offset) ?: ?(\S+)/g)];
+        let first = found.length;
+        let cut = rest.length;
+        while (first > 0 && found[first - 1]!.index! + found[first - 1]![0].length === cut) {
+          first--;
+          cut = found[first]!.index!;
+        }
+        const opts: [string, Expr][] = found.slice(first).map((o) => [o[1]!, valueOf(unmask(o[2]!), line)]);
+        const collSrc = rest.slice(0, cut);
+        const rm = collSrc.startsWith('(') && collSrc.endsWith(')') ? /^\(\s*(.+?)\s*\.\.\s*(.+?)\s*\)$/.exec(collSrc) : null;
+        const coll: Expr = rm ? { t: 'range', from: valueOf(unmask(rm[1]!), line), to: valueOf(unmask(rm[2]!), line) } : valueOf(unmask(collSrc), line);
         const r = body(['else', 'endfor'], depth + 1, { name, line });
         const otherwise = r.stop!.name === 'else' ? body(['endfor'], depth + 1, { name, line }).nodes : [];
         return { t: 'for', v: m[1]!, coll, opts, reversed, body: r.nodes, otherwise, line };
@@ -424,7 +446,9 @@ function parseNodes(toks: Tok2[], known: (f: string) => boolean, maxDepth: numbe
         let stop = first.stop!;
         while (stop.name !== 'endcase') {
           if (stop.name === 'when') {
-            const vals = stop.src.split(/\s*,\s*|\s+or\s+/).map((v) => valueOf(v, stop.line));
+            const vp = new ExprParser(stop.src, stop.line, known);
+            const vals = vp.list();
+            if (!vp.done()) throw new TemplateSyntaxError('something follows the value that does not belong', stop.line);
             const r = body(['when', 'else', 'endcase'], depth + 1, { name, line });
             whens.push({ vals, body: r.nodes });
             stop = r.stop!;
@@ -470,31 +494,35 @@ function parseNodes(toks: Tok2[], known: (f: string) => boolean, maxDepth: numbe
 
 // ---------------------------------------------------------------- values and filters
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const escapeHtml = (s: string) => s.replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' })[c]!);
 
 const BLOCKED = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** Functions, symbols and bigints are the program's, not data: they read as nothing, wherever they sit. */
+const plain = (r: unknown): unknown => (typeof r === 'function' || typeof r === 'symbol' || typeof r === 'bigint' ? null : r);
 
 /** Reads one step of a path from plain data: own properties and array positions only; never methods or prototypes. */
 function step(v: unknown, key: unknown): unknown {
   if (v instanceof SafeString) v = v.value;
   if (Array.isArray(v)) {
     if (key === 'size') return v.length;
-    if (key === 'first') return v[0] ?? null;
-    if (key === 'last') return v[v.length - 1] ?? null;
-    return typeof key === 'number' && Number.isInteger(key) ? (v[key < 0 ? v.length + key : key] ?? null) : null;
+    if (key === 'first') return plain(v[0]) ?? null;
+    if (key === 'last') return plain(v[v.length - 1]) ?? null;
+    return typeof key === 'number' && Number.isInteger(key) ? (plain(v[key < 0 ? v.length + key : key]) ?? null) : null;
   }
   if (typeof v === 'string') return key === 'size' ? v.length : null;
   if (v !== null && typeof v === 'object') {
     const k = typeof key === 'number' ? String(key) : key;
     if (typeof k !== 'string' || BLOCKED.has(k) || !Object.hasOwn(v, k)) return null;
-    const r = (v as Record<string, unknown>)[k];
-    return typeof r === 'function' || typeof r === 'symbol' || typeof r === 'bigint' ? null : r;
+    return plain((v as Record<string, unknown>)[k]);
   }
   return null;
 }
 
 const truthy = (v: unknown) => v !== false && v !== null && v !== undefined;
-const str = (v: unknown): string => (v === null || v === undefined ? '' : v instanceof SafeString ? v.value : Array.isArray(v) ? v.map(str).join('') : typeof v === 'object' ? JSON.stringify(v) : String(v));
+/** JSON of data with the program's own values left out (JSON.stringify would throw on a bigint). */
+const dump = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (typeof x === 'function' || typeof x === 'symbol' || typeof x === 'bigint' ? undefined : x));
+const str = (v: unknown): string => (v === null || v === undefined || typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint' ? '' : v instanceof SafeString ? v.value : Array.isArray(v) ? v.map(str).join('') : typeof v === 'object' ? dump(v) : String(v));
 const num = (v: unknown): number => {
   const n = typeof v === 'number' ? v : Number(str(v));
   return Number.isFinite(n) ? n : 0;
@@ -505,7 +533,7 @@ const looseEq = (a: unknown, b: unknown): boolean => {
   a = a ?? null;
   b = b ?? null;
   if (a === b) return true;
-  if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null) return JSON.stringify(a) === JSON.stringify(b);
+  if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null) return dump(a) === dump(b);
   return false;
 };
 const order = (a: unknown, b: unknown): number | null => {
@@ -546,6 +574,8 @@ export function strftime(d: Date, f: string): string {
 interface FilterContext {
   readonly now: Date;
   readonly line: number;
+  /** The longest string a filter may build; one that would be longer is refused before it is made. */
+  readonly max: number;
 }
 export type Filter = (input: unknown, args: readonly unknown[], ctx: FilterContext) => unknown;
 
@@ -560,7 +590,7 @@ export const FILTERS: Readonly<Record<string, Filter>> = {
   capitalize: (v) => str(v).charAt(0).toUpperCase() + str(v).slice(1).toLowerCase(),
   strip: (v) => str(v).trim(),
   lstrip: (v) => str(v).replace(/^\s+/, ''),
-  rstrip: (v) => str(v).replace(/\s+$/, ''),
+  rstrip: (v) => str(v).trimEnd(),
   strip_newlines: (v) => str(v).replace(/\r?\n/g, ''),
   newline_to_br: (v) => new SafeString(escapeHtml(str(v)).replace(/\r?\n/g, '<br>\n')),
   truncate: (v, [n, tail]) => {
@@ -576,11 +606,22 @@ export const FILTERS: Readonly<Record<string, Filter>> = {
   },
   append: (v, [a]) => str(v) + str(a),
   prepend: (v, [a]) => str(a) + str(v),
-  replace: (v, [a, b]) => str(v).split(str(a)).join(str(b)),
+  replace: (v, [a, b], c) => {
+    const from = str(a);
+    const to = str(b);
+    const parts = str(v).split(from);
+    if (str(v).length + (parts.length - 1) * (to.length - from.length) > c.max) throw new LimitExceeded(`a value built by "replace" is longer than ${c.max}`, c.line);
+    return parts.join(to);
+  },
   replace_first: (v, [a, b]) => str(v).replace(str(a), () => str(b)),
   remove: (v, [a]) => str(v).split(str(a)).join(''),
   split: (v, [d]) => (str(d) === '' ? [...str(v)] : str(v).split(str(d))),
-  join: (v, [d]) => arr(v).map(str).join(d === undefined ? ' ' : str(d)),
+  join: (v, [d], c) => {
+    const sep = d === undefined ? ' ' : str(d);
+    const items = arr(v).map(str);
+    if (items.reduce((n, x) => n + x.length, 0) + Math.max(0, items.length - 1) * sep.length > c.max) throw new LimitExceeded(`a value built by "join" is longer than ${c.max}`, c.line);
+    return items.join(sep);
+  },
   size: (v) => (Array.isArray(v) ? v.length : str(v).length),
   first: (v) => (Array.isArray(v) ? (v[0] ?? null) : null),
   last: (v) => (Array.isArray(v) ? (v[v.length - 1] ?? null) : null),
@@ -588,11 +629,28 @@ export const FILTERS: Readonly<Record<string, Filter>> = {
   sort: (v, [key]) => {
     const k = key === undefined ? undefined : str(key);
     const get = (x: unknown) => (k === undefined ? x : step(x, k));
-    return [...arr(v)].sort((a, b) => order(get(a), get(b)) ?? (str(get(a)) < str(get(b)) ? -1 : 1));
+    return [...arr(v)].sort((a, b) => {
+      const o = order(get(a), get(b));
+      if (o !== null) return o;
+      // Different kinds, or neither text nor a number: by their text, and equal means equal so ties keep their order.
+      const x = str(get(a));
+      const y = str(get(b));
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
   },
   map: (v, [key]) => arr(v).map((x) => step(x, str(key))),
   where: (v, [key, val]) => arr(v).filter((x) => (val === undefined ? truthy(step(x, str(key))) : looseEq(step(x, str(key)), val))),
-  uniq: (v) => arr(v).filter((x, i, a) => a.findIndex((y) => looseEq(x, y)) === i),
+  uniq: (v) => {
+    // One pass: what looseEq calls equal gets the same key (NaN, symbols and functions are never equal to anything).
+    const seen = new Set<string>();
+    return arr(v).filter((x, i) => {
+      const u = (x instanceof SafeString ? x.value : x) ?? null;
+      const k = typeof u === 'object' && u !== null ? `o${dump(u)}` : ['string', 'number', 'boolean'].includes(typeof u) && u === u ? `${typeof u}:${String(u)}` : u === null ? 'null' : `unique${i}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  },
   compact: (v) => arr(v).filter((x) => x !== null && x !== undefined),
   concat: (v, [o]) => [...arr(v), ...arr(o)],
   default: (v, [d]) => (v === null || v === undefined || v === false || str(v) === '' || (Array.isArray(v) && v.length === 0) ? (d ?? '') : v),
@@ -615,7 +673,7 @@ export const FILTERS: Readonly<Record<string, Filter>> = {
     return Math.round(num(v) * p) / p;
   },
   url_encode: (v) => encodeURIComponent(str(v)),
-  json: (v) => new SafeString(JSON.stringify(v instanceof SafeString ? v.value : (v ?? null)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')),
+  json: (v) => new SafeString((dump(v instanceof SafeString ? v.value : (v ?? null)) ?? 'null').replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')),
   date: (v, [f], c) => {
     const raw = v instanceof SafeString ? v.value : v;
     const d = raw === 'now' || raw === 'today' ? c.now : typeof raw === 'number' ? new Date(raw * 1000) : new Date(String(raw));
@@ -797,7 +855,10 @@ export class Engine {
           const b = ev(e.r, line);
           if (e.op === '==') return looseEq(a, b);
           if (e.op === '!=') return !looseEq(a, b);
-          if (e.op === 'contains') return Array.isArray(a) ? a.some((x) => looseEq(x, b)) : typeof a === 'string' && b !== null && b !== undefined ? a.includes(str(b)) : false;
+          if (e.op === 'contains') {
+            const hay = a instanceof SafeString ? a.value : a;
+            return Array.isArray(hay) ? hay.some((x) => looseEq(x, b)) : typeof hay === 'string' && b !== null && b !== undefined ? hay.includes(str(b)) : false;
+          }
           const c = order(a instanceof SafeString ? a.value : a, b instanceof SafeString ? b.value : b);
           if (c === null) return false;
           return e.op === '<' ? c < 0 : e.op === '>' ? c > 0 : e.op === '<=' ? c <= 0 : c >= 0;
@@ -808,7 +869,7 @@ export class Engine {
             tick(line);
             const named = Object.fromEntries(f.named.map(([k, x]) => [k, ev(x, line)]));
             const args = [...f.args.map((x) => ev(x, line)), ...(f.named.length ? [named] : [])];
-            v = this.filters[f.name]!(v, args, { now: this.now(), line });
+            v = this.filters[f.name]!(v, args, { now: this.now(), line, max: L.maxOutput });
             const size = typeof v === 'string' ? v.length : v instanceof SafeString ? v.value.length : Array.isArray(v) ? v.length : 0;
             if (size > L.maxOutput) throw new LimitExceeded(`a value built by "${f.name}" is longer than ${L.maxOutput}`, line);
           }

@@ -106,9 +106,14 @@ export interface Limits {
   readonly pollMaxMs: number;
 }
 
+/** Most earlier versions a status keeps (so most edits), and most bookmarks and list rows one reader gets. */
+export const MAX_VERSIONS = 100;
+export const MAX_BOOKMARKS = 5000;
+export const PAGE = 800;
+
 export const DEFAULT_LIMITS: Limits = { maxChars: 500, maxSpoiler: 100, maxMedia: 4, maxAlt: 1500, pollOptions: [2, 4], pollOptionChars: 50, pollMinMs: 300_000, pollMaxMs: 30 * 86_400_000 };
 
-const MENTION = /(?<![\w@/])@([A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)(?:@([A-Za-z0-9.-]+\.[A-Za-z]{2,}))?/g;
+const MENTION = /(?<![\w@/])@([A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)(?:@([A-Za-z0-9.-]+\.[A-Za-z]{2,}))?(?![\w@])/g;
 const HASHTAG = /(?<![\w&/#])#([\p{L}\p{N}_]{1,100})(?![\p{L}\p{N}_])/gu;
 const URL_RE = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
 
@@ -192,6 +197,11 @@ export class Microblog {
   /** Who may read a status. A deleted one nobody may. */
   canSee(viewer: string | undefined, s: Status): boolean {
     if (s.deleted) return false;
+    if (s.boostOf !== undefined) {
+      // a boost shows only to someone who may also see what it boosts
+      const original = this.#s.get(s.boostOf);
+      if (!original || !this.canSee(viewer, original)) return false;
+    }
     if (viewer !== undefined && viewer === s.author) return true;
     if (viewer !== undefined && (this.#o.relations.blocks(s.author, viewer) || this.#o.relations.blocks(viewer, s.author))) return false;
     if (s.visibility === 'public' || s.visibility === 'unlisted') return true;
@@ -209,13 +219,14 @@ export class Microblog {
     const spoilerText = n.spoilerText ?? '';
     if ([...spoilerText].length > L.maxSpoiler) throw new MicroblogError('invalid', `a content warning is at most ${L.maxSpoiler} characters`);
     let visibility: Visibility = n.visibility ?? 'public';
-    if (!(visibility in RANK)) throw new MicroblogError('invalid', `unknown visibility ${String(visibility)}`);
+    if (typeof visibility !== 'string' || !Object.hasOwn(RANK, visibility)) throw new MicroblogError('invalid', `unknown visibility ${String(visibility)}`);
     let parent: Mut<Status> | undefined;
     if (n.inReplyTo !== undefined) {
       parent = this.#need(n.inReplyTo);
       if (!this.canSee(author, parent)) throw new MicroblogError('forbidden', 'the status being answered is not visible to the author');
       if ((parent.visibility === 'private' || parent.visibility === 'direct') && moreOpen(visibility, parent.visibility)) visibility = parent.visibility;
     }
+    if (n.language !== undefined && !/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/.test(n.language)) throw new MicroblogError('invalid', 'the language is a code like en or pt-BR');
     const media = this.#media(n.media ?? []);
     if (media.length && n.poll) throw new MicroblogError('invalid', 'a status has media or a poll, not both');
     const poll = n.poll ? this.#poll(n.poll) : undefined;
@@ -255,6 +266,7 @@ export class Microblog {
     const kinds = new Set(items.map((m) => (m.kind === 'gifv' ? 'video' : m.kind)));
     if (items.length > 1 && (kinds.size > 1 || !kinds.has('image'))) throw new MicroblogError('invalid', 'several attachments must all be images; a video or audio file goes alone');
     return items.map((m, i) => {
+      if (m.kind !== 'image' && m.kind !== 'video' && m.kind !== 'audio' && m.kind !== 'gifv') throw new MicroblogError('invalid', 'an attachment is an image, video, audio or gifv');
       if ([...m.description].length > L.maxAlt) throw new MicroblogError('invalid', `alt text is at most ${L.maxAlt} characters`);
       if (!/^https:\/\//.test(m.url)) throw new MicroblogError('invalid', 'media urls must be https');
       return { ...m, id: `${this.#o.newId()}-m${i}` };
@@ -284,7 +296,10 @@ export class Microblog {
     const text = patch.text ?? s.text;
     const spoilerText = patch.spoilerText ?? s.spoilerText;
     if ([...text].length > this.limits.maxChars) throw new MicroblogError('invalid', `a status is at most ${this.limits.maxChars} characters`);
+    if ([...spoilerText].length > this.limits.maxSpoiler) throw new MicroblogError('invalid', `a content warning is at most ${this.limits.maxSpoiler} characters`);
+    if (text.trim() === '' && s.media.length === 0 && !s.poll) throw new MicroblogError('invalid', 'a status needs text, media or a poll');
     if (text === s.text && spoilerText === s.spoilerText) return s;
+    if (s.history.length >= MAX_VERSIONS) throw new MicroblogError('conflict', `a status can be edited at most ${MAX_VERSIONS} times`);
     s.history = [...s.history, { text: s.text, spoilerText: s.spoilerText, at: s.editedAt ?? s.createdAt }];
     s.text = text;
     s.spoilerText = spoilerText;
@@ -300,8 +315,11 @@ export class Microblog {
     if (s.author !== actor) throw new MicroblogError('forbidden', 'only the author can delete');
     s.deleted = true;
     s.text = '';
+    s.spoilerText = '';
     s.media = [];
     s.poll = undefined;
+    s.history = [];
+    s.tags = [];
     for (const b of this.#s.values()) if (b.boostOf === id) b.deleted = true;
     for (const [u, list] of this.#bookmarks) this.#bookmarks.set(u, list.filter((x) => x.id !== id));
     this.#favs.delete(id);
@@ -309,6 +327,7 @@ export class Microblog {
 
   /** Boost a status. A boost of a boost boosts the original; repeating returns the existing boost. */
   boost(actor: string, id: string, visibility: Visibility = 'public'): Status {
+    if (typeof visibility !== 'string' || !Object.hasOwn(RANK, visibility)) throw new MicroblogError('invalid', `unknown visibility ${String(visibility)}`);
     let target = this.#need(id);
     if (target.boostOf) target = this.#need(target.boostOf);
     if (!this.canSee(actor, target)) throw new MicroblogError('forbidden', 'that status is not visible');
@@ -363,7 +382,10 @@ export class Microblog {
     const s = this.#need(id);
     if (!this.canSee(actor, s)) throw new MicroblogError('forbidden', 'that status is not visible');
     const list = this.#bookmarks.get(actor) ?? [];
-    if (!list.some((b) => b.id === id)) list.unshift({ id, at: this.#o.now() });
+    if (!list.some((b) => b.id === id)) {
+      if (list.length >= MAX_BOOKMARKS) throw new MicroblogError('invalid', `at most ${MAX_BOOKMARKS} bookmarks`);
+      list.unshift({ id, at: this.#o.now() });
+    }
     this.#bookmarks.set(actor, list);
   }
 
@@ -371,8 +393,8 @@ export class Microblog {
     this.#bookmarks.set(actor, (this.#bookmarks.get(actor) ?? []).filter((b) => b.id !== id));
   }
 
-  bookmarks(actor: string): Status[] {
-    return (this.#bookmarks.get(actor) ?? []).map((b) => this.#s.get(b.id)!).filter((s) => this.canSee(actor, s));
+  bookmarks(actor: string, limit = PAGE): Status[] {
+    return (this.#bookmarks.get(actor) ?? []).map((b) => this.#s.get(b.id)!).filter((s) => this.canSee(actor, s)).slice(0, Math.max(0, limit));
   }
 
   /** Vote in a poll with the indexes chosen. One vote per person; the author may not vote; closed polls refuse. */
@@ -408,7 +430,7 @@ export class Microblog {
       const at = queue.shift()!;
       for (const c of this.#s.values()) if (c.inReplyTo === at) {
         queue.push(c.id);
-        if (this.canSee(viewer, c)) descendants.push(c);
+        if (this.canSee(viewer, c) && descendants.length < 1000) descendants.push(c);
       }
     }
     return { ancestors, descendants: descendants.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)) };
@@ -446,12 +468,14 @@ export class Microblog {
     this.#lists.delete(id);
   }
 
-  list(id: string): List | undefined {
-    return this.#lists.get(id);
+  /** A list, to its owner only; anyone else gets nothing, and what comes back is a copy. */
+  list(id: string, viewer: string): List | undefined {
+    const l = this.#lists.get(id);
+    return l && l.owner === viewer ? { ...l, members: new Set(l.members) } : undefined;
   }
 
   /** The list's statuses for its owner, newest first: members' posts and boosts, replies by the list's policy. */
-  listStatuses(owner: string, id: string): Status[] {
+  listStatuses(owner: string, id: string, limit = PAGE): Status[] {
     const l = this.#list(owner, id);
     const out: Status[] = [];
     for (const s of this.#s.values()) {
@@ -465,7 +489,7 @@ export class Microblog {
       }
       out.push(s);
     }
-    return out.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
+    return out.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1)).slice(0, Math.max(0, limit));
   }
 
   /** Whether a status belongs to an exclusive list of the viewer, and so is kept out of their home timeline. */
@@ -552,7 +576,27 @@ export interface RemoteStatus {
   readonly pollOptions: string[] | undefined;
 }
 
-/** Read a Note or Question from another server. The id must be on the author's host; unknown shapes are refused. */
+const MAX_REMOTE_HTML = 100_000;
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+/** Remote HTML as plain text: line breaks kept, tags dropped (script and style with their contents), entities read once. */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p\s*>\s*<p\b[^>]*>/gi, '\n\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] === '#') {
+        const cp = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : '';
+      }
+      return Object.hasOwn(ENTITIES, e.toLowerCase()) ? ENTITIES[e.toLowerCase()]! : m;
+    })
+    .trim();
+}
+
+/** Read a Note or Question from another server. Its text, warning and names come back as plain text, never HTML. The id must be on the author's host; unknown shapes are refused. */
 export function fromNote(note: Doc, followersOf: (actor: string) => string): RemoteStatus {
   const type = asArray(note['type'])[0];
   if (type !== 'Note' && type !== 'Question') throw new MicroblogError('invalid', 'only a Note or a Question is a status');
@@ -562,23 +606,23 @@ export function fromNote(note: Doc, followersOf: (actor: string) => string): Rem
   if (hostOf(url) !== hostOf(author)) throw new MicroblogError('forbidden', 'the note is not on its author’s host');
   const strs = (v: unknown) => asArray(v as never).map((x) => idOf(x as never)).filter((x): x is string => x !== undefined);
   const tags = asArray(note['tag'] as never).filter((t): t is Doc => typeof t === 'object' && t !== null && !Array.isArray(t));
-  const options = asArray((note['oneOf'] ?? note['anyOf']) as never).map((o) => (typeof o === 'object' && o && !Array.isArray(o) ? String(o['name'] ?? '') : '')).filter(Boolean);
-  const content = typeof note['content'] === 'string' ? note['content'] : '';
+  const options = asArray((note['oneOf'] ?? note['anyOf']) as never).slice(0, 10).map((o) => (typeof o === 'object' && o && !Array.isArray(o) ? htmlToText(String(o['name'] ?? '').slice(0, 1000)).slice(0, 200) : '')).filter(Boolean);
+  const content = typeof note['content'] === 'string' ? htmlToText(note['content'].slice(0, MAX_REMOTE_HTML)) : '';
   return {
     url,
     author,
     text: content,
-    spoilerText: typeof note['summary'] === 'string' ? note['summary'] : '',
+    spoilerText: typeof note['summary'] === 'string' ? htmlToText(note['summary'].slice(0, 2000)).slice(0, 1000) : '',
     sensitive: note['sensitive'] === true,
     visibility: visibilityFrom(strs(note['to']), strs(note['cc']), followersOf(author)),
     published: typeof note['published'] === 'string' ? note['published'] : undefined,
     inReplyTo: idOf(note['inReplyTo'] as never),
-    mentions: tags.filter((t) => t['type'] === 'Mention' && typeof t['href'] === 'string').map((t) => t['href'] as string),
-    tags: tags.filter((t) => t['type'] === 'Hashtag' && typeof t['name'] === 'string').map((t) => (t['name'] as string).replace(/^#/, '').toLowerCase()),
+    mentions: tags.filter((t) => t['type'] === 'Mention' && typeof t['href'] === 'string').map((t) => t['href'] as string).slice(0, 100),
+    tags: tags.filter((t) => t['type'] === 'Hashtag' && typeof t['name'] === 'string').map((t) => (t['name'] as string).slice(0, 200).replace(/^#/, '').toLowerCase()).slice(0, 100),
     media: asArray(note['attachment'] as never).filter((a): a is Doc => typeof a === 'object' && a !== null && !Array.isArray(a) && typeof a['url'] === 'string' && /^https:\/\//.test(a['url'])).slice(0, 4).map((a) => ({
       kind: a['type'] === 'Audio' ? 'audio' as const : a['type'] === 'Video' ? 'video' as const : 'image' as const,
       url: a['url'] as string,
-      description: typeof a['name'] === 'string' ? a['name'] : '',
+      description: typeof a['name'] === 'string' ? htmlToText(a['name'].slice(0, 5000)).slice(0, 1500) : '',
     })),
     pollOptions: options.length ? options : undefined,
   };

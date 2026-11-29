@@ -105,13 +105,14 @@ export const der = {
   },
   oid: (s: string): Buffer => {
     const a = s.split('.').map(Number);
-    if (a.length < 2 || a.some((x) => !Number.isInteger(x) || x < 0)) throw new TimestampError(`${s} is not an object identifier`);
-    const out = [a[0]! * 40 + a[1]!];
-    for (const x of a.slice(2)) {
+    // Digits and dots only, at least two arcs, the first 0 to 2 and (under 0 and 1) the second below 40: the first byte packs both.
+    if (!/^\d+(\.\d+)+$/.test(s) || a[0]! > 2 || (a[0]! < 2 && a[1]! >= 40)) throw new TimestampError(`${s} is not an object identifier`);
+    const sub = (x: number): number[] => {
       const parts = [x & 0x7f];
       for (let v = Math.floor(x / 128); v > 0; v = Math.floor(v / 128)) parts.unshift((v & 0x7f) | 0x80);
-      out.push(...parts);
-    }
+      return parts;
+    };
+    const out = [a[0]! * 40 + a[1]!, ...a.slice(2)].flatMap(sub);
     return tlv(0x06, Buffer.from(out));
   },
   utf8: (s: string) => tlv(0x0c, Buffer.from(s, 'utf8')),
@@ -124,18 +125,20 @@ export const der = {
 };
 
 export function readOid(n: Node): string {
-  if (n.tag !== 6 || n.cls !== 0 || !n.value.length) throw new TimestampError('expected an object identifier');
-  const v = n.value;
-  const out: number[] = [Math.floor(v[0]! / 40), v[0]! % 40];
+  if (n.tag !== 6 || n.cls !== 0 || !n.value.length || n.value[n.value.length - 1]! & 0x80) throw new TimestampError('expected an object identifier');
+  const subs: number[] = [];
   let acc = 0;
-  for (const x of v.subarray(1)) {
+  for (const x of n.value) {
     acc = acc * 128 + (x & 0x7f);
     if (!(x & 0x80)) {
-      out.push(acc);
+      subs.push(acc);
       acc = 0;
     }
   }
-  return out.join('.');
+  // The first sub-identifier packs the first two arcs: 40 * first + second, and any second arc under 2.
+  const first = subs[0]!;
+  const head = first < 40 ? [0, first] : first < 80 ? [1, first - 40] : [2, first - 80];
+  return [...head, ...subs.slice(1)].join('.');
 }
 
 const readInt = (n: Node): bigint => {
@@ -149,7 +152,8 @@ function readGenTime(n: Node): Date {
   const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.(\d{1,6}))?Z$/.exec(s);
   if (n.tag !== 24 || !m) throw new TimestampError('the time is not a GeneralizedTime in UTC');
   const d = new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!, m[7] ? Math.floor(Number(`0.${m[7]}`) * 1000) : 0));
-  if (Number.isNaN(d.getTime()) || d.getUTCMonth() !== +m[2]! - 1) throw new TimestampError('the time is not a real date');
+  // Date.UTC rolls an impossible field over (hour 24, February 30), so every field must come back as written.
+  if (Number.isNaN(d.getTime()) || d.getUTCFullYear() !== +m[1]! || d.getUTCMonth() !== +m[2]! - 1 || d.getUTCDate() !== +m[3]! || d.getUTCHours() !== +m[4]! || d.getUTCMinutes() !== +m[5]! || d.getUTCSeconds() !== +m[6]!) throw new TimestampError('the time is not a real date');
   return d;
 }
 
@@ -335,7 +339,14 @@ export function verifyResponse(response: Uint8Array, o: VerifyOptions): Verified
   }
   const token = resp.children[1];
   if (!token) throw new TimestampError('the response is granted but has no token');
-  const v = verifyToken(token, req, o);
+  let v: Omit<Verified, 'status'>;
+  try {
+    v = verifyToken(token, req, o);
+  } catch (e) {
+    // Whatever shape a hostile token has, the answer is a TimestampError, never a stray TypeError from a missing part.
+    if (e instanceof TimestampError) throw e;
+    throw new TimestampError('the token is malformed');
+  }
   return { ...v, status: status === 0 ? 'granted' : 'grantedWithMods' };
 }
 
@@ -405,7 +416,7 @@ function verifyToken(ci: Node, req: Request, o: VerifyOptions): Omit<Verified, '
     if (!hashAlg || !ch || !ch.value.equals(sha(hashAlg, signerCert.raw))) throw new TimestampError('the signing-certificate attribute names a different certificate');
   }
   const signedBytes = Buffer.concat([Buffer.from([0x31]), attrsNode.raw.subarray(1)]);
-  const sigHash = sigAlgOid.endsWith('.13') || sigAlgOid === OID.ecdsaSha512 ? 'sha512' : sigAlgOid === OID.rsaSha384 || sigAlgOid === OID.ecdsaSha384 ? 'sha384' : sigAlgOid === OID.rsaSha256 || sigAlgOid === OID.ecdsaSha256 ? 'sha256' : sigAlgOid === OID.rsa ? digestAlg : undefined;
+  const sigHash = sigAlgOid === OID.rsaSha512 || sigAlgOid === OID.ecdsaSha512 ? 'sha512' : sigAlgOid === OID.rsaSha384 || sigAlgOid === OID.ecdsaSha384 ? 'sha384' : sigAlgOid === OID.rsaSha256 || sigAlgOid === OID.ecdsaSha256 ? 'sha256' : sigAlgOid === OID.rsa ? digestAlg : undefined;
   if (!sigHash) throw new TimestampError('the signature algorithm is not supported');
   if (signerCert.publicKey.asymmetricKeyType === 'rsa' && (signerCert.publicKey.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) throw new TimestampError('the signing key is an RSA key under 2048 bits');
   if (!nodeVerify(sigHash, signedBytes, signerCert.publicKey, signature)) throw new TimestampError('the signature is not valid: the token was changed or is forged');
@@ -432,13 +443,14 @@ function checkSignerCert(c: X509Certificate, at: Date): void {
 function checkChain(leaf: X509Certificate, pool: X509Certificate[], roots: X509Certificate[], at: Date): void {
   let cur = leaf;
   for (let depth = 0; depth < 6; depth++) {
+    // Every certificate on the way up must be valid at the time stamped, including the one the root signed.
+    if (at < new Date(cur.validFrom) || at > new Date(cur.validTo)) throw new TimestampError('a certificate in the chain was not valid at the time stamped');
     const root = roots.find((r) => cur.checkIssued(r) && cur.verify(r.publicKey));
     if (root) {
       if (at < new Date(root.validFrom) || at > new Date(root.validTo)) throw new TimestampError('a certificate in the chain was not valid at the time stamped');
       if (!root.ca && !root.raw.equals(leaf.raw)) throw new TimestampError('the trusted issuer is not a certificate authority');
       return;
     }
-    if (at < new Date(cur.validFrom) || at > new Date(cur.validTo)) throw new TimestampError('a certificate in the chain was not valid at the time stamped');
     const up = pool.find((p) => p !== cur && !p.raw.equals(cur.raw) && cur.checkIssued(p) && cur.verify(p.publicKey));
     if (!up || !up.ca) throw new TimestampError('the signing certificate does not chain to a trusted root');
     cur = up;

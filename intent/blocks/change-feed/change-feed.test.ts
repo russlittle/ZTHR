@@ -791,3 +791,14 @@ test('ended subscriptions are not kept by the feed', () => {
   f.capture('t', 'insert', '2', null, { v: 2 });
   assert.equal(held(), 0, 'a subscription that ended as slow is dropped by the feed without anyone asking');
 });
+
+test('a subscription that is already too slow while it replays its backlog ends at once and is not counted', () => {
+  const f = mk();
+  const first = f.subscribe();
+  for (let i = 1; i <= 5; i++) f.capture('t', 'insert', String(i), null, { v: i });
+  const late = f.subscribe({ from: f.tokenFor(0), buffer: 2, onFull: 'close' });
+  assert.equal(late.endedBecause, 'slow');
+  assert.equal(f.subscribers, 1, 'only the first subscription is live');
+  first.close();
+  assert.equal(f.subscribers, 0);
+});

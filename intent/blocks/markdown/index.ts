@@ -228,6 +228,19 @@ const indentOf = (t: string) => {
   return n;
 };
 const isBlank = (t: string) => /^[ \t]*$/.test(t);
+/** `s` without trailing spaces and tabs; a scan, because `/[ \t]+$/` is quadratic on a long run of spaces. */
+const trimEndBlank = (s: string): string => {
+  let e = s.length;
+  while (e > 0 && (s[e - 1] === ' ' || s[e - 1] === '\t')) e--;
+  return e === s.length ? s : s.slice(0, e);
+};
+/** An ATX heading's text without its optional closing sequence of `#`: only when preceded by a space or tab (or alone). */
+const stripClosingHashes = (s: string): string => {
+  let e = s.length;
+  while (e > 0 && s[e - 1] === '#') e--;
+  if (e === s.length || (e > 0 && s[e - 1] !== ' ' && s[e - 1] !== '\t')) return s;
+  return trimEndBlank(s.slice(0, e));
+};
 const endPos = (l: L) => ({ line: l.line, column: l.col + l.t.length + 1 });
 const startPos = (l: L) => ({ line: l.line, column: l.col + indentOf(l.t) + 1 });
 const pos = (a: L, b: L): Position => ({ start: startPos(a), end: endPos(b) });
@@ -327,8 +340,7 @@ function parseBlocks(lines: readonly L[], ctx: Ctx, depth: number): Node[] {
     }
     const h = ATX.exec(l.t);
     if (h) {
-      let c = h[2]!.replace(/[ \t]+$/, '');
-      c = c.replace(/(^|[ \t]+)#+$/, '');
+      const c = stripClosingHashes(trimEndBlank(h[2]!));
       out.push({ type: 'heading', depth: h[1]!.length, value: c.trim(), position: pos(l, l) });
       i++;
       continue;
@@ -434,7 +446,7 @@ function parseBlocks(lines: readonly L[], ctx: Ctx, depth: number): Node[] {
     const raw = para.map((p) => p.t.replace(/^ +/, '')).join('\n');
     const rest = takeDefinitions(raw, ctx);
     if (rest.trim() !== '') {
-      const text = rest.replace(/[ \t]+$/, '');
+      const text = trimEndBlank(rest);
       out.push(setext ? { type: 'heading', depth: setext, value: text.replace(/\n/g, ' ').trim(), position: pos(para[0]!, lines[j - 1]!) } : { type: 'paragraph', value: text, position: pos(para[0]!, para[para.length - 1]!) });
     } else if (setext) {
       // "[foo]: /url\n===" : the definition is taken and the underline is a paragraph.
@@ -528,28 +540,41 @@ interface Bracket {
   active: boolean;
   readonly delimBottom: number;
   readonly textEnd: number;
+  /** Index in the source just after the opening bracket: the raw text of a reference label starts here. */
+  readonly srcStart: number;
 }
 
 const isWs = (c: string | undefined) => c === undefined || /\s/u.test(c);
 const isPunct = (c: string | undefined) => c !== undefined && /[\p{P}\p{S}]/u.test(c);
 const MAX_DELIMS = 3000;
+/** Open brackets kept live at once; deeper ones are plain text, so images cannot nest without bound. */
+const MAX_BRACKETS = 64;
+/** Longest link label (CommonMark), and footnote label that is looked up. */
+const MAX_LABEL = 999;
+
+/** Deepest nesting of unescaped parentheses in a bare link destination (as in cmark). */
+const MAX_DEST_PARENS = 32;
 
 function parseDest(s: string, at: number): { url: string; title?: string; end: number } | undefined {
   let i = at;
   while (i < s.length && /[ \t\n]/.test(s[i]!)) i++;
   let url = '';
   if (s[i] === '<') {
-    const e = s.indexOf('>', i);
-    if (e < 0 || s.slice(i, e).includes('\n')) return undefined;
+    // Up to the first unescaped `>`; a newline or an unescaped `<` before it is not a destination.
+    let e = i + 1;
+    while (e < s.length && s[e] !== '>') {
+      if (s[e] === '\n' || s[e] === '<') return undefined;
+      e += s[e] === '\\' ? 2 : 1;
+    }
+    if (e >= s.length) return undefined;
     url = s.slice(i + 1, e);
-    if (/(^|[^\\])(\\\\)*</.test(url.replace(/^/, ' '))) return undefined;
     i = e + 1;
   } else {
     let depth = 0;
     const st = i;
     while (i < s.length && !/[\s\u0000-\u001f]/.test(s[i]!)) {
       if (s[i] === '\\' && i + 1 < s.length) { i += 2; continue; }
-      if (s[i] === '(') depth++;
+      if (s[i] === '(') { if (++depth > MAX_DEST_PARENS) return undefined; }
       else if (s[i] === ')') { if (depth === 0) break; depth--; }
       i++;
     }
@@ -563,7 +588,11 @@ function parseDest(s: string, at: number): { url: string; title?: string; end: n
   if (i > afterDest && (q === '"' || q === "'" || q === '(')) {
     const close = q === '(' ? ')' : q;
     let j = i + 1;
-    while (j < s.length && s[j] !== close) j += s[j] === '\\' ? 2 : 1;
+    // A parenthesised title cannot hold an unescaped `(`; stopping there keeps a run of `[a](b (` linear.
+    while (j < s.length && s[j] !== close) {
+      if (q === '(' && s[j] === '(') return undefined;
+      j += s[j] === '\\' ? 2 : 1;
+    }
     if (j >= s.length) return undefined;
     title = unescapeMd(s.slice(i + 1, j));
     i = j + 1;
@@ -627,6 +656,7 @@ function parseInlines(text: string, ctx: Ctx, refCount: { next: number; order: s
 
   let i = 0;
   const n = text.length;
+  const unterminated = [false, false, false];
   while (i < n) {
     const ch = text[i]!;
     if (ch === '\\') {
@@ -635,8 +665,10 @@ function parseInlines(text: string, ctx: Ctx, refCount: { next: number; order: s
       buf += ch; i++; continue;
     }
     if (ch === '\n') {
-      const hard = / {2,}$/.test(buf);
-      buf = buf.replace(/ +$/, '');
+      let e = buf.length;
+      while (e > 0 && buf[e - 1] === ' ') e--;
+      const hard = buf.length - e >= 2;
+      buf = buf.slice(0, e);
       flush();
       nodes.push({ type: 'break', hard });
       i++;
@@ -687,7 +719,7 @@ function parseInlines(text: string, ctx: Ctx, refCount: { next: number; order: s
       flush();
       const node: Node = { type: 'text', value: '![' };
       nodes.push(node);
-      brackets.push({ node, image: true, active: true, delimBottom: delims.length, textEnd: nodes.length });
+      brackets.push({ node, image: true, active: brackets.length < MAX_BRACKETS, delimBottom: delims.length, textEnd: nodes.length, srcStart: i + 2 });
       i += 2;
       continue;
     }
@@ -695,7 +727,7 @@ function parseInlines(text: string, ctx: Ctx, refCount: { next: number; order: s
       flush();
       const node: Node = { type: 'text', value: '[' };
       nodes.push(node);
-      brackets.push({ node, image: false, active: true, delimBottom: delims.length, textEnd: nodes.length });
+      brackets.push({ node, image: false, active: brackets.length < MAX_BRACKETS, delimBottom: delims.length, textEnd: nodes.length, srcStart: i + 1 });
       i++;
       continue;
     }
@@ -704,9 +736,7 @@ function parseInlines(text: string, ctx: Ctx, refCount: { next: number; order: s
       if (!b) { buf += ch; i++; continue; }
       flush();
       if (!b.active) { buf += ']'; i++; continue; }
-      const startIdx = nodes.indexOf(b.node);
-      const inner = text.slice(0, 0);
-      void inner;
+      const startIdx = nodes[b.textEnd - 1] === b.node ? b.textEnd - 1 : nodes.indexOf(b.node);
       let dest: { url: string; title?: string; end: number } | undefined;
       let label: string | undefined;
       if (text[i + 1] === '(') {
@@ -716,15 +746,16 @@ function parseInlines(text: string, ctx: Ctx, refCount: { next: number; order: s
       let ref: { url: string; title?: string } | undefined;
       if (!dest) {
         // Reference forms: [text][label], [text][], [text].
-        const raw = rawBetween(text, nodes, b, i);
+        const raw = text.slice(b.srcStart, i);
+        const lookup = (l: string) => (l.length > MAX_LABEL ? undefined : ctx.refs.get(normLabel(l)));
         const m = /^\[((?:[^\\[\]]|\\.){1,999})\]/.exec(text.slice(i + 1));
-        if (m) { label = m[1]!; consumed = m[0].length; ref = ctx.refs.get(normLabel(label)); }
-        else if (text.slice(i + 1, i + 3) === '[]') { consumed = 2; ref = ctx.refs.get(normLabel(raw)); }
-        else { ref = ctx.refs.get(normLabel(raw)); }
+        if (m) { label = m[1]!; consumed = m[0].length; ref = lookup(label); }
+        else if (text.slice(i + 1, i + 3) === '[]') { consumed = 2; ref = lookup(raw); }
+        else { ref = lookup(raw); }
         if (!ref && m) { consumed = 0; ref = undefined; }
         if (!ref && text.slice(i + 1, i + 3) === '[]') { consumed = 0; }
         // Footnote reference [^label].
-        if (!ref && ctx.gfm && !b.image && /^\^[^\]\s]+$/.test(raw) && ctx.footnotes.has(normLabel(raw.slice(1)))) {
+        if (!ref && ctx.gfm && !b.image && raw.length <= MAX_LABEL && /^\^[^\]\s]+$/.test(raw) && ctx.footnotes.has(normLabel(raw.slice(1)))) {
           const lab = normLabel(raw.slice(1));
           let idx = refCount.order.indexOf(lab);
           if (idx < 0) { refCount.order.push(lab); idx = refCount.order.length - 1; }
@@ -763,8 +794,18 @@ function parseInlines(text: string, ctx: Ctx, refCount: { next: number; order: s
         i += (au ?? em)![0].length;
         continue;
       }
-      const html = /^<(?:[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?|\/[A-Za-z][A-Za-z0-9-]*\s*|!--[\s\S]*?--|\?[\s\S]*?\?|![A-Z][\s\S]*?)>/.exec(rest);
-      if (html) { flush(); nodes.push({ type: 'inlineHtml', value: html[0] }); i += html[0].length; continue; }
+      // Comments, processing instructions and declarations run to their terminator. Once a search has found none,
+      // no later one can either, so a flood of `<!--` stays linear.
+      let html: string | undefined;
+      const open = text.startsWith('<!--', i) ? 0 : text.startsWith('<?', i) ? 1 : /^<![A-Z]/.test(rest) ? 2 : -1;
+      if (open >= 0) {
+        if (!unterminated[open]) {
+          const e = open === 0 ? text.indexOf('-->', i + 4) : open === 1 ? text.indexOf('?>', i + 2) : text.indexOf('>', i + 3);
+          if (e < 0) unterminated[open] = true;
+          else html = text.slice(i, e + (open === 1 ? 2 : open === 0 ? 3 : 1));
+        }
+      } else html = /^<(?:[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?|\/[A-Za-z][A-Za-z0-9-]*\s*)>/.exec(rest)?.[0];
+      if (html !== undefined) { flush(); nodes.push({ type: 'inlineHtml', value: html }); i += html.length; continue; }
       buf += ch; i++; continue;
     }
     if (ch === '&') {
@@ -774,15 +815,19 @@ function parseInlines(text: string, ctx: Ctx, refCount: { next: number; order: s
     if (ctx.gfm && (ch === 'h' || ch === 'w') && (i === 0 || /[\s*_~(]/.test(text[i - 1]!))) {
       const m = /^(?:https?:\/\/|www\.)[^\s<]+/.exec(text.slice(i));
       if (m && /^(?:https?:\/\/[^\s/.]+\.[^\s]|www\.[^\s.]+\.[^\s])/.test(m[0])) {
-        let u = m[0];
+        // Trailing punctuation and unbalanced `)` come off one at a time from the end, counting as they go.
+        let end = m[0].length;
+        let opens = 0;
+        let closes = 0;
+        for (let k = 0; k < end; k++) { if (m[0][k] === '(') opens++; else if (m[0][k] === ')') closes++; }
         for (;;) {
-          const t = u.replace(/[?!.,:*_~'"]+$/, '');
-          const opens = (t.match(/\(/g) ?? []).length;
-          const closes = (t.match(/\)/g) ?? []).length;
-          const t2 = closes > opens && t.endsWith(')') ? t.slice(0, -1) : t;
-          if (t2 === u) break;
-          u = t2;
+          let e = end;
+          while (e > 0 && '?!.,:*_~\'"'.includes(m[0][e - 1]!)) e--;
+          if (closes > opens && m[0][e - 1] === ')') { e--; closes--; }
+          if (e === end) break;
+          end = e;
         }
+        const u = m[0].slice(0, end);
         flush();
         nodes.push({ type: 'link', url: u.startsWith('www.') ? `http://${u}` : u, children: [{ type: 'text', value: u }] });
         i += u.length;
@@ -795,23 +840,6 @@ function parseInlines(text: string, ctx: Ctx, refCount: { next: number; order: s
   flush();
   processEmphasis(0);
   return mergeText(nodes);
-}
-
-/** The source text between a bracket and the closing bracket at `at`, for reference labels. */
-function rawBetween(text: string, nodes: Node[], b: Bracket, at: number): string {
-  void nodes;
-  // Walk back from `at` to the matching opener in the source text.
-  let depth = 0;
-  for (let k = at - 1; k >= 0; k--) {
-    const c = text[k];
-    if (c === ']' && text[k - 1] !== '\\') depth++;
-    else if (c === '[' && text[k - 1] !== '\\') {
-      if (depth === 0) return text.slice(k + 1, at);
-      depth--;
-    }
-  }
-  void b;
-  return '';
 }
 
 function mergeText(ns: Node[]): Node[] {

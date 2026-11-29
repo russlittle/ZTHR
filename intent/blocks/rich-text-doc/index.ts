@@ -1020,8 +1020,26 @@ export class Mapping {
 
 export type StepResult = { readonly doc: Node } | { readonly failed: string };
 
+/** How many levels deep a slice can be open at one side: the nodes down its first (or last) children that can hold content. */
+function openable(f: readonly Node[], first: boolean): number {
+  let d = 0;
+  let n = first ? f[0] : f[f.length - 1];
+  while (n && n.content !== undefined) {
+    d++;
+    n = first ? n.content[0] : n.content[n.content.length - 1];
+  }
+  return d;
+}
+
+/** Open depths are whole numbers that the content can honour; anything else has no size and cannot be mapped or inverted. */
+function checkSliceShape(s: Slice): void {
+  if (!Number.isInteger(s.openStart) || !Number.isInteger(s.openEnd) || s.openStart < 0 || s.openEnd < 0) throw new InvalidContent('open depths are whole numbers');
+  if (s.openStart > openable(s.content, true) || s.openEnd > openable(s.content, false)) throw new InvalidContent('a slice cannot be open deeper than its content');
+}
+
 /** The nodes a slice brings must be valid wherever they are closed; the open edges are checked once joined. */
 function checkSlice(schema: Schema, s: Slice): void {
+  checkSliceShape(s);
   const go = (n: Node, openL: number, openR: number) => {
     if (isText(n)) return;
     const kids = n.content ?? [];
@@ -1064,7 +1082,9 @@ const sliceFromJSON = (schema: Schema, j: unknown): Slice => {
   const { openStart = 0, openEnd = 0 } = o;
   if (!Number.isInteger(openStart) || !Number.isInteger(openEnd) || (openStart as number) < 0 || (openEnd as number) < 0) throw new InvalidContent('open depths are whole numbers');
   if (!Array.isArray(o.content)) throw new InvalidContent('a slice has content');
-  return slice(o.content.map((c) => readLoose(schema, c, 0)), openStart as number, openEnd as number);
+  const read = slice(o.content.map((c) => readLoose(schema, c, 0)), openStart as number, openEnd as number);
+  checkSliceShape(read);
+  return read;
 };
 /** Reads a node of a slice: any type but not checked for a full content match, since slices are open. */
 function readLoose(schema: Schema, j: unknown, depth: number): Node {
@@ -1137,11 +1157,17 @@ export class ReplaceAroundStep implements Step {
   }
   apply(schema: Schema, doc: Node): StepResult {
     if (this.gapTo > this.to) return { failed: 'Structure gap-replace would overwrite content' };
-    const gap = sliceOf(doc, this.gapFrom, this.gapTo);
-    if (gap.openStart || gap.openEnd) return { failed: 'Gap is not a flat range' };
-    const inserted = insertInto(this.slice.content, this.insert + this.slice.openStart, gap.content);
-    if (!inserted) return { failed: 'Content does not fit in gap' };
-    return fromReplace(schema, doc, this.from, this.to, slice(inserted, this.slice.openStart, this.slice.openEnd));
+    try {
+      checkSliceShape(this.slice);
+      const gap = sliceOf(doc, this.gapFrom, this.gapTo);
+      if (gap.openStart || gap.openEnd) return { failed: 'Gap is not a flat range' };
+      const inserted = insertInto(this.slice.content, this.insert + this.slice.openStart, gap.content);
+      if (!inserted) return { failed: 'Content does not fit in gap' };
+      return fromReplace(schema, doc, this.from, this.to, slice(inserted, this.slice.openStart, this.slice.openEnd));
+    } catch (e) {
+      if (e instanceof ReplaceError || e instanceof RangeError || e instanceof InvalidContent) return { failed: e.message };
+      throw e;
+    }
   }
   getMap(): StepMap {
     return new StepMap([this.from, this.gapFrom - this.from, this.insert, this.gapTo, this.to - this.gapTo, sliceSize(this.slice) - this.insert]);
@@ -1569,29 +1595,45 @@ export function safeUrl(raw: string, schemes: readonly string[] = SAFE_SCHEMES):
   return cleanUrl(raw, { schemes, allowRelative: true });
 }
 
-function writeHtml(schema: Schema, n: Node): string {
-  if (isText(n)) {
-    let s = escapeText(n.text!);
-    const marks = (n.marks ?? []).slice().reverse();
-    for (const m of marks) {
-      const o = schema.marks.get(m.type)?.spec.toHTML?.(m);
-      if (!o) continue;
-      s = `<${o.tag}${attrString(o.attrs)}>${s}</${o.tag}>`;
-    }
-    return s;
-  }
-  const t = schema.type(n.type);
-  const o = t.spec.toHTML?.(n);
-  const inner = (n.content ?? []).map((c) => writeHtml(schema, c)).join('');
+const TAG_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
+const ATTR_NAME = /^[A-Za-z][A-Za-z0-9_:.-]*$/;
+
+/** A tag name that is only letters and digits; a node whose attributes make the schema's rule write anything else is refused, not written. */
+function tagName(tag: string): string {
+  if (!TAG_NAME.test(tag)) throw new InvalidContent(`"${tag}" is not a tag name`);
+  return tag;
+}
+
+function writeHtml(schema: Schema, n: Node, depth = 0): string {
+  if (depth > MAX_DEPTH) throw new InvalidContent(`nested deeper than ${MAX_DEPTH}`);
   let s: string;
-  if (!o) s = inner;
-  else if (t.spec.void || t.isLeaf) s = `<${o.tag}${attrString(o.attrs)}>`;
-  else s = `<${o.tag}${attrString(o.attrs)}>${inner}</${o.tag}>`;
+  if (isText(n)) s = escapeText(n.text!);
+  else {
+    const t = schema.type(n.type);
+    const o = t.spec.toHTML?.(n);
+    const inner = (n.content ?? []).map((c) => writeHtml(schema, c, depth + 1)).join('');
+    if (!o) s = inner;
+    else {
+      const tag = tagName(o.tag);
+      if (t.spec.void || t.isLeaf) s = `<${tag}${attrString(o.attrs)}>`;
+      else s = `<${tag}${attrString(o.attrs)}>${inner}</${tag}>`;
+    }
+  }
+  // Marks wrap any inline node, not only text: a linked image keeps its link.
+  for (const m of (n.marks ?? []).slice().reverse()) {
+    const o = schema.marks.get(m.type)?.spec.toHTML?.(m);
+    if (!o) continue;
+    const tag = tagName(o.tag);
+    s = `<${tag}${attrString(o.attrs)}>${s}</${tag}>`;
+  }
   return s;
 }
 const attrString = (a?: Readonly<Record<string, string>>) =>
   Object.entries(a ?? {})
-    .map(([k, v]) => ` ${k}="${escapeAttr(v)}"`)
+    .map(([k, v]) => {
+      if (!ATTR_NAME.test(k)) throw new InvalidContent(`"${k}" is not an attribute name`);
+      return ` ${k}="${escapeAttr(v)}"`;
+    })
     .join('');
 
 /** The document (or any node) as escaped HTML. Marks nest in schema order, outermost first. */
@@ -1625,7 +1667,7 @@ export function fromHTML(schema: Schema, html: string): Node {
   const tree = parseHtml(clean);
   const top = schema.topNode;
   const kids = readChildren(tree.children, { schema, marks: [], pre: false });
-  return fit(schema, top, kids, true);
+  return fit(schema, top, kids, true)!;
 }
 
 function ruleFor(rules: readonly HtmlRule[] | undefined, el: HtmlElement): { rule: HtmlRule; attrs: Attrs } | null {
@@ -1680,14 +1722,19 @@ function readElement(el: HtmlElement, ctx: Ctx): Node[] {
 const defaultTextblock = (schema: Schema, parent: NodeType): NodeType | undefined => [...schema.nodes.values()].find((t) => t.isTextblock && parent.allows(t.name) && !requiresAttrs(t));
 const requiresAttrs = (t: NodeType) => Object.values(t.spec.attrs ?? {}).some((a) => a.default === undefined);
 
-/** Makes a list of children fit a parent type: wraps stray inline content, unwraps what is not allowed, drops the rest. */
-function fit(schema: Schema, parent: NodeType, children: readonly Node[], isTop = false): Node {
+/**
+ * Makes a list of children fit a parent type: wraps stray inline content, unwraps what is not allowed, drops the rest,
+ * takes off marks the parent does not allow, and adds an empty textblock where the content expression needs one. A node
+ * that cannot be made valid is left out (null), except the top node, which is always returned.
+ */
+function fit(schema: Schema, parent: NodeType, children: readonly Node[], isTop = false, attrs?: Attrs): Node | null {
   const out: Node[] = [];
   let wrapper: { type: NodeType; kids: Node[] } | null = null;
   const flush = () => {
     if (wrapper) {
       const kids = trimBlock(wrapper.kids);
-      if (kids.length) out.push(fit(schema, wrapper.type, kids, false));
+      const w = kids.length ? fit(schema, wrapper.type, kids, false) : null;
+      if (w) out.push(w);
       wrapper = null;
     }
   };
@@ -1695,7 +1742,8 @@ function fit(schema: Schema, parent: NodeType, children: readonly Node[], isTop 
     const ct = schema.type(c.type);
     if (parent.allows(c.type)) {
       flush();
-      out.push(ct.isText || ct.isLeaf ? c : fit(schema, ct, c.content ?? []));
+      const placed = ct.isText || ct.isLeaf ? c : fit(schema, ct, c.content ?? [], false, c.attrs);
+      if (placed) out.push(placed);
       return;
     }
     if (ct.isInline) {
@@ -1711,15 +1759,26 @@ function fit(schema: Schema, parent: NodeType, children: readonly Node[], isTop 
   };
   for (const c of children) place(c);
   flush();
-  let kids = out.filter((n) => !(n.type === 'text' && n.text === ''));
+  let kids = out
+    .filter((n) => !(n.type === 'text' && n.text === ''))
+    .map((n) => {
+      const allowed = n.marks?.filter((m) => parent.markNames.has(m.type));
+      if (!n.marks || allowed!.length === n.marks.length) return n;
+      const { marks: _dropped, ...rest } = n;
+      return allowed!.length ? { ...rest, marks: allowed! } : rest;
+    });
   if (!schema.matches(parent.name, kids)) {
     const filler = defaultTextblock(schema, parent);
-    if (filler && schema.matches(parent.name, [...kids, schema.node(filler.name, undefined, [], undefined, { unchecked: true })])) kids = [...kids, schema.node(filler.name, undefined, [], undefined, { unchecked: true })];
+    if (filler) {
+      const empty = schema.node(filler.name, undefined, [], undefined, { unchecked: true });
+      if (schema.matches(parent.name, [...kids, empty])) kids = [...kids, empty];
+      else if (schema.matches(parent.name, [empty, ...kids])) kids = [empty, ...kids];
+    }
   }
   const joined: Node[] = [];
   for (const k of kids) addNode(k, joined);
-  const node = schema.node(parent.name, isTop ? undefined : undefined, joined, undefined, { unchecked: true });
-  return node;
+  if (!isTop && !schema.matches(parent.name, joined)) return null;
+  return schema.node(parent.name, attrs, joined, undefined, { unchecked: true });
 }
 
 function trimBlock(kids: Node[]): Node[] {

@@ -159,6 +159,28 @@ const SAFE = new Set(['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS']);
 const RETRY_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 const INTERNAL_NAME = /^(?:localhost|.+\.localhost|.+\.local|.+\.internal|metadata|metadata\.goog|instance-data)$/i;
 
+/** Credential-bearing request headers: nothing like these goes to a host the credential was not meant for. */
+const CREDENTIAL_HEADER = /authorization|cookie|token|secret|api[-_]?key|credential/i;
+
+/** Limits that are not finite positive numbers would switch a safeguard off (NaN compares false with everything). */
+function checkOptions(o: ClientOptions): void {
+  const pos = (name: string, v: number | undefined, int = false) => {
+    if (v !== undefined && (!Number.isFinite(v) || v <= 0 || (int && !Number.isInteger(v)))) throw new RangeError(`${name} must be a finite positive ${int ? 'whole ' : ''}number`);
+  };
+  pos('timeoutMs', o.timeoutMs);
+  pos('maxResponseBytes', o.maxResponseBytes);
+  pos('maxWaitMs', o.maxWaitMs);
+  if (o.maxRedirects !== undefined && (!Number.isInteger(o.maxRedirects) || o.maxRedirects < 0 || o.maxRedirects > 20)) throw new RangeError('maxRedirects must be a whole number from 0 to 20');
+  if (o.retry) {
+    if (!Number.isInteger(o.retry.attempts) || o.retry.attempts < 1 || o.retry.attempts > 20) throw new RangeError('retry attempts must be a whole number from 1 to 20');
+    if (!Number.isFinite(o.retry.baseMs) || o.retry.baseMs < 0 || !Number.isFinite(o.retry.maxMs) || o.retry.maxMs < 0) throw new RangeError('retry delays must be finite and not negative');
+  }
+  if (o.breaker) {
+    pos('breaker threshold', o.breaker.threshold, true);
+    pos('breaker coolDownMs', o.breaker.coolDownMs);
+  }
+}
+
 const hostOf = (u: URL) => u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
 
 export class ApiClient {
@@ -172,8 +194,11 @@ export class ApiClient {
   private readonly breakers = new Map<string, Breaker>();
   private readonly limits = new Map<string, RateLimitInfo>();
   private token: { value: string; expiresAt: number } | undefined;
+  /** The last token a bearer function gave, kept only so it can be taken out of errors. */
+  private suppliedToken: string | undefined;
 
   constructor(o: ClientOptions) {
+    checkOptions(o);
     this.o = o;
     this.base = new URL(o.baseUrl);
     this.transport = o.transport ?? fetch;
@@ -223,8 +248,8 @@ export class ApiClient {
     this.checkEgress(tu);
     const body = new URLSearchParams({ grant_type: 'client_credentials', ...(a.scope ? { scope: a.scope } : {}) }).toString();
     const res = await this.transport(tu.href, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', authorization: `Basic ${Buffer.from(`${encodeURIComponent(a.clientId)}:${encodeURIComponent(a.clientSecret)}`).toString('base64')}` }, body, redirect: 'manual' });
-    const text = await this.readBody(res, tu);
-    if (res.status !== 200) throw new ApiError(`the token server answered ${res.status}`, res.status, this.safeUrl(tu), text.replaceAll(a.clientSecret, '[redacted]'));
+    const text = await withTimeout(this.o.timeoutMs ?? 30_000, (signal) => this.readBody(res, tu, signal));
+    if (res.status !== 200) throw new ApiError(`the token server answered ${res.status}`, res.status, this.safeUrl(tu), this.redact(a.clientSecret ? text.replaceAll(a.clientSecret, '[redacted]') : text));
     let j: { access_token?: unknown; expires_in?: unknown; token_type?: unknown };
     try {
       j = JSON.parse(text);
@@ -243,8 +268,11 @@ export class ApiClient {
     switch (a.type) {
       case 'none':
         return { headers: {}, query: [] };
-      case 'bearer':
-        return { headers: { authorization: `Bearer ${typeof a.token === 'function' ? await a.token() : a.token}` }, query: [] };
+      case 'bearer': {
+        const token = typeof a.token === 'function' ? await a.token() : a.token;
+        this.suppliedToken = token;
+        return { headers: { authorization: `Bearer ${token}` }, query: [] };
+      }
       case 'basic':
         return { headers: { authorization: `Basic ${Buffer.from(`${a.user}:${a.pass}`).toString('base64')}` }, query: [] };
       case 'header':
@@ -260,15 +288,17 @@ export class ApiClient {
     const a = this.o.auth;
     let t = text;
     const secrets: string[] = [];
-    if (a?.type === 'bearer' && typeof a.token === 'string') secrets.push(a.token);
-    if (a?.type === 'basic') secrets.push(a.pass);
+    if (a?.type === 'bearer') secrets.push(typeof a.token === 'string' ? a.token : this.suppliedToken ?? '');
+    if (a?.type === 'basic') secrets.push(a.pass, Buffer.from(`${a.user}:${a.pass}`).toString('base64'));
     if (a?.type === 'header' || a?.type === 'query') secrets.push(a.value);
     if (a?.type === 'oauth2') secrets.push(a.clientSecret, this.token?.value ?? '');
+    // a server may echo a secret percent-encoded
+    for (const s of [...secrets]) if (encodeURIComponent(s) !== s) secrets.push(encodeURIComponent(s));
     for (const s of secrets) if (s.length >= 4) t = t.replaceAll(s, '[redacted]');
     return t;
   }
 
-  private async readBody(res: Response, u: URL): Promise<string> {
+  private async readBody(res: Response, u: URL, signal?: AbortSignal): Promise<string> {
     const max = this.o.maxResponseBytes ?? 10 * 1024 * 1024;
     const declared = Number(res.headers.get('content-length'));
     if (Number.isFinite(declared) && declared > max) {
@@ -279,6 +309,7 @@ export class ApiClient {
     const chunks: Uint8Array[] = [];
     let size = 0;
     const reader = res.body.getReader();
+    signal?.addEventListener('abort', () => void reader.cancel().catch(() => undefined), { once: true });
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -319,7 +350,10 @@ export class ApiClient {
   /** One round trip, following redirects by hand under the egress rules. */
   private async once(r: Req, method: string, refreshed: boolean): Promise<{ res: Response; text: string; url: URL; rl: RateLimitInfo }> {
     const auth = await this.authHeaders();
-    let url = this.build(r, auth.query);
+    // Credentials belong to the base URL's own origin: an absolute URL on another allowed host (a CDN) gets none.
+    const own = this.build(r, []).origin === this.base.origin;
+    if (!own) auth.headers = {};
+    let url = this.build(r, own ? auth.query : []);
     let headers: Record<string, string> = { accept: 'application/json', 'user-agent': 'zthr-api-client/1', ...Object.fromEntries(Object.entries(this.o.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])), ...Object.fromEntries(Object.entries(r.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])), ...auth.headers };
     let body: string | undefined = r.json !== undefined ? JSON.stringify(r.json) : r.body;
     if (r.json !== undefined && !headers['content-type']) headers['content-type'] = 'application/json';
@@ -344,8 +378,7 @@ export class ApiClient {
         const sameOrigin = next.origin === url.origin;
         if (!sameOrigin) {
           // Credentials belong to the host they were meant for: nothing of them goes along.
-          const { authorization: _a, cookie: _c, ...rest } = headers;
-          headers = rest;
+          headers = Object.fromEntries(Object.entries(headers).filter(([k]) => !CREDENTIAL_HEADER.test(k)));
           for (const k of Object.keys(auth.headers)) delete headers[k];
           const sq = this.secretQuery();
           if (sq) next.searchParams.delete(sq);
@@ -358,7 +391,8 @@ export class ApiClient {
         url = next;
         continue;
       }
-      const text = await this.readBody(res, url);
+      // the deadline covers the body too: an answer that starts and then drips is not waited for forever
+      const text = await withTimeout(this.o.timeoutMs ?? 30_000, (signal) => this.readBody(res, url, signal));
       const rl = parseRateLimit(res.headers, this.now());
       if (res.status === 401 && this.o.auth?.type === 'oauth2' && !refreshed) {
         this.token = undefined;
@@ -375,7 +409,6 @@ export class ApiClient {
     const cfg = this.o.retry ?? { attempts: 4, baseMs: 500, maxMs: 15_000 };
     const maxWait = this.o.maxWaitMs ?? 60_000;
     const host = hostOf(this.build(r, []));
-    let last: unknown;
     for (let attempt = 1; attempt <= cfg.attempts; attempt++) {
       await this.respectLimit(host);
       let wait: number | undefined;
@@ -391,13 +424,10 @@ export class ApiClient {
         const status = out.res.status;
         if (status === 429 && attempt < cfg.attempts) {
           wait = out.rl.retryAfterMs ?? (out.rl.resetAt !== undefined ? out.rl.resetAt - this.now() : undefined);
-          if (wait !== undefined && wait > maxWait) throw new RateLimited(`${host} asked us to wait ${Math.ceil(wait / 1000)}s`, this.now() + wait);
-          last = new ApiError('rate limited (429)', 429, this.safeUrl(out.url), this.redact(out.text));
         } else if (status >= 200 && status < 300) {
           return this.finish(out, attempt);
         } else if (RETRY_STATUS.has(status) && retryOk && attempt < cfg.attempts) {
           wait = out.rl.retryAfterMs;
-          last = new ApiError(`the server answered ${status}`, status, this.safeUrl(out.url), this.redact(out.text));
         } else if (status === 429) {
           throw new RateLimited(`${host} is rate limiting us and retries are used up`, this.now() + (out.rl.retryAfterMs ?? 60_000));
         } else {
@@ -409,18 +439,16 @@ export class ApiClient {
           const err = new ApiError(`the server answered ${status}`, status, this.safeUrl(e.out.url), this.redact(e.out.text));
           this.limits.set(host, e.out.rl);
           if (!retryOk || attempt >= cfg.attempts) throw err;
-          last = err;
           wait = e.out.rl.retryAfterMs;
-        } else if (e instanceof TimedOut || (e instanceof TypeError && !(e instanceof EgressDenied))) {
+        } else if (e instanceof TimedOut || e instanceof TypeError) {
           if (!retryOk || attempt >= cfg.attempts) throw e instanceof TimedOut ? e : new ApiError(`could not reach ${host}: ${this.redact(e.message)}`, 0, host);
-          last = e;
         } else throw e;
       }
       const delay = wait !== undefined ? Math.max(0, wait) : Math.floor(this.random() * Math.min(cfg.maxMs, cfg.baseMs * 2 ** (attempt - 1)));
       if (wait !== undefined && wait > maxWait) throw new RateLimited(`${host} asked us to wait ${Math.ceil(wait / 1000)}s`, this.now() + wait);
       await this.sleep(delay);
     }
-    throw last instanceof Error ? last : new ApiError('the request failed', 0, host);
+    throw new ApiError('the request failed', 0, host);
   }
 
   private finish(out: { res: Response; text: string; url: URL; rl: RateLimitInfo }, attempts: number): Res {
@@ -468,9 +496,14 @@ export class ApiClient {
           break;
         case 'link':
         case 'next-url':
-          if (state.url) r = { ...req, path: state.url };
+          if (state.url) {
+            // a saved checkpoint is data from outside: it may not point the listing at another host
+            if (hostOf(new URL(state.url, this.base)) !== hostOf(this.base)) throw new EgressDenied(`the saved next page is on ${hostOf(new URL(state.url, this.base))}, not ${hostOf(this.base)}`);
+            r = { ...req, path: state.url };
+          }
           break;
       }
+      const before = { ...state };
       const res = await this.request(state.url ? { ...r, query: {} } : { ...r, query: q });
       const items = pick(res.json, spec.itemsPath);
       if (!Array.isArray(items)) throw new ApiError(`expected a list${spec.itemsPath ? ` at ${spec.itemsPath}` : ''} in the answer`, res.status, res.url);
@@ -484,6 +517,9 @@ export class ApiClient {
         state.items++;
         yield it;
       }
+      // Capped in the middle of a page: the place saved is the start of that page, so a resume repeats a few items
+      // rather than skipping the rest of the page.
+      if (stop) return before;
       switch (spec.style) {
         case 'offset': {
           state.offset = (state.offset ?? 0) + items.length;
@@ -524,9 +560,6 @@ export class ApiClient {
         }
       }
       o.onPage?.({ ...state });
-      if (stop) {
-        break;
-      }
     }
     return { ...state };
   }

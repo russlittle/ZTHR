@@ -7,7 +7,8 @@
  * Rules shipped: honeypot fields that a person never sees (decisive: nothing can outweigh them), a form filled in
  * faster than a person can read it (or from a stale or missing form), link density (count, share of the words,
  * address shorteners, raw IP addresses, user names inside addresses, look-alike punycode), weighted words matched
- * as whole words with accents folded, hidden characters and words that mix Latin with Cyrillic or Greek letters,
+ * as whole words with accents folded, hidden characters (zero-width, bidi controls, fillers, tags) and words that mix Latin with Cyrillic or Greek letters
+ * (look-alike letters are folded to Latin before words are matched),
  * shouting and repeated characters, email addresses from throw-away domains or that look random, a missing or
  * script-like user agent, velocity per address, per network (/24 or /64) and per account using the token buckets of
  * the ratelimit block (a burst costs points, it does not block), the same text sent by different people, text
@@ -109,13 +110,18 @@ const MAX_SCAN = 20_000;
 // ================================================================== text tools
 
 const strip = (s: string) => s.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase();
-const HIDDEN = /[​-‏‪-‮⁠-⁤﻿­]/g;
+/** Characters that show nothing: soft hyphen, zero-width and bidi controls (marks, embeddings, isolates), joiners, fillers, tags, the BOM. */
+const HIDDEN = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0\u{e0000}-\u{e007f}]/gu;
+
+/** Letters of other alphabets that look like Latin ones, so a whole word written with them still matches its Latin spelling. */
+const LOOKALIKES: Readonly<Record<string, string>> = { 'а': 'a', 'в': 'b', 'е': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'ѵ': 'v', 'ԁ': 'd', 'ԛ': 'q', 'ԝ': 'w', 'һ': 'h', 'α': 'a', 'β': 'b', 'ε': 'e', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'u', 'χ': 'x' };
+const fold = (s: string): string => s.replace(/[\u0370-\u03ff\u0400-\u052f]/gu, (c) => LOOKALIKES[c] ?? c);
 
 /** The web addresses in a text, however written: bare, in an anchor, in Markdown, or starting "www.". */
 export function extractLinks(text: string): { raw: string; host: string; userinfo: boolean; ipHost: boolean; punycode: boolean }[] {
   const found: string[] = [];
-  const re = /\b(?:https?:\/\/|www\.)[^\s<>"'\])}]+/gi;
-  for (const m of text.slice(0, MAX_SCAN).matchAll(re)) found.push(m[0].replace(/[.,;:!?]+$/, ''));
+  const re = /\b(?:https?:\/\/(?:\[[0-9a-f:.]+\]|(?=[^\s<>"'\])}]))|www\.(?=[^\s<>"'\])}]))[^\s<>"'\])}]*/gi;
+  for (const m of text.slice(0, MAX_SCAN).replace(HIDDEN, '').matchAll(re)) found.push(m[0].replace(/[.,;:!?]+$/, ''));
   const out: { raw: string; host: string; userinfo: boolean; ipHost: boolean; punycode: boolean }[] = [];
   for (const raw of found) {
     try {
@@ -135,7 +141,7 @@ const scriptRe = { Latin: /\p{Script=Latin}/u, Cyrillic: /\p{Script=Cyrillic}/u,
 /** Words that mix Latin letters with Cyrillic or Greek, as in a "pаypal" whose "а" is Cyrillic. */
 export function mixedScriptWords(text: string): string[] {
   const out: string[] = [];
-  for (const w of text.slice(0, MAX_SCAN).split(/[^\p{L}\p{N}]+/u)) {
+  for (const w of text.slice(0, MAX_SCAN).replace(HIDDEN, '').split(/[^\p{L}\p{N}\p{M}]+/u)) {
     if (w.length < 3) continue;
     const present = SCRIPTS.filter((s) => scriptRe[s].test(w));
     if (present.length > 1) out.push(w);
@@ -161,7 +167,9 @@ export function networkOf(ip: string): string | undefined {
   const [head = '', tail = ''] = ip.split('::');
   const a = head ? head.split(':') : [];
   const b = tail ? tail.split(':') : [];
-  const full = ip.includes('::') ? [...a, ...Array<string>(8 - a.length - b.length).fill('0'), ...b] : a;
+  const gap = 8 - a.length - b.length;
+  if (ip.includes('::') && gap < 1) return undefined;
+  const full = ip.includes('::') ? [...a, ...Array<string>(gap).fill('0'), ...b] : a;
   if (full.length !== 8 || full.some((x) => !/^[0-9a-f]{1,4}$/i.test(x))) return undefined;
   return `${full.slice(0, 4).map((x) => x.toLowerCase().padStart(4, '0')).join(':')}::/64`;
 }
@@ -234,20 +242,31 @@ export function identities(s: Submission): string[] {
 
 const hit = (rule: string, points: number, detail: string, decisive = false): Hit => ({ rule, points, detail, ...(decisive ? { decisive: true } : {}) });
 
+const MAX_POINTS = 10_000;
+
+/** A rule's hits as numbers the score can add: points that are not numbers become a rule failure, and huge ones are capped. */
+function sane(id: string, got: Hit | readonly Hit[] | undefined): readonly Hit[] {
+  const list = (Array.isArray(got) ? (got as readonly Hit[]) : [got as Hit]).filter((h) => h !== undefined && h !== null);
+  return list.map((h) => (typeof h.points === 'number' && Number.isFinite(h.points) ? { ...h, points: Math.max(-MAX_POINTS, Math.min(MAX_POINTS, h.points)) } : hit(`${id}-error`, 0, `the rule returned points that are not a number`)));
+}
+
 function shippedRules(): Rule[] {
   return [
     {
       id: 'honeypot',
       check: (s, c) => {
-        const filled = (c.config.honeypots ?? []).filter((f) => (s.fields?.[f] ?? '').trim() !== '');
+        const filled = (c.config.honeypots ?? []).filter((f) => {
+          const v: unknown = s.fields?.[f];
+          return typeof v === 'string' ? v.trim() !== '' : v !== undefined && v !== null;
+        });
         return filled.length ? hit('honeypot', 100, `the hidden field${filled.length > 1 ? 's' : ''} ${filled.map((f) => `"${f}"`).join(', ')} ${filled.length > 1 ? 'were' : 'was'} filled in`, true) : undefined;
       },
     },
     {
       id: 'fill-time',
       check: (s, c) => {
-        if (s.renderedAt === undefined || s.submittedAt === undefined) return s.kind === 'form' || s.kind === 'signup' || s.kind === 'comment' ? hit('fill-time', 10, 'there is no record of when the form was shown') : undefined;
-        const took = s.submittedAt - s.renderedAt;
+        if (!Number.isFinite(s.renderedAt) || !Number.isFinite(s.submittedAt)) return s.kind === 'form' || s.kind === 'signup' || s.kind === 'comment' ? hit('fill-time', 10, 'there is no record of when the form was shown') : undefined;
+        const took = s.submittedAt! - s.renderedAt!;
         if (took < 0) return hit('fill-time', 25, 'the form came back before it was shown');
         if (took < c.config.minFillMs) return hit('fill-time', took < c.config.minFillMs / 3 ? 45 : 30, `the form came back after ${took} ms; a person needs at least ${c.config.minFillMs} ms`);
         if (took > c.config.maxFormAgeMs) return hit('fill-time', 10, 'the form is more than a day old');
@@ -278,9 +297,9 @@ function shippedRules(): Rule[] {
       id: 'words',
       check: (s, c) => {
         const out: Hit[] = [];
-        const text = ` ${strip(s.content.replace(HIDDEN, '').slice(0, MAX_SCAN)).replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
+        const text = ` ${fold(strip(s.content.slice(0, MAX_SCAN).replace(HIDDEN, ''))).replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
         for (const [w, pts] of Object.entries(c.config.words ?? {})) {
-          const key = ` ${strip(w).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+          const key = ` ${fold(strip(w)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
           if (key.trim() && text.includes(key)) out.push(hit('word', pts, `contains "${w}"`));
         }
         return out.length ? out : undefined;
@@ -299,7 +318,10 @@ function shippedRules(): Rule[] {
         const upper = letters.filter((ch) => ch !== ch.toLowerCase() && ch === ch.toUpperCase()).length;
         if (letters.length >= 20 && upper / letters.length > 0.7) out.push(hit('shouting', 10, 'almost all capital letters'));
         if (/(.)\1{9,}/su.test(t)) out.push(hit('repetition', 10, 'a character repeated ten times or more'));
-        if (s.content.length > MAX_SCAN) out.push(hit('oversized', 15, `${s.content.length} characters; only the first ${MAX_SCAN} were read`));
+        if (s.content.length > MAX_SCAN) {
+          out.push(hit('oversized', 15, `${s.content.length} characters; only the first ${MAX_SCAN} were read`));
+          out.push(hit('unread-text', 20, 'text past the part that is read could hold anything'));
+        }
         if (!s.content.trim()) out.push(hit('empty', 10, 'there is no text'));
         return out.length ? out : undefined;
       },
@@ -308,6 +330,7 @@ function shippedRules(): Rule[] {
       id: 'email',
       check: (s, c) => {
         if (s.email === undefined) return undefined;
+        if (s.email.length > 254) return hit('email', 20, 'the email address is not an address');
         const m = /^([^@\s]+)@([^@\s]+\.[^@\s]+)$/.exec(s.email.trim());
         if (!m) return hit('email', 20, 'the email address is not an address');
         const out: Hit[] = [];
@@ -322,8 +345,7 @@ function shippedRules(): Rule[] {
     {
       id: 'user-agent',
       check: (s) => {
-        if (s.userAgent === undefined) return undefined;
-        if (!s.userAgent.trim()) return hit('user-agent', 15, 'the browser did not say what it is');
+        if (!s.userAgent?.trim()) return hit('user-agent', 15, 'the browser did not say what it is');
         if (/\b(?:curl|wget|python-requests|python-urllib|go-http-client|libwww|java\/|okhttp|scrapy|httpclient|php\/)/i.test(s.userAgent)) return hit('user-agent', 20, 'the sender is a script, not a browser');
         return undefined;
       },
@@ -440,7 +462,7 @@ export class SpamScorer {
     for (const r of this.rules) {
       let got: Hit | readonly Hit[] | undefined;
       try {
-        got = r.check(s, ctx);
+        got = sane(r.id, r.check(s, ctx));
       } catch (e) {
         got = hit(`${r.id}-error`, 0, `the rule failed: ${e instanceof Error ? e.message : String(e)}`);
       }

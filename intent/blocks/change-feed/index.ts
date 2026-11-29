@@ -400,14 +400,15 @@ export class ChangeFeed {
     const start = o.from === undefined ? this.seq : this.readToken(o.from);
     const sub = new Subscription(this, this.nextSub++, o, start);
     for (const c of this.log) if (c.seq > start) sub.offer(c);
-    this.subs.add(sub);
+    // One already too slow for its backlog has ended, and is never held.
+    if (!sub.endedBecause) this.subs.add(sub);
     return sub;
   }
   drop(s: Subscription): void {
     this.subs.delete(s);
   }
+  /** Ended subscriptions leave the set where they end (close, or a publish that finds them too slow), so its size is exact. */
   get subscribers(): number {
-    for (const s of [...this.subs]) if (s.endedBecause) this.subs.delete(s);
     return this.subs.size;
   }
 
