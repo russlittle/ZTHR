@@ -114,14 +114,18 @@ export function normalizeHost(raw: string): string {
   let h = raw.trim().toLowerCase();
   if (!h || /[\s/\\@?#]/.test(h)) throw new AccessPolicyError(`"${raw}" is not a host`);
   if (h.startsWith('[')) {
-    const end = h.indexOf(']');
-    if (end < 0) throw new AccessPolicyError(`"${raw}" is not a host`);
-    return h.slice(0, end + 1);
+    // A bracketed IPv6 literal, optionally followed by a port: nothing else may follow the closing bracket.
+    const m = /^\[([0-9a-f:.]+)\](?::\d{1,5})?$/.exec(h);
+    if (!m || !ipParse(m[1]!)) throw new AccessPolicyError(`"${raw}" is not a host`);
+    return `[${m[1]}]`;
   }
   h = h.replace(/:\d{1,5}$/, '').replace(/\.$/, '');
-  if (!/^[a-z0-9._-]+$/.test(h) || h.startsWith('.') || h.includes('..')) throw new AccessPolicyError(`"${raw}" is not a host`);
+  if (!/^[a-z0-9._-]+$/.test(h) || h.startsWith('.') || h.includes('..') || h.endsWith('.')) throw new AccessPolicyError(`"${raw}" is not a host`);
   return h;
 }
+
+/** A segment that is dots written in part or whole as %2e, which only a double decoding turns into a dot segment. */
+const DOTS = /^(?:\.|%2e){1,2}$/i;
 
 /**
  * The path as matched: query and fragment removed, percent-decoded once, dot segments resolved, duplicate slashes
@@ -145,6 +149,7 @@ export function normalizePath(raw: string): string | null {
   for (const seg of decoded.split('/')) {
     if (seg === '' || seg === '.') continue;
     if (seg === '..') out.pop();
+    else if (DOTS.test(seg)) return null; // "%2e%2e" left over from a double encoding: a server that decodes twice would climb
     else out.push(seg);
   }
   const trailing = decoded.length > 1 && decoded.endsWith('/') && out.length > 0;
@@ -156,14 +161,14 @@ export function normalizePath(raw: string): string | null {
 // Matching helpers
 
 function ipParse(text: string): { v6: boolean; value: bigint } | null {
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(text)) {
+  if (/^(?:0|[1-9]\d{0,2})(\.(?:0|[1-9]\d{0,2})){3}$/.test(text)) {
     const parts = text.split('.').map(Number);
     if (parts.some((n) => n > 255)) return null;
     return { v6: false, value: parts.reduce((a, n) => (a << 8n) | BigInt(n), 0n) };
   }
   if (!/^[0-9a-fA-F:.]+$/.test(text) || !text.includes(':')) return null;
   let t = text;
-  const tail = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(t);
+  const tail = /(?<=:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(t);
   if (tail) {
     const v4 = ipParse(tail[1]!);
     if (!v4) return null;
@@ -187,10 +192,15 @@ function ipParse(text: string): { v6: boolean; value: bigint } | null {
 
 /** Whether an address is inside a CIDR block, or equals a bare address. False for anything malformed. */
 export function inCidr(address: string, cidr: string): boolean {
-  const [net, bitsText] = cidr.split('/');
-  const a = ipParse(address);
+  const parts = cidr.split('/');
+  if (parts.length > 2) return false;
+  const [net, bitsText] = parts;
+  const parsed = ipParse(address);
   const n = ipParse(net ?? '');
-  if (!a || !n || a.v6 !== n.v6) return false;
+  if (!parsed || !n) return false;
+  // An IPv4-mapped IPv6 address (::ffff:a.b.c.d) is the IPv4 address it carries, so it cannot step around an IPv4 rule.
+  const a = !n.v6 && parsed.v6 && parsed.value >> 32n === 0xffffn ? { v6: false, value: parsed.value & 0xffffffffn } : parsed;
+  if (a.v6 !== n.v6) return false;
   const total = n.v6 ? 128 : 32;
   if (bitsText !== undefined && !/^\d+$/.test(bitsText)) return false;
   const bits = bitsText === undefined ? total : Number(bitsText);
@@ -233,6 +243,15 @@ function globToMatch(pattern: string): (s: string) => boolean {
   };
 }
 
+/** An address or a CIDR block with a real prefix length: nothing after a second slash, nothing that is not a number. */
+function validNetwork(n: string): boolean {
+  const parts = n.split('/');
+  if (parts.length > 2) return false;
+  const a = ipParse(parts[0]!);
+  if (!a) return false;
+  return parts.length === 1 || (/^\d{1,3}$/.test(parts[1]!) && Number(parts[1]) <= (a.v6 ? 128 : 32));
+}
+
 function matchDomain(pattern: string, host: string): boolean {
   const p = pattern.toLowerCase();
   if (p === '*') return true;
@@ -240,12 +259,28 @@ function matchDomain(pattern: string, host: string): boolean {
   return host === p;
 }
 
-/** Throws unless a pattern is short and free of constructs that backtrack catastrophically. */
+/** What may follow a group for the repetition to count: * + ? is handled apart; {n}, {n,}, {n,m} and {,m} all repeat. */
+const REPEATS = /^(?:[*+]|\{\d*,?\d*\})/;
+/** A group body that is only plain characters, split on "|", where no two alternatives start with the same character. */
+const LITERAL = /^[^\\()[\]{}.*+?^$|]+$/;
+
+function safeAlternation(body: string): boolean {
+  const alts = (body.startsWith('?:') ? body.slice(2) : body).split('|');
+  return alts.every((a) => LITERAL.test(a)) && new Set(alts.map((a) => a[0])).size === alts.length;
+}
+
+/**
+ * Throws unless a pattern is short and free of constructs that backtrack catastrophically: lookarounds and
+ * back-references; a repeated group that itself repeats, or that chooses between alternatives that could match the
+ * same text ((a|aa)+); and more than two unbounded repetitions in all (three wildcards in a row already take seconds
+ * on a long path).
+ */
 export function checkRegex(pattern: string): void {
   if (pattern.length > 200) throw new AccessPolicyError('a path regular expression may be at most 200 characters');
   if (/\(\?[=!<]|\\[1-9]|\\k</.test(pattern)) throw new AccessPolicyError(`"${pattern}": lookarounds and back-references are not allowed`);
-  // A group that contains a quantifier and is itself quantified, such as (a+)+ or (.*){2,}.
-  const stack: boolean[] = [];
+  // Per open group: where its body starts, whether it holds a repetition, and whether it holds a "|".
+  const stack: { start: number; rep: boolean; alt: boolean }[] = [];
+  let unbounded = 0;
   let escaped = false;
   let inClass = false;
   for (let i = 0; i < pattern.length; i++) {
@@ -257,13 +292,17 @@ export function checkRegex(pattern: string): void {
     if (c === '\\') escaped = true;
     else if (inClass) inClass = c !== ']';
     else if (c === '[') inClass = true;
-    else if (c === '(') stack.push(false);
+    else if (c === '(') stack.push({ start: i + 1, rep: false, alt: false });
+    else if (c === '|' && stack.length) stack[stack.length - 1]!.alt = true;
     else if (c === ')') {
-      const had = stack.pop() ?? false;
-      const next = pattern.slice(i + 1, i + 12);
-      if (had && /^(?:[*+]|\{\d*,\d*\})/.test(next)) throw new AccessPolicyError(`"${pattern}": a repeated group that itself repeats can take exponential time`);
-      if (had && stack.length) stack[stack.length - 1] = true;
-    } else if ((c === '*' || c === '+' || c === '{') && stack.length) stack[stack.length - 1] = true;
+      const g = stack.pop();
+      if (g && REPEATS.test(pattern.slice(i + 1))) {
+        if (g.rep) throw new AccessPolicyError(`"${pattern}": a repeated group that itself repeats can take exponential time`);
+        if (g.alt && !safeAlternation(pattern.slice(g.start, i))) throw new AccessPolicyError(`"${pattern}": a repeated group of alternatives that can match the same text can take exponential time`);
+      }
+      if (g?.rep && stack.length) stack[stack.length - 1]!.rep = true;
+    } else if ((c === '*' || c === '+' || c === '{') && stack.length) stack[stack.length - 1]!.rep = true;
+    if (!inClass && (c === '*' || c === '+' || (c === '{' && /^\{\d+,\}/.test(pattern.slice(i)))) && ++unbounded > 2) throw new AccessPolicyError(`"${pattern}": at most two unbounded repetitions are allowed`);
   }
   try {
     new RegExp(`^(?:${pattern})$`, 'u');
@@ -273,6 +312,8 @@ export function checkRegex(pattern: string): void {
 }
 
 const list = <T>(v: T | readonly T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? [...(v as readonly T[])] : [v as T]);
+const DOMAIN_SHAPE = /^(\*|(\*\.)?[a-zA-Z0-9.-]+)$/;
+const DOMAIN_PATTERN = { test: (d: string) => DOMAIN_SHAPE.test(d) && !d.includes('..') && !d.endsWith('.') && !d.startsWith('.') };
 const POLICIES = new Set(['deny', 'bypass', 'one_factor', 'two_factor']);
 const requiredOf = (p: Policy): Level | 'deny' => (p === 'deny' ? 'deny' : p === 'bypass' ? 'none' : p);
 const RANK: Record<Level, number> = { none: 0, one_factor: 1, two_factor: 2 };
@@ -303,19 +344,22 @@ export class AccessPolicy {
       if (rule.maxAgeSec !== undefined && (rule.policy === 'deny' || rule.policy === 'bypass')) throw new AccessPolicyError(`${id}: maxAgeSec only applies to one_factor and two_factor`);
       if (rule.policy === 'bypass' && rule.subject?.length) throw new AccessPolicyError(`${id}: a bypass rule cannot depend on who the caller is`);
       for (const p of list(rule.path)) if (!p.startsWith('/') && p !== '*') throw new AccessPolicyError(`${id}: path "${p}" must start with "/"`);
-      for (const d of list(rule.domain)) if (!/^(\*|(\*\.)?[a-zA-Z0-9.-]+)$/.test(d)) throw new AccessPolicyError(`${id}: "${d}" is not a domain pattern`);
+      for (const d of list(rule.domain)) if (!DOMAIN_PATTERN.test(d)) throw new AccessPolicyError(`${id}: "${d}" is not a domain pattern`);
       for (const m of rule.methods ?? []) if (!/^[A-Z]+$/.test(m)) throw new AccessPolicyError(`${id}: "${m}" is not a method (upper case)`);
-      for (const n of rule.networks ?? []) if (!(n in (cfg.networks ?? {})) && !ipParse(n.split('/')[0]!)) throw new AccessPolicyError(`${id}: "${n}" is not a network or a name from "networks"`);
+      for (const n of rule.networks ?? []) if (!Object.hasOwn(cfg.networks ?? {}, n) && !validNetwork(n)) throw new AccessPolicyError(`${id}: "${n}" is not a network or a name from "networks"`);
       for (const alt of rule.subject ?? []) for (const s of alt) if (!/^(user|group):.+$/.test(s)) throw new AccessPolicyError(`${id}: subject "${s}" must be "user:name" or "group:name"`);
       for (const r of list(rule.pathRegex)) checkRegex(r);
       return { rule, id, regexes: list(rule.pathRegex).map((r) => new RegExp(`^(?:${r})$`, 'u')), globs: list(rule.path).map(globToMatch) };
     });
-    for (const d of cfg.domains ?? []) if (!POLICIES.has(d.policy)) throw new AccessPolicyError(`domain default: "${String(d.policy)}" is not a policy`);
-    for (const [name, nets] of Object.entries(cfg.networks ?? {})) for (const n of nets) if (!ipParse(n.split('/')[0]!)) throw new AccessPolicyError(`network "${name}": "${n}" is not an address or CIDR block`);
+    for (const d of cfg.domains ?? []) {
+      if (!POLICIES.has(d.policy)) throw new AccessPolicyError(`domain default: "${String(d.policy)}" is not a policy`);
+      for (const p of list(d.domain)) if (!DOMAIN_PATTERN.test(p)) throw new AccessPolicyError(`domain default: "${p}" is not a domain pattern`);
+    }
+    for (const [name, nets] of Object.entries(cfg.networks ?? {})) for (const n of nets) if (!validNetwork(n)) throw new AccessPolicyError(`network "${name}": "${n}" is not an address or CIDR block`);
   }
 
   private inNetworks(ip: string, names: readonly string[]): boolean {
-    return names.some((n) => (this.cfg.networks?.[n] ?? [n]).some((c) => inCidr(ip, c)));
+    return names.some((n) => (Object.hasOwn(this.cfg.networks ?? {}, n) ? this.cfg.networks![n]! : [n]).some((c) => inCidr(ip, c)));
   }
 
   private why(c: Compiled, host: string, path: string, method: string, ip: string | undefined, subj: Subject | null | undefined): string | null {
@@ -383,7 +427,8 @@ export class AccessPolicy {
       if (w !== null && w !== 'SUBJECT') continue;
       if (w === 'SUBJECT') {
         // Anonymous, and this rule depends on who the caller is: they must sign in before it can be decided.
-        return mk('authenticate', 'one_factor', c.id, [`${c.id} depends on who the caller is; sign in first`]);
+        // A deny rule cannot ask for a deny-level sign-in: any sign-in will do to find out who the caller is.
+        return mk('authenticate', c.rule.policy === 'deny' ? 'one_factor' : c.rule.policy, c.id, [`${c.id} depends on who the caller is; sign in first`]);
       }
       return this.apply(c.rule.policy, c.id, c.rule, subj, now, mk, [`matched ${c.id}`]);
     }
@@ -397,7 +442,7 @@ export class AccessPolicy {
     if (policy === 'bypass') return mk('allow', policy, rule, [...reasons, 'policy is bypass: no sign-in needed']);
     const need: Level = policy;
     if (!subj || subj.level === 'none') return mk('authenticate', policy, rule, [...reasons, `needs ${need}; the caller is not signed in`]);
-    if (r?.maxAgeSec !== undefined && (subj.authenticatedAt === undefined || now - subj.authenticatedAt > r.maxAgeSec * 1000)) {
+    if (r?.maxAgeSec !== undefined && (subj.authenticatedAt === undefined || !(now - subj.authenticatedAt <= r.maxAgeSec * 1000))) {
       return mk('authenticate', policy, rule, [...reasons, `the sign-in is older than ${r.maxAgeSec} seconds; sign in again`]);
     }
     if (RANK[subj.level] >= RANK[need]) return mk('allow', policy, rule, [...reasons, `signed in as ${subj.user} at ${subj.level}, which meets ${need}`]);
@@ -426,6 +471,7 @@ export class DecisionLog {
     if (this.entries.length > this.max) this.entries.shift();
   }
   recent(n = 50, filter?: { action?: Action; user?: string; host?: string }): LogEntry[] {
+    if (!(n >= 1)) return [];
     return this.entries.filter((e) => (!filter?.action || e.action === filter.action) && (!filter?.user || e.user === filter.user) && (!filter?.host || e.host === filter.host)).slice(-n).reverse();
   }
   get size(): number {
