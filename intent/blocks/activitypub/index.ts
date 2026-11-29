@@ -21,7 +21,7 @@
  * sanitising of `content` (use the html-sanitize block), and persistence; state is held in memory in `Inbox` and
  * `CollectionStore` so a real store is a thin layer over the same calls.
  */
-import { createHash, createPublicKey, createSign, createVerify, timingSafeEqual, verify as cryptoVerify, sign as cryptoSign, type KeyObject } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, createSign, createVerify, timingSafeEqual, verify as cryptoVerify, sign as cryptoSign, type KeyObject } from 'node:crypto';
 
 export class ApError extends Error {
   readonly code: 'invalid' | 'forbidden' | 'duplicate' | 'signature' | 'unsupported';
@@ -248,8 +248,8 @@ export interface Checked {
 export function validateActivity(doc: unknown): Checked {
   if (!isDoc(doc as Json)) throw new ApError('invalid', 'an activity is a JSON object');
   const d = doc as Doc;
-  if (JSON.stringify(d).length > MAX_DOCUMENT) throw new ApError('invalid', 'the document is over 1 MB');
   checkShape(d, 0);
+  if (JSON.stringify(d).length > MAX_DOCUMENT) throw new ApError('invalid', 'the document is over 1 MB');
   if (!hasActivityStreamsContext(d)) throw new ApError('invalid', 'the ActivityStreams @context is missing');
   const type = typesOf(d).find((t): t is ActivityType => (ACTIVITY_TYPES as readonly string[]).includes(t));
   if (!type) throw new ApError('unsupported', `not an activity type this server handles: ${typesOf(d).join(',') || 'none'}`);
@@ -258,19 +258,21 @@ export function validateActivity(doc: unknown): Checked {
   const actor = idOf(d['actor']);
   if (!actor) throw new ApError('invalid', 'actor is missing');
   checkId(actor, 'actor');
+  if (hostOf(id) !== hostOf(actor)) throw new ApError('forbidden', 'the activity id is on another host than the actor');
   const object = d['object'];
   if (NEEDS_OBJECT.has(type) && (object === undefined || object === null)) throw new ApError('invalid', `${type} needs an object`);
   const oid = idOf(object);
-  if (type === 'Move' && !idOf(d['target'])) throw new ApError('invalid', 'Move needs a target');
+  if (type === 'Move') checkId(idOf(d['target']), 'Move target');
+  if (oid === undefined && (type === 'Follow' || type === 'Like' || type === 'Announce' || type === 'Block' || type === 'Delete' || type === 'Move')) throw new ApError('invalid', `${type} needs an object id`);
   if ((type === 'Create' || type === 'Update') && !isDoc(object)) throw new ApError('invalid', `${type} needs the object embedded`);
   if (oid !== undefined) checkId(oid, 'object id');
   if ((type === 'Create' || type === 'Update' || type === 'Delete') && oid !== undefined && hostOf(oid) !== hostOf(actor)) {
     throw new ApError('forbidden', `${type} of an object on another host than the actor`);
   }
-  if (type === 'Create' && isDoc(object) && object['attributedTo'] !== undefined && idOf(object['attributedTo']) !== actor) {
+  if ((type === 'Create' || type === 'Update') && isDoc(object) && object['attributedTo'] !== undefined && idOf(object['attributedTo']) !== actor) {
     throw new ApError('forbidden', 'the object is attributed to someone other than the actor');
   }
-  if (type === 'Move' && hostOf(idOf(object)!) !== hostOf(actor) && idOf(object) !== actor) throw new ApError('forbidden', 'only an actor can move itself');
+  if (type === 'Move' && oid !== actor) throw new ApError('forbidden', 'only an actor can move itself');
   return { doc: d, type, id, actor };
 }
 
@@ -323,7 +325,7 @@ export class CollectionStore {
 
   /** One page, newest first, with `next` for older items and `prev` for newer ones. */
   page(o: PageOptions): Doc {
-    const limit = Math.min(Math.max(o.limit ?? 20, 1), 100);
+    const limit = Number.isFinite(o.limit) ? Math.min(Math.max(o.limit!, 1), 100) : 20;
     const older = o.maxKey === undefined ? this.#items : this.#items.filter((x) => x.key < o.maxKey!);
     const slice = older.slice(0, limit);
     const d: Doc = {
@@ -660,9 +662,9 @@ export function signRequest(i: SignInput): Record<string, string> {
   if (hasBody) h['digest'] = digestOf(i.body!);
   const names = i.headers ?? (hasBody ? SIGNED_HEADERS_POST : ['(request-target)', 'host', 'date']);
   const text = signingString(names, i.method, u, h);
-  const key = typeof i.privateKey === 'string' ? undefined : i.privateKey;
-  const isEd = key?.asymmetricKeyType === 'ed25519';
-  const sig = isEd ? cryptoSign(null, Buffer.from(text), key!).toString('base64') : createSign('RSA-SHA256').update(text).sign(i.privateKey).toString('base64');
+  const key = typeof i.privateKey === 'string' ? createPrivateKey(i.privateKey) : i.privateKey;
+  const isEd = key.asymmetricKeyType === 'ed25519';
+  const sig = isEd ? cryptoSign(null, Buffer.from(text), key).toString('base64') : createSign('RSA-SHA256').update(text).sign(key).toString('base64');
   h['signature'] = `keyId="${i.keyId}",algorithm="${isEd ? 'ed25519' : 'rsa-sha256'}",headers="${names.join(' ')}",signature="${sig}"`;
   return h;
 }
@@ -740,6 +742,7 @@ export function verifyRequest(i: VerifyInput): string {
     const b = Buffer.from(got);
     if (a.length !== b.length || !timingSafeEqual(a, b)) throw new ApError('signature', 'the Digest does not match the body');
   }
+  if (h['host']?.toLowerCase() !== new URL(i.url).host.toLowerCase()) throw new ApError('signature', 'the signed Host is not the host this request was sent to');
   const key = i.publicKey(p.keyId);
   if (!key) throw new ApError('signature', `no key for ${p.keyId}`);
   const u = new URL(i.url);
