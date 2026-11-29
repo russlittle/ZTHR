@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { selectSql, insertSql, updateSql, deleteSql, planToSql, placeholdersMatch, checkReadOnly, assertReadOnly, policyFor, limitTo, checkExplain, SqlError, UnsafeSql } from './index.ts';
+import { selectSql, insertSql, updateSql, deleteSql, planToSql, placeholdersMatch, checkReadOnly, assertReadOnly, policyFor, limitTo, checkExplain, SqlError, UnsafeSql, SAFE_FUNCTIONS, NEVER_FUNCTIONS } from './index.ts';
 import type { Collection } from '../query/index.ts';
 
 const cols: Collection[] = [
@@ -176,4 +176,784 @@ test('checkExplain flags cost, rows and big sequential scans', () => {
   const seq = checkExplain(plan, { maxSeqScanRows: 100000 });
   assert.match(seq[0]!, /orders/);
   assert.throws(() => checkExplain({ nope: 1 }, {}), SqlError);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Security hardening: tests written first, each failing on the code as it stood.
+
+const NUL = String.fromCharCode(0);
+const refused = (q: string, p = policy) => !checkReadOnly(q, p).ok;
+const accepted = (q: string, p = policy) => {
+  const c = checkReadOnly(q, p);
+  assert.ok(c.ok, `${q}: ${c.problems.join('; ')}`);
+  return c;
+};
+
+test('LIMIT and OFFSET are plain whole numbers: an expression cannot lift the cap', () => {
+  for (const q of [
+    'SELECT id FROM orders LIMIT 1 + 1000000',
+    'SELECT id FROM orders LIMIT 1 * 999999',
+    'SELECT id FROM orders LIMIT 1 - -9999',
+    'SELECT id FROM orders LIMIT 5, 1 + 9999',
+    'SELECT id FROM orders LIMIT 5 OFFSET 1 + 99999999',
+    'SELECT id FROM orders LIMIT 5 OFFSET 1 * 99999999',
+    'SELECT id FROM orders LIMIT 5 LIMIT 99999',
+    'SELECT id FROM orders LIMIT 99999 OFFSET 1 LIMIT 5',
+    'SELECT id FROM orders LIMIT 5 5',
+    'SELECT id FROM orders LIMIT 5 .5',
+    'SELECT id FROM orders LIMIT 1e9',
+    'SELECT id FROM orders LIMIT 0x10',
+    'SELECT id FROM orders LIMIT 5.5',
+    'SELECT id FROM orders LIMIT ALL',
+    'SELECT id FROM orders LIMIT NULL',
+    'SELECT id FROM orders LIMIT -1',
+    'SELECT id FROM orders LIMIT (1000000)',
+    'SELECT id FROM orders LIMIT $1 + 5',
+    'SELECT id FROM orders LIMIT $1 OFFSET $2 + 5',
+  ]) assert.equal(refused(q), true, q);
+  assert.equal(accepted('SELECT id FROM orders LIMIT 5').limit, 5);
+  assert.equal(accepted('SELECT id FROM orders LIMIT 500').limit, 500);
+  assert.equal(refused('SELECT id FROM orders LIMIT 501'), true);
+  for (const q of ['SELECT id FROM orders LIMIT 5 OFFSET 10', 'SELECT id FROM orders LIMIT $1', 'SELECT id FROM orders LIMIT $1 OFFSET $2', 'SELECT id FROM orders LIMIT ? OFFSET ?', 'SELECT id FROM orders OFFSET 5 LIMIT 10', 'SELECT id FROM orders LIMIT 5 OFFSET 5 ROWS']) accepted(q);
+  assert.equal(accepted('SELECT id FROM orders LIMIT 10, 20').limit, 20, 'MySQL "LIMIT offset, count"');
+  assert.equal(refused('SELECT id FROM orders LIMIT 10, 501'), true);
+  assert.equal(accepted('SELECT id FROM orders OFFSET 5 LIMIT 10').limit, 10);
+  assert.equal(accepted('SELECT id FROM orders WHERE id = 1 LIMIT 3 OFFSET 99999').limit, 3);
+  assert.equal(refused('SELECT id FROM orders LIMIT 3 OFFSET 100001'), true);
+  assert.equal(refused('SELECT id FROM orders LIMIT 3, 5 OFFSET 7'), true);
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT 5 + 1000000', 50), SqlError);
+});
+
+test('a bound parameter somewhere does not excuse a missing LIMIT', () => {
+  assert.equal(refused('SELECT id FROM orders WHERE id > $1'), true);
+  assert.equal(refused('SELECT id FROM orders WHERE id > ?'), true);
+  assert.equal(refused('SELECT id FROM (SELECT id FROM orders LIMIT $1) t'), true, 'an inner LIMIT is not the outer one');
+  assert.equal(accepted('SELECT id FROM orders WHERE id > $1 LIMIT $2').limit, undefined);
+  assert.ok(checkReadOnly('SELECT id FROM orders WHERE id > $1', { ...policy, requireLimit: false }).ok);
+});
+
+test('a table whose name is also a SQL keyword is still checked against the list', () => {
+  for (const name of ['rows', 'range', 'groups', 'first', 'last', 'next', 'current', 'row', 'interval', 'ties', 'filter', 'over', 'within', 'nulls', 'partition', 'escape', 'at', 'to']) {
+    const c = checkReadOnly(`SELECT id FROM ${name} LIMIT 1`, policy);
+    assert.equal(c.ok, false, name);
+    assert.match(c.problems.join(' '), new RegExp(`table "${name}"`), name);
+    assert.equal(refused(`SELECT o.id FROM orders o JOIN ${name} ON 1 = 1 LIMIT 1`), true, `join ${name}`);
+    assert.equal(refused(`SELECT o.id FROM orders o, ${name} LIMIT 1`, { ...policy, allowCrossJoin: true }), true, `comma ${name}`);
+    const listed = checkReadOnly(`SELECT id FROM ${name} LIMIT 1`, { ...policy, tables: [...policy.tables, name] });
+    assert.ok(listed.ok, `${name}: ${listed.problems.join('; ')}`);
+    assert.deepEqual(listed.tables, [name]);
+  }
+  accepted('SELECT id FROM ONLY orders LIMIT 1');
+  accepted('SELECT a.id FROM orders a JOIN LATERAL (SELECT id FROM orders LIMIT 1) b ON true LIMIT 1');
+});
+
+test('a WITH query name cannot hide a function call or a real table', () => {
+  for (const q of [
+    'WITH pg_sleep AS (SELECT 1) SELECT 1, pg_sleep(10) FROM orders LIMIT 1',
+    'WITH pg_sleep(a) AS (SELECT 1) SELECT 1, pg_sleep(10) FROM orders LIMIT 1',
+    'WITH x AS (SELECT 1), pg_sleep AS (SELECT 1) SELECT (pg_sleep(10)) FROM orders LIMIT 1',
+    'WITH whatever AS (SELECT 1) SELECT id, whatever(id) FROM orders LIMIT 1',
+    'WITH users AS (SELECT id FROM users) SELECT id FROM users LIMIT 1',
+    'WITH a AS (SELECT id FROM b), b AS (SELECT id FROM orders) SELECT id FROM a LIMIT 1',
+    'WITH a AS (SELECT id FROM orders), b AS (SELECT id FROM a), c AS (SELECT id FROM d), d AS (SELECT id FROM orders) SELECT id FROM c LIMIT 1',
+  ]) assert.equal(refused(q), true, q);
+  accepted('WITH big(id, total) AS (SELECT id, total FROM orders) SELECT id FROM big LIMIT 5');
+  accepted('WITH a AS (SELECT id FROM orders), b AS (SELECT id FROM a) SELECT id FROM b LIMIT 1');
+  accepted('WITH a AS (SELECT id FROM orders), b AS (SELECT id FROM a), c AS (SELECT id FROM b) SELECT id FROM a, c LIMIT 1', { ...policy, allowCrossJoin: true });
+  accepted('WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n FROM t) SELECT n FROM t LIMIT 5');
+  assert.deepEqual(accepted('WITH a AS (SELECT id FROM orders) SELECT id FROM a LIMIT 1').tables, ['orders', 'a']);
+  assert.equal(refused('WITH a AS (SELECT id FROM a) SELECT id FROM a LIMIT 1'), true, 'without RECURSIVE a CTE cannot read itself');
+});
+
+test('unicode-escaped identifiers cannot smuggle a denied column past the name check', () => {
+  for (const q of [
+    'SELECT U&"\\0065mail" FROM customers LIMIT 1',
+    'SELECT u&"\\0065mail" FROM customers LIMIT 1',
+    'SELECT U&"!0065mail" UESCAPE \'!\' FROM customers LIMIT 1',
+    'SELECT id FROM customers WHERE U&\'\\0041\' = name LIMIT 1',
+    'SELECT id FROM U&"orders" LIMIT 1',
+    'SELECT "ema\\il" FROM customers LIMIT 1',
+    'SELECT id FROM orders WHERE status = N\'x\' LIMIT 1',
+    'SELECT id FROM orders WHERE status = X\'41\' LIMIT 1',
+    'SELECT id FROM orders WHERE status = b\'1\' LIMIT 1',
+  ]) assert.equal(refused(q), true, q);
+  accepted('SELECT id FROM orders WHERE total & 1 = 1 LIMIT 1');
+  accepted('SELECT id FROM orders WHERE status = \'u&\' LIMIT 1');
+  accepted('SELECT id FROM orders u WHERE u.id & 1 = 1 LIMIT 1');
+});
+
+test('SELECT * is recognised wherever it can stand, and never when sensitive columns exist', () => {
+  const star = { ...policy, allowStar: true };
+  for (const q of [
+    'SELECT * FROM customers LIMIT 1',
+    'SELECT DISTINCT * FROM customers LIMIT 1',
+    'SELECT DISTINCT ON (id) * FROM customers LIMIT 1',
+    'SELECT ALL * FROM customers LIMIT 1',
+    'SELECT id, * FROM customers LIMIT 1',
+    'SELECT id,* FROM customers LIMIT 1',
+    'SELECT customers.* FROM customers LIMIT 1',
+    'SELECT max(customers.*) FROM customers LIMIT 1',
+    'SELECT (c).* FROM customers c LIMIT 1',
+    'SELECT count(*), * FROM customers LIMIT 1',
+  ]) {
+    assert.equal(refused(q), true, q);
+    assert.equal(refused(q, star), true, `${q} (allowStar, but sensitive columns exist)`);
+  }
+  const plain = { tables: ['orders'], allowStar: true };
+  assert.ok(checkReadOnly('SELECT * FROM orders LIMIT 1', plain).ok, 'allowed when nothing is sensitive');
+  assert.ok(checkReadOnly('SELECT DISTINCT ON (id) * FROM orders LIMIT 1', plain).ok);
+  assert.equal(refused('SELECT * FROM orders LIMIT 1', { tables: ['orders'] }), true, 'refused when not allowed');
+  assert.equal(refused('SELECT DISTINCT ON (id) * FROM orders LIMIT 1', { tables: ['orders'] }), true);
+  assert.equal(refused('SELECT ALL * FROM orders LIMIT 1', { tables: ['orders'] }), true);
+  // multiplication and count(*) are not stars
+  for (const q of ['SELECT total * 2 FROM orders LIMIT 1', 'SELECT 2 * total FROM orders LIMIT 1', 'SELECT (total) * 2 FROM orders LIMIT 1', 'SELECT total*2 AS t FROM orders LIMIT 1', "SELECT 'a' * 2 FROM orders LIMIT 1", 'SELECT id FROM orders WHERE total * 2 > 5 LIMIT 1', 'SELECT count(*) FROM orders LIMIT 1', 'SELECT count(*) FROM customers LIMIT 1', 'SELECT count(c.*) FROM customers c LIMIT 1', 'SELECT sum(total) * count(*) FROM orders LIMIT 1', 'SELECT id FROM orders WHERE id * $1 > 5 LIMIT 1', 'SELECT "total" * 2 FROM orders LIMIT 1']) accepted(q);
+});
+
+test('a whole-row reference to a table would reveal its sensitive columns, so it is refused', () => {
+  for (const q of [
+    'SELECT c FROM customers c LIMIT 1',
+    'SELECT customers FROM customers LIMIT 1',
+    'SELECT c::text FROM customers c LIMIT 1',
+    'SELECT id, c FROM customers AS c LIMIT 1',
+    'SELECT "c" FROM customers "c" LIMIT 1',
+    'SELECT x FROM customers x WHERE id = 1 LIMIT 1',
+    'SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c IS NOT NULL LIMIT 1',
+    'SELECT lower(c) FROM customers c LIMIT 1',
+    'SELECT o FROM orders o LIMIT 1',
+    'SELECT orders FROM public.orders LIMIT 1',
+  ]) assert.equal(refused(q, { ...policy, tables: [...policy.tables, 'public.orders'] }), true, q);
+  for (const q of [
+    'SELECT c.id FROM customers c LIMIT 1',
+    'SELECT customers.id FROM customers LIMIT 1',
+    'SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer_id LIMIT 1',
+    'SELECT o.id FROM orders AS o LIMIT 1',
+    'SELECT id AS orders FROM orders LIMIT 1',
+    'SELECT (SELECT max(id) FROM orders) AS m FROM customers LIMIT 1',
+    'SELECT id FROM customers c WHERE c.vip = true ORDER BY c.id LIMIT 1',
+    'SELECT x.id FROM (SELECT id FROM orders) x LIMIT 1',
+    'WITH t AS (SELECT id FROM orders) SELECT t.id FROM t LIMIT 1',
+  ]) accepted(q);
+  assert.ok(checkReadOnly('SELECT o FROM orders o LIMIT 1', { tables: ['orders'] }).ok, 'no sensitive columns declared, nothing to reveal');
+});
+
+test('a quoted table name must match the list exactly, so "ORDERS" is not "orders"', () => {
+  for (const q of ['SELECT id FROM "ORDERS" LIMIT 1', 'SELECT id FROM "Orders" LIMIT 1', 'SELECT id FROM `Orders` LIMIT 1', 'SELECT id FROM "orders" JOIN "Customers" ON 1 = 1 LIMIT 1', 'SELECT id FROM "orders ", orders LIMIT 1']) {
+    assert.equal(refused(q, { ...policy, allowCrossJoin: true }), true, q);
+  }
+  accepted('SELECT id FROM "orders" LIMIT 1');
+  accepted('SELECT o.id FROM "orders" o LIMIT 1');
+  accepted('SELECT id FROM ORDERS LIMIT 1');
+  accepted('SELECT id FROM Orders LIMIT 1');
+  assert.ok(checkReadOnly('SELECT id FROM "Weird Name" LIMIT 1', { tables: ['weird name'] }).ok === false);
+});
+
+test('limitTo refuses what it cannot place safely', () => {
+  assert.equal(limitTo('SELECT id FROM orders LIMIT 5 OFFSET 7', 50), 'SELECT id FROM orders LIMIT 5 OFFSET 7');
+  assert.equal(limitTo('SELECT id FROM orders LIMIT 500 OFFSET 7', 50), 'SELECT id FROM orders LIMIT 50 OFFSET 7');
+  assert.equal(limitTo('SELECT id FROM orders LIMIT 7, 500', 50), 'SELECT id FROM orders LIMIT 7, 50');
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT $1', 50), SqlError);
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT 5 LIMIT 600', 50), SqlError);
+  assert.throws(() => limitTo('SELECT id FROM orders -- x', 50), UnsafeSql);
+});
+
+test('LIKE patterns: NUL bytes and over-long text are refused, and the escape clause is right for each dialect', () => {
+  for (const op of ['contains', 'startsWith'] as const) {
+    assert.throws(() => selectSql({ from: 'customers', columns: ['id'], where: { column: 'name', op, value: `a${NUL}b` } }, cols), /null character/, op);
+    assert.throws(() => selectSql({ from: 'customers', columns: ['id'], where: { column: 'name', op, value: 'a'.repeat(10_001) } }, cols), /10000/, op);
+    assert.doesNotThrow(() => selectSql({ from: 'customers', columns: ['id'], where: { column: 'name', op, value: 'a'.repeat(10_000) } }, cols));
+  }
+  const like = (dialect: 'pg' | 'sqlite' | 'mysql', op: 'contains' | 'startsWith') => selectSql({ from: 'customers', columns: ['id'], where: { column: 'name', op, value: '100%_\\' } }, cols, { dialect });
+  assert.match(like('pg', 'contains').text, / ILIKE \$1 ESCAPE '\\' LIMIT/);
+  assert.match(like('sqlite', 'startsWith').text, / LIKE \? ESCAPE '\\' LIMIT/);
+  // MySQL reads a backslash in a string as an escape, so the escape character is written as two of them.
+  assert.match(like('mysql', 'contains').text, / LIKE \? ESCAPE '\\\\' LIMIT/);
+  assert.deepEqual(like('mysql', 'contains').params, ['%100\\%\\_\\\\%', 100]);
+  assert.deepEqual(like('pg', 'startsWith').params, ['100\\%\\_\\\\%', 100]);
+  assert.ok(placeholdersMatch(like('mysql', 'contains'), 'mysql'));
+  assert.throws(() => selectSql({ from: 'customers', columns: ['id'], where: { column: 'name', op: 'contains', value: 5 as never } }, cols), /needs text/);
+  assert.throws(() => selectSql({ from: 'customers', columns: ['id'], where: { column: 'id', op: 'contains', value: 'x' } }, cols), /not text/);
+});
+
+test('only the three known dialects are written; anything else is refused, not guessed', () => {
+  for (const d of ['MYSQL', 'oracle', 'postgres', '', 'mysql ', null, 5]) {
+    assert.throws(() => selectSql({ from: 'orders', columns: ['id'] }, cols, { dialect: d as never }), SqlError, String(d));
+    assert.throws(() => insertSql('orders', { total: 1 }, cols, { dialect: d as never }), SqlError, String(d));
+    assert.throws(() => updateSql('orders', { total: 1 }, { column: 'id', op: '=', value: 1 }, cols, { dialect: d as never }), SqlError, String(d));
+    assert.throws(() => deleteSql('orders', { column: 'id', op: '=', value: 1 }, cols, { dialect: d as never }), SqlError, String(d));
+  }
+  assert.match(selectSql({ from: 'orders', columns: ['id'] }, cols, {}).text, /^SELECT "orders"."id" FROM "orders" LIMIT \$1$/);
+  assert.match(selectSql({ from: 'orders', columns: ['id'] }, cols, { dialect: 'sqlite' }).text, /^SELECT "orders"."id" FROM "orders" LIMIT \?$/);
+  assert.match(insertSql('orders', { total: 1 }, cols, { dialect: 'mysql' }).text, /^INSERT INTO `orders` \(`total`\) VALUES \(\?\)$/);
+});
+
+test('malformed descriptions are refused with a SqlError, never a crash and never a guess', () => {
+  const evilName = (() => {
+    let n = 0;
+    return { toString: () => (n++ === 0 ? 'ok_name' : '"; DROP TABLE orders; --') };
+  })();
+  const bad: [string, () => unknown][] = [
+    ['spec null', () => selectSql(null as never, cols)],
+    ['spec string', () => selectSql('orders' as never, cols)],
+    ['where primitive', () => selectSql({ from: 'orders', where: 5 as never }, cols)],
+    ['where string', () => selectSql({ from: 'orders', where: 'id = 1' as never }, cols)],
+    ['and with null', () => selectSql({ from: 'orders', where: { and: [null as never] } }, cols)],
+    ['and with number', () => selectSql({ from: 'orders', where: { and: [7 as never] } }, cols)],
+    ['or not array', () => selectSql({ from: 'orders', where: { or: 'x' as never } }, cols)],
+    ['not null', () => selectSql({ from: 'orders', where: { not: null as never } }, cols)],
+    ['column spec null', () => selectSql({ from: 'orders', columns: [null as never] }, cols)],
+    ['column spec number', () => selectSql({ from: 'orders', columns: [5 as never] }, cols)],
+    ['column spec object without fn', () => selectSql({ from: 'orders', columns: [{} as never] }, cols)],
+    ['columns not array', () => selectSql({ from: 'orders', columns: 'id' as never }, cols)],
+    ['agg column number', () => selectSql({ from: 'orders', columns: [{ fn: 'sum', column: 5 as never }] }, cols)],
+    ['alias array', () => selectSql({ from: 'orders', columns: [{ fn: 'count', as: ['x'] as never }] }, cols)],
+    ['alias object', () => selectSql({ from: 'orders', columns: [{ fn: 'count', as: evilName as never }] }, cols)],
+    ['alias number', () => selectSql({ from: 'orders', columns: [{ fn: 'count', as: 5 as never }] }, cols)],
+    ['groupBy string', () => selectSql({ from: 'orders', columns: ['id'], groupBy: 'id' as never }, cols)],
+    ['groupBy number', () => selectSql({ from: 'orders', columns: ['id'], groupBy: [5 as never] }, cols)],
+    ['orderBy string', () => selectSql({ from: 'orders', columns: ['id'], orderBy: 'id' as never }, cols)],
+    ['orderBy column number', () => selectSql({ from: 'orders', columns: ['id'], orderBy: [{ column: 5 as never }] }, cols)],
+    ['orderBy column object', () => selectSql({ from: 'orders', columns: ['id'], orderBy: [{ column: evilName as never }] }, cols)],
+    ['orderBy null', () => selectSql({ from: 'orders', columns: ['id'], orderBy: [null as never] }, cols)],
+    ['orderBy dir', () => selectSql({ from: 'orders', columns: ['id'], orderBy: [{ column: 'id', dir: 'sideways' as never }] }, cols)],
+    ['joins not array', () => selectSql({ from: 'orders', joins: 5 as never }, cols)],
+    ['join null', () => selectSql({ from: 'orders', joins: [null as never] }, cols)],
+    ['join on not array', () => selectSql({ from: 'orders', joins: [{ table: 'customers', on: 'a=b' as never }] }, cols)],
+    ['join type', () => selectSql({ from: 'orders', joins: [{ table: 'customers', on: ['orders.customer_id', 'customers.id'], type: 'full' as never }] }, cols)],
+    ['having null fn', () => selectSql({ from: 'orders', having: { fn: null as never, op: '>', value: 1 } }, cols)],
+    ['having op object', () => selectSql({ from: 'orders', having: { fn: 'count', op: { toString: () => '>' } as never, value: 1 } }, cols)],
+    ['where op object', () => selectSql({ from: 'orders', where: { column: 'id', op: { toString: () => '=' } as never, value: 1 } }, cols)],
+    ['where op array', () => selectSql({ from: 'orders', where: { column: 'id', op: ['='] as never, value: 1 } }, cols)],
+    ['from object', () => selectSql({ from: evilName as never }, cols)],
+    ['insert values null', () => insertSql('orders', null as never, cols)],
+    ['insert value object', () => insertSql('orders', { status: { toString: () => 'x' } as never }, cols)],
+    ['insert value undefined', () => insertSql('orders', { status: undefined as never }, cols)],
+    ['update set null', () => updateSql('orders', null as never, { column: 'id', op: '=', value: 1 }, cols)],
+    ['update cond empty object', () => updateSql('orders', { status: 'x' }, {} as never, cols)],
+    ['delete cond empty and', () => deleteSql('orders', { and: [] }, cols)],
+    ['delete table object', () => deleteSql(evilName as never, { column: 'id', op: '=', value: 1 }, cols)],
+  ];
+  for (const [what, fn] of bad) assert.throws(fn, (e: unknown) => e instanceof SqlError, what);
+  assert.equal(selectSql({ from: 'orders', columns: ['id'], where: undefined as never }, cols).text.includes('WHERE'), false);
+});
+
+test('dates must be real calendar dates, in range', () => {
+  const on = (v: string) => selectSql({ from: 'customers', columns: ['id'], where: { column: 'created', op: '=', value: v } }, cols);
+  for (const bad of ['2026-02-31', '2025-02-29', '2026-04-31', '2026-13-01', '2026-00-10', '2026-01-00', '2026-01-32', '2026-03-01T24:30:00Z', '2026-03-01T12:60:00Z', '2026-03-01T12:00:60Z', '2026-02-30T10:00:00Z', 'tomorrow', '', '2026-3-1']) {
+    assert.throws(() => on(bad), /date/, bad);
+  }
+  for (const good of ['2024-02-29', '2026-12-31', '2026-03-01', '2026-03-01T23:59:59Z', '2026-03-01 08:30', '2026-03-01T08:30:15.123456+02:00', '2026-03-01T08:30:15-0700', '2000-02-29']) {
+    assert.equal(on(good).params[0], good, good);
+  }
+  assert.throws(() => on('2026-03-01; DROP TABLE customers'), /date/);
+  assert.throws(() => selectSql({ from: 'customers', columns: ['id'], where: { column: 'created', op: '=', value: new Date(Number.NaN) } }, cols), /date/);
+  assert.equal(selectSql({ from: 'customers', columns: ['id'], where: { column: 'created', op: '=', value: new Date('2026-03-01T10:00:00Z') } }, cols).params[0], '2026-03-01T10:00:00.000Z');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// The word lists are the policy: each entry is pinned by a case that depends on it.
+
+const problemsOf = (q: string, p = policy) => checkReadOnly(q, p).problems.join(' | ');
+
+test('every function on the default list can be called, and every other function cannot', () => {
+  const safe = ['count', 'sum', 'avg', 'min', 'max', 'coalesce', 'nullif', 'greatest', 'least', 'lower', 'upper', 'length', 'char_length', 'substr', 'substring', 'trim', 'ltrim', 'rtrim', 'replace', 'concat', 'concat_ws', 'left', 'right', 'abs', 'round', 'floor', 'ceil', 'ceiling', 'trunc', 'mod', 'power', 'sqrt', 'sign', 'date_trunc', 'extract', 'date', 'year', 'month', 'day', 'now', 'current_date', 'current_timestamp', 'to_char', 'cast', 'row_number', 'rank', 'dense_rank', 'lag', 'lead', 'first_value', 'last_value', 'ntile', 'string_agg', 'array_agg', 'bool_and', 'bool_or', 'position', 'strpos', 'initcap', 'md5', 'age', 'date_part', 'ifnull', 'if', 'iif', 'typeof', 'cume_dist', 'percent_rank', 'stddev', 'variance', 'overlay', 'lpad', 'rpad', 'reverse', 'split_part', 'regexp_replace'];
+  assert.deepEqual([...SAFE_FUNCTIONS].sort(), [...safe].sort());
+  for (const f of safe) {
+    const c = checkReadOnly(`SELECT ${f}(status, 1) FROM orders LIMIT 1`, policy);
+    assert.ok(c.ok, `${f}: ${c.problems.join('; ')}`);
+    assert.deepEqual(c.functions, [f]);
+    // the same function is refused once the policy lists others only
+    assert.match(problemsOf(`SELECT ${f}(status, 1) FROM orders LIMIT 1`, { ...policy, functions: ['zzz'] }), new RegExp(`the function ${f} is not on the allowed list`), f);
+  }
+  assert.match(problemsOf('SELECT mystery(1) FROM orders LIMIT 1'), /the function mystery is not on the allowed list/);
+});
+
+test('left and right are functions when called, and keywords in a join', () => {
+  const only = { ...policy, functions: ['lower'] };
+  assert.match(problemsOf('SELECT left(status, 2) FROM orders LIMIT 1', only), /the function left is not on the allowed list/);
+  assert.match(problemsOf('SELECT RIGHT(status, 2) FROM orders LIMIT 1', only), /the function right is not on the allowed list/);
+  assert.deepEqual(accepted('SELECT left(status, 2), right(status, 1) FROM orders LIMIT 1').functions, ['left', 'right']);
+  accepted('SELECT o.id FROM orders o LEFT JOIN customers c ON c.id = o.customer_id LIMIT 1', only);
+  accepted('SELECT o.id FROM orders o LEFT OUTER JOIN customers c ON c.id = o.customer_id LIMIT 1', only);
+  accepted('SELECT o.id FROM orders o RIGHT JOIN customers c ON c.id = o.customer_id LIMIT 1', only);
+  accepted('SELECT o.id FROM orders o RIGHT JOIN (SELECT id FROM customers LIMIT 5) c ON c.id = o.customer_id LIMIT 1', only);
+});
+
+test('every function on the never list is refused even when the policy lists it', () => {
+  const never = ['pg_sleep', 'pg_sleep_for', 'pg_sleep_until', 'sleep', 'benchmark', 'pg_read_file', 'pg_read_binary_file', 'pg_ls_dir', 'pg_stat_file', 'lo_import', 'lo_export', 'lo_open', 'lo_get', 'lo_from_bytea', 'dblink', 'dblink_exec', 'dblink_connect', 'set_config', 'pg_terminate_backend', 'pg_cancel_backend', 'pg_reload_conf', 'pg_rotate_logfile', 'pg_advisory_lock', 'pg_try_advisory_lock', 'pg_notify', 'nextval', 'setval', 'currval', 'load_extension', 'load_file', 'readfile', 'writefile', 'edit', 'sys_exec', 'sys_eval', 'xp_cmdshell', 'query_to_xml', 'table_to_xml', 'database_to_xml', 'current_setting', 'pg_logical_emit_message', 'txid_current', 'gen_random_bytes', 'random', 'rand', 'randomblob', 'last_insert_rowid', 'get_lock', 'release_lock', 'uuid_generate_v4', 'generate_series', 'unnest', 'regexp_matches', 'regexp_split_to_table'];
+  assert.deepEqual([...NEVER_FUNCTIONS].sort(), [...never].sort());
+  for (const f of never) {
+    const listed = { ...policy, functions: [...SAFE_FUNCTIONS, f] };
+    assert.match(problemsOf(`SELECT ${f}(1) FROM orders LIMIT 1`, listed), new RegExp(`the function ${f} is never allowed`), f);
+    assert.match(problemsOf(`SELECT ${f.toUpperCase()}(1) FROM orders LIMIT 1`, listed), new RegExp(`the function ${f} is never allowed`), f);
+  }
+});
+
+test('every keyword that changes state is refused wherever it appears', () => {
+  const deny = ['insert', 'update', 'delete', 'merge', 'into', 'drop', 'alter', 'create', 'truncate', 'grant', 'revoke', 'copy', 'call', 'exec', 'execute', 'set', 'reset', 'lock', 'vacuum', 'attach', 'detach', 'pragma', 'returning', 'outfile', 'dumpfile', 'procedure', 'share', 'handler', 'replace_into', 'listen', 'notify', 'prepare', 'deallocate', 'discard', 'load', 'reindex', 'cluster', 'rename', 'begin', 'commit', 'rollback', 'savepoint', 'do', 'explain'];
+  for (const k of deny) {
+    assert.match(problemsOf(`SELECT id FROM orders WHERE status = ${k} LIMIT 1`), new RegExp(`${k.toUpperCase()} is not allowed`), k);
+    assert.match(problemsOf(`SELECT id FROM orders WHERE status = ${k.toUpperCase()} LIMIT 1`), new RegExp(`${k.toUpperCase()} is not allowed`), k);
+    assert.equal(refused(`${k} id FROM orders LIMIT 1`), true, `first word ${k}`);
+  }
+  // a quoted name or a string is not a keyword
+  assert.ok(checkReadOnly('SELECT id FROM orders WHERE status = \'update\' OR "set" = 1 LIMIT 1', policy).ok);
+});
+
+test('keywords followed by a parenthesis are not function calls', () => {
+  const none = { ...policy, functions: [] as string[] };
+  const words = ['in', 'exists', 'any', 'all', 'some', 'and', 'or', 'not', 'on', 'using', 'as', 'over', 'filter', 'within', 'select', 'from', 'where', 'values', 'union', 'intersect', 'except', 'case', 'when', 'then', 'else', 'end', 'is', 'like', 'ilike', 'between', 'join', 'lateral', 'distinct', 'by', 'having', 'limit', 'offset', 'partition', 'order', 'group', 'with', 'recursive', 'array', 'row', 'interval', 'similar', 'to', 'at', 'escape', 'fetch', 'rows', 'range', 'groups', 'unbounded', 'preceding', 'following', 'current', 'asc', 'desc', 'nulls', 'first', 'last', 'collate', 'inner', 'full', 'outer', 'cross', 'natural', 'materialized', 'only', 'ties', 'next', 'window', 'tablesample'];
+  for (const k of words) {
+    assert.doesNotMatch(problemsOf(`SELECT id FROM orders WHERE id ${k} (1) LIMIT 1`, none), /function/, k);
+    assert.deepEqual(checkReadOnly(`SELECT id FROM orders WHERE id ${k.toUpperCase()} (1) LIMIT 1`, none).functions, [], k);
+  }
+  assert.match(problemsOf('SELECT id FROM orders WHERE id mystery (1) LIMIT 1', none), /function mystery/);
+});
+
+test('a type with a size is a type, not a call', () => {
+  const none = { ...policy, functions: [] as string[] };
+  const types = ['varchar', 'char', 'character', 'numeric', 'decimal', 'timestamp', 'timestamptz', 'time', 'timetz', 'float', 'double', 'bit', 'varbit', 'nvarchar', 'nchar', 'int', 'integer', 'bigint', 'smallint', 'real', 'boolean', 'bool', 'text', 'date'];
+  for (const t of types) {
+    assert.deepEqual(accepted(`SELECT CAST(status AS ${t}(10)) FROM orders LIMIT 1`, { ...none, functions: ['cast'] }).functions, ['cast'], t);
+    accepted(`SELECT status::${t}(10) FROM orders LIMIT 1`, none);
+    assert.match(problemsOf(`SELECT ${t}(status) FROM orders LIMIT 1`, none), new RegExp(`function ${t} is not on the allowed list`), `${t} used as a function`);
+  }
+});
+
+test('EXTRACT, SUBSTRING, TRIM, OVERLAY and POSITION use FROM inside their parentheses without naming a table', () => {
+  for (const f of ['extract', 'substring', 'trim', 'overlay', 'position']) {
+    const c = checkReadOnly(`SELECT ${f}(status FROM total) FROM orders LIMIT 1`, { ...policy, functions: [f] });
+    assert.ok(c.ok, `${f}: ${c.problems.join('; ')}`);
+    assert.deepEqual(c.tables, ['orders']);
+  }
+  assert.deepEqual(checkReadOnly('SELECT a FROM orders WHERE x IS DISTINCT FROM y LIMIT 1', policy).tables, ['orders']);
+  assert.deepEqual(checkReadOnly('SELECT DISTINCT id FROM orders LIMIT 1', policy).tables, ['orders']);
+  assert.match(problemsOf('SELECT mystery(status FROM total) FROM orders LIMIT 1'), /mystery/);
+});
+
+test('each clause that ends a FROM list stops table reading', () => {
+  for (const k of ['where', 'group', 'order', 'having', 'limit', 'offset', 'union', 'intersect', 'except', 'window', 'fetch', 'returning']) {
+    const p = problemsOf(`SELECT id FROM orders ${k} id, id, id`);
+    assert.doesNotMatch(p, /cross join|table "/, k);
+    assert.doesNotMatch(problemsOf(`SELECT id FROM orders ${k.toUpperCase()} secrets, secrets`), /table "secrets"/, k);
+  }
+  assert.match(problemsOf('SELECT id FROM orders, secrets LIMIT 1'), /table "secrets"/);
+});
+
+test('the default caps sit exactly where documented', () => {
+  const base = { tables: ['orders', 'customers'] };
+  const pad = (q: string, n: number) => q + ' '.repeat(n - q.length);
+  assert.ok(checkReadOnly(pad('SELECT id FROM orders LIMIT 1', 20_000), base).ok);
+  assert.match(problemsOf(pad('SELECT id FROM orders LIMIT 1', 20_001), base), /longer than 20000 characters/);
+  assert.match(problemsOf('SELECT id FROM orders LIMIT 1', { ...base, maxLength: 5 }), /longer than 5 characters/);
+  // tokens
+  const nums = (n: number) => `SELECT id FROM orders WHERE id IN (${Array.from({ length: n }, () => '1').join(',')}) LIMIT 1`;
+  const tokensFor = (n: number) => 4 + 3 + 2 * n - 1 + 1 + 2 + 1; // SELECT id FROM orders | WHERE id IN | ( 1 , 1 ... ) | LIMIT 1
+  const fit = (target: number) => {
+    let n = 1;
+    while (tokensFor(n) < target) n++;
+    return n;
+  };
+  const at5000 = fit(5000);
+  assert.equal(tokensFor(at5000), 5000);
+  assert.ok(checkReadOnly(nums(at5000), base).ok, 'exactly 5000 tokens');
+  assert.match(problemsOf(nums(at5000 + 1), base), /more than 5000 tokens/);
+  // joins: 5 allowed, 6 not
+  const join = (n: number) => `SELECT a.id FROM orders a ${Array.from({ length: n }, (_, i) => `JOIN orders b${i} ON b${i}.id = a.id`).join(' ')} LIMIT 1`;
+  assert.equal(accepted(join(5), base).joins, 5);
+  assert.match(problemsOf(join(6), base), /more than 5 joins/);
+  assert.match(problemsOf(join(2), { ...base, maxJoins: 1 }), /more than 1 joins/);
+  assert.ok(checkReadOnly(join(2), { ...base, maxJoins: 2 }).ok);
+  // tables: 8 allowed, 9 not
+  const many = (n: number) => `SELECT a.id FROM t0 a ${Array.from({ length: n - 1 }, (_, i) => `JOIN t${i + 1} ON 1 = 1`).join(' ')} LIMIT 1`;
+  const names = Array.from({ length: 12 }, (_, i) => `t${i}`);
+  assert.ok(checkReadOnly(many(8), { tables: names, maxJoins: 20 }).ok);
+  assert.match(problemsOf(many(9), { tables: names, maxJoins: 20 }), /more than 8 tables/);
+  assert.match(problemsOf(many(3), { tables: names, maxTables: 2 }), /more than 2 tables/);
+  // subquery depth: 3 allowed, 4 not
+  const nest = (n: number) => `SELECT id FROM orders ${'WHERE id IN (SELECT id FROM orders '.repeat(n)}${')'.repeat(n)} LIMIT 1`;
+  assert.equal(accepted(nest(3), base).subqueryDepth, 3);
+  assert.match(problemsOf(nest(4), base), /nested more than 3 deep/);
+  assert.match(problemsOf(nest(2), { ...base, maxSubqueryDepth: 1 }), /nested more than 1 deep/);
+  // limit and offset defaults
+  assert.ok(checkReadOnly('SELECT id FROM orders LIMIT 1000', base).ok);
+  assert.match(problemsOf('SELECT id FROM orders LIMIT 1001', base), /LIMIT 1001 is more than 1000/);
+  assert.match(problemsOf('SELECT id FROM orders LIMIT 11', { ...base, maxLimit: 10 }), /LIMIT 11 is more than 10/);
+  assert.ok(checkReadOnly('SELECT id FROM orders LIMIT 1 OFFSET 100000', base).ok);
+  assert.match(problemsOf('SELECT id FROM orders LIMIT 1 OFFSET 100001', base), /OFFSET 100001 is more than 100000/);
+  assert.match(problemsOf('SELECT id FROM orders LIMIT 1 OFFSET 11', { ...base, maxOffset: 10 }), /OFFSET 11 is more than 10/);
+  assert.match(problemsOf('SELECT id FROM orders LIMIT 10, 5 OFFSET 11', { ...base, maxOffset: 10 }), /./);
+  assert.match(problemsOf('SELECT id FROM orders LIMIT 11, 5', { ...base, maxOffset: 10 }), /OFFSET 11 is more than 10/, 'MySQL form carries the offset first');
+  assert.ok(checkReadOnly('SELECT id FROM orders LIMIT 0', base).ok, 'LIMIT 0 reads nothing');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Builder: exact output for every operator and clause, and the reason given for every refusal.
+
+const sel = (spec: Parameters<typeof selectSql>[0], o: Parameters<typeof selectSql>[2] = {}) => selectSql(spec, cols, o);
+const msg = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (e) {
+    assert.ok(e instanceof SqlError, String(e));
+    return (e as Error).message;
+  }
+  assert.fail('did not throw');
+};
+
+test('every comparison operator is written as its SQL form with one parameter', () => {
+  const pairs: [string, string][] = [['=', '='], ['!=', '<>'], ['<', '<'], ['<=', '<='], ['>', '>'], ['>=', '>=']];
+  for (const [op, sql] of pairs) {
+    const b = sel({ from: 'orders', columns: ['id'], where: { column: 'total', op: op as '=', value: 5 } });
+    assert.equal(b.text, `SELECT "orders"."id" FROM "orders" WHERE "orders"."total" ${sql} $1 LIMIT $2`);
+    assert.deepEqual(b.params, [5, 100]);
+    const h = sel({ from: 'orders', columns: [{ fn: 'count' }], having: { fn: 'count', op: op as '=', value: 2 } });
+    assert.match(h.text, new RegExp(`HAVING COUNT\\(\\*\\) ${sql} \\$1 LIMIT`));
+  }
+  assert.equal(sel({ from: 'customers', columns: ['id'], where: { column: 'vip', op: '=', value: true } }).params[0], true);
+  assert.match(sel({ from: 'customers', columns: ['id'], where: { column: 'vip', op: '!=', value: false } }).text, /"vip" <> \$1/);
+  assert.match(msg(() => sel({ from: 'customers', where: { column: 'vip', op: '<=', value: true } })), /customers\.vip is true or false; it only compares with = and !=/);
+  assert.match(msg(() => sel({ from: 'customers', where: { column: 'vip', op: '=', value: 'yes' } })), /customers\.vip is true or false/);
+});
+
+test('null checks, lists, ranges and grouping of conditions', () => {
+  const t = (where: Parameters<typeof selectSql>[0]['where'], rest: string, params: unknown[] = [], dialect: 'pg' | 'mysql' = 'pg') => {
+    const b = sel({ from: 'orders', columns: ['id'], where: where! }, { dialect });
+    assert.equal(b.text, `SELECT ${dialect === 'pg' ? '"orders"."id" FROM "orders"' : '`orders`.`id` FROM `orders`'} WHERE ${rest}`);
+    assert.deepEqual(b.params, [...params, 100]);
+  };
+  t({ column: 'status', op: 'isNull' }, '"orders"."status" IS NULL LIMIT $1');
+  t({ column: 'status', op: 'notNull' }, '"orders"."status" IS NOT NULL LIMIT $1');
+  t({ column: 'id', op: 'in', value: [1, 2] }, '"orders"."id" IN ($1, $2) LIMIT $3', [1, 2]);
+  t({ column: 'id', op: 'notIn', value: [1, 2] }, '"orders"."id" NOT IN ($1, $2) LIMIT $3', [1, 2]);
+  t({ column: 'total', op: 'between', value: [1, 9] }, '"orders"."total" BETWEEN $1 AND $2 LIMIT $3', [1, 9]);
+  t({ column: 'status', op: 'startsWith', value: 'a_b' }, '"orders"."status" ILIKE $1 ESCAPE \'\\\' LIMIT $2', ['a\\_b%']);
+  t({ or: [{ column: 'id', op: '=', value: 1 }, { column: 'id', op: '=', value: 2 }] }, '("orders"."id" = $1 OR "orders"."id" = $2) LIMIT $3', [1, 2]);
+  t({ not: { column: 'id', op: '=', value: 1 } }, '(NOT "orders"."id" = $1) LIMIT $2', [1]);
+  t({ and: [{ column: 'id', op: '=', value: 1 }, { or: [{ column: 'id', op: '=', value: 2 }, { column: 'id', op: '=', value: 3 }] }] }, '("orders"."id" = $1 AND ("orders"."id" = $2 OR "orders"."id" = $3)) LIMIT $4', [1, 2, 3]);
+  t({ column: 'id', op: 'in', value: [1, 2] }, '`orders`.`id` IN (?, ?) LIMIT ?', [1, 2], 'mysql');
+  assert.match(sel({ from: 'orders', columns: ['id'], where: { column: 'status', op: 'contains', value: 'x' } }, { dialect: 'sqlite' }).text, /"status" LIKE \? ESCAPE/);
+});
+
+test('every refusal says why', () => {
+  const w = (where: unknown) => msg(() => sel({ from: 'orders', where: where as never }));
+  assert.match(w({ column: 'id', op: 'bogus', value: 1 }), /unknown operator "bogus"/);
+  assert.match(w({ column: 'id', op: 'in', value: 5 }), /in needs a list of 1 to 500 values/);
+  assert.match(w({ column: 'id', op: 'notIn', value: [] }), /notIn needs a list of 1 to 500 values/);
+  assert.match(w({ column: 'id', op: 'in', value: Array.from({ length: 501 }, () => 1) }), /1 to 500/);
+  assert.doesNotMatch(String(msg(() => sel({ from: 'orders', where: { column: 'id', op: 'in', value: [1, 2, 3] } }, { maxIn: 2 }))), /500/);
+  assert.match(w({ column: 'total', op: 'between', value: [1] }), /between needs two values/);
+  assert.match(w({ column: 'total', op: 'between', value: [1, 2, 3] }), /between needs two values/);
+  assert.match(msg(() => sel({ from: 'customers', where: { column: 'vip', op: 'between', value: [true, false] } })), /customers\.vip is true or false; between does not apply/);
+  assert.match(w({ and: [] }), /and and or need at least one condition/);
+  assert.match(w({ or: [] }), /and and or need at least one condition/);
+  assert.match(w({}), /a condition names a column, an operator and a value/);
+  assert.match(w({ column: 'id' }), /a condition needs an operator/);
+  assert.match(w({ column: 'id', op: '=', value: 'x' }), /orders\.id is a number; "x" is not/);
+  assert.match(w({ column: 'id', op: '=', value: Number.POSITIVE_INFINITY }), /is a number/);
+  assert.match(w({ column: 'status', op: '=', value: 5 }), /orders\.status is text/);
+  assert.match(w({ column: 'status', op: '=', value: 'a'.repeat(10_001) }), /orders\.status is longer than 10000 characters/);
+  assert.match(w({ column: 'status', op: '=', value: `a${NUL}` }), /orders\.status contains a null character/);
+  assert.match(w({ column: 'a.b.c', op: '=', value: 1 }), /column "a\.b\.c" is not a column/);
+  assert.match(w({ column: 'a.', op: '=', value: 1 }), /is not a column/);
+  assert.match(w({ column: '.a', op: '=', value: 1 }), /is not a column/);
+  assert.match(w({ column: 'users.id', op: '=', value: 1 }), /column users\.id: users is not in this query/);
+  assert.match(w({ column: 'orders.nope', op: '=', value: 1 }), /orders has no column "nope"/);
+  assert.match(w({ column: 'nope', op: '=', value: 1 }), /column "nope" is not a column of orders/);
+  assert.match(w({ column: 'orders.constructor', op: '=', value: 1 }), /orders has no column/);
+  assert.match(w({ column: 'toString', op: '=', value: 1 }), /is not a column of orders/);
+  assert.match(msg(() => sel({ from: 'orders', columns: ['customers.id'] })), /column customers\.id: customers is not in this query/);
+  assert.match(msg(() => sel({ from: 'customers', where: { column: 'email', op: '=', value: 'a' } })), /customers\.email is sensitive and cannot be used here/);
+  assert.match(msg(() => sel({ from: 'users' })), /there is no table "users"; the tables are customers, orders/);
+  assert.match(msg(() => sel({ from: 'orders', where: { column: 'id', op: '=', value: 1 } }, { maxConditions: 0 })), /at most 0 conditions/);
+  const deep = (n: number): unknown => (n === 0 ? { column: 'id', op: '=', value: 1 } : { not: deep(n - 1) });
+  assert.match(w(deep(9)), /nested too deeply/);
+  assert.doesNotThrow(() => sel({ from: 'orders', where: deep(8) as never }));
+  assert.match(msg(() => sel({ from: 'orders', where: { and: Array.from({ length: 51 }, () => ({ column: 'id', op: '=' as const, value: 1 })) } })), /at most 50 conditions/);
+  assert.doesNotThrow(() => sel({ from: 'orders', where: { and: Array.from({ length: 49 }, () => ({ column: 'id', op: '=' as const, value: 1 })) } }));
+});
+
+test('select shapes: aggregates, default names, distinct, joins, order, limit and offset', () => {
+  const b = sel({ from: 'orders', distinct: true, columns: [{ fn: 'count' }, { fn: 'count', column: '*', as: 'n' }, { fn: 'count', column: 'status', distinct: true }, { fn: 'min', column: 'orders.total' }, { fn: 'max', column: 'total', as: 'top' }, { fn: 'avg', column: 'total' }, { fn: 'sum', column: 'total', distinct: false }] });
+  assert.equal(b.text, 'SELECT DISTINCT COUNT(*) AS "count", COUNT(*) AS "n", COUNT(DISTINCT "orders"."status") AS "count_status", MIN("orders"."total") AS "min_total", MAX("orders"."total") AS "top", AVG("orders"."total") AS "avg_total", SUM("orders"."total") AS "sum_total" FROM "orders" LIMIT $1');
+  const g = sel({ from: 'orders', columns: ['status', { fn: 'count' }], groupBy: ['orders.status'], orderBy: [{ column: 'status' }, { column: 'count', dir: 'desc' }], limit: 7, offset: 14 });
+  assert.equal(g.text, 'SELECT "orders"."status", COUNT(*) AS "count" FROM "orders" GROUP BY "orders"."status" ORDER BY "orders"."status" ASC, "count" DESC LIMIT $1 OFFSET $2');
+  assert.deepEqual(g.params, [7, 14]);
+  assert.deepEqual(sel({ from: 'orders', columns: ['id'], offset: 0 }).params, [100, 0]);
+  assert.deepEqual(sel({ from: 'orders', columns: ['id'] }, { defaultLimit: 7 }).params, [7]);
+  assert.deepEqual(sel({ from: 'orders', columns: ['id'], limit: 500 }, { maxLimit: 500 }).params, [500]);
+  assert.deepEqual(sel({ from: 'orders', columns: ['id'], limit: 1 }).params, [1]);
+  assert.deepEqual(sel({ from: 'orders', columns: ['id'], offset: 100_000 }).params, [100, 100_000]);
+  const j = sel({ from: 'orders', columns: ['orders.id', 'customers.name'], joins: [{ table: 'customers', on: ['customers.id', 'orders.customer_id'], type: 'left' }] });
+  assert.match(j.text, /FROM "orders" LEFT JOIN "customers" ON "customers"\."id" = "orders"\."customer_id" LIMIT/);
+  assert.match(sel({ from: 'orders', columns: ['orders.id'], joins: [{ table: 'customers', on: ['orders.customer_id', 'customers.id'], type: 'inner' }] }).text, /INNER JOIN "customers"/);
+  const all = sel({ from: 'customers' });
+  assert.equal(all.text, 'SELECT "customers"."id", "customers"."name", "customers"."created", "customers"."vip" FROM "customers" LIMIT $1');
+  assert.equal(sel({ from: 'customers' }, { allowSensitive: true }).text.includes('"email"'), true);
+  assert.match(sel({ from: 'orders', columns: [{ fn: 'sum', column: 'total' }], having: { fn: 'sum', column: 'total', op: '>=', value: 3 } }).text, /HAVING SUM\("orders"\."total"\) >= \$1/);
+  assert.match(sel({ from: 'orders', columns: [{ fn: 'count' }], having: { fn: 'count', column: '*', op: '<', value: 3 } }).text, /HAVING COUNT\(\*\) < \$1/);
+  assert.deepEqual(sel({ from: 'orders', columns: [{ fn: 'count' }], having: { fn: 'count', op: '<', value: 3 } }).params, [3, 100]);
+  assert.deepEqual(sel({ from: 'orders', where: { column: 'id', op: '=', value: 1 }, columns: [{ fn: 'count' }], having: { fn: 'count', op: '<', value: 3 }, limit: 4 }).params, [1, 3, 4]);
+});
+
+test('select refusals say why', () => {
+  assert.match(msg(() => sel({ from: 'orders', limit: 0 })), /limit is a whole number from 1 to 1000/);
+  assert.match(msg(() => sel({ from: 'orders', limit: 11 }, { maxLimit: 10 })), /limit is a whole number from 1 to 10/);
+  assert.match(msg(() => sel({ from: 'orders', limit: '5' as never })), /limit is a whole number/);
+  assert.match(msg(() => sel({ from: 'orders', offset: 100_001 })), /offset is a whole number from 0 to 100000/);
+  assert.match(msg(() => sel({ from: 'orders', offset: 11 }, { maxOffset: 10 })), /from 0 to 10/);
+  assert.match(msg(() => sel({ from: 'orders', offset: 1.5 })), /offset is a whole number/);
+  assert.match(msg(() => sel({ from: 'orders', columns: [{ fn: 'sum' }] })), /sum needs a column/);
+  assert.match(msg(() => sel({ from: 'orders', columns: [{ fn: 'avg', column: '*' }] })), /avg needs a column/);
+  assert.match(msg(() => sel({ from: 'orders', columns: [{ fn: 'drop' as never }] })), /unknown function "drop"/);
+  assert.match(msg(() => sel({ from: 'orders', columns: [{ fn: 'avg', column: 'status' }] })), /avg needs a number column; orders\.status is string/);
+  assert.match(msg(() => sel({ from: 'orders', columns: [{ fn: 'count', as: 'a b' }] })), /"a b" is not a name for a result column/);
+  assert.match(msg(() => sel({ from: 'orders', columns: [{ fn: 'count' }, { fn: 'count' }] })), /two result columns are called count/);
+  assert.match(msg(() => sel({ from: 'orders', columns: Array.from({ length: 101 }, () => 'id') })), /at most 100 columns/);
+  assert.match(msg(() => sel({ from: 'orders', columns: ['status', { fn: 'count' }], groupBy: ['id'] })), /status is selected next to an aggregate, so it must be in groupBy/);
+  assert.match(msg(() => sel({ from: 'orders', columns: ['id'], groupBy: ['nope'] })), /group column "nope" is not a column/);
+  assert.match(msg(() => sel({ from: 'orders', columns: ['id'], orderBy: [{ column: 'nope' }] })), /order column "nope" is not a column/);
+  assert.match(msg(() => sel({ from: 'orders', orderBy: [{ column: 'id', dir: 'up' as never }] })), /order is asc or desc/);
+  assert.match(msg(() => sel({ from: 'orders', having: { fn: 'count', op: 'in' as never, value: 1 } })), /having needs an aggregate and a comparison/);
+  assert.match(msg(() => sel({ from: 'orders', having: { fn: 'drop' as never, op: '>', value: 1 } })), /having needs an aggregate and a comparison/);
+  assert.match(msg(() => sel({ from: 'orders', having: { fn: 'count', op: '>', value: '1' as never } })), /having compares with a number/);
+  assert.match(msg(() => sel({ from: 'orders', having: { fn: 'count', op: '>', value: Number.NaN } })), /having compares with a number/);
+  assert.match(msg(() => sel({ from: 'orders', having: { fn: 'sum', op: '>', value: 1 } })), /sum needs a column/);
+  assert.match(msg(() => sel({ from: 'orders', having: { fn: 'sum', column: 'status', op: '>', value: 1 } })), /sum needs a number column/);
+  assert.match(msg(() => sel({ from: 'orders', having: { fn: 'count', column: 'nope', op: '>', value: 1 } })), /column "nope" is not a column/);
+  const j = (joins: unknown, o = {}) => msg(() => sel({ from: 'orders', joins: joins as never }, o));
+  assert.match(j([{ table: 'orders', on: ['orders.id', 'orders.id'] }]), /orders is already in the query/);
+  assert.match(j([{ table: 'customers', on: ['orders.id'] }]), /a join says which two columns match/);
+  assert.match(j([{ table: 'customers', on: ['orders.id', 'orders.customer_id'] }]), /a join on customers matches a column of customers with a column of a table already in the query/);
+  assert.match(j([{ table: 'customers', on: ['customers.id', 'customers.vip'] }]), /a join on customers matches/);
+  assert.match(j([{ table: 'customers', on: ['orders.customer_id', 'customers.id'], type: 'cross' }]), /a join is inner or left/);
+  assert.match(j([{ table: 'customers', on: ['orders.customer_id', 'customers.email'] }]), /sensitive/);
+  assert.match(j([{ table: 'customers', on: ['orders.customer_id', 'customers.id'] }, { table: 'orders', on: ['orders.id', 'customers.id'] }], { maxJoins: 1 }), /at most 1 joins/);
+  assert.match(j([{ table: 'customers', on: ['orders.status', 'customers.id'] }]), /orders\.status \(string\) and customers\.id \(number\) are not the same kind of value/);
+  assert.match(j([{ table: 'nope', on: ['a.b', 'c.d'] }]), /there is no table "nope"/);
+  assert.match(msg(() => selectSql({ from: 'orders', columns: ['id'], joins: [{ table: 'customers', on: ['orders.customer_id', 'customers.id'] }] }, cols, { maxJoins: 0 })), /at most 0 joins/);
+});
+
+test('writes: exact text, nulls, writable lists and refusals', () => {
+  const i = insertSql('customers', { name: 'a', created: '2026-03-01', vip: false }, cols, { dialect: 'mysql' });
+  assert.equal(i.text, 'INSERT INTO `customers` (`name`, `created`, `vip`) VALUES (?, ?, ?)');
+  assert.deepEqual(i.params, ['a', '2026-03-01', false]);
+  assert.deepEqual(insertSql('orders', { status: null, total: 1 }, cols).params, [null, 1]);
+  assert.equal(insertSql('orders', { status: null, total: 1 }, cols).text, 'INSERT INTO "orders" ("status", "total") VALUES ($1, $2)');
+  const u = updateSql('orders', { status: null, total: 2 }, { and: [{ column: 'id', op: '>', value: 1 }, { column: 'status', op: 'isNull' }] }, cols, { dialect: 'sqlite' });
+  assert.equal(u.text, 'UPDATE "orders" SET "status" = ?, "total" = ? WHERE ("orders"."id" > ? AND "orders"."status" IS NULL)');
+  assert.deepEqual(u.params, [null, 2, 1]);
+  assert.equal(deleteSql('customers', { column: 'name', op: 'contains', value: 'x' }, cols, { dialect: 'mysql' }).text, "DELETE FROM `customers` WHERE `customers`.`name` LIKE ? ESCAPE '\\\\'");
+  assert.equal(insertSql('customers', { email: 'a' }, cols, { allowSensitive: true }).text, 'INSERT INTO "customers" ("email") VALUES ($1)');
+  assert.equal(insertSql('orders', { total: 1 }, cols, { writable: ['total'] }).params[0], 1);
+  assert.match(msg(() => insertSql('users', { a: 1 }, cols)), /there is no table "users"/);
+  assert.match(msg(() => insertSql('orders', {}, cols)), /an insert has 1 to 100 columns/);
+  assert.match(msg(() => insertSql('orders', Object.fromEntries(Array.from({ length: 101 }, (_, k) => [`c${k}`, 1])), cols)), /an insert has 1 to 100 columns/);
+  assert.match(msg(() => insertSql('orders', { nope: 1 }, cols)), /orders\.nope cannot be written/);
+  assert.match(msg(() => insertSql('orders', { total: 'x' }, cols)), /orders\.total is a number/);
+  assert.match(msg(() => insertSql('orders', { total: 1 }, cols, { writable: ['status'] })), /orders\.total cannot be written/);
+  assert.match(msg(() => updateSql('orders', {}, { column: 'id', op: '=', value: 1 }, cols)), /an update sets 1 to 100 columns/);
+  assert.match(msg(() => updateSql('orders', { total: 1 }, undefined as never, cols)), /an update needs a condition/);
+  assert.match(msg(() => deleteSql('orders', undefined as never, cols)), /a delete needs a condition/);
+  assert.match(msg(() => deleteSql('users', { column: 'id', op: '=', value: 1 }, cols)), /there is no table/);
+  assert.match(msg(() => updateSql('orders', { total: 1 }, { column: 'id', op: '=', value: 1 }, cols, { maxConditions: 0 })), /at most 0 conditions/);
+});
+
+test('plan to SQL, placeholder bookkeeping and the SQL error types', () => {
+  const b = planToSql({ from: 'orders', where: [], limit: 3 } as never, cols);
+  assert.equal(b.text, 'SELECT "orders"."id", "orders"."customer_id", "orders"."total", "orders"."status" FROM "orders" LIMIT $1');
+  const c = planToSql({ from: 'orders', where: [{ field: 'id', op: '>', value: 1 }], order: { field: 'id', desc: false }, limit: 3, select: ['id', 'total'] } as never, cols);
+  assert.equal(c.text, 'SELECT "orders"."id", "orders"."total" FROM "orders" WHERE ("orders"."id" > $1) ORDER BY "orders"."id" ASC LIMIT $2');
+  assert.ok(placeholdersMatch({ text: 'SELECT "a?" FROM t WHERE x = $1 AND y = \'$9\'', params: [1] }));
+  assert.ok(!placeholdersMatch({ text: 'SELECT 1 WHERE x = $2', params: [1] }));
+  assert.ok(!placeholdersMatch({ text: 'SELECT 1 WHERE x = $1 AND y = $1', params: [1, 2] }));
+  assert.ok(!placeholdersMatch({ text: 'SELECT 1 WHERE x = $1 AND y = ?', params: [1] }));
+  assert.ok(!placeholdersMatch({ text: 'SELECT 1 WHERE x = $1', params: [1, 2] }));
+  assert.ok(placeholdersMatch({ text: 'SELECT `a?` FROM t WHERE x = ? AND y = \'?\' AND z = "?"', params: [1] }, 'mysql'));
+  assert.ok(!placeholdersMatch({ text: 'SELECT 1 WHERE x = ? AND y = $1', params: [1, 2] }, 'sqlite'));
+  assert.ok(!placeholdersMatch({ text: 'SELECT 1 WHERE x = ?', params: [] }, 'mysql'));
+  const e = new UnsafeSql(['a', 'b']);
+  assert.equal(e.message, 'this SQL is not allowed: a; b');
+  assert.deepEqual(e.problems, ['a', 'b']);
+  assert.ok(e instanceof Error);
+  assert.equal(new SqlError('why').message, 'why');
+  assert.throws(() => assertReadOnly('DROP TABLE x', policy), /this SQL is not allowed: only SELECT is allowed, not "DROP"; DROP is not allowed/);
+  assert.equal(assertReadOnly('SELECT id FROM orders LIMIT 1', policy).ok, true);
+  const pf = policyFor(cols, { maxLimit: 7 });
+  assert.deepEqual(pf.tables, ['customers', 'orders']);
+  assert.deepEqual(pf.deniedColumns, ['email']);
+  assert.equal(pf.maxLimit, 7);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Checker: what is said for each kind of refusal, and what the tokenizer lets through.
+
+test('each tokenizer refusal gives its own reason', () => {
+  const why = (q: string, re: RegExp, p = policy) => assert.match(problemsOf(q, p), re, q);
+  why('SELECT id FROM orders LIMIT 1 -- x', /comments are not allowed/);
+  why('SELECT id FROM orders LIMIT 1 # x', /comments are not allowed/);
+  why('SELECT id FROM orders LIMIT 1 /* x */', /comments are not allowed/);
+  why('SELECT total -- \n FROM orders LIMIT 1', /comments are not allowed/);
+  why('SELECT total*-/*x*/1 FROM orders LIMIT 1', /comments are not allowed/);
+  why('SELECT total +-- 1 FROM orders LIMIT 1', /comments are not allowed/);
+  why("SELECT id FROM orders WHERE status = 'abc LIMIT 1", /a string is not closed/);
+  why('SELECT "id FROM orders LIMIT 1', /a quoted name is not closed/);
+  why('SELECT `id FROM orders LIMIT 1', /a quoted name is not closed/);
+  why("SELECT id FROM orders WHERE status = 'a\\b' LIMIT 1", /a backslash in a string/);
+  why(`SELECT id FROM orders WHERE status = 'a${NUL}b' LIMIT 1`, /null characters are not allowed/);
+  why(`SELECT id FROM orders LIMIT 1${NUL}`, /control characters are not allowed/);
+  why('SELECT id FROM orders LIMIT 1\u007f', /control characters are not allowed/);
+  why('SELECT id FROM orders\u000b LIMIT 1', /control characters are not allowed/);
+  why('SELECT id FROM ordersé LIMIT 1', /only plain ASCII is allowed outside quotes/);
+  why('SELECT "é" FROM orders LIMIT 1', /only plain ASCII is allowed in a quoted name/);
+  why('SELECT "a\\b" FROM orders LIMIT 1', /a backslash in a quoted name/);
+  why('SELECT [id] FROM orders LIMIT 1', /bracketed names are not allowed/);
+  why('SELECT $$x$$ FROM orders LIMIT 1', /dollar quoting is not allowed/);
+  why('SELECT $tag$x$tag$ FROM orders LIMIT 1', /dollar quoting is not allowed/);
+  why('SELECT id FROM orders WHERE id = @x LIMIT 1', /variables \(@\) are not allowed/);
+  why('SELECT id FROM orders WHERE id = :x LIMIT 1', /assignment and named parameters \(:\) are not allowed/);
+  why('SELECT id FROM orders WHERE id := 1 LIMIT 1', /assignment and named parameters/);
+  why('SELECT id FROM orders \\ LIMIT 1', /a backslash outside a string is not allowed/);
+  why('SELECT id FROM orders WHERE id = {x} LIMIT 1', /the character "\{" is not allowed/);
+  why("SELECT E'x' FROM orders LIMIT 1", /prefixed strings/);
+  why('SELECT U&"x" FROM orders LIMIT 1', /Unicode-escaped names and strings \(U&\)/);
+  why('SELECT 1; SELECT 2', /more than one statement/);
+  why('', /there is no SQL/);
+  why(';', /only SELECT is allowed, not nothing/);
+  why('   ', /there is no SQL/);
+  why('SELECT (id FROM orders LIMIT 1', /a parenthesis is not closed/);
+  why('SELECT id) FROM orders LIMIT 1', /a closing parenthesis has no opening one/);
+  why(5 as never, /the SQL must be text/);
+  why('INSERT INTO orders VALUES (1)', /only SELECT is allowed, not "INSERT"/);
+  why('VALUES (1) LIMIT 1', /^$/);
+  // allowed pieces of text
+  for (const q of ["SELECT id FROM orders WHERE status = 'it''s' LIMIT 1", 'SELECT id FROM orders WHERE total > 1.5e3 AND total < .5 AND id = 0x1F LIMIT 1', 'SELECT id::text FROM orders LIMIT 1', 'SELECT id FROM orders WHERE a$b = 1 LIMIT 1', "SELECT \"it\"\"s\" FROM orders LIMIT 1", 'SELECT id FROM orders WHERE id = $1 AND status = $2 LIMIT $3', 'SELECT id FROM orders WHERE total >= -1 AND total <> 2 AND total != 3 AND (id % 2) = 1 LIMIT 1', "SELECT id FROM orders WHERE status = 'café' LIMIT 1", 'SELECT 1 LIMIT 1', 'SELECT id FROM orders LIMIT 1 ;', 'VALUES (1), (2) LIMIT 2']) accepted(q);
+  // a semicolon is only a terminator at the end
+  assert.deepEqual(checkReadOnly('SELECT id FROM orders LIMIT 1;', policy).problems, []);
+  assert.deepEqual(checkReadOnly(';SELECT id FROM orders LIMIT 1', policy).ok, false);
+});
+
+test('checker reasons for names, functions, joins and clauses', () => {
+  const why = (q: string, re: RegExp, p = policy) => assert.match(problemsOf(q, p), re, q);
+  why('SELECT id FROM orders LIMIT 1 FOR SHARE', /locking clauses are not allowed/);
+  why('SELECT id FROM orders LIMIT 1 FOR NO KEY UPDATE', /locking clauses are not allowed/);
+  why('SELECT id FROM orders LIMIT 1 FOR KEY SHARE', /locking clauses are not allowed/);
+  assert.doesNotMatch(problemsOf("SELECT id FROM orders WHERE status = 'a' LIMIT 1 FOR x"), /locking/);
+  why('SELECT a.id FROM orders a CROSS JOIN orders b LIMIT 1', /cross joins are not allowed/);
+  assert.ok(checkReadOnly('SELECT a.id FROM orders a CROSS JOIN orders b LIMIT 1', { ...policy, allowCrossJoin: true }).ok);
+  why('SELECT id FROM orders, customers LIMIT 1', /a comma between tables is a cross join; write JOIN \.\.\. ON/);
+  assert.ok(checkReadOnly('SELECT o.id FROM orders o, customers c LIMIT 1', { ...policy, allowCrossJoin: true }).ok);
+  assert.equal(checkReadOnly('SELECT o.id FROM orders o, customers c LIMIT 1', { ...policy, allowCrossJoin: true }).joins, 1);
+  why('SELECT id FROM orders LIMIT 1 UNION SELECT 2 WITH x', /WITH is only allowed at the start/);
+  assert.equal(refused('SELECT id FROM orders WHERE id IN (WITH x AS (SELECT 1) SELECT id FROM x) LIMIT 1'), true, 'a nested WITH is not understood, so it is refused');
+  why('SELECT id FROM orders WHERE id = 1 LIMIT 1 WITH', /WITH is only allowed at the start/);
+  why('SELECT public.f(id) FROM orders LIMIT 1', /the qualified function public\.f is not allowed/);
+  why('SELECT pg_catalog.lower(id) FROM orders LIMIT 1', /the qualified function pg_catalog\.lower is not allowed/);
+  why('SELECT "lower"(id) FROM orders LIMIT 1', /a quoted function name \(lower\) is not allowed/);
+  why('SELECT id FROM generate_series(1, 2) LIMIT 1', /a function in FROM \(generate_series\) is not allowed/);
+  why('SELECT id FROM orders JOIN lower(x) ON 1 = 1 LIMIT 1', /a function in FROM \(lower\) is not allowed/);
+  why('SELECT id FROM pg_catalog.generate_series(1, 2) LIMIT 1', /qualified function pg_catalog\.generate_series is not allowed/);
+  why('SELECT id FROM public.orders LIMIT 1', /the table "public\.orders" is not allowed/);
+  why('SELECT id FROM orders LIMIT 1 INTO x', /INTO is not allowed/);
+  why('WITH', /a WITH clause names each query/);
+  why('WITH 5 AS (SELECT 1) SELECT 1 LIMIT 1', /a WITH clause names each query/);
+  why('WITH a (SELECT 1) SELECT 1 LIMIT 1', /a WITH query needs AS/);
+  why('WITH a AS SELECT 1', /a WITH query is written in parentheses/);
+  why('WITH a AS NOT MATERIALIZED SELECT 1', /a WITH query is written in parentheses/);
+  accepted('WITH a AS NOT MATERIALIZED (SELECT id FROM orders) SELECT id FROM a LIMIT 1');
+  accepted('WITH a AS MATERIALIZED (SELECT id FROM orders) SELECT id FROM a LIMIT 1');
+  accepted('WITH "a" AS (SELECT id FROM orders) SELECT id FROM "a" LIMIT 1');
+  accepted('WITH A AS (SELECT id FROM orders) SELECT id FROM a LIMIT 1');
+  accepted('WITH RECURSIVE a AS (SELECT id FROM orders), b AS (SELECT id FROM a) SELECT id FROM b LIMIT 1');
+  const withs = checkReadOnly('WITH a AS (SELECT id FROM orders), b AS (SELECT id FROM a) SELECT id FROM b LIMIT 1', policy);
+  assert.deepEqual(withs.tables, ['orders', 'a', 'b']);
+  why('SELECT id FROM orders WHERE "EMAIL" = 1 LIMIT 1', /the column EMAIL may not be used/);
+  why('SELECT id FROM orders WHERE Email = 1 LIMIT 1', /the column email may not be used/);
+  why('SELECT id FROM orders WHERE x LIKE 1 LIMIT 5, 5 5', /./);
+  why('SELECT id FROM orders LIMIT x', /LIMIT must be a whole number/);
+  why('SELECT id FROM orders LIMIT 1 OFFSET x', /OFFSET must be a whole number/);
+  why('SELECT id FROM orders LIMIT 1 OFFSET 5 5', /OFFSET must be a whole number or a parameter, followed by nothing but ROWS or LIMIT/);
+  why('SELECT id FROM orders LIMIT 5 5', /LIMIT must be a whole number or a parameter, followed by nothing but OFFSET/);
+  why('SELECT id FROM orders', /a LIMIT is required/);
+  why('SELECT id FROM orders LIMIT 1000000', /LIMIT 1000000 is more than 500/);
+  assert.equal(checkReadOnly('SELECT id FROM orders LIMIT 10, 20', policy).limit, 20);
+  assert.equal(checkReadOnly('SELECT id FROM orders', policy).limit, undefined);
+  assert.equal(checkReadOnly('SELECT id FROM orders LIMIT 1', { ...policy, requireLimit: true }).limit, 1);
+  const c = checkReadOnly('SELECT lower(status), count(*) FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.id IN (SELECT id FROM orders) LIMIT 5', policy);
+  assert.deepEqual({ tables: c.tables, functions: c.functions, joins: c.joins, subqueryDepth: c.subqueryDepth, limit: c.limit }, { tables: ['orders', 'customers'], functions: ['lower', 'count'], joins: 1, subqueryDepth: 1, limit: 5 });
+  assert.equal(checkReadOnly('SELECT x FROM (SELECT id x FROM orders) t, orders LIMIT 1', { ...policy, allowCrossJoin: true }).joins, 1);
+  accepted('SELECT id FROM orders UNION ALL SELECT id FROM customers LIMIT 1');
+  accepted('SELECT id FROM orders o WHERE EXISTS (SELECT 1 FROM customers c WHERE c.id = o.customer_id) LIMIT 1');
+  accepted('SELECT id, CASE WHEN total > 1 THEN 1 ELSE 0 END FROM orders LIMIT 1');
+  accepted('SELECT id FROM orders WHERE total IS NOT NULL AND status NOT LIKE \'a%\' AND id NOT IN (1, 2) AND total BETWEEN 1 AND 2 LIMIT 1');
+  accepted('SELECT id FROM orders ORDER BY id DESC NULLS LAST LIMIT 1');
+  accepted('SELECT id FROM orders GROUP BY id HAVING count(*) > 1 LIMIT 1');
+  accepted('SELECT row_number() OVER (PARTITION BY status ORDER BY id) FROM orders LIMIT 1');
+  accepted('SELECT count(DISTINCT id) FROM orders LIMIT 1');
+  accepted('SELECT DISTINCT status FROM orders LIMIT 1');
+  accepted('SELECT id FROM orders WHERE created > now() LIMIT 1');
+});
+
+test('checkExplain reads cost, rows and scans from an EXPLAIN result', () => {
+  const plan = (p: object) => [{ Plan: p }];
+  assert.deepEqual(checkExplain(plan({ 'Total Cost': 10, 'Plan Rows': 5 }), {}), []);
+  assert.deepEqual(checkExplain({ Plan: { 'Total Cost': 10, 'Plan Rows': 5 } }, { maxTotalCost: 10, maxRows: 5 }), [], 'at the cap is within it');
+  assert.deepEqual(checkExplain(plan({ 'Total Cost': 11, 'Plan Rows': 6 }), { maxTotalCost: 10, maxRows: 5 }), ['the estimated cost 11 is more than 10', 'the estimated 6 rows are more than 5']);
+  const seq = plan({ 'Node Type': 'Limit', 'Total Cost': 1, 'Plan Rows': 1, Plans: [{ 'Node Type': 'Seq Scan', 'Relation Name': 'orders', 'Plan Rows': 101, Plans: [] }, { 'Node Type': 'Index Scan', 'Relation Name': 'x', 'Plan Rows': 9999 }, { 'Node Type': 'Seq Scan', 'Plan Rows': 100 }, { 'Node Type': 'Seq Scan' }, null, 7] });
+  assert.deepEqual(checkExplain(seq, { maxSeqScanRows: 100 }), ['a sequential scan of orders reads an estimated 101 rows, more than 100']);
+  assert.deepEqual(checkExplain(plan({ 'Node Type': 'Seq Scan', 'Total Cost': 1, 'Plan Rows': 500 }), { maxSeqScanRows: 100 }), ['a sequential scan of a table reads an estimated 500 rows, more than 100']);
+  assert.deepEqual(checkExplain(seq, {}), []);
+  assert.throws(() => checkExplain(null, {}), /not an EXPLAIN \(FORMAT JSON\) result/);
+  assert.throws(() => checkExplain([], {}), /not an EXPLAIN/);
+  assert.throws(() => checkExplain({ Plan: 5 }, {}), /not an EXPLAIN/);
+  assert.throws(() => checkExplain(plan({ 'Plan Rows': 1 }), {}), /the plan has no Total Cost or Plan Rows/);
+  assert.throws(() => checkExplain(plan({ 'Total Cost': 1 }), {}), /the plan has no Total Cost or Plan Rows/);
+  assert.throws(() => checkExplain(plan({ 'Total Cost': Number.NaN, 'Plan Rows': 1 }), {}), /no Total Cost/);
+  assert.throws(() => checkExplain(plan({ 'Total Cost': '1', 'Plan Rows': 1 }), {}), /no Total Cost/);
+  let deep: object = { 'Total Cost': 1, 'Plan Rows': 1 };
+  for (let i = 0; i < 64; i++) deep = { 'Total Cost': 1, 'Plan Rows': 1, Plans: [deep] };
+  assert.doesNotThrow(() => checkExplain(plan(deep), {}));
+  assert.throws(() => checkExplain(plan({ 'Total Cost': 1, 'Plan Rows': 1, Plans: [deep] }), {}), /nested too deeply/);
+});
+
+test('limitTo handles each placement', () => {
+  assert.equal(limitTo('SELECT id FROM orders LIMIT 5;', 50), 'SELECT id FROM orders LIMIT 5');
+  assert.equal(limitTo('SELECT id FROM orders ;  ', 50), 'SELECT id FROM orders LIMIT 50');
+  assert.equal(limitTo('SELECT id FROM orders LIMIT 50', 50), 'SELECT id FROM orders LIMIT 50');
+  assert.equal(limitTo('SELECT id FROM orders LIMIT 51', 50), 'SELECT id FROM orders LIMIT 50');
+  assert.equal(limitTo('SELECT id FROM orders LIMIT 7, 5', 50), 'SELECT id FROM orders LIMIT 7, 5');
+  assert.equal(limitTo('SELECT id FROM (SELECT id FROM orders LIMIT 9000) t', 50), 'SELECT id FROM (SELECT id FROM orders LIMIT 9000) t LIMIT 50');
+  assert.equal(limitTo('SELECT id FROM orders OFFSET 3', 5), 'SELECT id FROM orders OFFSET 3 LIMIT 5');
+  assert.equal(limitTo('SELECT id FROM orders limit 99 offset 3', 5), 'SELECT id FROM orders limit 5 offset 3');
+  for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) assert.throws(() => limitTo('SELECT 1', bad), /the limit is a whole number of at least 1/);
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT x', 5), /the existing LIMIT is not a plain number/);
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT 1.5', 5), /not a plain number/);
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT', 5), /not a plain number/);
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT 5, 1e3', 5), /not a plain number/);
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT 5 5', 5), /followed by more than an OFFSET/);
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT 5, 6 OFFSET 1', 5), /followed by more than an OFFSET/);
+  assert.throws(() => limitTo('SELECT id FROM orders LIMIT 5 LIMIT 6', 5), /more than one LIMIT/);
+});
+
+test('the default LIMIT never exceeds the largest allowed one', () => {
+  assert.deepEqual(sel({ from: 'orders', columns: ['id'] }, { maxLimit: 10 }).params, [10]);
+  assert.deepEqual(sel({ from: 'orders', columns: ['id'] }, { defaultLimit: 5000 }).params, [1000]);
+  assert.deepEqual(sel({ from: 'orders', columns: ['id'] }, { defaultLimit: 7, maxLimit: 10 }).params, [7]);
+  assert.deepEqual(insertSql('orders', { total: 1 }, cols, { maxLimit: 10 }).params, [1]);
+});
+
+test('a cap that is not a whole number is refused, not read as "no cap"', () => {
+  for (const o of [{ maxLimit: Number.NaN }, { maxLimit: Infinity }, { maxLimit: -1 }, { maxLimit: 1.5 }, { maxIn: Number.NaN }, { maxOffset: -1 }, { maxConditions: Number.NaN }, { defaultLimit: -5 }, { maxLimit: '10' as unknown as number }]) {
+    assert.throws(() => sel({ from: 'orders', columns: ['id'] }, o), SqlError, JSON.stringify(o));
+    assert.throws(() => deleteSql('orders', { column: 'id', op: '=', value: 1 }, cols, o), SqlError, JSON.stringify(o));
+  }
+});
+
+test('maxJoins is checked too', () => {
+  assert.throws(() => sel({ from: 'orders', columns: ['id'] }, { maxJoins: Infinity }), SqlError);
+  assert.throws(() => sel({ from: 'orders', columns: ['id'] }, { maxJoins: -1 }), SqlError);
+});
+
+test('only the boolean true allows sensitive columns', () => {
+  assert.throws(() => sel({ from: 'customers', columns: ['email'] }, { allowSensitive: 'no' as unknown as boolean }), SqlError);
+  assert.match(sel({ from: 'customers', columns: ['email'] }, { allowSensitive: true }).text, /"email"/);
 });

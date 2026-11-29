@@ -71,7 +71,8 @@ export interface EstimateOptions {
   readonly context?: readonly string[];
 }
 
-const norm = (s: string) => s.toLowerCase();
+/** Every word list entry and every password is compared in one form: NFKC (as NIST asks), then lower case. */
+const norm = (s: string) => s.normalize('NFKC').toLowerCase();
 const delet = (s: string) => [...norm(s)].map((c) => LEET[c] ?? c).join('');
 const deletAlt = (s: string) => [...norm(s)].map((c) => LEET_ALT[c] ?? LEET[c] ?? c).join('');
 
@@ -242,13 +243,17 @@ export function rangeQuery(password: string): RangePlan {
 
 /** Reads a range response ("SUFFIX:COUNT" lines, with optional padding rows of count 0) and returns the breach count. */
 export function matchRange(plan: RangePlan, body: string): number {
+  if (!/^[0-9A-Fa-f]{35}$/.test(plan.suffix)) throw new RangeError('the plan suffix is not 35 hex characters');
   if (body.length > 2 * 1024 * 1024) throw new RangeError('range response too large');
+  const want = plan.suffix.toUpperCase();
   for (const line of body.split(/\r?\n/)) {
     const i = line.indexOf(':');
     if (i !== 35) continue;
-    if (line.slice(0, 35).toUpperCase() === plan.suffix) {
-      const c = Number(line.slice(36).trim());
-      return Number.isFinite(c) ? c : 0;
+    if (line.slice(0, 35).toUpperCase() === want) {
+      // A row for this password whose count cannot be read must not look like "not found".
+      const count = line.slice(36).trim();
+      if (!/^\d{1,15}$/.test(count)) throw new RangeError('range response has a row for this password with a count that is not a whole number');
+      return Number(count);
     }
   }
   return 0;
@@ -266,7 +271,13 @@ export interface HistoryEntry {
 }
 
 /** Strips a trailing counter or year so "Winter2024!" and "Winter2025!" read as the same base. */
-export const baseOf = (pw: string) => norm(pw.normalize('NFKC')).replace(/[\d!@#$%^&*._-]+$/g, '');
+export const baseOf = (pw: string) => {
+  const s = norm(pw);
+  let end = s.length;
+  // A linear scan from the end: the equivalent regex backtracks quadratically on a long run of digits.
+  while (end > 0 && /[\d!@#$%^&*._-]/.test(s[end - 1]!)) end--;
+  return s.slice(0, end);
+};
 
 /**
  * Recent-password memory. Entries are salted hashes from the caller's hasher (use password-hash), newest first.
@@ -277,19 +288,22 @@ export class History {
   readonly #h: Hasher;
   readonly #size: number;
   constructor(h: Hasher, size: number) {
+    if (!Number.isInteger(size) || size < 0) throw new RangeError('the history size is a whole number, 0 or more');
     this.#h = h;
     this.#size = size;
   }
   async check(entries: readonly { readonly pw: HistoryEntry; readonly base: HistoryEntry }[], password: string): Promise<'ok' | 'reused' | 'near'> {
+    const pw = password.normalize('NFKC');
     for (const e of entries.slice(0, this.#size)) {
-      if (await this.#h.verify(password, e.pw.hash)) return 'reused';
+      if (await this.#h.verify(pw, e.pw.hash)) return 'reused';
     }
-    const b = baseOf(password);
+    const b = baseOf(pw);
     if (b.length >= 4) for (const e of entries.slice(0, this.#size)) if (await this.#h.verify(b, e.base.hash)) return 'near';
     return 'ok';
   }
   async record(entries: readonly { readonly pw: HistoryEntry; readonly base: HistoryEntry }[], password: string, now: number) {
-    const next = [{ pw: { hash: await this.#h.hash(password), at: now }, base: { hash: await this.#h.hash(baseOf(password)), at: now } }, ...entries];
+    const pw = password.normalize('NFKC');
+    const next = [{ pw: { hash: await this.#h.hash(pw), at: now }, base: { hash: await this.#h.hash(baseOf(pw)), at: now } }, ...entries];
     return next.slice(0, this.#size);
   }
 }
@@ -310,30 +324,50 @@ export interface Evaluation {
   readonly breachCount?: number;
 }
 
+/** NIST 5.1.1.2: verifiers require at least 8 characters and should permit at least 64, whatever a policy asks for. */
+const MIN_LENGTH_FLOOR = 8;
+const MAX_LENGTH_CEILING = 64;
+const lengthBounds = (p: Policy) => ({ min: Math.max(p.minLength, MIN_LENGTH_FLOOR), max: Math.max(p.maxLength, MAX_LENGTH_CEILING) });
+const NOT_WELL_FORMED = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+
 /** Judges a password against a policy. Messages are for the user and never repeat the password. */
 export function evaluate(password: string, o: Evaluation = {}): Verdict {
   const p = o.policy ?? DEFAULT_POLICY;
+  const { min, max } = lengthBounds(p);
   const problems: string[] = [];
-  const len = [...password.normalize('NFKC')].length;
-  if (len < p.minLength) problems.push(`Use at least ${p.minLength} characters.`);
-  if (len > p.maxLength) problems.push(`Use at most ${p.maxLength} characters.`);
-  if (/[\u0000-\u001f\u007f]/.test(password)) problems.push('Remove control characters.');
-  const est = estimate(password, { ...(o.common ? { common: o.common } : {}), ...(p.blockContext && o.context ? { context: o.context } : {}) });
+  const text = password.normalize('NFKC');
+  const chars = [...text];
+  const len = chars.length;
+  if (len < min) problems.push(`Use at least ${min} characters.`);
+  if (len > max) problems.push(`Use at most ${max} characters.`);
+  if (NOT_WELL_FORMED.test(password)) problems.push('Remove characters that are not valid text.');
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(password)) problems.push('Remove control characters.');
+  // Only what the policy accepts is worth estimating: the estimate is quadratic in length.
+  const sample = len > max ? chars.slice(0, max).join('') : text;
+  const est = estimate(sample, { ...(o.common ? { common: o.common } : {}), ...(p.blockContext && o.context ? { context: o.context } : {}) });
   if (est.score < p.minScore) problems.push(est.warning ?? 'This password is too easy to guess.');
   if (p.requireClasses && classesIn(password) < p.requireClasses) problems.push(`Use at least ${p.requireClasses} kinds of character (lowercase, uppercase, digits, symbols).`);
-  if (p.blockBreached && (o.breachCount ?? 0) > 0) problems.push('This password has appeared in a data breach. Choose another.');
+  if (p.blockBreached) {
+    const c = o.breachCount;
+    if (c !== undefined && !(typeof c === 'number' && Number.isInteger(c) && c >= 0)) problems.push('The breach check could not be read, so this password cannot be accepted yet. Try again.');
+    else if ((c ?? 0) > 0) problems.push('This password has appeared in a data breach. Choose another.');
+  }
   return { ok: problems.length === 0, problems, estimate: est };
 }
 
 /** Whether the stored password is old enough that the policy (if it has a maximum age) asks for a change. */
 export function mustChange(p: Policy, changedAt: number, now: number, compromised = false): boolean {
   if (compromised) return true;
-  return p.maxAgeDays !== undefined && now - changedAt > p.maxAgeDays * 86_400_000;
+  if (p.maxAgeDays === undefined) return false;
+  // An age that cannot be worked out is not evidence that the password is fresh.
+  if (!Number.isFinite(p.maxAgeDays) || p.maxAgeDays < 0 || !Number.isFinite(changedAt) || !Number.isFinite(now)) return true;
+  return now - changedAt > p.maxAgeDays * 86_400_000;
 }
 
 /** The rules as text for the sign-up form, derived from the policy so that the two cannot drift apart. */
 export function describePolicy(p: Policy = DEFAULT_POLICY): string[] {
-  const out = [`At least ${p.minLength} characters; up to ${p.maxLength} are accepted. Spaces and any language are fine.`];
+  const { min, max } = lengthBounds(p);
+  const out = [`At least ${min} characters; up to ${max} are accepted. Spaces and any language are fine.`];
   out.push('A passphrase of several unrelated words is a good choice.');
   if (p.minScore >= 3) out.push('It must not be easy to guess: common passwords, keyboard patterns, dates and your own details are refused.');
   if (p.blockBreached) out.push('It is checked against passwords known from data breaches, without sending the password anywhere.');
