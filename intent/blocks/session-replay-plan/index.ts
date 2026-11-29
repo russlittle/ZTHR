@@ -10,10 +10,16 @@
  * later events about a node id are masked as the node was:
  *  - text is masked (every character but white space becomes `*`, length kept) inside elements that match `maskSelectors`, and
  *    everywhere when `maskAllText` is set, except inside `unmaskSelectors`;
- *  - inputs are masked by default: password, email, tel, number, search and card fields (`autocomplete="cc-*"`), any
- *    input when `maskAllInputs` is set, and anything in `maskSelectors`; `ignoreSelectors` inputs record nothing at all;
+ *  - inputs are masked by default: password, email, tel, number, search fields, text areas, fields whose `autocomplete` names a
+ *    card, password, one-time code, e-mail or phone, any input when `maskAllInputs` is set, and anything in `maskSelectors`;
+ *    the text inside a text area is masked too; `ignoreSelectors` inputs record nothing at all; attribute names are read
+ *    without regard to case, and a field that later becomes a password field is masked from then on;
+ *  - events about a node the redactor never saw are masked or dropped, never passed through; the strings in custom event
+ *    payloads are scrubbed like other unmasked text;
  *  - `blockSelectors` elements keep their place but lose their content and attributes, as a grey box;
- *  - event handler attributes, `srcdoc`, large `data:` URLs and tokens in URL queries (`scrubParams`) are always removed;
+ *  - event handler attributes, `srcdoc`, `javascript:` and `vbscript:` addresses (however spaced), `data:` addresses that are large or
+ *    can run script, script sources, refresh tags and tokens in URL queries (`scrubParams`) are always removed, in
+ *    snapshots and in mutations alike;
  *  - unmasked text is also scrubbed for e-mail addresses, card numbers (checked with Luhn), US social security
  *    numbers and long digit runs that look like phone numbers;
  *  - page rules can pause recording on a page (login, checkout) or mask all text on it (account, billing).
@@ -185,7 +191,17 @@ export interface MaskPlan {
 const SENSITIVE_INPUT_TYPES = new Set(['password', 'email', 'tel', 'number', 'search']);
 export const DEFAULT_SCRUB_PARAMS = ['token', 'access_token', 'id_token', 'auth', 'key', 'api_key', 'apikey', 'password', 'secret', 'session', 'sid', 'code', 'signature', 'sig'];
 
+type NodeState = { mask: boolean; block: boolean; ignore: boolean; input: boolean; unmask: boolean };
+const URL_ATTRS = new Set(['href', 'src', 'action', 'poster', 'formaction', 'xlink:href', 'data', 'background']);
+/** Elements whose address attributes load a document that can run script. */
+const FRAME_TAGS = new Set(['iframe', 'frame', 'object', 'embed']);
+const MAX_DEPTH = 256;
+const UNKNOWN_NODE: Readonly<NodeState> = { mask: true, block: false, ignore: true, input: true, unmask: false };
+
 const maskString = (s: string): string => s.replace(/[^\s]/gu, '*');
+
+/** An autofill hint that says the field holds a card, a password, a one-time code, an e-mail address or a phone number. */
+const sensitiveHint = (autocomplete: string): boolean => autocomplete.toLowerCase().split(/\s+/).some((t) => t.startsWith('cc-') || t.endsWith('-password') || t === 'one-time-code' || t === 'email' || t === 'tel' || t.startsWith('tel-'));
 
 function luhn(digits: string): boolean {
   let sum = 0;
@@ -205,10 +221,10 @@ function luhn(digits: string): boolean {
 /** Remove personal data shapes from free text: e-mail, card numbers that pass Luhn, US SSNs, phone-like digit runs. */
 export function scrubText(text: string): string {
   return text
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, '[email]')
+    .replace(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){0,10}\.\p{L}{2,63}/gu, '[email]')
     .replace(/\b\d(?:[ -]?\d){12,18}\b/g, (m) => (luhn(m.replace(/\D/g, '')) ? '[card]' : m))
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[ssn]')
-    .replace(/(?<![\w-])\+?\d[\d ().-]{8,}\d(?![\w-])/g, (m) => {
+    .replace(/(?<![\w-])\+?\d[\d ().-]{8,40}\d(?![\w-])/g, (m) => {
       const n = m.replace(/\D/g, '').length;
       return n >= 10 && n <= 15 ? '[phone]' : m;
     });
@@ -265,7 +281,8 @@ export class Redactor {
   readonly #ignore: Compound[];
   readonly #rules: { re: RegExp; action: PageRule['action'] }[];
   readonly #info = new Map<number, NodeInfo>();
-  readonly #state = new Map<number, { mask: boolean; block: boolean; ignore: boolean; input: boolean; unmask: boolean }>();
+  readonly #kids = new Map<number, Set<number>>();
+  readonly #state = new Map<number, NodeState>();
   #page: PageRule['action'] = 'record';
   readonly stats: RedactStats = { masked: 0, blocked: 0, dropped: 0, scrubbed: 0 };
 
@@ -293,32 +310,90 @@ export class Redactor {
     return parent === undefined ? { mask: false, block: false, ignore: false, input: false, unmask: false } : (this.#state.get(parent) ?? { mask: false, block: false, ignore: false, input: false, unmask: false });
   }
 
+  #adopt(parent: number | undefined, id: number): void {
+    if (parent === undefined) return;
+    const set = this.#kids.get(parent) ?? new Set<number>();
+    set.add(id);
+    this.#kids.set(parent, set);
+  }
+
+  /** Forget a node and everything under it, so a long session does not hold on to the page as it was. */
+  #forget(id: number): void {
+    const todo = [id];
+    for (let n = todo.pop(); n !== undefined; n = todo.pop()) {
+      this.#state.delete(n);
+      this.#info.delete(n);
+      todo.push(...(this.#kids.get(n) ?? []));
+      this.#kids.delete(n);
+    }
+  }
+
   #isSensitiveInput(tag: string, attrs: Readonly<Record<string, string>>): boolean {
     if (tag === 'textarea' || tag === 'select') return true;
     if (tag !== 'input') return false;
     const type = (attrs['type'] ?? 'text').toLowerCase();
     if (SENSITIVE_INPUT_TYPES.has(type)) return true;
-    if ((attrs['autocomplete'] ?? '').toLowerCase().startsWith('cc-')) return true;
+    if (sensitiveHint(attrs['autocomplete'] ?? '')) return true;
     return this.#plan.maskAllInputs === true;
+  }
+
+  /** One attribute as it may leave the page, or undefined when it must be dropped. Used for snapshots and for mutations alike. */
+  #attr(tag: string, k: string, raw: unknown, st: Readonly<NodeState>, attrs: Readonly<Record<string, string>>): string | undefined {
+    const v = typeof raw === 'string' ? raw : String(raw);
+    if (k.startsWith('on') || k === 'srcdoc') return undefined;
+    if (tag === 'script' && k === 'src') return undefined;
+    if (tag === 'meta' && k === 'content' && /refresh/i.test(attrs['http-equiv'] ?? '')) return undefined;
+    if (URL_ATTRS.has(k)) {
+      const bare = v.replace(/[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, '');
+      if (/^data:/i.test(bare)) {
+        if (v.length > 2048 || /^data:(?:text\/html|application\/xhtml)/i.test(bare) || FRAME_TAGS.has(tag)) return undefined;
+        return v;
+      }
+      if (/^(?:javascript|vbscript):/i.test(bare)) return undefined;
+      return scrubUrl(v, this.#plan.scrubParams ?? DEFAULT_SCRUB_PARAMS);
+    }
+    if (k === 'value') {
+      const out = st.input || st.mask || st.ignore ? maskString(v) : this.#scrub(v);
+      if (out !== v) this.stats.masked++;
+      return out;
+    }
+    if (k === 'alt' || k === 'title' || k === 'aria-label' || k === 'placeholder') {
+      if (!st.mask) return this.#scrub(v);
+      this.stats.masked++;
+      return maskString(v);
+    }
+    return v;
+  }
+
+  /** Strings in a custom event's payload are scrubbed like any other unmasked text. */
+  #payload(v: unknown, depth = 0): unknown {
+    if (typeof v === 'string') return this.#scrub(v);
+    if (v === null || typeof v !== 'object') return v;
+    if (depth >= 8) return undefined;
+    if (Array.isArray(v)) return v.map((x) => this.#payload(x, depth + 1));
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, this.#payload(x, depth + 1)]));
   }
 
   /** Descendants of a blocked element are never sent, but events that name them must still be recognised and dropped. */
   #registerBlocked(n: SNode): void {
     for (const c of n.children ?? []) {
       this.#info.set(c.id, { tag: (c.tag ?? '#text').toLowerCase(), attrs: {}, parent: n.id });
+      this.#adopt(n.id, c.id);
       this.#state.set(c.id, { mask: true, block: true, ignore: true, input: false, unmask: false });
       this.#registerBlocked(c);
     }
   }
 
-  #node(n: SNode, parent: number | undefined): SNode {
+  #node(n: SNode, parent: number | undefined, depth = 0): SNode {
     if (n.type === 'text') {
-      const st = this.#inherit(parent);
+      const parentTag = parent === undefined ? '' : (this.#info.get(parent)?.tag ?? '');
+      const inherited = this.#inherit(parent);
+      const st = parentTag === 'textarea' && !inherited.block ? { ...inherited, mask: true } : inherited;
       this.#state.set(n.id, st);
       this.#info.set(n.id, { tag: '#text', attrs: {}, parent });
+      this.#adopt(parent, n.id);
       if (st.block) return { id: n.id, type: 'text', text: '' };
       const t = n.text ?? '';
-      const parentTag = parent === undefined ? '' : (this.#info.get(parent)?.tag ?? '');
       if (parentTag === 'script' || parentTag === 'style') return { id: n.id, type: 'text', text: '' };
       if (st.mask) {
         this.stats.masked++;
@@ -328,7 +403,10 @@ export class Redactor {
     }
     const tag = (n.tag ?? '').toLowerCase();
     const attrs = n.attrs ?? {};
-    this.#info.set(n.id, { tag, attrs, parent });
+    const lower: Record<string, string> = {};
+    for (const [k, v] of Object.entries(attrs)) lower[k.toLowerCase()] = String(v);
+    this.#info.set(n.id, { tag, attrs: lower, parent });
+    this.#adopt(parent, n.id);
     const inherited = this.#inherit(parent);
     const unmask = inherited.unmask || (this.#unmask.length > 0 && matchesAny(this.#unmask, n.id, this.#info));
     const explicitMask = matchesAny(this.#mask, n.id, this.#info);
@@ -337,7 +415,7 @@ export class Redactor {
       mask: explicitMask || (!unmask && (inherited.mask || maskAll)),
       block: inherited.block || matchesAny(this.#block, n.id, this.#info),
       ignore: inherited.ignore || matchesAny(this.#ignore, n.id, this.#info),
-      input: this.#isSensitiveInput(tag, attrs),
+      input: this.#isSensitiveInput(tag, lower),
       unmask: unmask && !explicitMask,
     };
     this.#state.set(n.id, st);
@@ -352,26 +430,11 @@ export class Redactor {
     const out: Record<string, string> = {};
     for (const [k0, v] of Object.entries(attrs)) {
       const k = k0.toLowerCase();
-      if (k.startsWith('on') || k === 'srcdoc') continue;
-      if ((k === 'href' || k === 'src' || k === 'action' || k === 'poster') && typeof v === 'string') {
-        if (/^data:/i.test(v) && v.length > 2048) continue;
-        if (/^javascript:/i.test(v)) continue;
-        out[k] = /^data:/i.test(v) ? v : scrubUrl(v, this.#plan.scrubParams ?? DEFAULT_SCRUB_PARAMS);
-        continue;
-      }
-      if (k === 'value' || (k === 'placeholder' && st.mask)) {
-        out[k] = st.input || st.mask || st.ignore ? maskString(v) : this.#scrub(v);
-        if (out[k] !== v) this.stats.masked++;
-        continue;
-      }
-      if ((k === 'alt' || k === 'title' || k === 'aria-label') && st.mask) {
-        out[k] = maskString(v);
-        this.stats.masked++;
-        continue;
-      }
-      out[k] = v;
+      const r = this.#attr(tag, k, v, st, lower);
+      if (r !== undefined) out[k] = r;
     }
-    const children = (n.children ?? []).map((c) => this.#node(c, n.id));
+    if (depth >= MAX_DEPTH) return { id: n.id, type: n.type, ...(n.tag !== undefined ? { tag: n.tag } : {}), attrs: out, children: [] };
+    const children = (n.children ?? []).map((c) => this.#node(c, n.id, depth + 1));
     return { id: n.id, type: n.type, ...(n.tag !== undefined ? { tag: n.tag } : {}), attrs: out, children };
   }
 
@@ -392,55 +455,62 @@ export class Redactor {
       this.stats.dropped++;
       return undefined;
     }
-    if (e.type === 5) return e;
+    if (e.type === 5) return { type: 5, ts: e.ts, data: { ...e.data, ...('payload' in e.data ? { payload: this.#payload(e.data.payload) } : {}) } };
     if (e.type === 2) {
       this.#info.clear();
       this.#state.clear();
+      this.#kids.clear();
       return { type: 2, ts: e.ts, data: { node: this.#node(e.data.node, undefined) } };
     }
     const d = e.data;
     switch (d.source) {
       case 0: {
         const texts = (d.texts ?? []).map((t) => {
-          const st = this.#state.get(t.id);
-          if (st?.block) return { id: t.id, value: '' };
-          if (st?.mask) {
+          const st: Readonly<NodeState> = this.#state.get(t.id) ?? UNKNOWN_NODE;
+          if (st.block) return { id: t.id, value: '' };
+          if (st.mask) {
             this.stats.masked++;
             return { id: t.id, value: maskString(t.value) };
           }
           return { id: t.id, value: this.#scrub(t.value) };
         });
         const attributes = (d.attributes ?? []).map((a) => {
-          const st = this.#state.get(a.id);
+          const st: NodeState = this.#state.get(a.id) ?? { ...UNKNOWN_NODE };
+          const info = this.#info.get(a.id);
           const out: Record<string, string | null> = {};
+          if (st.block) return { id: a.id, attributes: out };
+          const lower: Record<string, string> = { ...(info?.attrs ?? {}) };
           for (const [k0, v] of Object.entries(a.attributes)) {
             const k = k0.toLowerCase();
-            if (k.startsWith('on') || k === 'srcdoc' || st?.block) continue;
+            if (v === null) delete lower[k];
+            else lower[k] = String(v);
+          }
+          // What the node has become decides how it is masked from now on: a field turned into a password field, or given a masked class.
+          if (info && this.#state.has(a.id)) {
+            this.#info.set(a.id, { ...info, attrs: lower });
+            st.input = st.input || this.#isSensitiveInput(info.tag, lower);
+            st.mask = st.mask || matchesAny(this.#mask, a.id, this.#info);
+            st.ignore = st.ignore || matchesAny(this.#ignore, a.id, this.#info);
+          }
+          for (const [k0, v] of Object.entries(a.attributes)) {
+            const k = k0.toLowerCase();
+            if (k.startsWith('on') || k === 'srcdoc') continue;
             if (v === null) out[k] = null;
-            else if (k === 'value') out[k] = st?.input || st?.mask || st?.ignore ? maskString(v) : this.#scrub(v);
-            else if (k === 'href' || k === 'src') out[k] = /^javascript:/i.test(v) ? '' : scrubUrl(v, this.#plan.scrubParams ?? DEFAULT_SCRUB_PARAMS);
-            else out[k] = v;
+            else out[k] = this.#attr(info?.tag ?? '', k, v, st, lower) ?? '';
           }
           return { id: a.id, attributes: out };
         });
-        for (const r of d.removes ?? []) {
-          this.#state.delete(r.id);
-          this.#info.delete(r.id);
-        }
+        for (const r of d.removes ?? []) this.#forget(r.id);
         const adds = (d.adds ?? []).map((a) => ({ parentId: a.parentId, node: this.#node(a.node, a.parentId) }));
         return { type: 3, ts: e.ts, data: { source: 0, texts, attributes, removes: d.removes ?? [], adds } };
       }
       case 5: {
-        const st = this.#state.get(d.id);
-        if (st?.ignore) {
+        const st: Readonly<NodeState> = this.#state.get(d.id) ?? UNKNOWN_NODE;
+        if (st.ignore || st.block) {
           this.stats.dropped++;
           return undefined;
         }
-        if (st?.block) {
-          this.stats.dropped++;
-          return undefined;
-        }
-        if (st?.input || st?.mask) {
+        if (st.input || st.mask) {
           this.stats.masked++;
           return { type: 3, ts: e.ts, data: { ...d, text: maskString(d.text) } };
         }
