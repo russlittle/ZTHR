@@ -120,7 +120,10 @@ const OVERRIDES: Readonly<Record<string, string>> = { 'response-content-type': '
 const UNSUPPORTED = ['acl', 'tagging', 'versioning', 'versions', 'policy', 'cors', 'lifecycle', 'encryption', 'location', 'website', 'logging', 'notification', 'replication', 'accelerate', 'object-lock', 'retention', 'legal-hold', 'restore', 'select', 'torrent', 'attributes', 'versionId', 'analytics', 'inventory', 'metrics', 'ownershipControls', 'publicAccessBlock', 'requestPayment', 'intelligent-tiering'];
 
 const xml = (root: string, inner: string) => Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>\n<${root} xmlns="${NS}">${inner}</${root}>`, 'utf8');
-const tag = (name: string, v: string | number | boolean | undefined) => (v === undefined ? '' : `<${name}>${escapeXml(String(v))}</${name}>`);
+/** Characters XML 1.0 cannot carry at all, even as references; an echoed value gets U+FFFD in their place. */
+const NOT_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const xmlText = (s: string) => escapeXml(s.replace(NOT_XML, '\ufffd')).replace(/\r/g, '&#13;');
+const tag = (name: string, v: string | number | boolean | undefined) => (v === undefined ? '' : `<${name}>${xmlText(String(v))}</${name}>`);
 const iso = (ms: number) => new Date(ms).toISOString();
 const quoted = (etag: string) => `"${etag}"`;
 const byteCompare = (a: string, b: string) => Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
@@ -191,8 +194,15 @@ export class S3 {
     const query = url.searchParams;
     // The URL parser resolves dot segments and turns backslashes into slashes, so a request could name another
     // bucket than the one it appears to; look at the path as it was sent.
-    const raw = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*([^?#]*)/i.exec(req.url)?.[1] ?? '';
-    if (raw.includes('\\')) throw new S3Error('InvalidURI', 400, 'the path contains a backslash');
+    // The parser also drops tabs and line breaks wherever they are (/a/.<TAB>./b is /b) and reads a backslash as a slash
+    // (even in the host part), so a URL carrying them is a different request than the one it spells.
+    if (/[\u0000-\u0020\u007f]/.test(req.url)) throw new S3Error('InvalidURI', 400, 'the URL contains a space or a control character');
+    if (req.url.split(/[?#]/, 1)[0]!.includes('\\')) throw new S3Error('InvalidURI', 400, 'the path contains a backslash');
+    const rawMatch = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*([^?#]*)/i.exec(req.url);
+    // A URL that is not scheme://authority/path (https:/host/a/../b, https:\\host\a) is resolved by the parser into a
+    // path the client never wrote, and none of the checks below could see what was sent; it is not accepted.
+    if (!rawMatch) throw new S3Error('InvalidURI', 400, 'the URL is not valid');
+    const raw = rawMatch[1]!;
     for (const seg of raw.split('/')) {
       let d: string;
       try {
@@ -487,7 +497,8 @@ export class S3 {
           headers[header] = v;
         }
         const range = parseRange(h.get('range'), m.size);
-        if (range === 'unsatisfiable') throw new S3Error('InvalidRange', 416, 'the requested range is not satisfiable', { ActualObjectSize: String(m.size), RangeRequested: h.get('range')! });
+        // Nothing in an empty object can be ranged, a suffix included (S3 answers 416 to every range on one).
+        if (range === 'unsatisfiable' || (range !== null && m.size === 0)) throw new S3Error('InvalidRange', 416, 'the requested range is not satisfiable', { ActualObjectSize: String(m.size), RangeRequested: h.get('range')! });
         const part = range ?? { start: 0, end: m.size - 1 };
         const len = m.size === 0 ? 0 : part.end - part.start + 1;
         headers['content-length'] = String(len);
@@ -562,9 +573,10 @@ export class S3 {
     if (slash < 1) throw new S3Error('InvalidArgument', 400, 'x-amz-copy-source must be bucket/key');
     const sb = this.bucketOf(src.slice(0, slash));
     const sk = src.slice(slash + 1);
+    // Who may read the source is decided before anything is said about whether it exists.
+    if (!this.allowed(v?.accessKeyId, 's3:GetObject', sb.name, sk)) throw new S3Error('AccessDenied', 403, 'access denied to the copy source');
     const sm = sb.objects.get(sk);
     if (!sm) throw new S3Error('NoSuchKey', 404, 'the specified source key does not exist', { Key: sk });
-    if (!this.allowed(v?.accessKeyId, 's3:GetObject', sb.name, sk)) throw new S3Error('AccessDenied', 403, 'access denied to the copy source');
     const replace = (h.get('x-amz-metadata-directive') ?? 'COPY').toUpperCase();
     if (replace !== 'COPY' && replace !== 'REPLACE') throw new S3Error('InvalidArgument', 400, 'x-amz-metadata-directive is COPY or REPLACE');
     if (sb === b && sk === key && replace === 'COPY') throw new S3Error('InvalidRequest', 400, 'this copy request is illegal because it is trying to copy an object to itself without changing the object\'s metadata');
@@ -592,7 +604,7 @@ export class S3 {
 
   private upload(b: Bucket, key: string, id: string, who: string | undefined): Upload {
     const u = b.uploads.get(id);
-    if (!u || u.key !== key || (who !== undefined && u.owner !== who)) throw new S3Error('NoSuchUpload', 404, 'the specified multipart upload does not exist', { UploadId: id });
+    if (!u || u.key !== key || u.owner !== (who ?? '')) throw new S3Error('NoSuchUpload', 404, 'the specified multipart upload does not exist', { UploadId: id });
     return u;
   }
 
@@ -615,13 +627,14 @@ export class S3 {
         return { status: 200, headers: { etag: quoted(w.md5), 'content-length': '0' }, body: undefined };
       }
       case 'GET': {
-        const marker = Number(q.get('part-number-marker') ?? 0);
+        const markerRaw = q.get('part-number-marker');
+        const marker = markerRaw === null ? 0 : Number(markerRaw);
         const maxRaw = q.get('max-parts');
-        if (!Number.isInteger(marker) || marker < 0 || (maxRaw !== null && !/^\d{1,5}$/.test(maxRaw))) throw new S3Error('InvalidArgument', 400, 'part-number-marker and max-parts must be non-negative integers');
+        if ((markerRaw !== null && !/^\d{1,9}$/.test(markerRaw)) || (maxRaw !== null && !/^\d{1,5}$/.test(maxRaw))) throw new S3Error('InvalidArgument', 400, 'part-number-marker and max-parts must be non-negative integers');
         const max = Math.min(maxRaw === null ? 1000 : Number(maxRaw), 1000);
         const all = [...u.parts.entries()].filter(([n]) => n > marker).sort((a, c) => a[0] - c[0]);
         const page = all.slice(0, max);
-        const truncated = all.length > page.length;
+        const truncated = max > 0 && all.length > page.length;
         const body = xml('ListPartsResult', `${tag('Bucket', b.name)}${tag('Key', key)}${tag('UploadId', id)}${tag('PartNumberMarker', marker)}${truncated ? tag('NextPartNumberMarker', page[page.length - 1]![0]) : ''}${tag('MaxParts', max)}${tag('IsTruncated', truncated)}${page.map(([n, p]) => `<Part>${tag('PartNumber', n)}${tag('LastModified', iso(p.modified))}${tag('ETag', quoted(p.md5))}${tag('Size', p.size)}</Part>`).join('')}`);
         return { status: 200, headers: { 'content-type': 'application/xml', 'content-length': String(body.length) }, body };
       }
