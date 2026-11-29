@@ -107,8 +107,17 @@ class Ctx {
   }
 }
 
+const DIALECTS: ReadonlySet<string> = new Set(['pg', 'sqlite', 'mysql']);
+/** The dialect decides how names are quoted and values bound, so a misspelling must not fall back to a guess. */
+function dialectOf(d: unknown): Dialect {
+  if (d === undefined) return 'pg';
+  if (typeof d !== 'string' || !DIALECTS.has(d)) throw new SqlError(`the dialect is pg, sqlite or mysql, not ${JSON.stringify(String(d).slice(0, 20))}`);
+  return d as Dialect;
+}
+
 const quote = (d: Dialect, id: string): string => {
-  if (!IDENT.test(id)) throw new SqlError(`${JSON.stringify(id.slice(0, 40))} is not a name this builder will write`);
+  // A string, tested once and written once: an object with a toString of its own could answer differently each time.
+  if (typeof id !== 'string' || !IDENT.test(id)) throw new SqlError(`${JSON.stringify(String(id).slice(0, 40))} is not a name this builder will write`);
   return d === 'mysql' ? `\`${id}\`` : `"${id}"`;
 };
 
@@ -119,6 +128,7 @@ interface Scope {
 }
 
 function resolve(s: Scope, name: string, what: string): { table: Collection; column: string; type: 'string' | 'number' | 'boolean' | 'date' } {
+  if (typeof name !== 'string') throw new SqlError(`${what} must be a name`);
   const parts = name.split('.');
   if (parts.length > 2 || parts.some((p) => p === '')) throw new SqlError(`${what} ${JSON.stringify(name.slice(0, 60))} is not a column`);
   const column = parts[parts.length - 1]!;
@@ -138,7 +148,52 @@ function resolve(s: Scope, name: string, what: string): { table: Collection; col
   return { table, column, type: f.type };
 }
 
+/** A cap that is not a whole number (NaN, a fraction, a negative, Infinity) would silently switch its check off. */
+function cap(v: unknown, fallback: number, what: string): number {
+  if (v === undefined) return fallback;
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) throw new SqlError(`${what} is a whole number, 0 or more`);
+  return v;
+}
+/** The options with their defaults. The default LIMIT never exceeds the largest one: a cap holds for what nobody asked for too. */
+function optionsOf(o: BuilderOptions, joins: number): Scope['o'] {
+  const maxLimit = cap(o.maxLimit, 1000, 'maxLimit');
+  const defaultLimit = cap(o.defaultLimit, 100, 'defaultLimit');
+  return {
+    dialect: dialectOf(o.dialect),
+    maxLimit,
+    defaultLimit: Math.min(defaultLimit, maxLimit),
+    maxOffset: cap(o.maxOffset, 100_000, 'maxOffset'),
+    maxIn: cap(o.maxIn, 500, 'maxIn'),
+    maxJoins: joins === 0 ? 0 : cap(o.maxJoins, joins, 'maxJoins'),
+    maxConditions: cap(o.maxConditions, 50, 'maxConditions'),
+    allowSensitive: o.allowSensitive === true,
+  };
+}
+
 const ref = (s: Scope, r: { table: Collection; column: string }) => `${quote(s.o.dialect, r.table.name)}.${quote(s.o.dialect, r.column)}`;
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(?:Z|[+-](\d{2}):?(\d{2}))?)?$/;
+
+/** A real calendar date (not 31 February) with a real time of day, in one of the forms databases read. */
+function isoDate(iso: string): boolean {
+  const m = DATE.exec(iso);
+  if (!m) return false;
+  const [y, mo, d, hh, mi, ss, oh, om] = m.slice(1).map((x) => (x === undefined ? 0 : Number(x))) as [number, number, number, number, number, number, number, number];
+  if (mo < 1 || mo > 12 || d < 1) return false;
+  const last = new Date(0);
+  last.setUTCFullYear(y, mo, 0); // day 0 of the next month is the last day of this one
+  if (d > last.getUTCDate()) return false;
+  if (hh > 23 || mi > 59 || ss > 59 || oh > 23 || om > 59) return false;
+  return !Number.isNaN(Date.parse(iso.length === 10 ? `${iso}T00:00:00Z` : iso));
+}
+
+/** Text that may travel as a value: a string of sensible length with no null character. */
+function plainText(v: unknown, what: string): string {
+  if (typeof v !== 'string') throw new SqlError(`${what} is text`);
+  if (v.length > 10_000) throw new SqlError(`${what} is longer than 10000 characters`);
+  if (v.includes('\u0000')) throw new SqlError(`${what} contains a null character`);
+  return v;
+}
 
 function value(ctx: Ctx, type: 'string' | 'number' | 'boolean' | 'date', v: unknown, what: string): string {
   let out: string | number | boolean;
@@ -150,13 +205,10 @@ function value(ctx: Ctx, type: 'string' | 'number' | 'boolean' | 'date', v: unkn
     out = v;
   } else if (type === 'date') {
     const iso = v instanceof Date ? (Number.isNaN(v.getTime()) ? '' : v.toISOString()) : typeof v === 'string' ? v : '';
-    if (!/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(iso) || Number.isNaN(Date.parse(iso.length === 10 ? `${iso}T00:00:00Z` : iso))) throw new SqlError(`${what} is a date like 2026-03-01 or 2026-03-01T12:00:00Z`);
+    if (!isoDate(iso)) throw new SqlError(`${what} is a date like 2026-03-01 or 2026-03-01T12:00:00Z`);
     out = iso;
   } else {
-    if (typeof v !== 'string') throw new SqlError(`${what} is text`);
-    if (v.length > 10_000) throw new SqlError(`${what} is longer than 10000 characters`);
-    if (v.includes('\u0000')) throw new SqlError(`${what} contains a null character`);
-    out = v;
+    out = plainText(v, what);
   }
   return ctx.bind(out);
 }
@@ -166,17 +218,19 @@ const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 function where(s: Scope, ctx: Ctx, w: Where, depth = 0): string {
   if (depth > 8) throw new SqlError('the condition is nested too deeply');
   if (++ctx.conditions > s.o.maxConditions) throw new SqlError(`at most ${s.o.maxConditions} conditions`);
+  if (typeof w !== 'object' || w === null) throw new SqlError('a condition names a column, an operator and a value');
   if ('and' in w || 'or' in w) {
     const list = 'and' in w ? w.and : w.or;
     if (!Array.isArray(list) || list.length === 0) throw new SqlError('and and or need at least one condition');
     return `(${list.map((x) => where(s, ctx, x, depth + 1)).join('and' in w ? ' AND ' : ' OR ')})`;
   }
   if ('not' in w) return `(NOT ${where(s, ctx, w.not, depth + 1)})`;
-  if (typeof w !== 'object' || w === null || typeof w.column !== 'string') throw new SqlError('a condition names a column, an operator and a value');
+  if (typeof w.column !== 'string') throw new SqlError('a condition names a column, an operator and a value');
   const c = resolve(s, w.column, 'column');
   const col = ref(s, c);
   const label = `${c.table.name}.${c.column}`;
   const op = w.op;
+  if (typeof op !== 'string') throw new SqlError('a condition needs an operator');
   if (op === 'isNull') return `${col} IS NULL`;
   if (op === 'notNull') return `${col} IS NOT NULL`;
   if (Object.hasOwn(OPS, op)) {
@@ -186,8 +240,11 @@ function where(s: Scope, ctx: Ctx, w: Where, depth = 0): string {
   if (op === 'contains' || op === 'startsWith') {
     if (c.type !== 'string') throw new SqlError(`${label} is not text, so ${op} does not apply`);
     if (typeof w.value !== 'string') throw new SqlError(`${label}: ${op} needs text`);
-    const p = ctx.bind(op === 'contains' ? `%${likeEscape(w.value)}%` : `${likeEscape(w.value)}%`);
-    return ctx.dialect === 'pg' ? `${col} ILIKE ${p} ESCAPE '\\'` : `${col} LIKE ${p} ESCAPE '\\'`;
+    const plain = plainText(w.value, label);
+    const p = ctx.bind(op === 'contains' ? `%${likeEscape(plain)}%` : `${likeEscape(plain)}%`);
+    // MySQL reads a backslash inside a string as an escape, so the escape character is written as two of them there.
+    const esc = ctx.dialect === 'mysql' ? `'\\\\'` : `'\\'`;
+    return `${col} ${ctx.dialect === 'pg' ? 'ILIKE' : 'LIKE'} ${p} ESCAPE ${esc}`;
   }
   if (op === 'in' || op === 'notIn') {
     const list = w.value;
@@ -212,7 +269,8 @@ const AGGS = new Set(['count', 'sum', 'avg', 'min', 'max']);
 
 /** SELECT from a JSON description, with every name checked against the declaration and every value a parameter. */
 export function selectSql(spec: SelectSpec, collections: readonly Collection[], o: BuilderOptions = {}): Built {
-  const opts = { dialect: o.dialect ?? 'pg', maxLimit: o.maxLimit ?? 1000, defaultLimit: o.defaultLimit ?? 100, maxOffset: o.maxOffset ?? 100_000, maxIn: o.maxIn ?? 500, maxJoins: o.maxJoins ?? 4, maxConditions: o.maxConditions ?? 50, allowSensitive: o.allowSensitive ?? false } as const;
+  if (typeof spec !== 'object' || spec === null) throw new SqlError('a select is described by an object');
+  const opts = optionsOf(o, 4);
   const ctx = new Ctx(opts.dialect);
   const find = (n: string) => {
     const t = collections.find((c) => c.name === n);
@@ -223,8 +281,10 @@ export function selectSql(spec: SelectSpec, collections: readonly Collection[], 
   const tables: Collection[] = [from];
   const joinSql: string[] = [];
   const joins = spec.joins ?? [];
+  if (!Array.isArray(joins)) throw new SqlError('joins is a list');
   if (joins.length > opts.maxJoins) throw new SqlError(`at most ${opts.maxJoins} joins`);
   for (const j of joins) {
+    if (typeof j !== 'object' || j === null) throw new SqlError('a join names a table and the two columns that match');
     const t = find(j.table);
     if (tables.includes(t)) throw new SqlError(`${t.name} is already in the query`);
     tables.push(t);
@@ -240,6 +300,7 @@ export function selectSql(spec: SelectSpec, collections: readonly Collection[], 
   const s: Scope = { tables, o: opts };
   const sel: string[] = [];
   const aliases = new Set<string>();
+  if (spec.columns !== undefined && !Array.isArray(spec.columns)) throw new SqlError('columns is a list');
   const cols: readonly ColumnSpec[] = spec.columns?.length ? spec.columns : Object.keys(from.fields).filter((f) => !from.fields[f]!.sensitive || opts.allowSensitive);
   if (cols.length > 100) throw new SqlError('at most 100 columns');
   for (const c of cols) {
@@ -247,6 +308,7 @@ export function selectSql(spec: SelectSpec, collections: readonly Collection[], 
       const r = resolve(s, c, 'column');
       sel.push(ref(s, r));
     } else {
+      if (typeof c !== 'object' || c === null) throw new SqlError('a column is a name or an aggregate');
       if (!AGGS.has(c.fn)) throw new SqlError(`unknown function ${JSON.stringify(String(c.fn).slice(0, 20))}`);
       let inner: string;
       if (c.column === undefined || c.column === '*') {
@@ -258,13 +320,14 @@ export function selectSql(spec: SelectSpec, collections: readonly Collection[], 
         inner = `${c.distinct ? 'DISTINCT ' : ''}${ref(s, r)}`;
       }
       const alias = c.as ?? (c.column && c.column !== '*' ? `${c.fn}_${c.column.split('.').pop()}` : c.fn);
-      if (!IDENT.test(alias)) throw new SqlError(`${JSON.stringify(alias.slice(0, 40))} is not a name for a result column`);
+      if (typeof alias !== 'string' || !IDENT.test(alias)) throw new SqlError(`${JSON.stringify(String(alias).slice(0, 40))} is not a name for a result column`);
       if (aliases.has(alias)) throw new SqlError(`two result columns are called ${alias}`);
       aliases.add(alias);
       sel.push(`${c.fn.toUpperCase()}(${inner}) AS ${quote(opts.dialect, alias)}`);
     }
   }
   const hasAgg = cols.some((c) => typeof c !== 'string');
+  if (spec.groupBy !== undefined && !Array.isArray(spec.groupBy)) throw new SqlError('groupBy is a list of columns');
   const group = (spec.groupBy ?? []).map((g) => ref(s, resolve(s, g, 'group column')));
   if (hasAgg && cols.some((c) => typeof c === 'string')) {
     // Plain columns next to aggregates must be grouped, or the database would refuse (or pick a row at random).
@@ -276,7 +339,7 @@ export function selectSql(spec: SelectSpec, collections: readonly Collection[], 
   if (group.length) text += ` GROUP BY ${group.join(', ')}`;
   if (spec.having) {
     const h = spec.having;
-    if (!AGGS.has(h.fn) || !Object.hasOwn(OPS, h.op)) throw new SqlError('having needs an aggregate and a comparison');
+    if (typeof h !== 'object' || !AGGS.has(h.fn) || typeof h.op !== 'string' || !Object.hasOwn(OPS, h.op)) throw new SqlError('having needs an aggregate and a comparison');
     if (typeof h.value !== 'number' || !Number.isFinite(h.value)) throw new SqlError('having compares with a number');
     let inner = '*';
     if (h.column !== undefined && h.column !== '*') {
@@ -286,8 +349,10 @@ export function selectSql(spec: SelectSpec, collections: readonly Collection[], 
     } else if (h.fn !== 'count') throw new SqlError(`${h.fn} needs a column`);
     text += ` HAVING ${h.fn.toUpperCase()}(${inner}) ${OPS[h.op]} ${ctx.bind(h.value)}`;
   }
+  if (spec.orderBy !== undefined && !Array.isArray(spec.orderBy)) throw new SqlError('orderBy is a list');
   if (spec.orderBy?.length) {
     const parts = spec.orderBy.map((ob) => {
+      if (typeof ob !== 'object' || ob === null || typeof ob.column !== 'string') throw new SqlError('an order names a column');
       const dir = ob.dir === undefined || ob.dir === 'asc' ? 'ASC' : ob.dir === 'desc' ? 'DESC' : (() => { throw new SqlError('order is asc or desc'); })();
       if (aliases.has(ob.column)) return `${quote(opts.dialect, ob.column)} ${dir}`;
       return `${ref(s, resolve(s, ob.column, 'order column'))} ${dir}`;
@@ -308,8 +373,8 @@ export interface WriteOptions extends BuilderOptions {
 function writableScope(table: string, collections: readonly Collection[], o: WriteOptions) {
   const t = collections.find((c) => c.name === table);
   if (!t) throw new SqlError(`there is no table ${JSON.stringify(String(table).slice(0, 60))}`);
-  const dialect = o.dialect ?? 'pg';
-  const opts = { dialect, maxLimit: o.maxLimit ?? 1000, defaultLimit: o.defaultLimit ?? 100, maxOffset: o.maxOffset ?? 100_000, maxIn: o.maxIn ?? 500, maxJoins: 0, maxConditions: o.maxConditions ?? 50, allowSensitive: o.allowSensitive ?? false } as const;
+  const opts = optionsOf(o, 0);
+  const dialect = opts.dialect;
   const scope: Scope = { tables: [t], o: opts };
   const allowed = new Set(o.writable ?? Object.keys(t.fields).filter((f) => !t.fields[f]!.sensitive || opts.allowSensitive));
   const col = (name: string) => {
@@ -322,6 +387,7 @@ function writableScope(table: string, collections: readonly Collection[], o: Wri
 /** INSERT one row. Every value is a parameter and every column must be a writable column of the table. */
 export function insertSql(table: string, values: Readonly<Record<string, Scalar | null>>, collections: readonly Collection[], o: WriteOptions = {}): Built {
   const w = writableScope(table, collections, o);
+  if (typeof values !== 'object' || values === null || Array.isArray(values)) throw new SqlError('an insert gives a value for each column');
   const keys = Object.keys(values);
   if (!keys.length || keys.length > 100) throw new SqlError('an insert has 1 to 100 columns');
   const vals = keys.map((k) => {
@@ -335,6 +401,7 @@ export function insertSql(table: string, values: Readonly<Record<string, Scalar 
 /** UPDATE rows. A condition is required: there is no way to ask for every row by leaving it out. */
 export function updateSql(table: string, set: Readonly<Record<string, Scalar | null>>, cond: Where, collections: readonly Collection[], o: WriteOptions = {}): Built {
   const w = writableScope(table, collections, o);
+  if (typeof set !== 'object' || set === null || Array.isArray(set)) throw new SqlError('an update gives a value for each column');
   const keys = Object.keys(set);
   if (!keys.length || keys.length > 100) throw new SqlError('an update sets 1 to 100 columns');
   if (!cond) throw new SqlError('an update needs a condition');
@@ -412,7 +479,7 @@ export interface Checked {
 
 /** Functions that are safe to call from a read-only query written by a person. */
 export const SAFE_FUNCTIONS: readonly string[] = [
-  'count', 'sum', 'avg', 'min', 'max', 'coalesce', 'nullif', 'greatest', 'least', 'lower', 'upper', 'length', 'char_length', 'substr', 'substring', 'trim', 'ltrim', 'rtrim', 'replace', 'concat', 'concat_ws', 'left', 'right', 'abs', 'round', 'floor', 'ceil', 'ceiling', 'trunc', 'mod', 'power', 'sqrt', 'sign', 'date_trunc', 'extract', 'date', 'year', 'month', 'day', 'now', 'current_date', 'current_timestamp', 'to_char', 'cast', 'row_number', 'rank', 'dense_rank', 'lag', 'lead', 'first_value', 'last_value', 'ntile', 'string_agg', 'array_agg', 'bool_and', 'bool_or', 'position', 'strpos', 'initcap', 'md5', 'abs', 'age', 'date_part', 'ifnull', 'if', 'iif', 'typeof', 'cume_dist', 'percent_rank', 'stddev', 'variance', 'overlay', 'lpad', 'rpad', 'reverse', 'split_part', 'regexp_replace',
+  'count', 'sum', 'avg', 'min', 'max', 'coalesce', 'nullif', 'greatest', 'least', 'lower', 'upper', 'length', 'char_length', 'substr', 'substring', 'trim', 'ltrim', 'rtrim', 'replace', 'concat', 'concat_ws', 'left', 'right', 'abs', 'round', 'floor', 'ceil', 'ceiling', 'trunc', 'mod', 'power', 'sqrt', 'sign', 'date_trunc', 'extract', 'date', 'year', 'month', 'day', 'now', 'current_date', 'current_timestamp', 'to_char', 'cast', 'row_number', 'rank', 'dense_rank', 'lag', 'lead', 'first_value', 'last_value', 'ntile', 'string_agg', 'array_agg', 'bool_and', 'bool_or', 'position', 'strpos', 'initcap', 'md5', 'age', 'date_part', 'ifnull', 'if', 'iif', 'typeof', 'cume_dist', 'percent_rank', 'stddev', 'variance', 'overlay', 'lpad', 'rpad', 'reverse', 'split_part', 'regexp_replace',
 ];
 
 /** Never callable, whatever the function list says: they read files, sleep, reach the network, change settings or end sessions. */
@@ -425,6 +492,7 @@ const DENY_KEYWORDS = new Set(['insert', 'update', 'delete', 'merge', 'into', 'd
 const NOT_CALLS = new Set(['in', 'exists', 'any', 'all', 'some', 'and', 'or', 'not', 'on', 'using', 'as', 'over', 'filter', 'within', 'select', 'from', 'where', 'values', 'union', 'intersect', 'except', 'case', 'when', 'then', 'else', 'end', 'is', 'like', 'ilike', 'between', 'join', 'lateral', 'distinct', 'by', 'having', 'limit', 'offset', 'partition', 'order', 'group', 'with', 'recursive', 'array', 'row', 'interval', 'similar', 'to', 'at', 'escape', 'fetch', 'rows', 'range', 'groups', 'unbounded', 'preceding', 'following', 'current', 'asc', 'desc', 'nulls', 'first', 'last', 'collate', 'inner', 'left', 'right', 'full', 'outer', 'cross', 'natural', 'materialized', 'only', 'ties', 'next', 'window', 'tablesample']);
 const TYPE_NAMES = new Set(['varchar', 'char', 'character', 'numeric', 'decimal', 'timestamp', 'timestamptz', 'time', 'timetz', 'float', 'double', 'bit', 'varbit', 'nvarchar', 'nchar', 'int', 'integer', 'bigint', 'smallint', 'real', 'boolean', 'bool', 'text', 'date']);
 const FROM_END = new Set(['where', 'group', 'order', 'having', 'limit', 'offset', 'union', 'intersect', 'except', 'window', 'fetch', 'returning']);
+const STAR_FOLLOWERS = new Set([...FROM_END, 'from', 'into', 'for']);
 const FROM_FUNCTIONS = new Set(['extract', 'substring', 'trim', 'overlay', 'position']);
 
 type Tok = { k: 'word' | 'qid' | 'str' | 'num' | 'op' | 'punct' | 'param'; v: string; i: number };
@@ -500,6 +568,7 @@ function tokenize(sql: string, problems: string[]): Tok[] {
         j++;
       }
       if (/[^\x20-\x7e]/.test(s)) fail('only plain ASCII is allowed in a quoted name');
+      if (s.includes('\\')) fail('a backslash in a quoted name means different things in different databases, so it is refused');
       out.push({ k: 'qid', v: s, i });
       i = j + 1;
       continue;
@@ -532,6 +601,12 @@ function tokenize(sql: string, problems: string[]): Tok[] {
       if ((w === 'E' || w === 'e' || w === 'N' || w === 'n' || w === 'B' || w === 'b' || w === 'X' || w === 'x' || w === 'U' || w === 'u') && sql[j] === "'") {
         fail('prefixed strings (E, N, B, X, U&) are not allowed');
         i = j;
+        continue;
+      }
+      // U&"\0065mail" (or U&'..') spells a name or string with escapes the name checks below would never see.
+      if ((w === 'U' || w === 'u') && sql[j] === '&' && (sql[j + 1] === '"' || sql[j + 1] === "'")) {
+        fail('Unicode-escaped names and strings (U&) are not allowed');
+        i = j + 1;
         continue;
       }
       out.push({ k: 'word', v: w, i });
@@ -611,19 +686,26 @@ export function checkReadOnly(sql: string, policy: CheckPolicy): Checked {
   const first = w(body[0]);
   if (first !== 'select' && first !== 'with' && first !== 'values') problems.push(`only SELECT is allowed, not ${body[0] ? JSON.stringify(body[0].v.slice(0, 20)) : 'nothing'}`);
   // CTE names: WITH [RECURSIVE] name [(cols)] AS [NOT] [MATERIALIZED] ( ... ) [, ...] then the statement.
-  const ctes = new Set<string>();
+  // Each WITH query name, and the token from which it can be read: after its own definition, or from its name for
+  // WITH RECURSIVE. Before that, the same word is a real table (WITH users AS (SELECT ... FROM users) reads users).
+  const ctes = new Map<string, number>();
+  const cteColumns = new Set<number>();
   if (first === 'with') {
     let i = 1;
-    if (w(body[i]) === 'recursive') i++;
+    const recursive = w(body[i]) === 'recursive';
+    if (recursive) i++;
     for (;;) {
       const nm = body[i];
       if (!nm || (nm.k !== 'word' && nm.k !== 'qid')) {
         problems.push('a WITH clause names each query');
         break;
       }
-      ctes.add(nm.v.toLowerCase());
+      const nameAt = i;
       i++;
-      if (body[i]?.v === '(') i = skipParens(body, i) + 1;
+      if (body[i]?.v === '(') {
+        cteColumns.add(i);
+        i = skipParens(body, i) + 1;
+      }
       if (w(body[i]) !== 'as') {
         problems.push('a WITH query needs AS');
         break;
@@ -636,6 +718,7 @@ export function checkReadOnly(sql: string, policy: CheckPolicy): Checked {
         break;
       }
       i = skipParens(body, i) + 1;
+      if (!ctes.has(nm.v.toLowerCase())) ctes.set(nm.v.toLowerCase(), recursive ? nameAt : i);
       if (body[i]?.k === 'punct' && body[i]!.v === ',') {
         i++;
         continue;
@@ -650,16 +733,26 @@ export function checkReadOnly(sql: string, policy: CheckPolicy): Checked {
   let subDepth = 0;
   let maxSub = 0;
   // Each open parenthesis: what it belongs to, and the state of a FROM list directly inside it.
-  type Frame = { fn?: string; sub: boolean; from: boolean; expectTable: boolean };
-  const stack: Frame[] = [{ sub: false, from: false, expectTable: false }];
+  // `opened`: the parenthesis stood where a table was expected, so when it closes that table (or join group) is done.
+  type Frame = { fn?: string; sub: boolean; from: boolean; expectTable: boolean; opened: boolean };
+  const stack: Frame[] = [{ sub: false, from: false, expectTable: false, opened: false }];
   let limit: number | undefined;
   let offset: number | undefined;
+  let hasLimit = false;
   const top = () => stack[stack.length - 1]!;
-  const checkTable = (parts: string[]) => {
-    const full = parts.join('.').toLowerCase();
+  // Names a bare reference to which is the whole row of a table: the table names and their aliases.
+  const rowNames = new Set<string>();
+  const declared = new Set<number>();
+  const checkTable = (parts: readonly Tok[], at: number): boolean => {
+    const full = parts.map((p) => p.v).join('.').toLowerCase();
     tables.push(full);
-    if (parts.length === 1 && ctes.has(full)) return;
+    // In Postgres a quoted name is exact: "ORDERS" is not orders, and the list holds lower-case names.
+    for (const p of parts) if (p.k === 'qid' && p.v !== p.v.toLowerCase()) problems.push(`the quoted name ${JSON.stringify(p.v.slice(0, 60))} must be written in lower case to match the table list`);
+    const visibleFrom = parts.length === 1 ? ctes.get(full) : undefined;
+    if (visibleFrom !== undefined && at >= visibleFrom) return true;
+    rowNames.add(parts[parts.length - 1]!.v.toLowerCase());
     if (!tablesAllowed.has(full)) problems.push(`the table ${JSON.stringify(full.slice(0, 60))} is not allowed`);
+    return false;
   };
   for (let i = 0; i < body.length; i++) {
     const t = body[i]!;
@@ -680,12 +773,13 @@ export function checkReadOnly(sql: string, policy: CheckPolicy): Checked {
       const before = prev && (prev.k === 'word' || prev.k === 'qid') ? prev : undefined;
       const isSub = ['select', 'with', 'values'].includes(w(next) ?? '');
       let fnName: string | undefined;
-      if (before && before.k === 'word' && !NOT_CALLS.has(before.v.toLowerCase())) {
+      // left( and right( are the string functions; as keywords (LEFT JOIN) they are never followed by a parenthesis.
+      if (before && before.k === 'word' && (!NOT_CALLS.has(before.v.toLowerCase()) || before.v.toLowerCase() === 'left' || before.v.toLowerCase() === 'right')) {
         const name = before.v.toLowerCase();
         const dotted = body[i - 2]?.v === '.';
         const inFromPos = top().from && top().expectTable;
         const typeCast = w(body[i - 2]) === 'as' && TYPE_NAMES.has(name);
-        const cteDef = first === 'with' && ctes.has(name) && (w(body[i - 2]) === 'with' || w(body[i - 2]) === 'recursive' || body[i - 2]?.v === ',' || body[i - 2]?.v === ')') && depth === 0;
+        const cteDef = cteColumns.has(i);
         if (typeCast || cteDef || (TYPE_NAMES.has(name) && body[i - 2]?.v === '::')) {
           // A type with a size, or the column list of a WITH query: not a call.
         } else if (inFromPos && !dotted) {
@@ -705,7 +799,11 @@ export function checkReadOnly(sql: string, policy: CheckPolicy): Checked {
         subDepth++;
         maxSub = Math.max(maxSub, subDepth);
       }
-      stack.push({ ...(fnName ? { fn: fnName } : {}), sub: isSub, from: false, expectTable: false });
+      const here = top();
+      // A parenthesis where a table is expected is a derived table, or a group of joined tables whose names must be read.
+      const opened = here.from && here.expectTable;
+      const group = opened && !isSub && !fnName;
+      stack.push({ ...(fnName ? { fn: fnName } : {}), sub: isSub, from: group, expectTable: group, opened });
       continue;
     }
     if (t.k === 'punct' && t.v === ')') {
@@ -716,6 +814,7 @@ export function checkReadOnly(sql: string, policy: CheckPolicy): Checked {
       const f = stack.pop()!;
       depth--;
       if (f.sub) subDepth--;
+      if (f.opened) top().expectTable = false; // what follows a derived table is its alias, not another table
       continue;
     }
     const fr = top();
@@ -737,49 +836,95 @@ export function checkReadOnly(sql: string, policy: CheckPolicy): Checked {
       continue;
     }
     if (fr.from && fr.expectTable) {
-      if (t.k === 'punct' && t.v === '(') continue;
       if (t.k === 'word' || t.k === 'qid') {
-        const parts = [t.v];
+        // ONLY and LATERAL come before the table; every other word here is the table's name, keyword or not
+        // (rows, range, first and the like are valid table names, and must be on the list like any other).
+        if (lw === 'only' || lw === 'lateral') continue;
+        const parts: Tok[] = [t];
         let j = i;
         while (body[j + 1]?.v === '.' && body[j + 1]?.k === 'punct' && (body[j + 2]?.k === 'word' || body[j + 2]?.k === 'qid')) {
-          parts.push(body[j + 2]!.v);
+          parts.push(body[j + 2]!);
           j += 2;
         }
         if (body[j + 1]?.v === '(') {
           // A function: handled when the parenthesis is reached.
           continue;
         }
-        if (t.k === 'word' && NOT_CALLS.has(parts[0]!.toLowerCase()) && parts.length === 1 && !['left', 'right'].includes(parts[0]!.toLowerCase()) && lw !== 'only' && lw !== 'lateral') continue;
-        if (lw === 'only' || lw === 'lateral') continue;
-        checkTable(parts);
+        const isCte = checkTable(parts, i);
+        for (let k = i; k <= j; k++) declared.add(k);
+        // The alias after the table (with or without AS) is a name for its row, not a table.
+        const asAlias = w(body[j + 1]) === 'as';
+        const ai = asAlias ? j + 2 : j + 1;
+        const al = body[ai];
+        if (al && (al.k === 'qid' || (al.k === 'word' && !NOT_CALLS.has(al.v.toLowerCase()) && !FROM_END.has(al.v.toLowerCase())))) {
+          declared.add(ai);
+          if (!isCte) rowNames.add(al.v.toLowerCase());
+        }
         fr.expectTable = false;
         i = j;
         continue;
       }
     }
+    // LIMIT and OFFSET at the top level must each be one whole number (or a bound parameter) and nothing else: in
+    // `LIMIT 1 + 1000000` a reader of numbers would see 1.
+    const wholeNum = (x: Tok | undefined) => x !== undefined && x.k === 'num' && /^\d+$/.test(x.v);
     if (lw === 'limit' && depth === 0) {
+      hasLimit = true;
       const a = body[i + 1];
-      if (a?.k === 'num' && /^\d+$/.test(a.v)) {
-        limit = Number(a.v);
-        if (body[i + 2]?.v === ',' && body[i + 3]?.k === 'num' && /^\d+$/.test(body[i + 3]!.v)) {
-          offset = limit;
-          limit = Number(body[i + 3]!.v);
+      let last = i + 1; // the last token of the clause
+      let counted = false;
+      let commaForm = false;
+      if (wholeNum(a)) {
+        let n = Number(a!.v);
+        if (body[i + 2]?.v === ',' && wholeNum(body[i + 3])) {
+          offset = Math.max(offset ?? 0, n);
+          n = Number(body[i + 3]!.v);
+          last = i + 3;
+          commaForm = true;
         }
-      } else if (a?.k === 'param') limit = undefined;
+        limit = Math.max(limit ?? 0, n);
+        counted = true;
+      } else if (a?.k === 'param') counted = true; // a bound value is the caller's to cap
       else problems.push('LIMIT must be a whole number');
+      const after = body[last + 1];
+      if (counted && after !== undefined && (commaForm || w(after) !== 'offset')) problems.push('LIMIT must be a whole number or a parameter, followed by nothing but OFFSET');
     }
-    if (lw === 'offset' && depth === 0 && body[i + 1]?.k === 'num' && /^\d+$/.test(body[i + 1]!.v)) offset = Number(body[i + 1]!.v);
+    if (lw === 'offset' && depth === 0) {
+      const a = body[i + 1];
+      if (wholeNum(a)) offset = Math.max(offset ?? 0, Number(a!.v));
+      else if (a?.k !== 'param') problems.push('OFFSET must be a whole number');
+      const after = body[i + 2];
+      if ((wholeNum(a) || a?.k === 'param') && after !== undefined && !['limit', 'row', 'rows'].includes(w(after) ?? '')) problems.push('OFFSET must be a whole number or a parameter, followed by nothing but ROWS or LIMIT');
+    }
     if (t.k === 'op' && t.v.startsWith('*') === false && t.v === ':=') problems.push('assignment is not allowed');
-    if (t.k === 'op' && t.v === '*' && (w(prev) === 'select' || w(prev) === 'distinct' || prev?.v === ',' || prev?.v === '.') && !(fr.fn === 'count')) {
+    // A star: after SELECT, DISTINCT, ALL, a comma, a dot or an opening parenthesis, or closing DISTINCT ON (...)
+    // when something that ends a select list follows. Anywhere else `*` multiplies.
+    const closesList = next === undefined || (next.k === 'punct' && (next.v === ',' || next.v === ')')) || (next.k === 'word' && STAR_FOLLOWERS.has(next.v.toLowerCase()));
+    const isStar = t.k === 'op' && t.v === '*' && (prev === undefined || ['select', 'distinct', 'all'].includes(w(prev) ?? '') || (prev.k === 'punct' && (prev.v === ',' || prev.v === '.' || prev.v === '(')) || (prev.k === 'punct' && prev.v === ')' && closesList));
+    if (isStar && !(fr.fn === 'count')) {
       if (!policy.allowStar) problems.push('SELECT * is not allowed; name the columns');
       else if (denied.size) problems.push('SELECT * is not allowed because some columns of these tables are sensitive');
+    }
+  }
+  // Naming a table (or its alias) on its own, as in SELECT c FROM customers c or c::text, is the whole row,
+  // sensitive columns included, without any of their names appearing. Qualified (c.id) and function-call uses are fine.
+  if (denied.size) {
+    for (let i = 0; i < body.length; i++) {
+      const t = body[i]!;
+      if ((t.k !== 'word' && t.k !== 'qid') || declared.has(i) || !rowNames.has(t.v.toLowerCase())) continue;
+      const before = body[i - 1];
+      const after = body[i + 1];
+      if (before?.k === 'punct' && before.v === '.') continue;
+      if (after?.k === 'punct' && (after.v === '.' || after.v === '(')) continue;
+      if (w(before) === 'as') continue;
+      problems.push(`${JSON.stringify(t.v.slice(0, 40))} on its own would return every column of that table, sensitive ones included; name the columns`);
     }
   }
   if (stack.length > 1) problems.push('a parenthesis is not closed');
   if (joins > (policy.maxJoins ?? 5)) problems.push(`more than ${policy.maxJoins ?? 5} joins`);
   if (new Set(tables).size > (policy.maxTables ?? 8)) problems.push(`more than ${policy.maxTables ?? 8} tables`);
   if (maxSub > (policy.maxSubqueryDepth ?? 3)) problems.push(`subqueries nested more than ${policy.maxSubqueryDepth ?? 3} deep`);
-  if (requireLimit && limit === undefined && !toks.some((t) => t.k === 'param')) problems.push('a LIMIT is required');
+  if (requireLimit && !hasLimit) problems.push('a LIMIT is required');
   if (limit !== undefined && limit > maxLimit) problems.push(`LIMIT ${limit} is more than ${maxLimit}`);
   if (limit === 0 && false) problems.push('LIMIT 0');
   if (offset !== undefined && offset > (policy.maxOffset ?? 100_000)) problems.push(`OFFSET ${offset} is more than ${policy.maxOffset ?? 100_000}`);
@@ -821,19 +966,26 @@ export function limitTo(sql: string, max: number): string {
   const toks = tokenize(sql, problems);
   if (problems.length) throw new UnsafeSql(problems);
   let depth = 0;
-  let at = -1;
+  const limits: number[] = [];
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i]!;
     if (t.k === 'punct' && t.v === '(') depth++;
     else if (t.k === 'punct' && t.v === ')') depth--;
-    else if (depth === 0 && t.k === 'word' && t.v.toLowerCase() === 'limit') at = i;
+    else if (depth === 0 && t.k === 'word' && t.v.toLowerCase() === 'limit') limits.push(i);
   }
+  if (limits.length > 1) throw new SqlError('cannot place the limit: there is more than one LIMIT');
   const trimmed = sql.replace(/\s*;\s*$/, '');
-  if (at < 0) return `${trimmed} LIMIT ${max}`;
+  if (!limits.length) return `${trimmed} LIMIT ${max}`;
+  const at = limits[0]!;
   const num = toks[at + 1];
   if (!num || num.k !== 'num' || !/^\d+$/.test(num.v)) throw new SqlError('cannot place the limit: the existing LIMIT is not a plain number');
   const comma = toks[at + 2]?.v === ',' && toks[at + 3]?.k === 'num';
   const lim = comma ? toks[at + 3]! : num;
+  if (!/^\d+$/.test(lim.v)) throw new SqlError('cannot place the limit: the existing LIMIT is not a plain number');
+  // Only OFFSET (or nothing) may follow the count; in `LIMIT 5 + 1000000` the 5 is not the limit.
+  const end = toks.at(-1)?.v === ';' && toks.at(-1)?.k === 'punct' ? toks.length - 1 : toks.length;
+  const after = toks[at + (comma ? 4 : 2)];
+  if (at + (comma ? 4 : 2) < end && (comma || after?.v.toLowerCase() !== 'offset')) throw new SqlError('cannot place the limit: the existing LIMIT is followed by more than an OFFSET');
   const clamped = Math.min(Number(lim.v), max);
   return `${trimmed.slice(0, lim.i)}${clamped}${trimmed.slice(lim.i + lim.v.length)}`;
 }

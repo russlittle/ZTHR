@@ -239,7 +239,7 @@ export function readXml(input: string, lim: ReadLimits = {}): Doc {
       const colon = qname.indexOf(':');
       const prefix = colon < 0 ? '' : qname.slice(0, colon);
       const local = colon < 0 ? qname : qname.slice(colon + 1);
-      if (!NAME.test(local) || (prefix && !NAME.test(prefix)) || qname.split(':').length > 2) throw new XmlDsigError(`${JSON.stringify(qname.slice(0, 40))} is not an element name`);
+      if (colon === 0 || !NAME.test(local) || (prefix && !NAME.test(prefix)) || qname.split(':').length > 2) throw new XmlDsigError(`${JSON.stringify(qname.slice(0, 40))} is not an element name`);
       const decls: [string, string][] = [];
       const plain: [string, string][] = [];
       for (const [k, v] of raw) {
@@ -263,7 +263,7 @@ export function readXml(input: string, lim: ReadLimits = {}): Doc {
         const c = k.indexOf(':');
         const ap = c < 0 ? '' : k.slice(0, c);
         const al = c < 0 ? k : k.slice(c + 1);
-        if (!NAME.test(al) || (ap && !NAME.test(ap))) throw new XmlDsigError(`${JSON.stringify(k.slice(0, 40))} is not an attribute name`);
+        if (c === 0 || !NAME.test(al) || (ap && !NAME.test(ap))) throw new XmlDsigError(`${JSON.stringify(k.slice(0, 40))} is not an attribute name`);
         const ans = ap ? scope.get(ap) : '';
         if (ans === undefined) throw new XmlDsigError(`undeclared prefix ${ap}`);
         const key = `{${ans}}${al}`;
@@ -479,7 +479,7 @@ export function verifyElement(doc: Doc, target: XEl, o: VerifyOptions): Verified
   if (!cm || !sm || childEls(signedInfo).length !== 2 + refs.length) throw new XmlDsigError('SignedInfo is malformed');
   if (attr(cm, 'Algorithm') !== ALG.excC14n) throw new XmlDsigError(`canonicalization ${JSON.stringify(attr(cm, 'Algorithm')?.slice(0, 80))} is not accepted; only exclusive c14n is`);
   const sigAlg = attr(sm, 'Algorithm') ?? '';
-  const sinfo = SIGNATURES[sigAlg];
+  const sinfo = Object.hasOwn(SIGNATURES, sigAlg) ? SIGNATURES[sigAlg] : undefined;
   if (!sinfo || (sinfo.sha1 && !o.allowSha1)) throw new XmlDsigError(`signature algorithm ${JSON.stringify(sigAlg.slice(0, 80))} is not accepted`);
   if (refs.length !== 1) throw new XmlDsigError('exactly one Reference is required');
   const ref = refs[0]!;
@@ -514,7 +514,7 @@ export function verifyElement(doc: Doc, target: XEl, o: VerifyOptions): Verified
   const dm = childNamed(ref, NS_DSIG, 'DigestMethod');
   const dv = childNamed(ref, NS_DSIG, 'DigestValue');
   const dAlg = attr(dm ?? ref, 'Algorithm') ?? '';
-  const dinfo = DIGESTS[dAlg];
+  const dinfo = Object.hasOwn(DIGESTS, dAlg) ? DIGESTS[dAlg] : undefined;
   if (!dm || !dv || !dinfo || (dinfo.sha1 && !o.allowSha1)) throw new XmlDsigError(`digest algorithm ${JSON.stringify(dAlg.slice(0, 80))} is not accepted`);
   // a signed element that holds the signature must say it is enveloped, or the digest could never match; require it explicitly
   if (isInside(sig, signed) && !enveloped) throw new XmlDsigError('the signed element contains the Signature but the enveloped-signature transform is missing');
@@ -584,6 +584,7 @@ export function sign(xml: string, o: SignOptions): string {
   if (target.span.end === target.span.open && target.children.length === 0 && doc.source.slice(target.span.start, target.span.end).endsWith('/>')) throw new XmlDsigError('cannot sign an empty element written as <x/>');
   const key = typeof o.privateKey === 'string' ? createPrivateKey(o.privateKey) : o.privateKey;
   const alg = o.algorithm ?? (key.asymmetricKeyType === 'ec' ? 'ecdsa-sha256' : 'rsa-sha256');
+  if (key.type !== 'private' || key.asymmetricKeyType !== (alg.startsWith('ecdsa') ? 'ec' : 'rsa')) throw new XmlDsigError(`a ${key.asymmetricKeyType ?? 'unknown'} ${key.type} key cannot make a ${alg} signature`);
   const [sigUri, nodeHash, digestUri] = SIGN_ALGS[alg];
   const incl = o.inclusivePrefixes ?? [];
   const attrId = target === doc.root && o.id === undefined ? '' : `#${o.id ?? attr(target, 'ID') ?? ''}`;
