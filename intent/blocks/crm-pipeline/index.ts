@@ -51,9 +51,17 @@ export interface PipelineDef {
   readonly stages: readonly Stage[];
 }
 
+/** Most stages a pipeline may define (the move table grows with the square of the open stages). */
+export const MAX_STAGES = 50;
+/** Most activities one deal keeps, and the longest title. */
+export const MAX_ACTIVITIES = 5000;
+export const MAX_TITLE = 200;
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function checkPipeline(d: PipelineDef): string[] {
   const out: string[] = [];
   const ids = new Set<string>();
+  if (d.stages.length > MAX_STAGES) out.push(`a pipeline has at most ${MAX_STAGES} stages`);
   for (const s of d.stages) {
     if (!/^[a-z][a-z0-9_-]{0,30}$/.test(s.id)) out.push(`stage id ${JSON.stringify(s.id.slice(0, 20))} is not allowed`);
     if (ids.has(s.id)) out.push(`two stages share the id ${s.id}`);
@@ -128,7 +136,11 @@ export interface Deal {
 export const stageOf = (d: Deal): string => d.wf.state;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const validDate = (s: string): boolean => ISO_DATE.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+const validDate = (s: string): boolean => {
+  if (!ISO_DATE.test(s)) return false;
+  const t = new Date(`${s}T00:00:00Z`).getTime();
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s;
+};
 const DAY = 86_400_000;
 
 // -------------------------------------------------------------------------------------------------------------
@@ -338,15 +350,15 @@ export class Pipeline {
     const won = def.stages.find((s) => s.kind === 'won')!;
     const lost = def.stages.find((s) => s.kind === 'lost')!;
     const guardFor = (to: Stage) => (rec: Readonly<Record<string, unknown>>) => {
-      const missing = (to.requires ?? []).filter((f) => rec[f] === undefined || rec[f] === null || rec[f] === '');
+      const missing = (to.requires ?? []).filter((f) => !Object.hasOwn(rec, f) || rec[f] === undefined || rec[f] === null || rec[f] === '');
       return missing.length ? `${to.name} needs: ${missing.join(', ')}` : undefined;
     };
     const t: Transition[] = [];
     this.open.forEach((s, i) => {
       for (const later of this.open.slice(i + 1)) t.push({ from: s.id, to: later.id, action: `to:${later.id}`, roles: ['sales', 'manager'], guard: guardFor(later) });
       if (i > 0) t.push({ from: s.id, to: this.open[i - 1]!.id, action: `to:${this.open[i - 1]!.id}`, roles: ['sales', 'manager'] });
-      t.push({ from: s.id, to: won.id, action: 'win', roles: ['sales', 'manager'], guard: (r) => guardFor(won)(r) ?? (typeof r.amount === 'number' && r.amount > 0 ? undefined : 'a won deal has an amount') });
-      t.push({ from: s.id, to: lost.id, action: 'lose', roles: ['sales', 'manager'], guard: (r) => (typeof r.lostReason === 'string' && r.lostReason.trim() ? undefined : 'say why the deal was lost') });
+      t.push({ from: s.id, to: won.id, action: 'win', roles: ['sales', 'manager'], guard: (r) => guardFor(won)(r) ?? (Object.hasOwn(r, 'amount') && typeof r.amount === 'number' && r.amount > 0 ? undefined : 'a won deal has an amount') });
+      t.push({ from: s.id, to: lost.id, action: 'lose', roles: ['sales', 'manager'], guard: (r) => (Object.hasOwn(r, 'lostReason') && typeof r.lostReason === 'string' && r.lostReason.trim() ? undefined : 'say why the deal was lost') });
     });
     t.push({ from: lost.id, to: this.open[0]!.id, action: 'reopen', roles: ['manager'] });
     this.wf = new Workflow({ name: def.name, start: this.open[0]!.id, final: [won.id, lost.id], transitions: t }, this.now);
@@ -361,7 +373,7 @@ export class Pipeline {
     let phone: string | undefined;
     if (i.phone) {
       try {
-        phone = e164(i.phone, i.country ?? 'US');
+        phone = e164(i.phone, (i.country ?? 'US').toUpperCase());
       } catch (e) {
         throw new CrmError(`phone: ${(e as Error).message}`);
       }
@@ -414,6 +426,7 @@ export class Pipeline {
 
   createDeal(i: { title: string; amount: number; currency: string; owner: string; expectedClose?: string; leadId?: string }): Deal {
     if (!i.title.trim()) throw new CrmError('a deal has a title');
+    if ([...i.title.trim()].length > MAX_TITLE) throw new CrmError(`a deal title is at most ${MAX_TITLE} characters`);
     if (!Number.isInteger(i.amount) || i.amount < 0 || i.amount > Number.MAX_SAFE_INTEGER / 1000) throw new CrmError('the amount is a whole number of minor units (cents), 0 or more');
     if (!/^[A-Z]{3}$/.test(i.currency)) throw new CrmError('the currency is a three-letter code like USD');
     if (i.expectedClose !== undefined && !validDate(i.expectedClose)) throw new CrmError('expectedClose is a real date like 2026-12-31');
@@ -435,6 +448,7 @@ export class Pipeline {
   setField(id: string, field: string, value: string | number | boolean): void {
     const d = this.deal(id);
     if (['amount', 'expectedClose', 'lostReason'].includes(field)) throw new CrmError(`${field} has its own way to change`);
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(field) || RESERVED.has(field)) throw new CrmError('a field name is letters, digits and underscores, up to 64');
     d.wf.data[field] = value;
   }
 
@@ -442,7 +456,7 @@ export class Pipeline {
     const d = this.deal(id);
     if (stageOf(d) === this.won.id || stageOf(d) === this.lost.id) throw new CrmError('a closed deal cannot be changed; reopen it first');
     if (ch.amount !== undefined) {
-      if (!Number.isInteger(ch.amount) || ch.amount < 0) throw new CrmError('the amount is a whole number of minor units, 0 or more');
+      if (!Number.isInteger(ch.amount) || ch.amount < 0 || ch.amount > Number.MAX_SAFE_INTEGER / 1000) throw new CrmError('the amount is a whole number of minor units, 0 or more');
       d.amount = ch.amount;
       d.wf.data.amount = ch.amount;
     }
@@ -451,7 +465,10 @@ export class Pipeline {
       d.expectedClose = ch.expectedClose;
       d.wf.data.expectedClose = ch.expectedClose;
     }
-    if (ch.title !== undefined) d.title = ch.title.trim() || d.title;
+    if (ch.title !== undefined) {
+      if ([...ch.title.trim()].length > MAX_TITLE) throw new CrmError(`a deal title is at most ${MAX_TITLE} characters`);
+      d.title = ch.title.trim() || d.title;
+    }
     if (ch.owner !== undefined) d.owner = ch.owner;
   }
   private get won(): Stage {
@@ -514,6 +531,7 @@ export class Pipeline {
     const d = this.deal(id);
     if (!['call', 'email', 'meeting', 'note', 'task'].includes(a.kind)) throw new CrmError(`unknown activity ${a.kind}`);
     if (!a.summary.trim()) throw new CrmError('an activity has a summary');
+    if (d.activities.length >= MAX_ACTIVITIES) throw new CrmError(`a deal keeps at most ${MAX_ACTIVITIES} activities`);
     if (a.kind === 'task' && a.dueAt === undefined) throw new CrmError('a task has a due time');
     const act: Activity = { id: this.newId('activity'), kind: a.kind, by: a.by, at: a.at ?? this.now(), summary: a.summary.trim(), ...(a.dueAt !== undefined ? { dueAt: a.dueAt } : {}), ...(a.kind === 'task' ? { done: false } : {}) };
     d.activities.push(act);
@@ -561,9 +579,15 @@ export class Pipeline {
       return Math.round(d.amount * r);
     };
     const zero = () => ({ weighted: 0, open: 0, won: 0 });
-    const byMonth: Record<string, { weighted: number; open: number; won: number }> = {};
-    const byOwner: Record<string, { weighted: number; open: number; won: number }> = {};
-    const byStage: Record<string, { count: number; open: number; weighted: number }> = {};
+    // Maps, not objects: an owner called "__proto__" or "constructor" must not reach Object.prototype.
+    const byMonth = new Map<string, { weighted: number; open: number; won: number }>();
+    const byOwner = new Map<string, { weighted: number; open: number; won: number }>();
+    const byStage = new Map<string, { count: number; open: number; weighted: number }>();
+    const slot = <T>(m: Map<string, T>, k: string, make: () => T): T => {
+      let v = m.get(k);
+      if (!v) m.set(k, (v = make()));
+      return v;
+    };
     let open = 0, weighted = 0, commit = 0, won = 0, lost = 0, noClose = 0;
     for (const d of this.deals.values()) {
       const st = this.stageById.get(stageOf(d))!;
@@ -576,8 +600,8 @@ export class Pipeline {
       if (when < o.from || when > o.to) continue;
       const amt = conv(d);
       const month = when.slice(0, 7);
-      const m = (byMonth[month] ??= zero());
-      const ow = (byOwner[d.owner] ??= zero());
+      const m = slot(byMonth, month, zero);
+      const ow = slot(byOwner, d.owner, zero);
       if (kind === 'won') {
         won += amt;
         m.won += amt;
@@ -592,12 +616,12 @@ export class Pipeline {
         m.weighted += w;
         ow.open += amt;
         ow.weighted += w;
-        const bs = (byStage[st.id] ??= { count: 0, open: 0, weighted: 0 });
+        const bs = slot(byStage, st.id, () => ({ count: 0, open: 0, weighted: 0 }));
         bs.count++;
         bs.open += amt;
         bs.weighted += w;
       }
     }
-    return { currency: cur, open, weighted, commit, bestCase: open + won, won, lost, ...(o.quota ? { attainment: Math.round((won / o.quota) * 1000) / 1000 } : {}), byMonth, byOwner, byStage, noCloseDate: noClose };
+    return { currency: cur, open, weighted, commit, bestCase: open + won, won, lost, ...(o.quota ? { attainment: Math.round((won / o.quota) * 1000) / 1000 } : {}), byMonth: Object.fromEntries(byMonth), byOwner: Object.fromEntries(byOwner), byStage: Object.fromEntries(byStage), noCloseDate: noClose };
   }
 }
