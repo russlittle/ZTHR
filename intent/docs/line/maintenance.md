@@ -286,13 +286,13 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `opds-epub` | 96.9% | none | 53 | 0 |
 | `openapi` | 97.7% | none | 89 | 0 |
 | `options-store` | 80.8% | none | 81 | 0 |
-| `oracle` | 97.2% | none | 9 | 0 |
+| `oracle` | 96.2% | none | 13 | 0 |
 | `outbound` | 97.3% | none | 10 | 0 |
 | `paging` | 71.6% | none | 56 | 0 |
 | `palette` | 75.5% | none | 61 | 0 |
 | `password-generator` | 78.3% | none | 138 | 0 |
 | `password-hash` | 75.5% | none | 105 | 0 |
-| `password-policy` | 91.2% | none | 74 | 0 |
+| `password-policy` | 94.2% | none | 49 | 0 |
 | `payments` | 76.0% | none | 114 | 0 |
 | `pdf` | 96.8% | none | 9 | 0 |
 | `pdf-forms` | 60.5% | none | 1134 | 0 |
@@ -355,7 +355,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `snapshot-restore` | 72.1% | none | 143 | 0 |
 | `spam-heuristics` | 70.2% | none | 254 | 0 |
 | `speech` | 93.5% | none | 74 | 0 |
-| `sql-builder` | 85.8% | none | 418 | 0 |
+| `sql-builder` | 96.0% | none | 119 | 0 |
 | `state-store` | 82.9% | none | 78 | 0 |
 | `stats-basic` | 78.0% | none | 308 | 0 |
 | `status-pages` | 79.0% | none | 75 | 0 |
