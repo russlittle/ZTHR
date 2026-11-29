@@ -68,7 +68,12 @@ export class Numbering {
     this.pattern = o.pattern ?? 'INV-{YYYY}-{seq:5}';
     this.restart = o.restart ?? 'year';
     if (!/\{seq:\d+\}/.test(this.pattern)) throw new InvoiceError('a numbering pattern needs {seq:N}');
-    if (this.restart === 'year' && /\{MM\}/.test(this.pattern) && !/\{YY(YY)?\}/.test(this.pattern)) throw new InvoiceError('a pattern with the month needs the year too');
+    const hasYear = /\{YY(YY)?\}/.test(this.pattern);
+    const hasMonth = /\{MM\}/.test(this.pattern);
+    if (this.restart !== 'never' && hasMonth && !hasYear) throw new InvoiceError('a pattern with the month needs the year too');
+    // a restarting series must show the period it restarts in, or two periods hand out the same number
+    if (this.restart === 'year' && !hasYear) throw new InvoiceError('a yearly series needs {YYYY} or {YY} in its pattern, or numbers repeat each year');
+    if (this.restart === 'month' && !hasMonth) throw new InvoiceError('a monthly series needs {MM} in its pattern, or numbers repeat each month');
     if (state) {
       this.counters = { ...state.counters };
       this.last = state.lastDate;
@@ -260,6 +265,11 @@ function discountOf(base: bigint, d: Discount | undefined, currency: string): bi
 /** Part of a tax-inclusive amount that is the net at a rate, rounded once. */
 const netOfGross = (gross: bigint, rateBp: number): bigint => divRound(gross * BP, BP + BigInt(rateBp));
 
+/** A tax rate is whole hundredths of a percent between 0 and 100 percent; anything else would make the totals meaningless. */
+function checkRate(r: TaxRate): void {
+  if (!Number.isInteger(r.rateBp) || r.rateBp < 0 || r.rateBp > 10000) throw new InvoiceError(`tax rate ${r.code} must be a whole number of basis points between 0 and 10000`);
+}
+
 /** Every figure of the document, from the lines and the declared tax rates. Nothing here is taken from the caller. */
 export function computeTotals(input: Pick<DraftInput, 'currency' | 'lines' | 'discount' | 'pricesIncludeTax' | 'rounding'>, rates: Readonly<Record<string, TaxRate>>): Totals {
   const cur = input.currency;
@@ -272,7 +282,8 @@ export function computeTotals(input: Pick<DraftInput, 'currency' | 'lines' | 'di
   const raw = input.lines.map((l) => {
     if (l.unitPrice.currency !== cur) throw new InvoiceError(`line "${l.description}" is in ${l.unitPrice.currency}, the document is in ${cur}`);
     if (l.unitPrice.minor < 0n) throw new InvoiceError('unit prices are not negative: use a credit note');
-    if (!rates[l.tax]) throw new InvoiceError(`unknown tax code ${l.tax}`);
+    if (!Object.hasOwn(rates, l.tax)) throw new InvoiceError(`unknown tax code ${l.tax}`);
+    checkRate(rates[l.tax]!);
     if (!l.description.trim()) throw new InvoiceError('every line needs a description');
     const q = parseQuantity(l.quantity);
     const gross = divRound(l.unitPrice.minor * q, 1000n);
@@ -288,7 +299,7 @@ export function computeTotals(input: Pick<DraftInput, 'currency' | 'lines' | 'di
 
   // 3. the document discount shared over the groups by size
   const weights = codes.map((c) => Number(groupSum.get(c)));
-  const shares = docDisc > 0n && weights.some((w) => w > 0) ? allocate(money(docDisc, cur), weights).map((m) => m.minor) : codes.map(() => 0n);
+  const shares = docDisc > 0n ? allocate(money(docDisc, cur), weights).map((m) => m.minor) : codes.map(() => 0n);
 
   const incl = input.pricesIncludeTax === true;
   const taxes: TaxLine[] = [];
@@ -302,7 +313,8 @@ export function computeTotals(input: Pick<DraftInput, 'currency' | 'lines' | 'di
     const lineNetGroup = incl ? netOfGross(sum, rate.rateBp) : sum;
     const taxable = incl ? netOfGross(sum - share, rate.rateBp) : sum - share;
     const allowance = lineNetGroup - taxable;
-    const nets = incl && members.length > 1 ? allocate(money(lineNetGroup, cur), members.map((r) => Number(r.amount))).map((m) => m.minor) : incl ? [lineNetGroup] : members.map((r) => r.amount);
+    // a group of free lines has nothing to share out: allocate refuses all-zero weights
+    const nets = !incl ? members.map((r) => r.amount) : members.length > 1 && sum > 0n ? allocate(money(lineNetGroup, cur), members.map((r) => Number(r.amount))).map((m) => m.minor) : members.map((_, i) => (i === 0 ? lineNetGroup : 0n));
     let tax: bigint;
     if (perLine) tax = nets.reduce((a, n) => a + times(money(n, cur), BigInt(rate.rateBp), BP).minor, 0n);
     else if (incl) tax = sum - share - taxable;
@@ -378,6 +390,7 @@ export class InvoiceBook {
     this.o = o;
     this.invoiceNumbers = new Numbering(o.invoiceNumbers ?? {});
     this.creditNumbers = new Numbering(o.creditNumbers ?? { pattern: 'CN-{YYYY}-{seq:5}' });
+    if ((o.invoiceNumbers?.pattern ?? 'INV-{YYYY}-{seq:5}') === (o.creditNumbers?.pattern ?? 'CN-{YYYY}-{seq:5}')) throw new InvoiceError('invoices and credit notes need different number patterns, or their numbers collide');
   }
 
   get(idOrNumber: string): Document {
@@ -468,6 +481,7 @@ export class InvoiceBook {
   /** Void an issued invoice nobody has paid. Its number stays used, so the series has no gap. */
   void(idOrNumber: string, reason: string, date: string): Document {
     const d = this.get(idOrNumber);
+    dayOf(date);
     if (d.payments.length) throw new NotAllowed('an invoice with payments cannot be voided; credit it');
     this.move(d, 'void');
     if (d.kind === 'invoice' && this.credited(idOrNumber).minor > 0n) throw new NotAllowed('an invoice with credit notes cannot be voided');
@@ -487,7 +501,12 @@ export class InvoiceBook {
       this.docs.delete(c.id);
       throw new InvoiceError(`a credit of ${format(c.totals.total)} is more than the ${format(room)} still creditable`);
     }
-    return this.issue(c.id, date);
+    try {
+      return this.issue(c.id, date);
+    } catch (e) {
+      this.docs.delete(c.id);
+      throw e;
+    }
   }
 
   /** The status to show on a day: an issued or part-paid invoice past its due date reads "overdue". */
