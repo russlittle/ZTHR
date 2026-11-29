@@ -140,15 +140,15 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `block-markup` | 74.9% | none | 181 | 0 |
 | `blurhash` | 87.3% | none | 102 | 0 |
 | `booking` | 84.2% | none | 43 | 0 |
-| `bounce-classify` | 66.6% | none | 213 | 0 |
+| `bounce-classify` | 95.9% | none | 27 | 0 |
 | `cache` | 85.5% | none | 9 | 0 |
-| `caldav` | 67.2% | none | 519 | 0 |
+| `caldav` | 90.3% | none | 156 | 0 |
 | `call-rooms` | 76.7% | none | 138 | 0 |
 | `campaigns` | 75.7% | none | 207 | 0 |
 | `carddav` | 71.1% | none | 392 | 0 |
 | `cart` | 74.1% | none | 128 | 0 |
 | `cert-store` | 96.4% | none | 56 | 0 |
-| `change-feed` | 66.7% | none | 256 | 0 |
+| `change-feed` | 95.9% | none | 33 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 97.0% | none | 15 | 0 |
 | `chunker` | 64.9% | none | 182 | 0 |
@@ -241,7 +241,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `jobs` | 99.4% | none | 2 | 0 |
 | `json-patch` | 71.1% | none | 252 | 0 |
 | `json-schema` | 87.2% | none | 302 | 0 |
-| `jsonld` | 92.5% | none | 130 | 0 |
+| `jsonld` | 94.2% | none | 101 | 0 |
 | `jsonpath` | 72.1% | none | 785 | 0 |
 | `jwt` | 78.8% | none | 197 | 0 |
 | `kanban` | 74.1% | none | 260 | 0 |
@@ -350,7 +350,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `sketches` | 73.4% | none | 235 | 0 |
 | `slash-commands` | 80.9% | none | 184 | 0 |
 | `slo` | 78.2% | none | 29 | 0 |
-| `slugs` | 97.1% | none | 17 | 0 |
+| `slugs` | 97.3% | none | 16 | 0 |
 | `smtp-protocol` | 71.0% | none | 511 | 0 |
 | `snapshot-restore` | 72.1% | none | 143 | 0 |
 | `spam-heuristics` | 70.2% | none | 254 | 0 |
