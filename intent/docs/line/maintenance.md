@@ -131,13 +131,13 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `argon2id` | 88.5% | none | 87 | 0 |
 | `ask` | 98.2% | none | 16 | 0 |
 | `asn1-der` | 96.3% | none | 50 | 0 |
-| `assignment-rules` | 82.8% | none | 67 | 0 |
+| `assignment-rules` | 83.1% | none | 66 | 0 |
 | `audio-tags` | 94.7% | none | 127 | 0 |
 | `audit` | 100.0% | none | 0 | 0 |
 | `automation-engine` | 64.2% | none | 762 | 0 |
 | `avatars` | 72.3% | none | 167 | 0 |
 | `backups` | 79.3% | none | 33 | 0 |
-| `block-markup` | 86.6% | none | 97 | 0 |
+| `block-markup` | 74.9% | none | 181 | 0 |
 | `blurhash` | 87.3% | none | 102 | 0 |
 | `booking` | 84.2% | none | 43 | 0 |
 | `bounce-classify` | 66.6% | none | 213 | 0 |
@@ -174,7 +174,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `crm-pipeline` | 68.7% | none | 309 | 0 |
 | `crud-from-schema` | 91.5% | none | 121 | 0 |
 | `crypto` | 97.7% | none | 3 | 0 |
-| `custom-fields` | 71.8% | none | 278 | 0 |
+| `custom-fields` | 71.7% | none | 279 | 0 |
 | `dashboards` | 77.5% | none | 299 | 0 |
 | `datagate` | 80.5% | none | 42 | 0 |
 | `datasource-queries` | 90.7% | none | 93 | 0 |
@@ -186,14 +186,14 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `dns-wire` | 73.9% | none | 514 | 0 |
 | `doc-classify` | 72.3% | none | 188 | 0 |
 | `docparse` | 92.8% | none | 50 | 0 |
-| `document-seal` | 70.9% | none | 121 | 0 |
+| `document-seal` | 70.7% | none | 122 | 0 |
 | `document-templates` | 74.3% | none | 277 | 0 |
 | `drafts` | 82.1% | none | 15 | 0 |
 | `email-address` | 81.5% | none | 177 | 0 |
 | `email-html` | 83.3% | none | 458 | 0 |
 | `email-threading` | 75.0% | none | 242 | 0 |
 | `embed-protocol` | 74.4% | none | 250 | 0 |
-| `embeddings` | 86.0% | none | 47 | 0 |
+| `embeddings` | 85.8% | none | 48 | 0 |
 | `emoji` | 78.8% | none | 306 | 0 |
 | `entitlements` | 84.0% | none | 111 | 0 |
 | `entity-registry` | 95.9% | none | 42 | 0 |
@@ -243,7 +243,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `json-schema` | 87.2% | none | 302 | 0 |
 | `jsonld` | 92.5% | none | 130 | 0 |
 | `jsonpath` | 72.1% | none | 785 | 0 |
-| `jwt` | 78.7% | none | 198 | 0 |
+| `jwt` | 78.8% | none | 197 | 0 |
 | `kanban` | 74.1% | none | 260 | 0 |
 | `ldap` | 71.7% | none | 442 | 0 |
 | `leases` | 83.7% | none | 21 | 0 |
@@ -291,7 +291,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `paging` | 71.6% | none | 56 | 0 |
 | `palette` | 75.5% | none | 61 | 0 |
 | `password-generator` | 78.3% | none | 138 | 0 |
-| `password-hash` | 75.2% | none | 106 | 0 |
+| `password-hash` | 75.5% | none | 105 | 0 |
 | `password-policy` | 91.2% | none | 74 | 0 |
 | `payments` | 76.0% | none | 114 | 0 |
 | `pdf` | 96.8% | none | 9 | 0 |
@@ -344,7 +344,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `sessions` | 98.3% | none | 5 | 0 |
 | `shortcodes` | 77.4% | none | 165 | 0 |
 | `signature-capture` | 73.5% | none | 160 | 0 |
-| `signing-keys` | 80.8% | none | 68 | 0 |
+| `signing-keys` | 80.6% | none | 69 | 0 |
 | `sigv4` | 97.7% | none | 17 | 0 |
 | `sitemap` | 96.9% | none | 7 | 0 |
 | `sketches` | 73.4% | none | 235 | 0 |
@@ -376,7 +376,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `text-diff` | 78.5% | none | 328 | 0 |
 | `theme-resolver` | 74.5% | none | 185 | 0 |
 | `thumbnails` | 72.8% | none | 389 | 0 |
-| `time` | 97.7% | none | 12 | 0 |
+| `time` | 97.5% | none | 13 | 0 |
 | `timeline-assembly` | 76.9% | none | 120 | 0 |
 | `timeseries` | 80.0% | none | 159 | 0 |
 | `toc-outline` | 80.3% | none | 88 | 0 |
@@ -405,7 +405,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `webhook-catalog` | 77.4% | none | 163 | 0 |
 | `webhooks` | 97.4% | none | 7 | 0 |
 | `webmention` | 95.2% | none | 91 | 0 |
-| `webpush` | 68.6% | none | 222 | 0 |
+| `webpush` | 69.0% | none | 219 | 0 |
 | `webrtc-signaling` | 77.9% | none | 286 | 0 |
 | `websocket-frames` | 79.2% | none | 135 | 0 |
 | `wiki-links` | 84.4% | none | 69 | 0 |
