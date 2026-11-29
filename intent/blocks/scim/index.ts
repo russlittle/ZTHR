@@ -271,7 +271,7 @@ export function matches(f: Filter, node: unknown): boolean {
     case 'cmp': {
       const vs = valuesAt(node, rootPath(f.path));
       const exact = EXACT.has(f.path[f.path.length - 1]!.toLowerCase());
-      if (f.op === 'ne') return vs.length === 0 ? true : vs.every((v) => compare(v, 'ne', f.value, exact));
+      if (f.op === 'ne') return vs.length === 0 ? f.value !== null : vs.every((v) => compare(v, 'ne', f.value, exact));
       if (vs.length === 0) return f.op === 'eq' && f.value === null;
       return vs.some((v) => compare(v, f.op, f.value, exact));
     }
@@ -343,6 +343,7 @@ export function cleanResource(kind: Kind, body: unknown): { [k: string]: Json } 
     if (!dk) throw invalid(`${k} is not an attribute of ${kind}`);
     const d = defs[dk]!;
     if (d.mutability === 'readOnly' || dk === 'schemas') continue;
+    if (Object.hasOwn(out, dk)) throw invalid(`${dk} is given twice`);
     out[dk] = coerceAttr(d, v, dk);
   }
   const req = kind === 'User' ? 'userName' : 'displayName';
@@ -600,6 +601,11 @@ export class ScimServer {
     for (const r of this.store[kind].values()) if (r.id !== except && typeof r[f] === 'string' && (r[f] as string).toLowerCase() === name.toLowerCase()) throw new ScimError(409, `${f} "${name}" is already in use`, 'uniqueness');
   }
 
+  private uniqueExternalId(kind: Kind, externalId: Json | undefined, except?: string) {
+    if (typeof externalId !== 'string') return;
+    for (const r of this.store[kind].values()) if (r.id !== except && r.externalId === externalId) throw new ScimError(409, `externalId "${externalId}" is already in use`, 'uniqueness');
+  }
+
   private checkMembers(body: { [k: string]: Json }) {
     const ms = body.members;
     if (!Array.isArray(ms)) return;
@@ -612,7 +618,7 @@ export class ScimServer {
   create(kind: Kind, body: unknown): Resource {
     const clean = cleanResource(kind, body);
     this.uniqueName(kind, String(clean[kind === 'User' ? 'userName' : 'displayName']));
-    if (typeof clean.externalId === 'string') for (const r of this.store[kind].values()) if (r.externalId === clean.externalId) throw new ScimError(409, `externalId "${clean.externalId}" is already in use`, 'uniqueness');
+    this.uniqueExternalId(kind, clean.externalId);
     if (kind === 'Group') this.checkMembers(clean);
     const id = this.o.newId();
     const pw = clean.password;
@@ -645,6 +651,7 @@ export class ScimServer {
     this.checkVersion(old, ifMatch);
     const clean = cleanResource(kind, body);
     this.uniqueName(kind, String(clean[kind === 'User' ? 'userName' : 'displayName']), id);
+    this.uniqueExternalId(kind, clean.externalId, id);
     if (kind === 'Group') this.checkMembers(clean);
     const pw = clean.password;
     delete clean.password;
@@ -662,6 +669,7 @@ export class ScimServer {
     void _i; void _s;
     const clean = cleanResource(kind, rest);
     this.uniqueName(kind, String(clean[kind === 'User' ? 'userName' : 'displayName']), id);
+    this.uniqueExternalId(kind, clean.externalId, id);
     if (kind === 'Group') this.checkMembers(clean);
     const pw = (rest as { password?: Json }).password;
     delete clean.password;
@@ -742,7 +750,7 @@ export class ScimServer {
       const r = this.get(kind, id);
       const inm = h('if-none-match');
       if (inm !== undefined && (inm === '*' || inm.split(',').map((s) => s.trim()).includes((r.meta as { version: string }).version))) return { status: 304, headers: { etag: (r.meta as { version: string }).version } };
-      return this.respond(200, project(r, req.query?.attributes, req.query?.excludedAttributes));
+      return this.respond(200, project(r, req.query?.attributes, req.query?.excludedAttributes), { etag: (r.meta as { version: string }).version });
     }
     if (m === 'PUT') return this.respond(200, this.replace(kind, id, req.body, h('if-match')));
     if (m === 'PATCH') return this.respond(200, this.patch(kind, id, req.body, h('if-match')));
@@ -774,11 +782,17 @@ export class ScimServer {
     };
     for (const raw of body.Operations) {
       if (errors >= failOn) break;
-      const op = raw as { [k: string]: Json };
+      if (!isObj(raw)) {
+        errors++;
+        out.push({ method: '', status: '400', response: new ScimError(400, 'a bulk operation must be an object', 'invalidSyntax').toBody() as unknown as Json });
+        continue;
+      }
+      const op = raw;
       const rec: { [k: string]: Json } = { method: String(op.method ?? ''), ...(typeof op.bulkId === 'string' ? { bulkId: op.bulkId } : {}) };
       try {
         const method = String(op.method).toUpperCase();
         const path = String(op.path ?? '').replace(/bulkId:([^/]+)/g, (_, b: string) => { const real = ids.get(b); if (!real) throw invalid(`the bulkId ${b} has not been created earlier in this request`); return real; });
+        if (path.replace(/^\/+/, '').split('/')[0] === 'Bulk') throw new ScimError(400, 'a bulk request cannot contain a bulk request', 'invalidPath');
         if (method === 'POST' && typeof op.bulkId !== 'string') throw new ScimError(400, 'a POST in a bulk request needs a bulkId', 'invalidValue');
         const res = this.route({ method, path, ...(op.data === undefined ? {} : { body: resolve(op.data) }), ...(typeof op.version === 'string' ? { headers: { 'if-match': op.version } } : {}) });
         rec.status = String(res.status);

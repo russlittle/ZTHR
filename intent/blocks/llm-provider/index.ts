@@ -27,7 +27,7 @@
 
 import { Breaker, BreakerOpen, TimedOut, backoff, type RetryPolicy } from '../resilience/index.ts';
 import type { Meter, Rate as MeterRate } from '../costmeter/index.ts';
-import { compile as compileSchema, type SchemaValue } from '../json-schema/index.ts';
+import { compile as compileSchema, type SchemaValue, type Validator } from '../json-schema/index.ts';
 
 // ------------------------------------------------------------------ types
 
@@ -80,8 +80,10 @@ export interface ToolCall {
   readonly id: string;
   readonly name: string;
   readonly arguments: Record<string, unknown>;
-  /** Set when the model's arguments were not a JSON object; `arguments` is then empty. */
+  /** Set when the call cannot be used: the arguments were not a JSON object, or the tool was never offered. `arguments` is then empty. */
   readonly invalid?: string;
+  /** Set by `LlmClient` when the arguments are an object but break the schema of the tool they name: one line per problem. */
+  readonly schemaProblems?: readonly string[];
 }
 
 export interface LlmResponse {
@@ -351,7 +353,7 @@ export function httpError(status: number, headers: Readonly<Record<string, strin
     const e = typeof j.error === 'string' ? j.error : j.error?.message ?? j.message;
     if (typeof e === 'string') msg = e;
   } catch { /* not JSON */ }
-  msg = redact((msg || body).slice(0, 300).replace(/\s+/g, ' ').trim(), secrets) || `HTTP ${status}`;
+  msg = redact(msg || body, secrets).replace(/\s+/g, ' ').trim().slice(0, 300) || `HTTP ${status}`;
   const ra = retryAfter(headers);
   const o = { status, ...(ra !== undefined ? { retryAfterMs: ra } : {}) };
   if (status === 401 || status === 403) return new ProviderError('auth', `the provider refused the key: ${msg}`, o);
@@ -467,7 +469,13 @@ export function fromOpenAiResponse(j: unknown, provider: string, requestedModel:
   return makeResponse(provider, models, typeof j.id === 'string' ? j.id : '', typeof j.model === 'string' ? j.model : requestedModel, text, calls, finish, openAiUsage(j.usage));
 }
 
+function checkAdapter(o: AdapterOptions): void {
+  if (o.defaultMaxTokens !== undefined && (!Number.isInteger(o.defaultMaxTokens) || o.defaultMaxTokens < 1 || o.defaultMaxTokens > 1_000_000)) throw new InvalidRequest('defaultMaxTokens must be a whole number from 1 to 1,000,000');
+  if (o.maxBodyBytes !== undefined && (!Number.isFinite(o.maxBodyBytes) || o.maxBodyBytes < 1)) throw new InvalidRequest('maxBodyBytes must be a positive number');
+}
+
 export function openAiAdapter(o: AdapterOptions & { name?: string; strict?: boolean }): Provider {
+  checkAdapter(o);
   const name = o.name ?? 'openai';
   const url = `${(o.baseUrl ?? 'https://api.openai.com/v1').replace(/\/$/, '')}/chat/completions`;
   const headers = { authorization: `Bearer ${o.apiKey}` };
@@ -485,13 +493,14 @@ export function openAiAdapter(o: AdapterOptions & { name?: string; strict?: bool
       const res = await send(o, url, headers, toOpenAiBody(req, model, opts, true), true, ctx);
       if (typeof res.body === 'string') throw bad('expected a stream');
       const acc = new Acc();
+      let ended = false;
       for await (const ev of parseSse(res.body)) {
-        if (ev.data === '[DONE]') break;
+        if (ev.data === '[DONE]') { ended = true; break; }
         let j: unknown;
         try { j = safeJson(ev.data); } catch { throw bad('a stream event is not JSON'); }
         if (!isObj(j)) continue;
         if (isObj(j.error)) throw new ProviderError('server', redact(String(j.error.message ?? 'the stream failed'), [o.apiKey]).slice(0, 300));
-        if (typeof j.id === 'string') acc.id = j.id;
+        if (typeof j.id === 'string') { if (acc.id !== '' && acc.id !== j.id) throw bad('the stream changed from one reply to another'); acc.id = j.id; }
         if (typeof j.model === 'string') acc.model = j.model;
         if (j.usage) { acc.usage = openAiUsage(j.usage); yield { type: 'usage', usage: acc.usage }; }
         const ch = Array.isArray(j.choices) && isObj(j.choices[0]) ? j.choices[0] : undefined;
@@ -502,12 +511,14 @@ export function openAiAdapter(o: AdapterOptions & { name?: string; strict?: bool
           if (!isObj(t) || typeof t.index !== 'number') continue;
           let c = acc.calls.get(t.index);
           if (!c) { c = { id: typeof t.id === 'string' ? t.id : `call_${t.index}`, name: '', args: '' }; acc.calls.set(t.index, c); }
+          else if (typeof t.id === 'string' && t.id !== c.id) throw bad('a tool call changed its id part way through');
           const f = isObj(t.function) ? t.function : {};
           if (typeof f.name === 'string' && f.name) { const first = c.name === ''; c.name += f.name; if (first) yield { type: 'tool_call_start', id: c.id, name: c.name }; }
           if (typeof f.arguments === 'string' && f.arguments) { c.args += f.arguments; if (c.args.length > max) throw bad('tool arguments are too large'); yield { type: 'tool_call_delta', id: c.id, argumentsDelta: f.arguments }; }
         }
-        if (typeof ch.finish_reason === 'string') acc.finish = OPENAI_FINISH[ch.finish_reason] ?? 'stop';
+        if (typeof ch.finish_reason === 'string') { acc.finish = OPENAI_FINISH[ch.finish_reason] ?? 'stop'; ended = true; }
       }
+      if (!ended) throw new ProviderError('network', 'the stream ended before the reply was complete');
       for (const c of acc.calls.values()) yield { type: 'tool_call_end', call: toolCall(c.id, c.name, c.args) };
       if (acc.calls.size && acc.finish === 'stop') acc.finish = 'tool_calls';
       yield { type: 'done', response: acc.build(name, o.models ?? [], model) };
@@ -575,6 +586,7 @@ export function fromAnthropicResponse(j: unknown, provider: string, requestedMod
 }
 
 export function anthropicAdapter(o: AdapterOptions & { name?: string; version?: string }): Provider {
+  checkAdapter(o);
   const name = o.name ?? 'anthropic';
   const url = `${(o.baseUrl ?? 'https://api.anthropic.com').replace(/\/$/, '')}/v1/messages`;
   const headers = { 'x-api-key': o.apiKey, 'anthropic-version': o.version ?? '2023-06-01' };
@@ -594,13 +606,19 @@ export function anthropicAdapter(o: AdapterOptions & { name?: string; version?: 
       const acc = new Acc();
       const kinds = new Map<number, 'text' | 'tool'>();
       const structured = !!req.responseSchema;
+      let started = false;
+      let stopped = false;
       for await (const ev of parseSse(res.body)) {
         let j: unknown;
         try { j = safeJson(ev.data); } catch { throw bad('a stream event is not JSON'); }
         if (!isObj(j)) continue;
-        const idx = typeof j.index === 'number' ? j.index : -1;
+        if (j.type === 'message_stop') { stopped = true; break; }
+        const idx = typeof j.index === 'number' && Number.isInteger(j.index) && j.index >= 0 ? j.index : -1;
+        if ((j.type === 'content_block_start' || j.type === 'content_block_delta') && idx < 0) throw bad('a block event has no index');
         switch (j.type) {
           case 'message_start': {
+            if (started) throw bad('the stream started a second reply');
+            started = true;
             const m = isObj(j.message) ? j.message : {};
             if (typeof m.id === 'string') acc.id = m.id;
             if (typeof m.model === 'string') acc.model = m.model;
@@ -609,6 +627,7 @@ export function anthropicAdapter(o: AdapterOptions & { name?: string; version?: 
           }
           case 'content_block_start': {
             const b = isObj(j.content_block) ? j.content_block : {};
+            if (kinds.has(idx)) throw bad('the stream started a block twice');
             if (b.type === 'tool_use') {
               kinds.set(idx, 'tool');
               const c = { id: str(b.id, 'a tool id'), name: str(b.name, 'a tool name'), args: '' };
@@ -619,9 +638,12 @@ export function anthropicAdapter(o: AdapterOptions & { name?: string; version?: 
           }
           case 'content_block_delta': {
             const d = isObj(j.delta) ? j.delta : {};
-            if (d.type === 'text_delta' && typeof d.text === 'string') { acc.text += d.text; yield { type: 'text', delta: d.text }; }
+            const kind = kinds.get(idx);
+            if (kind === undefined) throw bad('a delta arrived for a block that was never started');
+            if (d.type === 'text_delta' && typeof d.text === 'string') { if (kind !== 'text') throw bad('text arrived inside a tool call'); acc.text += d.text; yield { type: 'text', delta: d.text }; }
             else if (d.type === 'input_json_delta' && typeof d.partial_json === 'string') {
               const c = acc.calls.get(idx);
+              if (kind !== 'tool') throw bad('tool input arrived inside a text block');
               if (c) { c.args += d.partial_json; if (c.args.length > max) throw bad('tool arguments are too large'); if (!(structured && c.name === STRUCTURED_TOOL)) yield { type: 'tool_call_delta', id: c.id, argumentsDelta: d.partial_json }; else yield { type: 'text', delta: d.partial_json }; }
             }
             break;
@@ -642,6 +664,7 @@ export function anthropicAdapter(o: AdapterOptions & { name?: string; version?: 
           default: break;
         }
       }
+      if (!stopped) throw new ProviderError('network', 'the stream ended before the reply was complete');
       for (const c of acc.calls.values()) if (!(structured && c.name === STRUCTURED_TOOL)) yield { type: 'tool_call_end', call: toolCall(c.id, c.name, c.args) };
       yield { type: 'done', response: acc.build(name, o.models ?? [], model, structured ? STRUCTURED_TOOL : undefined) };
     },
@@ -816,8 +839,28 @@ async function within<T>(ms: number, fn: (signal: AbortSignal) => Promise<T>): P
 
 const FALLBACK_KINDS: ReadonlySet<ErrorKind> = new Set(['rate_limit', 'overloaded', 'timeout', 'server', 'network', 'auth', 'invalid_response']);
 
+/** The most tries per model, and the most repairs, a client may be set to: a retry loop must have an end. */
+export const MAX_ATTEMPTS = 20;
+export const MAX_REPAIRS = 10;
+
+function checkOptions(o: ClientOptions): void {
+  const whole = (name: string, v: number | undefined, min: number, max: number) => { if (v !== undefined && (!Number.isInteger(v) || v < min || v > max)) throw new InvalidRequest(`${name} must be a whole number from ${min} to ${max}`); };
+  const finite = (name: string, v: number | undefined, min: number) => { if (v !== undefined && (typeof v !== 'number' || !Number.isFinite(v) || v < min)) throw new InvalidRequest(`${name} must be a finite number of ${min} or more`); };
+  whole('attempts', o.attempts, 1, MAX_ATTEMPTS);
+  whole('maxRepairs', o.maxRepairs, 0, MAX_REPAIRS);
+  whole('keep', o.keep, 1, 1_000_000);
+  finite('budgetUsd', o.budgetUsd, 0);
+  finite('timeoutMs', o.timeoutMs, 1);
+  finite('idleTimeoutMs', o.idleTimeoutMs, 1);
+  finite('baseMs', o.baseMs, 0);
+  finite('maxMs', o.maxMs, 0);
+  finite('maxRetryAfterMs', o.maxRetryAfterMs, 0);
+  if (o.breaker) { whole('breaker.threshold', o.breaker.threshold, 1, 1_000_000); finite('breaker.coolDownMs', o.breaker.coolDownMs, 0); }
+}
+
 export class LlmClient {
   private readonly o: ClientOptions;
+  private readonly validators = new WeakMap<ToolSpec, Validator>();
   private readonly providers = new Map<string, Provider>();
   private readonly breakers = new Map<string, Breaker>();
   private readonly prices = new Map<string, ModelInfo>();
@@ -827,6 +870,7 @@ export class LlmClient {
   meterFailures = 0;
 
   constructor(o: ClientOptions) {
+    checkOptions(o);
     this.o = o;
     for (const p of o.providers) {
       if (this.providers.has(p.name)) throw new InvalidRequest(`two providers are named ${p.name}`);
@@ -859,14 +903,40 @@ export class LlmClient {
     return b;
   }
 
+  private validatorFor(t: ToolSpec): Validator {
+    let v = this.validators.get(t);
+    if (!v) {
+      try { v = compileSchema(t.parameters); } catch (e) { throw new InvalidRequest(`the parameters of the tool ${t.name} are not a usable schema: ${e instanceof Error ? e.message : String(e)}`); }
+      this.validators.set(t, v);
+    }
+    return v;
+  }
+
+  /** Marks the calls the model made that the request did not allow: a tool that was not offered (`invalid`), or arguments that break the tool's schema (`schemaProblems`). */
+  private vet(req: LlmRequest, calls: readonly ToolCall[]): ToolCall[] {
+    return calls.map((c) => {
+      if (c.invalid !== undefined) return c;
+      const tool = req.tools?.find((t) => t.name === c.name);
+      if (!tool) return { id: c.id, name: c.name, arguments: {}, invalid: `the tool ${c.name.slice(0, 64)} was not offered in this request` };
+      const r = this.validatorFor(tool).validate(c.arguments);
+      if (r.valid) return c;
+      return { ...c, schemaProblems: r.problems.slice(0, 10).map((p) => `${p.path}: ${p.message}`) };
+    });
+  }
+
   private guard(req: LlmRequest): void {
     checkRequest(req);
+    for (const t of req.tools ?? []) this.validatorFor(t);
     if (this.o.budgetUsd !== undefined && this.spent >= this.o.budgetUsd) throw new ProviderError('budget', `the spend limit of $${this.o.budgetUsd} has been reached`);
     if (this.o.meter && req.feature && !this.o.meter.allowed(req.feature, req.tenant ?? 'default', this.o.now().toISOString().slice(0, 7))) throw new ProviderError('budget', `the budget for ${req.feature} is spent`);
   }
 
   private norm(e: unknown): ProviderError {
-    if (e instanceof ProviderError) return e;
+    if (e instanceof ProviderError) {
+      const message = redact(e.message, this.o.secrets ?? []);
+      if (message === e.message) return e;
+      return new ProviderError(e.kind, message, { ...(e.status !== undefined ? { status: e.status } : {}), ...(e.retryAfterMs !== undefined ? { retryAfterMs: e.retryAfterMs } : {}) });
+    }
     if (e instanceof TimedOut) return new ProviderError('timeout', `no answer within ${e.ms} ms`);
     if (e instanceof BreakerOpen) return new ProviderError('overloaded', 'this model keeps failing; it is not being called for now');
     return new ProviderError('network', redact(e instanceof Error ? e.message : String(e), this.o.secrets ?? []).slice(0, 300));
@@ -906,7 +976,7 @@ export class LlmClient {
         this.o.meter.record({ ...base, meter: `llm.${t.model}.output`, units: r.usage.outputTokens });
       } catch { this.meterFailures++; }
     }
-    return { ...r, costUsd, provider: t.provider };
+    return { ...r, toolCalls: this.vet(req, r.toolCalls), costUsd, provider: t.provider };
   }
 
   private combine(signal: AbortSignal, outer: AbortSignal | undefined): AbortSignal {
@@ -985,11 +1055,14 @@ export class LlmClient {
         const stream = it!;
         try {
           let cur = first;
+          let finished = false;
           while (!cur.done) {
             const ev = cur.value;
-            yield ev.type === 'done' ? { type: 'done', response: this.finish(req, t, ev.response, started, tries, fell) } : ev;
+            if (ev.type === 'done') { finished = true; yield { type: 'done', response: this.finish(req, t, ev.response, started, tries, fell) }; }
+            else yield ev.type === 'tool_call_end' ? { type: 'tool_call_end', call: this.vet(req, [ev.call])[0]! } : ev;
             cur = await within(idle, () => stream.next()).catch((e: unknown) => { throw this.norm(e); });
           }
+          if (!finished) throw new ProviderError('invalid_response', 'the stream ended before the final response, so the reply may be cut short');
         } catch (raw) {
           const e = this.norm(raw);
           this.noteError(t, e);

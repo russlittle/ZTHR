@@ -131,6 +131,9 @@ export interface Retrieval {
   readonly best: number;
 }
 
+/** Longest question retrieved for or put into a prompt, in characters. */
+export const MAX_QUESTION_CHARS = 4000;
+
 const stopless = (q: string): string[] => [...new Set(words(q).map(stem))];
 
 /** Reciprocal rank fusion of rankings (best first): score = sum of 1 / (60 + rank). */
@@ -238,12 +241,14 @@ export class KnowledgeBase {
 
   /** Hybrid retrieval: returns numbered passages, best first, each with its source reference. */
   async retrieve(query: string, o: RetrieveOptions = {}): Promise<Retrieval> {
+    if (query.length > MAX_QUESTION_CHARS) throw new RagError(`a question may be at most ${MAX_QUESTION_CHARS} characters`);
     const k = o.k ?? 5;
     const queryTerms = stopless(query);
     const visible = [...this.#chunks.values()].filter((c) => {
       if (!o.canSee) return true;
       const d = this.#docs.get(c.docId)!.doc;
-      return o.canSee({ id: d.id, meta: d.meta ?? {} });
+      // Only an explicit `true` grants access: a promise, a string or any other truthy value is a denial.
+      return o.canSee({ id: d.id, meta: Object.freeze({ ...(d.meta ?? {}) }) }) === true;
     });
     if (visible.length === 0 || query.trim() === '') return { passages: [], queryTerms, best: 0 };
     const [qv] = await this.#o.embed([query]);
@@ -267,6 +272,7 @@ export class KnowledgeBase {
     const rerankPool = ranked.slice(0, Math.max(k * 4, 20));
     const rr = o.rerank ? await o.rerank(query, rerankPool.map((x) => x.c.text)) : lexicalRerank(query, rerankPool.map((x) => x.c.text));
     if (rr.length !== rerankPool.length) throw new RagError('the reranker returned the wrong number of scores');
+    if (rr.some((x) => typeof x !== 'number' || !Number.isFinite(x))) throw new RagError('the reranker returned a score that is not a finite number');
     const topFused = rerankPool[0]?.s ?? 1;
     ranked = rerankPool.map((x, i) => ({ c: x.c, s: 0.5 * (x.s / topFused) + 0.5 * Math.max(0, Math.min(1, rr[i]!)) })).sort((a, b) => b.s - a.s || (a.c.chunkId < b.c.chunkId ? -1 : 1));
     // maximal marginal relevance
@@ -342,17 +348,23 @@ export function assessEvidence(r: Retrieval, o: EvidenceOptions = {}): { enough:
   if (r.passages.length === 0) return { enough: false, reason: 'no passages found', coverage: 0 };
   const have = new Set(r.passages.flatMap((p) => words(p.text).map(stem)));
   const coverage = r.queryTerms.length === 0 ? 0 : r.queryTerms.filter((t) => have.has(t)).length / r.queryTerms.length;
-  if (r.best < (o.minScore ?? 0.25)) return { enough: false, reason: `best passage scores ${r.best.toFixed(2)}, under ${o.minScore ?? 0.25}`, coverage };
+  if (!(r.best >= (o.minScore ?? 0.25))) return { enough: false, reason: `best passage scores ${r.best.toFixed(2)}, under ${o.minScore ?? 0.25}`, coverage };
   if (coverage < (o.minCoverage ?? 0.5)) return { enough: false, reason: `only ${Math.round(coverage * 100)}% of the question's terms appear in the sources`, coverage };
   return { enough: true, reason: 'ok', coverage };
 }
 
 /** Keep passages, best first, while they fit the token budget; the first is cut at a sentence if it alone is too big. */
 export function fitContext(passages: readonly Passage[], budget: number, count: Counter): Passage[] {
+  if (typeof budget !== 'number' || !Number.isFinite(budget) || budget < 0) throw new RagError('the context budget must be a finite number of tokens, zero or more');
+  const size = (t: string): number => {
+    const n = count(t);
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) throw new RagError('the token counter returned a value that is not a finite number of zero or more');
+    return n + 12;
+  };
   const out: Passage[] = [];
   let used = 0;
   for (const p of passages) {
-    const cost = count(p.text) + 12;
+    const cost = size(p.text);
     if (used + cost <= budget) {
       out.push({ ...p, n: out.length + 1 });
       used += cost;
@@ -360,12 +372,12 @@ export function fitContext(passages: readonly Passage[], budget: number, count: 
       const sentences = p.text.split(/(?<=[.!?])\s+/);
       let text = '';
       for (const s of sentences) {
-        if (count(text ? `${text} ${s}` : s) + 12 > budget) break;
+        if (size(text ? `${text} ${s}` : s) > budget) break;
         text = text ? `${text} ${s}` : s;
       }
       if (text) {
         out.push({ ...p, n: 1, text });
-        used = count(text) + 12;
+        used = size(text);
       }
     }
   }
@@ -388,12 +400,18 @@ export interface Answer {
   readonly check: CitationCheck | undefined;
 }
 
-const FENCE = /<\/?source\b/gi;
+// A fence is any `<source` or `</source`, however spaced or case-folded, with invisible format characters ignored.
+const INVISIBLE = /[\p{Cf}]/gu;
+const FENCE = /<\s*\/?\s*source/gi;
+const defuse = (text: string): string => text.replace(INVISIBLE, '').replace(FENCE, '< source');
+/** A reference made safe for an attribute value: nothing that can end the attribute or the tag, one line, bounded. */
+const safeRef = (ref: string): string => ref.replace(INVISIBLE, '').replace(/[<>"'&`\p{Cc}\u2028\u2029]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
 
 /** The messages to send: rules, then the numbered, fenced sources, then the question. */
 export function buildPrompt(question: string, passages: readonly Passage[], o: { system?: string } = {}): Message[] {
+  if (question.length > MAX_QUESTION_CHARS) throw new RagError(`a question may be at most ${MAX_QUESTION_CHARS} characters`);
   const sources = passages
-    .map((p) => `<source n="${p.n}" ref="${p.ref.replace(/"/g, '')}">\n${p.text.replace(FENCE, '< source')}\n</source>`)
+    .map((p) => `<source n="${p.n}" ref="${safeRef(p.ref)}">\n${defuse(p.text)}\n</source>`)
     .join('\n');
   const system = [
     o.system ?? 'You answer questions using only the numbered sources provided.',
@@ -456,13 +474,13 @@ export function checkCitations(answer: string, passages: readonly Passage[], o: 
     const support = content.filter((w) => have.has(w)).length / content.length;
     if (support < minSupport) weak.push({ sentence: s, support: Math.round(support * 100) / 100 });
   }
-  const allText = norm(passages.map((p) => p.text).join(' '));
   const unsupportedQuotes: string[] = [];
   for (const m of answer.matchAll(/"([^"\n]{8,})"|“([^”\n]{8,})”/g)) {
     const q = norm((m[1] ?? m[2])!);
     const cited = [...answer.slice(m.index + m[0].length, m.index + m[0].length + 12).matchAll(/\[(\d+)\]/g)].map((x) => Number(x[1]));
-    const space = cited.length ? norm(cited.map((n) => byN.get(n)?.text ?? '').join(' ')) : allText;
-    if (!space.includes(q)) unsupportedQuotes.push((m[1] ?? m[2])!);
+    // A quotation has to sit whole inside one source: text stitched across two sources is in neither.
+    const places = cited.length ? cited.map((n) => byN.get(n)?.text ?? '') : passages.map((p) => p.text);
+    if (!places.some((t) => norm(t).includes(q))) unsupportedQuotes.push((m[1] ?? m[2])!);
   }
   return { validCitations: [...valid].sort((a, b) => a - b), invalidCitations: [...invalid].sort((a, b) => a - b), uncited, weakSupport: weak, unsupportedQuotes, cleaned, clean: invalid.size === 0 && uncited.length === 0 && weak.length === 0 && unsupportedQuotes.length === 0 };
 }
