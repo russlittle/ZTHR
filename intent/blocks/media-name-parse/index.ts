@@ -159,12 +159,25 @@ const GROUP = /-([A-Za-z0-9]{2,12})$/;
 
 const canon = (s: string) => s.toLowerCase().replace(/\./g, '').replace(/^blu-?ray$/, 'bluray').replace(/^web-?dl$/, 'web-dl').replace(/^web-?rip$|^webrip$/, 'webrip');
 
-/** Where the first quality word starts in `s`, or -1. Ambiguous short words only count when another follows them. */
+const QUALITY_STARTS = [RES, VCODEC, new RegExp(SRC.source, 'i'), new RegExp(LANG.source.replace('|eng|ita|ger|fre|spa|jpn', ''), 'i'), new RegExp(FLAGS.source, 'i')].map((re) => new RegExp(`^[\\s._-]*(?:${re.source})`, 'i'));
+
+/**
+ * Where the first quality word starts in `s`, or -1. Ambiguous words count only where a release name puts them: a flag
+ * such as "extended" or "complete" ends the title only when another quality word, or the end of the name, follows it.
+ */
 function firstQualityIndex(s: string): number {
   let best = -1;
-  for (const re of [RES, VCODEC, new RegExp(SRC.source, 'i'), new RegExp(LANG.source.replace('|eng|ita|ger|fre|spa|jpn', ''), 'i'), new RegExp(FLAGS.source, 'i')]) {
+  const note = (i: number) => { if (i > 0 && (best < 0 || i < best)) best = i; };
+  for (const re of [RES, VCODEC, new RegExp(SRC.source, 'i'), new RegExp(LANG.source.replace('|eng|ita|ger|fre|spa|jpn', ''), 'i')]) {
     const m = re.exec(s);
-    if (m && m.index > 0 && (best < 0 || m.index < best)) best = m.index;
+    if (m) note(m.index);
+  }
+  for (const m of s.matchAll(FLAGS)) {
+    const rest = s.slice(m.index! + m[0].length);
+    if (/^(?:[\s._-]*|-[A-Za-z0-9]{2,12})$/.test(rest) || QUALITY_STARTS.some((re) => re.test(rest))) {
+      note(m.index!);
+      break;
+    }
   }
   return best;
 }
@@ -176,7 +189,7 @@ export function parseQuality(s: string): Quality {
   const audio = [...s.matchAll(ACODEC)].map((m) => canon(m[1]!));
   const ch = CH.exec(s)?.[1];
   const group = GROUP.exec(s.trim())?.[1];
-  const hdr = [...new Set([...s.matchAll(HDR)].map((m) => canon(m[1]!)))].map((h) => (h === 'dovi' || h === 'dolbyvision' ? 'dv' : h));
+  const hdr = [...new Set([...s.matchAll(HDR)].map((m) => canon(m[1]!)).map((h) => (h === 'dovi' || h === 'dolbyvision' ? 'dv' : h)))];
   const langs = [...new Set([...s.matchAll(LANG)].map((m) => m[1]!.toLowerCase()))];
   const flags = [...new Set([...s.matchAll(FLAGS)].map((m) => canon(m[1]!)))];
   const upper = res ? res.toLowerCase().replace('4k', '2160p').replace('uhd', '2160p') : undefined;
@@ -191,7 +204,7 @@ export function parseQuality(s: string): Quality {
 function takeIds(s: string): { s: string; ids: Ids; edition?: string } {
   const ids: { -readonly [K in keyof Ids]: string } = {};
   let edition: string | undefined;
-  let t = s.replace(/[\[{(]\s*(tmdb|tmdbid|imdb|imdbid|tvdb|tvdbid|anidb|anidbid|mbid|musicbrainz)[-= :]*((?:tt)?[0-9a-f-]{1,40})\s*[\]})]/gi, (_m, k: string, v: string) => {
+  let t = s.replace(/[\[{(]\s*(tmdb|tmdbid|imdb|imdbid|tvdb|tvdbid|anidb|anidbid|mbid|musicbrainz)[-= :]*((?:tt)?[0-9a-f][0-9a-f-]{0,39})\s*[\]})]/gi, (_m, k: string, v: string) => {
     const key = k.toLowerCase().replace(/id$/, '');
     if (key === 'tmdb') ids.tmdb = v;
     else if (key === 'imdb') ids.imdb = v;
@@ -213,6 +226,20 @@ function takeIds(s: string): { s: string; ids: Ids; edition?: string } {
 }
 
 const EDITION = /(?<![A-Za-z0-9])((?:director'?s|final|extended|theatrical|unrated|ultimate|special|collector'?s|anniversary|redux|uncut|imax|remastered|restored)(?:[ .]+(?:cut|edition|version))?)(?![A-Za-z0-9])/i;
+
+/**
+ * An edition word is only an edition where a release name puts one: after the year, or before the quality words, or
+ * spelled out as "... Cut", "... Edition", "... Version". "The Final Destination" and "The Ultimate Gift" are titles.
+ */
+function pickEdition(s: string, yearAt: number | undefined, quality: number): RegExpExecArray | undefined {
+  const m = EDITION.exec(s);
+  if (!m || m.index <= 0) return undefined;
+  const before = s.slice(0, m.index).replace(/^(?:the|a|an)\s+/i, '');
+  if (!/[A-Za-z0-9]/.test(before)) return undefined; // nothing but an article ahead of it: that is the title
+  if (/[ .]+(?:cut|edition|version)$/i.test(m[1]!)) return yearAt === undefined || m.index > yearAt || before.length > 0 ? m : undefined;
+  if (yearAt !== undefined) return m.index > yearAt ? m : undefined;
+  return quality >= m.index && /^[\s.]*$/.test(s.slice(m.index + m[0].length, quality)) ? m : undefined;
+}
 
 // ---------------------------------------------------------------- years
 
@@ -275,9 +302,9 @@ const isoDate = (y: number, m: number, d: number): string | undefined => {
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d && y >= 1900 ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : undefined;
 };
 
-function findEpisode(s: string, ctx: { seriesContext: boolean; seasonDir: boolean; concatenated: boolean; anime: boolean }, o: Options): EpHit | undefined {
+function findEpisode(s: string, ctx: { seriesContext: boolean; seasonDir: boolean; season?: number; concatenated: boolean; anime: boolean }, o: Options): EpHit | undefined {
   let m: RegExpExecArray | null;
-  if ((m = /(?<![A-Za-z0-9])S(\d{1,3})[ ._-]?E(\d{1,4})((?:[ ._]?(?:-?E|-|\+E?)\d{1,4}){0,20})(?:[ ._-]*\((\d{1,4})\))?/i.exec(s)))
+  if ((m = /(?<![A-Za-z0-9])S(\d{1,3})[ ._-]?E(\d{1,4})(?![0-9])((?:[ ._]?(?:-?E|-|\+E?)\d{1,4}(?![0-9])){0,20})(?:[ ._-]*\((\d{1,4})\))?/i.exec(s)))
     return { pattern: 'sxxexx', index: m.index, length: m[0].length, season: Number(m[1]), episodes: expandTail(Number(m[2]), m[3] ?? ''), ...(m[4] ? { absolute: [Number(m[4])] } : {}) };
   if ((m = /(?<![A-Za-z0-9])S(\d{1,3})[ ._-]*-[ ._-]*E(\d{1,4})/i.exec(s))) return { pattern: 'sxx-exx', index: m.index, length: m[0].length, season: Number(m[1]), episodes: [Number(m[2])] };
   if ((m = /(?<![0-9A-Za-z])(\d{1,2})x(\d{2,3})((?:-\d{2,3}){0,5})(?![0-9A-Za-z])/i.exec(s)) && !/^\d{3,4}$/.test(m[1]!)) {
@@ -313,11 +340,13 @@ function findEpisode(s: string, ctx: { seriesContext: boolean; seasonDir: boolea
       if ([480, 576, 720, 1080, 1440, 2160].includes(v) || (v >= 1900 && v <= lim)) continue;
       const se = Number(n.slice(0, -2));
       const ep = Number(n.slice(-2));
-      if (se >= 1 && se <= 30 && ep >= 1 && t.index! > 0) return { pattern: 'concatenated', index: t.index!, length: n.length, season: se, episodes: [ep] };
+      if (se >= 1 && se <= 30 && ep >= 1 && (t.index! > 0 || ctx.seasonDir) && (ctx.season === undefined || ctx.season === se)) return { pattern: 'concatenated', index: t.index!, length: n.length, season: se, episodes: [ep] };
     }
   }
   if (ctx.seriesContext && (m = /^(\d{1,3})(?:v\d)?(?:\s*[-.)]\s*|\s+)(?=\S)/.exec(s))) return { pattern: 'leading-number', index: 0, length: m[0].length, episodes: [Number(m[1])] };
+  if (ctx.seasonDir && (m = /(?<=\S)\s+-\s+(\d{1,3})(?:v\d)?(?=\s+-\s)/.exec(s))) return { pattern: 'dash-number', index: m.index, length: m[0].length, episodes: [Number(m[1])] };
   if (ctx.seasonDir && (m = /(?<=\S)\s+(\d{1,3})$/.exec(s)) && !(Number(m[1]) >= 1900)) return { pattern: 'trailing-number', index: m.index, length: m[0].length, episodes: [Number(m[1])] };
+  if (ctx.seriesContext && (m = /^(\d{1,3})(?:v\d)?$/.exec(s))) return { pattern: 'bare-number', index: 0, length: s.length, episodes: [Number(m[1])] };
   if ((m = /(?<![A-Za-z0-9])(?:special|sp|ova|oad|ona)[ ._-]?(\d{1,3})(?![0-9])/i.exec(s))) return { pattern: 'special-word', index: m.index, length: m[0].length, season: 0, episodes: [Number(m[1])] };
   return undefined;
 }
@@ -357,16 +386,16 @@ function qualityOf(s: string, group?: string): Quality {
 
 function parseEpisodeName(raw: string, ctx: Ctx, o: Options): Episode | undefined {
   const p = prepare(raw);
-  const hit = findEpisode(p.s, { seriesContext: ctx.seriesContext, seasonDir: !!ctx.seasonDir, concatenated: !!o.concatenated, anime: p.anime || !!p.group }, o);
+  const hit = findEpisode(p.s, { seriesContext: ctx.seriesContext, seasonDir: !!ctx.seasonDir, ...(ctx.season !== undefined ? { season: ctx.season } : {}), concatenated: !!o.concatenated, anime: p.anime || !!p.group }, o);
   if (!hit) return undefined;
   const head = p.s.slice(0, hit.index);
   const tail = p.s.slice(hit.index + hit.length);
   const q = firstQualityIndex(tail);
   const epTitle = tidyTitle(tail.slice(0, q < 0 ? undefined : q).replace(/(?:^|\s)\(?\d{1,4}\)?(?=\s*$)/, ''));
   const y = pickYear(head, -1, o);
-  let series = tidyTitle(y ? head.replace(/[(\[]?\s*(?:18|19|20)\d\d\s*[)\]]?\s*$/, '') : head);
+  let series = tidyTitle(y ? head.replace(/[\s\-–—_.,:;]+$/, '').replace(/[(\[]?\s*(?:18|19|20)\d\d\s*[)\]]?\s*$/, '') : head);
   series = tidyTitle(series.replace(/\s+-\s*$/, ''));
-  const special = hit.season === 0 || hit.pattern === 'special-word' || ctx.season === 0;
+  const special = (hit.season ?? ctx.season) === 0 || hit.pattern === 'special-word';
   return {
     kind: 'episode', source: raw, pattern: hit.pattern, quality: qualityOf(p.s, p.group), ids: { ...(ctx.seriesIds ?? {}), ...p.ids },
     series: o.prefer === 'file' || !ctx.seriesName ? series || ctx.seriesName || '' : ctx.seriesName, ...(y ? { seriesYear: y.year } : ctx.seriesYear ? { seriesYear: ctx.seriesYear } : {}),
@@ -378,8 +407,8 @@ function parseEpisodeName(raw: string, ctx: Ctx, o: Options): Episode | undefine
 function parseMovieName(raw: string, o: Options): Movie {
   const p = prepare(raw);
   const q = firstQualityIndex(p.s);
-  const ed = EDITION.exec(p.s);
   const y = pickYear(p.s, q, o);
+  const ed = pickEdition(p.s, y?.at, q);
   const partM = [...p.s.matchAll(/(?<![A-Za-z0-9])(?:cd|disc|disk|part|pt)[ ._-]?(\d{1,2})(?![A-Za-z0-9])/gi)].filter((x) => x.index! > 0).pop();
   const cuts = [q, y && y.at > 0 ? y.at : -1, ed && ed.index > 0 ? ed.index : -1, partM ? partM.index : -1].filter((x) => x > 0);
   const cut = cuts.length ? Math.min(...cuts) : p.s.length;
@@ -402,17 +431,29 @@ export function parseDiscDir(name: string): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
+const ALBUM_TAG = '(?:flac|mp3|aac|alac|wav|ape|24[- ]?bit|16[- ]?bit|320|v0|v2|vbr|cbr|web|cd|vinyl|lossless)';
+const ALBUM_TAG_WORD = new RegExp(ALBUM_TAG, 'gi');
+const ALBUM_TAG_GROUP = new RegExp(`[\\[(]\\s*${ALBUM_TAG}(?:[ ,/+-]+${ALBUM_TAG})*\\s*[\\])]`, 'gi');
+const ALBUM_TAG_TAIL = /(?:\s+(?:flac|mp3|aac|alac|24[- ]?bit|16[- ]?bit|v0|v2|vbr|cbr|lossless))+$/i;
+
 /** "Artist - Album (Year) [FLAC]" or "Album (Year)": the parts a folder name has. */
 export function parseAlbumDir(name: string, o: Options = {}): { artist?: string; album: string; year?: number; tags: string[] } {
-  const p = prepare(name);
   const tags: string[] = [];
-  let s = p.s.replace(/\b(flac|mp3|aac|alac|wav|ape|24[- ]?bit|16[- ]?bit|320|v0|v2|vbr|cbr|web|cd|vinyl|lossless)\b/gi, (m) => {
-    tags.push(m.toLowerCase());
+  // format tags are read where a folder name puts them: in a bracket group of nothing else, or trailing the name
+  const bare = name.slice(0, MAX).replace(ALBUM_TAG_GROUP, (g) => {
+    for (const w of g.matchAll(ALBUM_TAG_WORD)) tags.push(w[0].toLowerCase());
     return ' ';
   });
+  const p = prepare(bare);
+  let s = p.s;
+  const trailing = ALBUM_TAG_TAIL.exec(s);
+  if (trailing && trailing.index > 0) {
+    for (const w of trailing[0].matchAll(ALBUM_TAG_WORD)) tags.push(w[0].toLowerCase());
+    s = s.slice(0, trailing.index);
+  }
   const y = pickYear(s, -1, o);
-  if (y) s = s.replace(/[(\[]?\s*(?:18|19|20)\d\d\s*[)\]]?/, (m) => (Number(m.replace(/\D/g, '')) === y.year ? ' ' : m));
-  s = tidyTitle(s);
+  if (y) s = s.replace(/[(\[]?\s*(?:18|19|20)\d\d\s*[)\]]?/g, (m) => (Number(m.replace(/\D/g, '')) === y.year ? ' ' : m));
+  s = tidyTitle(s.replace(/\(\s*\)/g, ' '));
   const m = /^(.{1,100}?)\s+-\s+(.{1,150})$/.exec(s);
   return { ...(m ? { artist: tidyTitle(m[1]!), album: tidyTitle(m[2]!) } : { album: s }), ...(y ? { year: y.year } : {}), tags };
 }
@@ -463,7 +504,11 @@ export function identify(path: string, o: Options = {}): Identity {
   if (parts.includes('..')) return { kind: 'unknown', source: path, reason: 'path climbs out of the library' };
   const file = parts[parts.length - 1]!;
   const dirs = parts.slice(0, -1);
-  const { base, ext } = splitExt(file);
+  const split = splitExt(file);
+  const ext = split.ext;
+  const sidecar = SUBTITLE_EXT.has(ext) ? parseSidecar(file) : undefined;
+  // a subtitle file is named for its media; the language code and flags are not part of the title
+  const base = sidecar && (!sidecar.language || KNOWN_LANG.test(sidecar.language)) ? sidecar.stem : split.base;
   const audio = AUDIO_EXT.has(ext);
   const lib = o.library ?? (audio ? 'music' : undefined);
 
@@ -472,11 +517,13 @@ export function identify(path: string, o: Options = {}): Identity {
   const sfx = EXTRA_SUFFIX.exec(base);
   if (lib !== 'music' && (xd >= 0 || sfx)) {
     const dir = xd >= 0 ? dirs[dirs.length - 1 - xd]! : undefined;
-    const owner = xd >= 0 ? dirs[dirs.length - 2 - xd] : undefined;
+    let ownerAt = dirs.length - 2 - xd;
+    if (xd >= 0 && ownerAt >= 0 && parseSeasonDir(dirs[ownerAt]!) !== undefined) ownerAt--; // the extras of a season belong to the series
+    const owner = xd >= 0 && ownerAt >= 0 ? dirs[ownerAt] : undefined;
     const category = dir ? EXTRAS_DIRS[dir.toLowerCase()]! : sfx![1]!.toLowerCase().replace('deleted', 'deletedscene');
     const ownerName = owner ? (lib === 'series' ? tidyTitle(prepare(owner).s.replace(/\s*\(?(?:18|19|20)\d\d\)?\s*$/, '')) : parseMovieName(owner, o).title) : sfx ? parseMovieName(base.slice(0, sfx.index), o).title : undefined;
     const p = prepare(sfx ? base.slice(0, sfx.index) : base);
-    return { kind: 'extra', source: path, pattern: dir ? 'extras-folder' : 'extra-suffix', quality: qualityOf(p.s, p.group), ids: p.ids, category, title: tidyTitle(sfx ? category : p.s.slice(0, Math.max(0, firstQualityIndex(p.s)) || undefined) || p.s), ...(ownerName ? { of: ownerName } : {}) };
+    return { kind: 'extra', source: path, pattern: dir ? 'extras-folder' : 'extra-suffix', quality: qualityOf(p.s, p.group), ids: p.ids, category, title: tidyTitle(dir ? p.s.slice(0, Math.max(0, firstQualityIndex(p.s)) || undefined) || p.s : category), ...(ownerName ? { of: ownerName } : {}) };
   }
 
   if (lib === 'music') return identifyTrack(path, dirs, base, o);
@@ -548,7 +595,9 @@ export interface Sidecar {
   readonly flags: readonly string[];
 }
 
-const LANG2 = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/;
+const LANG2 = /^(?:[a-z]{2,3}|[A-Z]{2})(?:-[A-Za-z]{2,4})?$/;
+/** A language code safe to strip from a subtitle name: two letters, or a common three-letter code (a title can end in "the end"). */
+const KNOWN_LANG = /^(?:[a-z]{2}|eng|fre|fra|ger|deu|spa|ita|jpn|por|rus|kor|zho|chi|dut|nld|swe|pol|hin|ara|tur|und)(?:-[a-z]{2,4})?$/;
 const SIDE_FLAGS = new Set(['forced', 'sdh', 'cc', 'hi', 'default', 'commentary']);
 
 /** "Movie (2019).en.forced.srt": the media stem, a language code, and flags. */

@@ -58,6 +58,7 @@ function need(d: Uint8Array, o: number, n: number, what: string): void {
 /** Parse the boxes between two offsets. Containers are descended into; everything else stays a leaf. */
 export function parseBoxes(data: Uint8Array, start = 0, end = data.length, limits: Limits = DEFAULT_LIMITS): Box[] {
   let count = 0;
+  const stop = Math.min(end, data.length);
   const read = (from: number, to: number, depth: number, parent = ''): Box[] => {
     if (depth > limits.maxDepth) throw new IsoError(`boxes nested deeper than ${limits.maxDepth}`);
     const out: Box[] = [];
@@ -104,7 +105,7 @@ export function parseBoxes(data: Uint8Array, start = 0, end = data.length, limit
     }
     return out;
   };
-  return read(start, end, 0);
+  return read(Math.max(start, 0), stop, 0);
 }
 
 function parseSampleEntries(data: Uint8Array, from: number, to: number, depth: number, read: (a: number, b: number, d: number) => Box[]): Box[] {
@@ -239,6 +240,7 @@ export function esdsCodec(d: Uint8Array, start: number, end: number): string | u
     const { len, next } = descriptorLength(d, o + 1);
     if (tag === 0x03) { o = next + 3; continue; } // ES_Descriptor: ES_ID(2) + flags(1), then more descriptors
     if (tag === 0x04) {
+      if (next >= end) return undefined;
       const oti = d[next]!;
       let p = next + 13;
       if (p < end && d[p] === 0x05) {
@@ -274,7 +276,7 @@ function codecStringFor(d: Uint8Array, entry: Box): string | undefined {
   const kid = (n: string) => entry.children.find((c) => c.type === n);
   if (t === 'avc1' || t === 'avc3') {
     const c = kid('avcC');
-    return c ? `${t}.${hex(d[body(c) + 1]!)}${hex(d[body(c) + 2]!)}${hex(d[body(c) + 3]!)}` : undefined;
+    return c && c.size >= c.headerSize + 4 ? `${t}.${hex(d[body(c) + 1]!)}${hex(d[body(c) + 2]!)}${hex(d[body(c) + 3]!)}` : undefined;
   }
   if (t === 'hvc1' || t === 'hev1') {
     const c = kid('hvcC');
@@ -282,7 +284,7 @@ function codecStringFor(d: Uint8Array, entry: Box): string | undefined {
   }
   if (t === 'av01') {
     const c = kid('av1C');
-    if (!c) return undefined;
+    if (!c || c.size < c.headerSize + 3) return undefined;
     const b1 = d[body(c) + 1]!;
     const b2 = d[body(c) + 2]!;
     const profile = b1 >> 5;
@@ -293,7 +295,7 @@ function codecStringFor(d: Uint8Array, entry: Box): string | undefined {
   }
   if (t === 'vp09' || t === 'vp08') {
     const c = kid('vpcC');
-    if (!c) return undefined;
+    if (!c || c.size < c.headerSize + 7) return undefined;
     const p = body(c) + 4;
     return `${t}.${String(d[p]!).padStart(2, '0')}.${String(d[p + 1]!).padStart(2, '0')}.${String(d[p + 2]! >> 4).padStart(2, '0')}`;
   }
@@ -319,7 +321,7 @@ export function rotationFromMatrix(a: number, b: number, c: number, dd: number):
 
 /** ISO 6709 location: `+37.3349-122.0090+012.345/` in decimal degrees, or degrees and minutes. */
 export function parseIso6709(text: string): GeoPoint | undefined {
-  const m = /^([+-])(\d{2,3}(?:\.\d+)?|\d{4,5}(?:\.\d+)?|\d{6,7}(?:\.\d+)?)([+-])(\d{3}(?:\.\d+)?|\d{5,6}(?:\.\d+)?|\d{7,8}(?:\.\d+)?)(?:([+-]\d+(?:\.\d+)?)(?:CRS\w+)?)?\/?$/.exec(text.trim());
+  const m = /^([+-])(\d{2}(?:\.\d+)?|\d{4}(?:\.\d+)?|\d{6}(?:\.\d+)?)([+-])(\d{3}(?:\.\d+)?|\d{5}(?:\.\d+)?|\d{7}(?:\.\d+)?)(?:([+-]\d+(?:\.\d+)?)(?:CRS\w+)?)?\/?$/.exec(text.trim());
   if (!m) return undefined;
   const conv = (s: string, degDigits: number): number => {
     const [int, frac = ''] = s.split('.');
@@ -539,7 +541,10 @@ export function probe(data: Uint8Array, limits: Partial<Limits> = {}): Probe {
     movieTimescale = u32(data, p + (v === 1 ? 20 : 12));
     movieDuration = v === 1 ? u64(data, p + 24) : u32(data, p + 16);
     // seconds since 1904-01-01; zero means unset
-    if (created > 0) creation = new Date((created - 2082844800) * 1000);
+    if (created > 0) {
+      const when = new Date((created - 2082844800) * 1000);
+      if (!Number.isNaN(when.getTime())) creation = when;
+    }
   }
   const fragmented = moov?.children.some((c) => c.type === 'mvex') === true || top.some((b) => b.type === 'moof');
   const mehd = pathFrom(moov ? [moov] : [], ['moov', 'mvex', 'mehd'])[0];
@@ -590,6 +595,15 @@ export function probe(data: Uint8Array, limits: Partial<Limits> = {}): Probe {
   } else {
     chk('primary-item', items.some((i) => i.primary), items.some((i) => i.primary) ? 'a primary item is declared' : 'no primary item');
   }
+  // a child that claims more bytes than its parent holds is a malformed file, not a short download; the data may be whole
+  const overflowing: string[] = [];
+  const visit = (b: Box, parentCut: boolean | undefined): void => {
+    if (b.type === 'stsd') return; // sample entries are laid out by their codec, not by the box rules
+    if (parentCut === false && b.truncated) overflowing.push(`${b.type} at ${b.offset}`);
+    for (const c of b.children) visit(c, b.truncated);
+  };
+  for (const b of top) visit(b, undefined);
+  chk('nesting', overflowing.length === 0, overflowing.length ? `box ${overflowing.join(', ')} runs past its parent` : 'every box fits inside its parent');
   chk('complete', !truncated, truncated ? 'the data ends inside a box' : 'every box is complete');
 
   const kind: Probe['kind'] = isImage ? 'image' : tracks.some((t) => t.kind === 'video') ? 'video' : tracks.some((t) => t.kind === 'audio') ? 'audio' : 'unknown';
@@ -626,7 +640,7 @@ export function findMotionPhoto(jpeg: Uint8Array): MotionPhoto | undefined {
     const start = jpeg.length - fromEnd;
     if (fromEnd > 0 && ftypAt(start)) return { offset: start, length: fromEnd, source: 'xmp-microvideo' };
   }
-  const item = /Item:Semantic\s*=\s*"MotionPhoto"[^>]*?Item:Length\s*=\s*"(\d+)"|Item:Length\s*=\s*"(\d+)"[^>]*?Item:Semantic\s*=\s*"MotionPhoto"/.exec(text);
+  const item = /Item:Semantic\s*=\s*"MotionPhoto"[^>]{0,2048}?Item:Length\s*=\s*"(\d+)"|Item:Length\s*=\s*"(\d+)"[^>]{0,2048}?Item:Semantic\s*=\s*"MotionPhoto"/.exec(text);
   if (item) {
     const len = Number(item[1] ?? item[2]);
     const start = jpeg.length - len;
