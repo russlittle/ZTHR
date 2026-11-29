@@ -183,7 +183,7 @@ The 299 blocks calibrated so far, of 310:
 | `iam-policy` | not certified: 60 planted defects not rejected, and not ruled equivalent | 94.8% | 60 | 0 | 2026-11-29 |
 | `identity-brokering` | not certified: 87 planted defects not rejected, and not ruled equivalent | 81.1% | 87 | 0 | 2026-11-29 |
 | `columnar-agg` | not certified: 162 planted defects not rejected, and not ruled equivalent | 81.5% | 162 | 0 | 2026-11-29 |
-| `access-policy` | not certified: 213 planted defects not rejected, and not ruled equivalent | 74.6% | 213 | 0 | 2026-11-28 |
+| `access-policy` | not certified: 34 planted defects not rejected, and not ruled equivalent | 96.6% | 34 | 0 | 2026-11-29 |
 | `email-threading` | not certified: 242 planted defects not rejected, and not ruled equivalent | 75.0% | 242 | 0 | 2026-11-28 |
 | `login-flows` | not certified: 189 planted defects not rejected, and not ruled equivalent | 77.7% | 189 | 0 | 2026-11-29 |
 | `stats-basic` | not certified: 308 planted defects not rejected, and not ruled equivalent | 78.0% | 308 | 0 | 2026-11-28 |
@@ -217,7 +217,7 @@ The 299 blocks calibrated so far, of 310:
 | `password-policy` | not certified: 431 planted defects not rejected, and not ruled equivalent | 43.3% | 431 | 0 | 2026-11-28 |
 | `argon2id` | not certified: 87 planted defects not rejected, and not ruled equivalent | 88.5% | 87 | 0 | 2026-11-28 |
 | `password-hash` | not certified: 106 planted defects not rejected, and not ruled equivalent | 75.2% | 106 | 0 | 2026-11-29 |
-| `xml-dsig` | not certified: 328 planted defects not rejected, and not ruled equivalent | 73.5% | 328 | 0 | 2026-11-29 |
+| `xml-dsig` | not certified: 70 planted defects not rejected, and not ruled equivalent | 94.5% | 70 | 0 | 2026-11-29 |
 | `saml` | not certified: 15 planted defects not rejected, and not ruled equivalent | 98.3% | 15 | 0 | 2026-11-29 |
 | `client-registry` | not certified: 216 planted defects not rejected, and not ruled equivalent | 72.0% | 216 | 0 | 2026-11-29 |
 | `oauth2-server` | not certified: 10 planted defects not rejected, and not ruled equivalent | 99.0% | 10 | 0 | 2026-11-29 |

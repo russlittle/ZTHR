@@ -117,7 +117,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 
 | Block | Score | Floor | Survived | Recorded equivalent |
 | --- | --- | --- | --- | --- |
-| `access-policy` | 74.6% | none | 213 | 0 |
+| `access-policy` | 96.6% | none | 34 | 0 |
 | `accessibility-checks` | 58.1% | none | 918 | 0 |
 | `accounts` | 100.0% | none | 0 | 0 |
 | `activitypub` | 69.5% | none | 342 | 0 |
@@ -413,7 +413,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `workflow` | 81.8% | none | 35 | 0 |
 | `workflow-graph` | 72.8% | none | 288 | 0 |
 | `ws-rpc` | 70.6% | none | 180 | 0 |
-| `xml-dsig` | 73.5% | none | 328 | 0 |
+| `xml-dsig` | 94.5% | none | 70 | 0 |
 | `xmltv-epg` | 68.8% | none | 466 | 0 |
 | `zip-write` | 68.1% | none | 321 | 0 |
 
