@@ -18,7 +18,7 @@
  *    yet played instead of reshuffling what has been heard.
  *  - Share links: random tokens kept as hashes, view or collaborate, with an expiry, a use limit, an optional
  *    password (scrypt) and a lock after repeated wrong passwords; revoking ends it at once.
- *  - Extended M3U in and out, refusing control characters and bounded in size.
+ *  - Extended M3U in and out, refusing control characters, bounded in size and count; entries that climb out with ".." or use a URL scheme beyond http and https are refused on reading.
  *
  * Not here: the media library itself, playing, and syncing to outside services. Clock and randomness are arguments.
  */
@@ -55,8 +55,10 @@ export function naturalCompare(a: string, b: string): number {
     const x = ax[i]!;
     const y = bx[i]!;
     if (/^\d/.test(x) && /^\d/.test(y)) {
-      const d = BigInt(x) - BigInt(y);
-      if (d !== 0n) return d < 0n ? -1 : 1;
+      const xn = x.replace(/^0+(?=\d)/, '');
+      const yn = y.replace(/^0+(?=\d)/, '');
+      if (xn.length !== yn.length) return xn.length < yn.length ? -1 : 1;
+      if (xn !== yn) return xn < yn ? -1 : 1;
       if (x.length !== y.length) return x.length - y.length;
     } else if (x !== y) return x < y ? -1 : 1;
   }
@@ -73,6 +75,9 @@ export interface Item {
 }
 
 export type FieldType = 'string' | 'number' | 'date' | 'boolean' | 'list';
+
+/** The field's type, only if the table itself has it: "constructor" and "__proto__" are not fields. */
+const fieldType = (fields: Readonly<Record<string, FieldType>>, name: unknown): FieldType | undefined => (typeof name === 'string' && Object.hasOwn(fields, name) ? fields[name] : undefined);
 
 export const MUSIC_FIELDS: Readonly<Record<string, FieldType>> = {
   title: 'string', artist: 'string', album: 'string', albumArtist: 'string', path: 'string', genre: 'list', year: 'number', durationMs: 'number', playCount: 'number', rating: 'number', bpm: 'number', trackNo: 'number', discNo: 'number',
@@ -121,7 +126,7 @@ export function ruleProblems(rule: Rule, fields: Readonly<Record<string, FieldTy
       const id = 'inPlaylist' in r ? r.inPlaylist : r.notInPlaylist;
       if (typeof id !== 'string' || !id) out.push(`${at}: a playlist id is needed`);
     } else if ('field' in r) {
-      const t = fields[r.field];
+      const t = fieldType(fields, r.field);
       if (!t) return void out.push(`${at}: unknown field ${JSON.stringify(String(r.field).slice(0, 40))}`);
       if (!OPS[t].includes(r.op)) return void out.push(`${at}: ${r.field} is ${t}; ${JSON.stringify(String(r.op).slice(0, 40))} does not apply`);
       const needs = !['exists', 'missing', 'isTrue', 'isFalse'].includes(r.op);
@@ -172,7 +177,7 @@ export function matches(rule: Rule, item: Item, ctx: EvalContext): boolean {
     if (!m) throw new PlaylistError(`no playlist ${id}`);
     return m.has(item.id) === ('inPlaylist' in rule);
   }
-  const t = fields[rule.field]!;
+  const t = fieldType(fields, rule.field)!;
   const v = item[rule.field];
   const has = v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
   if (rule.op === 'exists') return has;
@@ -222,10 +227,10 @@ export interface SortKey {
 
 /** Items sorted on several keys. Equal items keep their order. Missing values go last whichever way it sorts. */
 export function sortItems<T extends Item>(items: readonly T[], keys: readonly SortKey[], fields: Readonly<Record<string, FieldType>> = MUSIC_FIELDS): T[] {
-  for (const k of keys) if (!fields[k.field]) throw new PlaylistError(`cannot sort by unknown field ${k.field}`);
+  for (const k of keys) if (!fieldType(fields, k.field)) throw new PlaylistError(`cannot sort by unknown field ${k.field}`);
   const cmp = (a: T, b: T): number => {
     for (const k of keys) {
-      const t = fields[k.field]!;
+      const t = fieldType(fields, k.field)!;
       const x = a[k.field];
       const y = b[k.field];
       const xm = x === undefined || x === null || x === '';
@@ -394,7 +399,7 @@ export interface Smart {
 const MAX_ENTRIES = 20_000;
 
 export function createPlaylist(id: string, owner: string, name: string, visibility: Visibility = 'private'): Playlist {
-  if (!name.trim() || name.length > 200) throw new PlaylistError('a name is 1 to 200 characters');
+  if (typeof name !== 'string' || !name.trim() || name.length > 200) throw new PlaylistError('a name is 1 to 200 characters');
   return { id, owner, name: name.trim(), visibility, collaborators: [], entries: [], version: 1 };
 }
 
@@ -411,7 +416,7 @@ export function addEntries(p: Playlist, version: number, items: readonly string[
   guard(p, version);
   if (p.entries.length + items.length > MAX_ENTRIES) throw new PlaylistError(`a playlist holds at most ${MAX_ENTRIES} entries`);
   if (at !== undefined && (!Number.isInteger(at) || at < 0 || at > p.entries.length)) throw new PlaylistError('no such position');
-  for (const i of items) if (!i || i.length > 200) throw new PlaylistError('an item id is 1 to 200 characters');
+  for (const i of items) if (typeof i !== 'string' || !i || i.length > 200) throw new PlaylistError('an item id is 1 to 200 characters');
   const added = items.map((item) => ({ id: newId(), item }));
   const entries = [...p.entries];
   entries.splice(at ?? entries.length, 0, ...added);
@@ -475,11 +480,13 @@ export function runSmart(s: Smart, lib: Library, now: () => number, trail: reado
   if (problems.length) throw new BadRule(problems);
   if (trail.includes(s.id)) throw new PlaylistCycle(`playlists refer to each other: ${[...trail, s.id].join(' -> ')}`);
   if (trail.length >= 5) throw new PlaylistError('playlists refer to each other more than five deep');
+  const cache = new Map<string, ReadonlySet<string> | undefined>();
   const members = (id: string): ReadonlySet<string> | undefined => {
+    if (cache.has(id)) return cache.get(id);
     const p = lib.playlist?.(id);
-    if (!p) return undefined;
-    if ('entries' in p) return new Set(p.entries.map((e) => e.item));
-    return new Set(runSmart(p, lib, now, [...trail, s.id]));
+    const set = !p ? undefined : 'entries' in p ? new Set(p.entries.map((e) => e.item)) : new Set(runSmart(p, lib, now, [...trail, s.id]));
+    cache.set(id, set);
+    return set;
   };
   const ctx: EvalContext = { now, fields, members };
   let hit = lib.items.filter((it) => matches(s.rule, it, ctx));
@@ -519,6 +526,8 @@ export interface Link {
 
 export interface LinkDeps {
   readonly now: () => number;
+  /** Most links held at once. Default 100,000. */
+  readonly maxLinks?: number;
   readonly random: (n: number) => Uint8Array;
   /** Wrong passwords before the link locks. Default 5. */
   readonly maxFailures?: number;
@@ -539,6 +548,8 @@ export class ShareLinks {
   create(playlist: string, by: string, o: { permission?: Permission; ttlMs?: number; maxUses?: number; password?: string } = {}): { token: string; link: Link } {
     if (o.password !== undefined && o.password.length < 4) throw new PlaylistError('a link password is at least 4 characters');
     if (o.maxUses !== undefined && (!Number.isInteger(o.maxUses) || o.maxUses < 1)) throw new PlaylistError('maxUses is a whole number of at least one');
+    if (o.ttlMs !== undefined && (typeof o.ttlMs !== 'number' || !Number.isFinite(o.ttlMs) || o.ttlMs <= 0)) throw new PlaylistError('ttlMs is a number of milliseconds above zero');
+    if (this.links.size >= (this.d.maxLinks ?? 100_000)) throw new PlaylistError('too many share links');
     const token = Buffer.from(this.d.random(24)).toString('base64url');
     const salt = o.password !== undefined ? Buffer.from(this.d.random(16)) : undefined;
     const link: Link = {
@@ -587,30 +598,70 @@ export interface M3uEntry {
   readonly durationSec?: number;
 }
 
-export function toM3u(entries: readonly M3uEntry[]): string {
+export function toM3u(entries: readonly M3uEntry[], o: { maxEntries?: number } = {}): string {
+  if (entries.length > (o.maxEntries ?? 100_000)) throw new PlaylistError('too many entries');
   const clean = (s: string) => {
     if (/[\u0000-\u001f]/.test(s)) throw new PlaylistError('a path or title has a control character');
     return s;
   };
-  return ['#EXTM3U', ...entries.flatMap((e) => [`#EXTINF:${e.durationSec !== undefined ? Math.round(e.durationSec) : -1},${clean(e.title ?? '')}`, clean(e.path)])].join('\n') + '\n';
+  const line = (e: M3uEntry): string[] => {
+    const path = clean(e.path);
+    if (!path.trim()) throw new PlaylistError('an entry needs a path');
+    if (path.trim().startsWith('#')) throw new PlaylistError('a path cannot start with #, it would read back as a comment');
+    const sec = e.durationSec !== undefined && Number.isFinite(e.durationSec) && e.durationSec >= 0 ? Math.round(e.durationSec) : -1;
+    return [`#EXTINF:${sec},${clean(e.title ?? '')}`, path];
+  };
+  return ['#EXTM3U', ...entries.flatMap(line)].join('\n') + '\n';
 }
 
-export function fromM3u(text: string, o: { maxEntries?: number } = {}): M3uEntry[] {
+export interface M3uReadOptions {
+  /** Most entries accepted. Default 100,000. */
+  readonly maxEntries?: number;
+  /** URL schemes an entry may use, in lower case. Default http and https; a file: or data: entry is refused. */
+  readonly allowSchemes?: readonly string[];
+  /** Refuse entries that start at a root ("/", "\\" or a drive letter). Default false, because a server-side playlist often holds them. */
+  readonly relativeOnly?: boolean;
+}
+
+/** "word:" at the start is a URL scheme unless a space follows, so a file called "Artist: Title.mp3" is still a file. */
+const SCHEME = /^([A-Za-z][A-Za-z0-9+.-]*):(?!\s)/;
+const DRIVE = /^[A-Za-z]:[\\/]/;
+
+/** Checks where an entry points; throws a PlaylistError saying why not. Entries never climb out with "..". */
+function checkEntryPath(path: string, n: number, o: M3uReadOptions): void {
+  const where = `entry ${n}`;
+  const scheme = DRIVE.test(path) ? undefined : SCHEME.exec(path)?.[1]!.toLowerCase();
+  if (scheme !== undefined && !(o.allowSchemes ?? ['http', 'https']).includes(scheme)) throw new PlaylistError(`${where} uses "${scheme}:", which is not allowed`);
+  const bare = path.split(/[?#]/, 1)[0]!;
+  let decoded = bare;
+  try {
+    decoded = decodeURIComponent(bare);
+  } catch {
+    // a stray percent sign: judge the text as it is
+  }
+  for (const text of [bare, decoded]) if (text.split(/[\\/]/).includes('..')) throw new PlaylistError(`${where} climbs out of its folder with ".."`);
+  if (o.relativeOnly && scheme === undefined && (/^[\\/]/.test(path) || DRIVE.test(path))) throw new PlaylistError(`${where} is an absolute path`);
+}
+
+export function fromM3u(text: string, o: M3uReadOptions = {}): M3uEntry[] {
+  if (typeof text !== 'string') throw new PlaylistError('the playlist file is not text');
+  if (o.maxEntries !== undefined && (!Number.isInteger(o.maxEntries) || o.maxEntries < 0)) throw new PlaylistError('maxEntries is a whole number from zero');
   if (text.length > 20_000_000) throw new PlaylistError('the playlist file is larger than 20 MB');
   const out: M3uEntry[] = [];
   let pending: { title?: string; durationSec?: number } = {};
-  for (const raw of text.replace(/^﻿/, '').split(/\r\n|\n|\r/)) {
+  for (const raw of text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/)) {
     const line = raw.trim();
     if (!line) continue;
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(line)) throw new PlaylistError('the file has control characters');
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(line)) throw new PlaylistError('the file has control characters');
     const m = /^#EXTINF:(-?\d+(?:\.\d+)?)\s*,(.*)$/.exec(line);
     if (m) {
-      pending = { durationSec: Number(m[1]) >= 0 ? Number(m[1]) : undefined as never, ...(m[2] ? { title: m[2]!.trim() } : {}) };
-      if (pending.durationSec === undefined) delete pending.durationSec;
+      const sec = Number(m[1]);
+      pending = { ...(Number.isFinite(sec) && sec >= 0 ? { durationSec: sec } : {}), ...(m[2] ? { title: m[2]!.trim() } : {}) };
     } else if (!line.startsWith('#')) {
+      if (out.length >= (o.maxEntries ?? 100_000)) throw new PlaylistError('too many entries');
+      checkEntryPath(line, out.length + 1, o);
       out.push({ path: line, ...pending });
       pending = {};
-      if (out.length > (o.maxEntries ?? 100_000)) throw new PlaylistError('too many entries');
     }
   }
   return out;

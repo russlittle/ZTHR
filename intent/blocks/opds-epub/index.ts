@@ -107,6 +107,9 @@ export function resolveHref(from: string, href: string): { path: string; fragmen
     throw new EpubError(`${JSON.stringify(href.slice(0, 60))} is not valid percent-encoding`);
   }
   if (/[\u0000-\u001f]/.test(p)) throw new EpubError('a path has a control character');
+  if (p.includes('\\')) throw new EpubError(`${JSON.stringify(href.slice(0, 60))} decodes to a backslash`);
+  // A link with no path of its own (a bare fragment or query) points into the file it is written in.
+  if (p === '') return fragment !== undefined ? { path: from, fragment } : { path: from };
   const base = p.startsWith('/') ? [] : from.split('/').slice(0, -1);
   for (const part of p.split('/')) {
     if (part === '' || part === '.') continue;
@@ -122,6 +125,11 @@ export function resolveHref(from: string, href: string): { path: string; fragmen
 
 /** "1:02:03.5", "02:03", "1949.357s", "1h2m3s" or plain seconds, as seconds; undefined if it is none of them. */
 export function parseClock(s: string): number | undefined {
+  const v = parseClockRaw(s);
+  return v !== undefined && Number.isFinite(v) ? v : undefined;
+}
+
+function parseClockRaw(s: string): number | undefined {
   const t = s.trim();
   let m = /^(?:(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/.exec(t);
   if (m) return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
@@ -350,7 +358,7 @@ export function openEpub(zip: Buffer, limits: EpubLimits = {}): Epub {
   const uniq = ids.find((i) => uidRef && attr(i.el, 'id') === uidRef);
   let isbn: string | undefined;
   for (const i of ids) {
-    const looksIsbn = /isbn/i.test(i.value) || /isbn/i.test(i.scheme ?? '') || /^[\d-]{10,17}[\dXx]?$/.test(i.value);
+    const looksIsbn = /isbn/i.test(i.value) || /isbn/i.test(i.scheme ?? '') || /^[\d-]{9,16}[\dXx]$/.test(i.value);
     if (looksIsbn && (isbn = toIsbn13(i.value))) break;
   }
 
@@ -413,7 +421,7 @@ export function openEpub(zip: Buffer, limits: EpubLimits = {}): Epub {
   try {
     if (navItem && byName.has(navItem.path)) {
       toc = readNav(xml(read(navItem.path), 'the navigation document'), navItem.path);
-      tocSource = 'nav';
+      if (toc.length) tocSource = 'nav';
     }
   } catch (e) {
     warnings.push(String((e as Error).message));
@@ -421,7 +429,7 @@ export function openEpub(zip: Buffer, limits: EpubLimits = {}): Epub {
   if (!toc.length && ncxItem && byName.has(ncxItem.path)) {
     try {
       toc = readNcx(xml(read(ncxItem.path), 'the NCX'), ncxItem.path);
-      tocSource = 'ncx';
+      if (toc.length) tocSource = 'ncx';
     } catch (e) {
       warnings.push(String((e as Error).message));
     }
@@ -532,12 +540,17 @@ export interface NewBook {
   readonly cover?: { readonly data: Buffer; readonly mediaType: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp' };
 }
 
+const epubNum = (n: number): string => {
+  if (typeof n !== 'number' || !Number.isFinite(n)) throw new EpubError('a series number is not a finite number');
+  return String(n);
+};
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' };
 const xhtml = (title: string, body: string) => `<?xml version="1.0" encoding="UTF-8"?>\n<html xmlns="${NS.xhtml}" xmlns:epub="${NS.ops}"><head><meta charset="utf-8"/><title>${escapeText(title)}</title></head><body>${body}</body></html>\n`;
 
 export async function buildEpub(b: NewBook): Promise<Buffer> {
   if (!b.title.trim() || !b.identifier.trim() || !/^[a-zA-Z]{2,3}(-[A-Za-z0-9]+)*$/.test(b.language)) throw new EpubError('a book needs a title, an identifier and a language');
   if (!b.chapters.length) throw new EpubError('a book needs at least one chapter');
+  if (b.cover && !Object.hasOwn(EXT, b.cover.mediaType)) throw new EpubError('the cover must be a jpeg, png, gif or webp image');
   const when = toDate(b.modified);
   if (!when) throw new EpubError('modified is not a date');
   const files: { name: string; data: Buffer | string; method?: 'store' | 'deflate' }[] = [
@@ -569,7 +582,7 @@ export async function buildEpub(b: NewBook): Promise<Buffer> {
     ...(b.date ? [`<dc:date>${escapeText(b.date)}</dc:date>`] : []),
     ...(b.description ? [`<dc:description>${escapeText(b.description)}</dc:description>`] : []),
     ...(b.subjects ?? []).map((s) => `<dc:subject>${escapeText(s)}</dc:subject>`),
-    ...(b.series ? [`<meta property="belongs-to-collection" id="series">${escapeText(b.series.name)}</meta>`, '<meta refines="#series" property="collection-type">series</meta>', ...(b.series.index !== undefined ? [`<meta refines="#series" property="group-position">${b.series.index}</meta>`] : [])] : []),
+    ...(b.series ? [`<meta property="belongs-to-collection" id="series">${escapeText(b.series.name)}</meta>`, '<meta refines="#series" property="collection-type">series</meta>', ...(b.series.index !== undefined ? [`<meta refines="#series" property="group-position">${epubNum(b.series.index)}</meta>`] : [])] : []),
     `<meta property="dcterms:modified">${rfc3339(when)}</meta>`,
   ];
   files.push({ name: 'OEBPS/content.opf', data: `<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="${NS.opf}" version="3.0" unique-identifier="uid"><metadata xmlns:dc="${NS.dc}">${md.join('')}</metadata><manifest>${manifest.join('')}</manifest><spine toc="ncx">${spine.join('')}</spine></package>\n` });
@@ -665,7 +678,7 @@ export interface Paging {
 /** Only http, https, relative and (for acquisition) data-free hrefs: a catalogue link never runs script. */
 export function safeHref(h: string): string {
   const v = h.trim();
-  if (!v || /[\u0000-\u001f\u007f\s]/.test(v)) throw new OpdsError(`${JSON.stringify(h.slice(0, 60))} is not a usable link`);
+  if (!v || /[\u0000-\u001f\u007f-\u009f\s]/.test(v)) throw new OpdsError(`${JSON.stringify(h.slice(0, 60))} is not a usable link`);
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(v)?.[1]?.toLowerCase();
   if (scheme && scheme !== 'http' && scheme !== 'https') throw new OpdsError(`${JSON.stringify(h.slice(0, 60))} uses the scheme ${scheme}`);
   return v;
@@ -676,11 +689,16 @@ const when = (v: DateLike): string => {
   if (!d) throw new OpdsError('a date is not valid');
   return rfc3339(d);
 };
+/** A number as it goes into markup: finite, or an error, so a bad count never becomes text in an attribute. */
+const numText = (n: number, what: string): string => {
+  if (typeof n !== 'number' || !Number.isFinite(n)) throw new OpdsError(`${what} is not a finite number`);
+  return String(n);
+};
 const link = (rel: string | undefined, href: string, type?: string, extra = '') => `<link${rel ? ` rel="${escapeAttr(rel)}"` : ''} href="${escapeAttr(safeHref(href))}"${type ? ` type="${escapeAttr(type)}"` : ''}${extra}/>`;
 
 /** The paging links and the OpenSearch counts for a page. Pages count from 1; out-of-range is an error. */
 export function pageLinks(p: Paging): { rel: string; href: string }[] {
-  if (!Number.isInteger(p.page) || p.page < 1 || p.pageSize < 1 || p.total < 0) throw new OpdsError('bad paging');
+  if (!Number.isInteger(p.page) || !Number.isInteger(p.pageSize) || !Number.isInteger(p.total) || p.page < 1 || p.pageSize < 1 || p.total < 0) throw new OpdsError('bad paging');
   const last = Math.max(1, Math.ceil(p.total / p.pageSize));
   if (p.page > last) throw new OpdsError('that page is past the end');
   const out = [{ rel: 'first', href: p.href(1) }];
@@ -714,13 +732,13 @@ export function navigationFeed(h: FeedHead, entries: readonly NavEntry[]): strin
   const body = entries.map((e) => {
     const t = e.kind === 'acquisition' ? OPDS_ACQ : OPDS_NAV;
     const rel = e.rel ? (e.rel.includes(':') ? e.rel : `http://opds-spec.org/sort/${e.rel}`) : undefined;
-    return `<entry><title>${escapeText(e.title)}</title><id>${escapeText(e.id)}</id><updated>${when(e.updated)}</updated>${e.content ? `<content type="text">${escapeText(e.content)}</content>` : ''}${link(rel, e.href, t, e.count !== undefined ? ` thr:count="${e.count}"` : '')}</entry>`;
+    return `<entry><title>${escapeText(e.title)}</title><id>${escapeText(e.id)}</id><updated>${when(e.updated)}</updated>${e.content ? `<content type="text">${escapeText(e.content)}</content>` : ''}${link(rel, e.href, t, e.count !== undefined ? ` thr:count="${numText(e.count, 'a count')}"` : '')}</entry>`;
   });
   return `${FEED_OPEN}${head('navigation', h).join('')}${body.join('')}</feed>\n`;
 }
 
 export function acquisitionFeed(h: FeedHead, entries: readonly BookEntry[], o: { paging?: Paging; facets?: readonly Facet[] } = {}): string {
-  const facets = (o.facets ?? []).map((f) => link('http://opds-spec.org/facet', f.href, OPDS_ACQ, ` title="${escapeAttr(f.title)}" opds:facetGroup="${escapeAttr(f.group)}"${f.active ? ' opds:activeFacet="true"' : ''}${f.count !== undefined ? ` thr:count="${f.count}"` : ''}`));
+  const facets = (o.facets ?? []).map((f) => link('http://opds-spec.org/facet', f.href, OPDS_ACQ, ` title="${escapeAttr(f.title)}" opds:facetGroup="${escapeAttr(f.group)}"${f.active ? ' opds:activeFacet="true"' : ''}${f.count !== undefined ? ` thr:count="${numText(f.count, 'a count')}"` : ''}`));
   return `${FEED_OPEN}${head('acquisition', h, o.paging).join('')}${facets.join('')}${entries.map(bookXml).join('')}</feed>\n`;
 }
 
@@ -738,10 +756,10 @@ function bookXml(b: BookEntry): string {
   if (b.cover) out.push(link('http://opds-spec.org/image', b.cover, guessImage(b.cover)));
   if (b.thumbnail) out.push(link('http://opds-spec.org/image/thumbnail', b.thumbnail, guessImage(b.thumbnail)));
   if (b.detail) out.push(link('alternate', b.detail, OPDS_ACQ.replace('kind=acquisition', 'type=entry;kind=acquisition')));
-  if (b.series) out.push(link('related', b.series.href ?? '#', OPDS_ACQ, ` title="${escapeAttr(b.series.name)}${b.series.index !== undefined ? ` #${b.series.index}` : ''}"`));
+  if (b.series) out.push(link('related', b.series.href ?? '#', OPDS_ACQ, ` title="${escapeAttr(b.series.name)}${b.series.index !== undefined ? ` #${numText(b.series.index, 'a series number')}` : ''}"`));
   for (const a of b.acquisitions) {
     const price = a.price ? `<opds:price currencycode="${escapeAttr(a.price.currency)}">${escapeText(a.price.value)}</opds:price>` : '';
-    const l = link(ACQ_REL[a.kind ?? 'generic'], a.href, a.type, a.length !== undefined ? ` length="${a.length}"` : '');
+    const l = link(ACQ_REL[a.kind ?? 'generic'], a.href, a.type, a.length !== undefined ? ` length="${numText(a.length, 'a length')}"` : '');
     out.push(price ? l.replace(/\/>$/, `>${price}</link>`) : l);
   }
   return `<entry>${out.join('')}</entry>`;
@@ -830,10 +848,11 @@ export function parseOpds(body: string, base: string, o: { maxBytes?: number } =
         dropped++;
         return [];
       }
-      const len = Number(l.attrs.length);
-      const count = Number(attr(l, 'count', NS.thr));
+      const len = /^\d+$/.test(l.attrs.length ?? '') ? Number(l.attrs.length) : NaN;
+      const countText = attr(l, 'count', NS.thr);
+      const count = /^\d+$/.test(countText ?? '') ? Number(countText) : NaN;
       const grp = attr(l, 'facetGroup', NS.opds);
-      return [{ rel: l.attrs.rel ?? 'alternate', href: url.href, ...(l.attrs.type ? { type: l.attrs.type } : {}), ...(l.attrs.title ? { title: l.attrs.title } : {}), ...(l.attrs.length && Number.isFinite(len) ? { length: len } : {}), ...(grp ? { facetGroup: grp } : {}), ...(attr(l, 'activeFacet', NS.opds) === 'true' ? { active: true } : {}), ...(attr(l, 'count', NS.thr) !== undefined && Number.isFinite(count) ? { count } : {}) }];
+      return [{ rel: l.attrs.rel ?? 'alternate', href: url.href, ...(l.attrs.type ? { type: l.attrs.type } : {}), ...(l.attrs.title ? { title: l.attrs.title } : {}), ...(Number.isFinite(len) ? { length: len } : {}), ...(grp ? { facetGroup: grp } : {}), ...(attr(l, 'activeFacet', NS.opds) === 'true' ? { active: true } : {}), ...(Number.isFinite(count) ? { count } : {}) }];
     });
   const entries: OpdsEntry[] = kids(root, 'entry', NS.atom).map((e) => {
     const ls = links(e);
@@ -846,7 +865,7 @@ export function parseOpds(body: string, base: string, o: { maxBytes?: number } =
       id: text('id') ?? '', title: text('title') ?? '', ...(text('updated') ? { updated: text('updated')! } : {}),
       authors: kids(e, 'author', NS.atom).map((a) => squash(textOf(kid(a, 'name', NS.atom) ?? a))).filter(Boolean),
       ...(summary ? { summary } : {}), categories: kids(e, 'category', NS.atom).map((c) => c.attrs.label ?? c.attrs.term ?? '').filter(Boolean), links: ls,
-      isBook: ls.some((l) => l.rel.startsWith('http://opds-spec.org/acquisition')),
+      isBook: ls.some((l) => /^http:\/\/opds-spec\.org\/acquisition(?:\/|$)/.test(l.rel)),
     };
   });
   const fl = links(root);
@@ -854,7 +873,7 @@ export function parseOpds(body: string, base: string, o: { maxBytes?: number } =
   const kindParam = /kind=(navigation|acquisition)/.exec(self?.type ?? '')?.[1];
   const kind = kindParam === 'navigation' || kindParam === 'acquisition' ? kindParam : entries.some((e) => e.isBook) ? 'acquisition' : 'navigation';
   const total = kid(root, 'totalResults', NS.os);
-  const n = total ? Number(squash(textOf(total))) : NaN;
+  const n = total && /^\d+$/.test(squash(textOf(total))) ? Number(squash(textOf(total))) : NaN;
   const nextLink = fl.find((l) => l.rel === 'next');
   const idEl = kid(root, 'id', NS.atom);
   return { kind, id: idEl ? squash(textOf(idEl)) : '', title: kid(root, 'title', NS.atom) ? squash(textOf(kid(root, 'title', NS.atom)!)) : '', links: fl, entries, ...(nextLink ? { next: nextLink.href } : {}), ...(Number.isFinite(n) ? { totalResults: n } : {}), dropped };

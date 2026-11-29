@@ -307,7 +307,7 @@ export function probe(buf: Buffer, o: ProbeOptions = {}): Probe {
     return header(buf, at, limit);
   };
   /** Children of a master element, calling `f` for each; stops at damage. */
-  const each = (parent: { data: number; end: number }, depth: number, f: (e: El) => void) => {
+  const each = (parent: { data: number; end: number; cut?: boolean }, depth: number, f: (e: El) => void) => {
     if (depth > maxDepth) {
       warn('elements are nested too deeply; the rest was skipped');
       return;
@@ -321,6 +321,10 @@ export function probe(buf: Buffer, o: ProbeOptions = {}): Probe {
       }
       if (e.unknown && e.id !== ID.Segment && e.id !== ID.Cluster) {
         warn(`an unknown size on element ${e.id.toString(16)} is not allowed there`);
+        return;
+      }
+      if (e.cut && parent.cut === false) {
+        warn(`element ${e.id.toString(16)} at byte ${at} runs past the end of its parent`);
         return;
       }
       f(e);
@@ -361,6 +365,8 @@ export function probe(buf: Buffer, o: ProbeOptions = {}): Probe {
   const attachments: Attachment[] = [];
   const seek: Record<string, number> = {};
   const seen = new Set<string>();
+  /** Where a part that begins in the buffer but runs past its end would finish. */
+  const cutEnd: Record<string, number> = {};
   let firstCluster: number | undefined;
   let lastClusterTc: number | undefined;
   let infoSeen = false;
@@ -558,7 +564,7 @@ export function probe(buf: Buffer, o: ProbeOptions = {}): Probe {
         else if (c.id === ID.FileData) size = Math.max(0, c.size);
       });
       if (attachments.length < 1000) {
-        attachments.push({ name, mediaType, size, ...(description ? { description } : {}), cover: /^image\//.test(mediaType) && /^cover|^poster|^folder|^front/i.test(name), font: /font|ttf|otf|woff/.test(mediaType) || /\.(?:ttf|otf|woff2?|ttc)$/i.test(name) });
+        attachments.push({ name, mediaType, size, ...(description ? { description } : {}), cover: /^image\//.test(mediaType) && /^cover|^poster|^folder|^front/i.test(name), font: /font|ttf|otf|woff|opentype|truetype/.test(mediaType) || /\.(?:ttf|otf|woff2?|ttc)$/i.test(name) });
       }
     });
   };
@@ -567,6 +573,7 @@ export function probe(buf: Buffer, o: ProbeOptions = {}): Probe {
     const named = SEEK_NAMES[e.id];
     if (e.cut && e.id !== ID.Cluster && e.id !== ID.Cues) {
       warn(`${named ?? e.id.toString(16)} runs past the end of what was read`);
+      if (named) cutEnd[named] = e.data + e.size;
       return;
     }
     if (named && named !== 'Cluster') seen.add(named);
@@ -617,6 +624,10 @@ export function probe(buf: Buffer, o: ProbeOptions = {}): Probe {
       warn(`a damaged element at byte ${at}`);
       break;
     }
+    if (e.unknown && e.id !== ID.Cluster) {
+      warn(`an unknown size on element ${e.id.toString(16)} is not allowed there`);
+      break;
+    }
     if (e.id === ID.Cluster) {
       if (firstCluster === undefined) firstCluster = e.start;
       if (!e.cut || e.end - e.data > 16) {
@@ -638,15 +649,19 @@ export function probe(buf: Buffer, o: ProbeOptions = {}): Probe {
     if (name in seek && !seen.has(name)) {
       missing.push(name);
       const pos = seek[name]!;
+      if (name in cutEnd) need = Math.max(need, cutEnd[name]!);
       // The element's size is unknown until read; ask for a generous window after its start.
       if (pos >= buf.length || pos + 16 > buf.length) need = Math.max(need, pos + 1_048_576);
     }
   }
   if (!infoSeen && !('Info' in seek)) warn('the file has no Info element');
-  const durationSec = durationRaw !== undefined && durationRaw > 0 ? (durationRaw * scale) / 1e9 : lastClusterTc !== undefined && lastClusterTc > 0 ? (lastClusterTc * scale) / 1e9 : undefined;
+  const fromField = durationRaw !== undefined && durationRaw > 0 ? (durationRaw * scale) / 1e9 : undefined;
+  const fromCluster = lastClusterTc !== undefined && lastClusterTc > 0 ? (lastClusterTc * scale) / 1e9 : undefined;
+  // A hostile scale or duration can overflow the product; an infinite length is no length.
+  const durationSec = fromField !== undefined && Number.isFinite(fromField) ? fromField : fromCluster !== undefined && Number.isFinite(fromCluster) ? fromCluster : undefined;
   const bound = o.fileSize !== undefined ? Math.min(need, o.fileSize) : need;
   return {
-    docType, ...(docTypeVersion !== undefined ? { docTypeVersion } : {}), isWebm: docType === 'webm', info, ...(durationSec !== undefined ? { durationSec } : {}), durationEstimated: !(durationRaw !== undefined && durationRaw > 0),
+    docType, ...(docTypeVersion !== undefined ? { docTypeVersion } : {}), isWebm: docType === 'webm', info, ...(durationSec !== undefined ? { durationSec } : {}), durationEstimated: !(fromField !== undefined && Number.isFinite(fromField)),
     tracks, editions, tags, attachments, seek, ...(firstCluster !== undefined ? { firstCluster } : {}), missing, ...(bound > buf.length ? { needBytes: bound } : {}), warnings,
   };
 }
@@ -692,7 +707,7 @@ export function defaultTracks(p: Probe, o: { audioLanguages?: readonly string[];
   const subs = usable('subtitle');
   let subtitle: Track | undefined;
   for (const l of o.subtitleLanguages ?? []) if ((subtitle = subs.find((t) => same(t, l) && !t.forced && !t.commentary) ?? subs.find((t) => same(t, l) && !t.commentary))) break;
-  subtitle ??= audio && subs.length ? subs.find((t) => t.forced && same(t, audio.language)) : undefined;
+  subtitle ??= audio && subs.length ? subs.find((t) => t.forced && !t.commentary && same(t, audio.language)) : undefined;
   return { ...(video ? { video } : {}), ...(audio ? { audio } : {}), ...(subtitle ? { subtitle } : {}) };
 }
 
