@@ -205,6 +205,8 @@ export interface Term {
   readonly type?: string;
   readonly container?: '@list' | '@set' | '@language';
   readonly prefix: boolean;
+  /** A protected term cannot be given a different meaning by a later context. */
+  readonly protected?: boolean;
 }
 
 export interface Context {
@@ -246,10 +248,14 @@ const emptyContext = (base?: string): Context => ({ terms: new Map(), ...(base ?
 async function processContext(active: Context, local: Json | undefined, st: State, depth = 0, chain: readonly string[] = []): Promise<Context> {
   if (local === undefined) return active;
   if (depth > st.limits.maxContextDepth) throw new JsonLdError('context-depth', 'contexts refer to contexts too deeply');
-  if (local === null) return emptyContext(active.base);
+  if (local === null) {
+    for (const [name, t] of active.terms) if (t?.protected) throw new JsonLdError('invalid-context-nullification', `a null context would drop the protected term ${name}`);
+    return emptyContext(active.base);
+  }
   if (Array.isArray(local)) {
     let ctx = active;
-    for (const item of local) ctx = await processContext(ctx, item, st, depth, chain);
+    // a context inside a context inside a context ... counts as depth, so it cannot be used to exhaust the stack
+    for (const item of local) ctx = await processContext(ctx, item, st, Array.isArray(item) ? depth + 1 : depth, chain);
     return ctx;
   }
   if (typeof local === 'string') {
@@ -281,9 +287,11 @@ async function processContext(active: Context, local: Json | undefined, st: Stat
     else if (typeof l === 'string') language = l.toLowerCase();
     else throw new JsonLdError('context-invalid', '@language must be a string or null');
   }
+  if ('@protected' in local && typeof local['@protected'] !== 'boolean') throw new JsonLdError('context-invalid', '@protected must be true or false');
+  const protectAll = local['@protected'] === true;
   const keys = Object.keys(local).filter((k) => !['@vocab', '@base', '@language', '@version', '@protected', '@propagate'].includes(k));
   if (terms.size + keys.length > st.limits.maxTerms) throw new JsonLdError('context-too-large', 'the context defines too many terms');
-  const partial = (): Context => ({ terms, ...(vocab !== undefined ? { vocab } : {}), ...(base !== undefined ? { base } : {}) });
+  const partial = (): Context => ({ terms, ...(vocab !== undefined ? { vocab } : {}) }); // only properties and types are read through it, which never use the base
   const pending = new Set<string>();
   const defined = new Set<string>();
   const define = (key: string): void => {
@@ -295,7 +303,9 @@ async function processContext(active: Context, local: Json | undefined, st: Stat
       if (key.startsWith('@')) throw new JsonLdError('keyword-redefinition', `${key} is a keyword and cannot be redefined`);
       if (key === '') throw new JsonLdError('invalid-term', 'a term cannot be empty');
       const raw = local[key] as Json;
+      const was = active.terms.get(key);
       if (raw === null) {
+        if (was?.protected) throw new JsonLdError('protected-term-redefinition', `${key} is protected and cannot be blocked`);
         terms.set(key, null);
         return;
       }
@@ -304,10 +314,11 @@ async function processContext(active: Context, local: Json | undefined, st: Stat
       })();
       for (const k of Object.keys(def)) {
         if (UNSUPPORTED.has(k) || k === '@context') throw new JsonLdError('unsupported', `${k} in a term definition is not supported`);
-        if (!['@id', '@type', '@container', '@prefix', '@protected', '@language', '@index'].includes(k)) throw new JsonLdError('invalid-term', `${k} is not valid in the definition of ${key}`);
+        if (k === '@language' || k === '@index') throw new JsonLdError('unsupported', `${k} in a term definition is not supported`);
+        if (!['@id', '@type', '@container', '@prefix', '@protected'].includes(k)) throw new JsonLdError('invalid-term', `${k} is not valid in the definition of ${key}`);
       }
       // prefixes defined later in this same context must be available to expand a compact IRI
-      const expandPart = (s: string): string => {
+      const expandPart = (s: string, isKey = false): string => {
         if (s.startsWith('@')) {
           if (!KEYWORDS.has(s)) throw new JsonLdError('invalid-iri', `${s} is not a keyword`);
           return s;
@@ -315,24 +326,25 @@ async function processContext(active: Context, local: Json | undefined, st: Stat
         const colon = s.indexOf(':');
         if (colon > 0 && !s.startsWith('_:') && !s.slice(colon + 1).startsWith('//')) {
           const p = s.slice(0, colon);
-          if (p in local && p !== key) define(p);
+          if (Object.hasOwn(local, p) && p !== key) define(p);
         }
-        if (s === key) throw new JsonLdError('cyclic-iri-mapping', `${key} maps to itself`);
-        if (s in local && !s.startsWith('@') && s !== key) define(s);
+        if (s === key && !isKey) throw new JsonLdError('cyclic-iri-mapping', `${key} maps to itself`);
+        if (Object.hasOwn(local, s) && !s.startsWith('@') && s !== key) define(s);
         const out = expandIri(partial(), s, { vocab: true, defineLater: true });
-        if (out === undefined || (!isAbsolute(out) && !out.startsWith('@'))) throw new JsonLdError('invalid-iri', `${s} does not expand to an IRI`);
+        if (out === undefined || (!isAbsolute(out) && !out.startsWith('@') && !out.startsWith('_:'))) throw new JsonLdError('invalid-iri', `${s} does not expand to an IRI`);
         return out;
       };
       let id: string;
       if ('@id' in def) {
         if (def['@id'] === null) {
+          if (was?.protected) throw new JsonLdError('protected-term-redefinition', `${key} is protected and cannot be blocked`);
           terms.set(key, null);
           return;
         }
         if (typeof def['@id'] !== 'string') throw new JsonLdError('invalid-term', '@id must be a string');
         id = expandPart(def['@id']);
       } else if (key.includes(':') && !key.startsWith('_:')) {
-        id = expandPart(key);
+        id = expandPart(key, true); // a compact IRI used as a term name with no @id means what it says
       } else if (vocab !== undefined) {
         id = `${vocab}${key}`;
       } else throw new JsonLdError('invalid-term', `${key} has no IRI: give it an @id or set @vocab`);
@@ -341,7 +353,7 @@ async function processContext(active: Context, local: Json | undefined, st: Stat
         const t = def['@type'];
         if (typeof t !== 'string') throw new JsonLdError('invalid-term', '@type must be a string');
         if (t === '@json' || t === '@none') throw new JsonLdError('unsupported', `a term type of ${t} is not supported`);
-        type = t === '@id' || t === '@vocab' ? t : expandPart(t);
+        type = expandPart(t); // @id and @vocab are keywords and come back as they are
       }
       let container: Term['container'];
       if ('@container' in def) {
@@ -349,8 +361,12 @@ async function processContext(active: Context, local: Json | undefined, st: Stat
         if (c !== '@list' && c !== '@set' && c !== '@language') throw new JsonLdError('unsupported', `a container of ${JSON.stringify(c)} is not supported`);
         container = c;
       }
-      const prefix = typeof def['@prefix'] === 'boolean' ? def['@prefix'] : !key.includes(':') && typeof raw === 'string' ? GENDELIMS.test(id) || id.startsWith('_:') === false && /[#/:]$/.test(id) : false;
-      terms.set(key, { id, ...(type !== undefined ? { type } : {}), ...(container !== undefined ? { container } : {}), prefix });
+      if ('@prefix' in def && typeof def['@prefix'] !== 'boolean') throw new JsonLdError('invalid-term', '@prefix must be true or false');
+      const prefix = typeof def['@prefix'] === 'boolean' ? def['@prefix'] : !key.includes(':') && typeof raw === 'string' ? GENDELIMS.test(id) : false;
+      if ('@protected' in def && typeof def['@protected'] !== 'boolean') throw new JsonLdError('invalid-term', '@protected must be true or false');
+      const isProtected = typeof def['@protected'] === 'boolean' ? def['@protected'] : protectAll;
+      if (was?.protected && (was.id !== id || was.type !== type || was.container !== container || was.prefix !== prefix)) throw new JsonLdError('protected-term-redefinition', `${key} is protected and cannot be redefined`);
+      terms.set(key, { id, ...(type !== undefined ? { type } : {}), ...(container !== undefined ? { container } : {}), prefix, ...(isProtected || was?.protected ? { protected: true } : {}) });
     } finally {
       pending.delete(key);
       defined.add(key);
@@ -395,21 +411,29 @@ function checkNode(st: State, depth: number): void {
 
 const pushAll = (target: Json[], more: Json | Json[]) => (Array.isArray(more) ? target.push(...more) : target.push(more));
 
+/** What stands alone in a graph and says nothing: an empty node, a bare reference, a value or a list. The spec drops these. */
+const isFloating = (n: Json): boolean => !isObj(n) || '@value' in n || '@list' in n || Object.keys(n).length === 0 || (Object.keys(n).length === 1 && '@id' in n);
+
 async function expandValue(ctx: Context, prop: Term | null | undefined, v: Json, st: State, depth: number): Promise<Json[]> {
   if (v === null) return [];
   if (Array.isArray(v)) {
+    if (depth > st.limits.maxDepth) throw new JsonLdError('too-deep', `the document nests deeper than ${st.limits.maxDepth}`);
     const out: Json[] = [];
     let each = prop;
     if (prop?.container === '@list') {
       const { container: _c, ...rest } = prop;
       each = rest;
     }
-    for (const item of v) pushAll(out, await expandValue(ctx, each, item, st, depth + 1));
+    // a list inside a list stays a list (JSON-LD 1.1), so an array item keeps the list container
+    for (const item of v) pushAll(out, await expandValue(ctx, Array.isArray(item) ? prop : each, item, st, depth + 1));
     return prop?.container === '@list' ? [{ '@list': out }] : out;
   }
   if (isObj(v)) {
     const r = await expandNode(ctx, v, st, depth + 1, prop);
-    return r === undefined ? [] : [r];
+    if (r === undefined) return [];
+    // a set object is only a way of writing its members
+    if ('@set' in r) return r['@set'] as Json[];
+    return [r];
   }
   if (prop?.type === '@id') return [{ '@id': expandIri(ctx, String(v)) ?? String(v) }];
   if (prop?.type === '@vocab') return [{ '@id': expandIri(ctx, String(v), { vocab: true }) ?? String(v) }];
@@ -426,11 +450,12 @@ async function expandNode(parent: Context, node: Obj, st: State, depth: number, 
   const entries = Object.keys(node)
     .filter((k) => k !== '@context')
     .map((k) => [k, keyOf(k), node[k] as Json] as const)
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) // the spec reads keys in lexicographic order
     .sort((a, b) => (a[1] === '@type' ? -1 : b[1] === '@type' ? 1 : 0));
   if (entries.some(([, e]) => e === '@value')) return expandValueObject(ctx, entries, st);
   const out: Obj = {};
   for (const [key, exp, value] of entries) {
-    if (exp === undefined || exp === null) continue;
+    if (exp === undefined) continue;
     if (exp.startsWith('@')) {
       if (!KEYWORDS.has(exp)) throw new JsonLdError('invalid-keyword', `${exp} is not a keyword`);
       if (UNSUPPORTED.has(exp)) throw new JsonLdError('unsupported', `${exp} is not supported`);
@@ -443,18 +468,18 @@ async function expandNode(parent: Context, node: Obj, st: State, depth: number, 
       case '@type': {
         const ts = Array.isArray(value) ? value : [value];
         if (!ts.every((t) => typeof t === 'string')) throw new JsonLdError('invalid-type', '@type must be a string or strings');
-        out['@type'] = ts.map((t) => expandIri(ctx, t as string, { vocab: true }) ?? (t as string));
+        out['@type'] = [...((out['@type'] as string[] | undefined) ?? []), ...ts.map((t) => expandIri(ctx, t as string, { vocab: true }) ?? (t as string))]; // two keys that mean @type add up
         continue;
       }
       case '@graph':
-        out['@graph'] = await expandValue(ctx, null, value, st, depth);
+        out['@graph'] = (await expandValue(ctx, null, value, st, depth)).filter((n) => !isFloating(n));
         continue;
       case '@list': {
-        const inner = await expandValue(ctx, { id: '', container: '@list', prefix: false }, value, st, depth);
+        const inner = await expandValue(ctx, { id: '', prefix: false, ...(via ?? {}), container: '@list' }, value, st, depth);
         return { '@list': (inner[0] as Obj | undefined)?.['@list'] ?? [] };
       }
       case '@set':
-        return { '@set': await expandValue(ctx, null, value, st, depth) };
+        return { '@set': await expandValue(ctx, via ? { ...via, container: undefined as never } : null, value, st, depth) };
       case '@index':
         continue;
       case '@language':
@@ -477,13 +502,10 @@ async function expandNode(parent: Context, node: Obj, st: State, depth: number, 
     const have = (out[exp] as Json[] | undefined) ?? [];
     out[exp] = [...have, ...values];
   }
-  void via;
-  const keys = Object.keys(out);
-  if (keys.length === 1 && keys[0] === '@graph' && depth === 0) return out;
   return out;
 }
 
-function expandValueObject(ctx: Context, entries: readonly (readonly [string, string | undefined, Json])[], st: State): Obj {
+function expandValueObject(ctx: Context, entries: readonly (readonly [string, string | undefined, Json])[], st: State): Obj | undefined {
   const out: Obj = {};
   for (const [, exp, v] of entries) {
     if (exp === '@value') {
@@ -499,7 +521,7 @@ function expandValueObject(ctx: Context, entries: readonly (readonly [string, st
     else throw new JsonLdError('invalid-value-object', `a value object cannot have ${exp ?? 'that key'}`);
   }
   void st;
-  if (out['@value'] === null) return {};
+  if (out['@value'] === null) return undefined; // a null value is no value at all
   if ('@language' in out && '@type' in out) throw new JsonLdError('invalid-value-object', 'a value object has a language or a type, not both');
   if ('@language' in out && typeof out['@value'] !== 'string') throw new JsonLdError('invalid-language-tagged-value', 'only a string has a language');
   return out;
@@ -514,15 +536,14 @@ export async function expand(doc: Json, o: Options = {}): Promise<Expanded[]> {
   else if (isObj(doc)) items = [doc];
   else throw new JsonLdError('invalid-document', 'a JSON-LD document is an object or an array');
   const result: Expanded[] = [];
-  let ctx = start;
-  if (isObj(doc) && '@context' in doc) ctx = await processContext(start, doc['@context'], st);
   for (const item of items) {
     if (!isObj(item)) continue;
-    const r = await expandNode(ctx, item, st, 0);
+    const r = await expandNode(start, item, st, 0); // a node reads its own @context
     if (!r) continue;
     const keys = Object.keys(r);
     if (keys.length === 1 && keys[0] === '@graph') result.push(...((r['@graph'] as Expanded[]) ?? []));
-    else if (keys.length === 0 || (keys.length === 1 && keys[0] === '@id') || '@value' in r) continue; // free floating
+    else if (keys.length === 1 && keys[0] === '@set') result.push(...(r['@set'] as Expanded[]).filter((n) => !isFloating(n)));
+    else if (isFloating(r)) continue; // free floating
     else result.push(r);
   }
   return result;
@@ -555,13 +576,17 @@ function inverse(ctx: Context): Inverse {
   return { alias, byIri };
 }
 
+const own = (o: Obj, k: string): Json | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
+/** Language tags are letters, digits and hyphens: nothing that would be a prototype key or a path. */
+const isLangTag = (l: unknown): l is string => typeof l === 'string' && /^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$/.test(l);
+
 function compactIri(ctx: Context, inv: Inverse, iri: string, vocab: boolean): string {
   if (vocab) {
     const exact = inv.byIri.get(iri)?.filter(([, t]) => !t.container && !t.type).sort((a, b) => a[0].length - b[0].length || (a[0] < b[0] ? -1 : 1))[0];
     if (exact) return exact[0];
     if (ctx.vocab !== undefined && iri.startsWith(ctx.vocab) && iri.length > ctx.vocab.length) {
       const rest = iri.slice(ctx.vocab.length);
-      if (!ctx.terms.has(rest) && !rest.includes(':')) return rest;
+      if (!ctx.terms.has(rest) && !rest.includes(':') && !FORBIDDEN_TERMS.has(rest)) return rest;
     }
   }
   let best: string | undefined;
@@ -589,7 +614,7 @@ function fits(t: Term, v: Item): number {
     return t.type === undefined ? 2 : 0;
   }
   if (t.container === '@language') return 0;
-  if (isRef(v)) return t.type === '@id' ? 3 : t.type === undefined ? 1 : 0;
+  if (isRef(v)) return t.type === '@id' ? 3 : t.type === '@vocab' ? 2 : t.type === undefined ? 1 : 0;
   return t.type === undefined || t.type === '@id' ? 1 : 0;
 }
 
@@ -606,10 +631,11 @@ function pickTerm(inv: Inverse, iri: string, values: readonly Item[]): [string, 
   return best?.c;
 }
 
-function compactValue(ctx: Context, inv: Inverse, term: Term | undefined, v: Item, arrays: boolean): Json {
+function compactValue(ctx: Context, inv: Inverse, term: Term | undefined, v: Item, arrays: boolean, depth: number, st: State): Json {
   const kw = (k: string) => inv.alias.get(k) ?? k;
   if (isList(v)) {
-    const items = (v['@list'] as Item[]).map((x) => compactValue(ctx, inv, term && term.container === '@list' ? { ...term, container: undefined as never } : undefined, x, arrays));
+    checkNode(st, depth);
+    const items = (v['@list'] as Item[]).map((x) => compactValue(ctx, inv, term && term.container === '@list' ? { ...term, container: undefined as never } : undefined, x, arrays, depth + 1, st));
     return term?.container === '@list' ? items : { '@list': items };
   }
   if (isValue(v)) {
@@ -627,14 +653,15 @@ function compactValue(ctx: Context, inv: Inverse, term: Term | undefined, v: Ite
     if (term?.type === '@vocab') return compactIri(ctx, inv, id, true);
     return { [kw('@id')]: id };
   }
-  return compactNode(ctx, inv, v as unknown as Obj, arrays);
+  return compactNode(ctx, inv, v as unknown as Obj, arrays, depth + 1, st);
 }
 
-function compactNode(ctx: Context, inv: Inverse, node: Obj, arrays: boolean): Obj {
+function compactNode(ctx: Context, inv: Inverse, node: Obj, arrays: boolean, depth: number, st: State): Obj {
+  checkNode(st, depth);
   const kw = (k: string) => inv.alias.get(k) ?? k;
   const out: Obj = {};
   const put = (k: string, v: Json, forceArray: boolean) => {
-    const cur = out[k];
+    const cur = own(out, k);
     const merged = cur === undefined ? v : [...(Array.isArray(cur) ? cur : [cur]), ...(Array.isArray(v) ? v : [v])];
     out[k] = forceArray && !Array.isArray(merged) ? [merged] : merged;
   };
@@ -643,26 +670,28 @@ function compactNode(ctx: Context, inv: Inverse, node: Obj, arrays: boolean): Ob
     const ts = (node['@type'] as string[]).map((t) => compactIri(ctx, inv, t, true));
     out[kw('@type')] = ts.length === 1 && arrays ? (ts[0] as string) : ts;
   }
-  if ('@graph' in node) out[kw('@graph')] = (node['@graph'] as Item[]).map((n) => compactValue(ctx, inv, undefined, n, arrays));
+  if ('@graph' in node) out[kw('@graph')] = (node['@graph'] as Item[]).map((n) => compactValue(ctx, inv, undefined, n, arrays, depth + 1, st));
   for (const key of Object.keys(node)) {
     if (key.startsWith('@')) continue;
     // Each value picks its own term, as the spec does: a plain string and a language-tagged one under the same
     // property land under "content" and "contentMap".
     const groups = new Map<string, { term: Term | undefined; vals: Json[] }>();
     for (const v of node[key] as Item[]) {
-      const picked = pickTerm(inv, key, [v]);
+      let picked = pickTerm(inv, key, [v]);
+      // a language that could not be a map key (such as __proto__) is left on the value instead of becoming one
+      if (picked?.[1].container === '@language' && !isLangTag((v as Obj)['@language'])) picked = undefined;
       const name = picked?.[0] ?? compactIri(ctx, inv, key, true);
       const term = picked?.[1];
       if (term?.container === '@language') {
-        const map: Obj = (out[name] as Obj | undefined) ?? {};
+        const map: Obj = (own(out, name) as Obj | undefined) ?? {};
         const lang = (v as Obj)['@language'] as string;
-        const cur = map[lang];
+        const cur = own(map, lang);
         map[lang] = cur === undefined ? ((v as Obj)['@value'] as Json) : [...(Array.isArray(cur) ? cur : [cur]), (v as Obj)['@value'] as Json];
         out[name] = map;
         continue;
       }
       const g = groups.get(name) ?? groups.set(name, { term, vals: [] }).get(name)!;
-      g.vals.push(compactValue(ctx, inv, term, v, arrays));
+      g.vals.push(compactValue(ctx, inv, term, v, arrays, depth + 1, st));
     }
     for (const [name, g] of groups) {
       if (g.term?.container === '@list') put(name, (g.vals[0] as Json) ?? [], false);
@@ -680,7 +709,7 @@ export async function compact(expanded: readonly Expanded[], context: Json, o: C
   const ctx = await processContext(emptyContext(o.base), context, st);
   const inv = inverse(ctx);
   const arrays = o.compactArrays !== false;
-  const nodes = expanded.map((n) => compactNode(ctx, inv, n, arrays));
+  const nodes = expanded.map((n) => compactNode(ctx, inv, n, arrays, 0, st));
   if (nodes.length === 1) return { '@context': context, ...(nodes[0] as Obj) };
   return { '@context': context, [inv.alias.get('@graph') ?? '@graph']: nodes };
 }

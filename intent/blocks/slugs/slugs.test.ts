@@ -163,3 +163,245 @@ test('the registry saves and restores exactly, and a bad snapshot is refused', a
   assert.throws(() => SlugRegistry.restore([...snap, { id: 'p9', scope: 'post', slug: 'two', history: [] }]), SlugTaken);
   assert.throws(() => SlugRegistry.restore([{ id: 'a', scope: 's', slug: 'x', history: ['y'] }, { id: 'b', scope: 's', slug: 'y', history: [] }]), SlugTaken);
 });
+
+test('errors carry their name and a message that says what went wrong', async () => {
+  const invalid = new InvalidSlug('a/b', 'because');
+  assert.equal(invalid.name, 'InvalidSlug');
+  assert.equal(invalid.message, '"a/b" cannot be used as a slug: because');
+  const taken = new SlugTaken('x', 'post');
+  assert.equal(taken.name, 'SlugTaken');
+  assert.equal(taken.message, 'the slug "x" is already used in post');
+  const missing = new NotFound('p9');
+  assert.equal(missing.name, 'NotFound');
+  assert.equal(missing.message, 'there is no record p9 in the slug registry');
+  const reg = new SlugRegistry();
+  await reg.assign('p1', 'post', 'One');
+  await assert.rejects(reg.assign('p1', 'post', 'Two'), { name: 'SlugTaken', message: 'the slug "one" is already used in record p1' });
+});
+
+test('every letter in the folding table has its spelling', () => {
+  assert.equal(transliterate('ßẞæÆœŒøØđĐðÐþÞłŁħĦıİĳĲŋŊŧŦſ'), 'ssSSaeAEoeOEoOdDdDthTHlLhHiIijIJngNGtTs');
+  assert.equal(transliterate('äöüÄÖÜ', { locale: 'de' }), 'aeoeueAeOeUe');
+  assert.equal(transliterate('äöüÄÖÜ'), 'aouAOU');
+});
+
+test('symbols are given words, and the copyright marks vanish into a space', () => {
+  for (const [symbol, word] of [['&', 'and'], ['@', 'at'], ['%', 'percent'], ['+', 'plus'], ['€', 'euro'], ['£', 'pound'], ['$', 'dollar'], ['¥', 'yen']] as const) {
+    assert.equal(slugify(`a${symbol}b`), `a-${word}-b`, symbol);
+    assert.equal(transliterate(symbol), ` ${word} `, symbol);
+  }
+  assert.equal(slugify('a©b®c™d'), 'a-b-c-d');
+  assert.equal(transliterate('©®™'), '   ');
+});
+
+test('the whole Cyrillic alphabet is romanised, capitals keep a capital first letter, the signs vanish', () => {
+  const table: [string, string][] = [
+    ['а', 'a'], ['б', 'b'], ['в', 'v'], ['г', 'g'], ['д', 'd'], ['е', 'e'], ['ё', 'yo'], ['ж', 'zh'], ['з', 'z'], ['и', 'i'], ['й', 'y'], ['к', 'k'], ['л', 'l'], ['м', 'm'], ['н', 'n'],
+    ['о', 'o'], ['п', 'p'], ['р', 'r'], ['с', 's'], ['т', 't'], ['у', 'u'], ['ф', 'f'], ['х', 'kh'], ['ц', 'ts'], ['ч', 'ch'], ['ш', 'sh'], ['щ', 'shch'], ['ъ', ''], ['ы', 'y'], ['ь', ''],
+    ['э', 'e'], ['ю', 'yu'], ['я', 'ya'], ['і', 'i'], ['ї', 'yi'], ['є', 'ye'], ['ґ', 'g'], ['ў', 'u'], ['ј', 'j'], ['љ', 'lj'], ['њ', 'nj'], ['ћ', 'c'], ['џ', 'dz'],
+  ];
+  for (const [cyr, latin] of table) {
+    assert.equal(transliterate(cyr), latin, cyr);
+    assert.equal(transliterate(cyr.toUpperCase()), latin ? latin[0]!.toUpperCase() + latin.slice(1) : '', cyr.toUpperCase());
+  }
+});
+
+test('the whole Greek alphabet is romanised, with or without accents and capitals', () => {
+  const table: [string, string][] = [
+    ['α', 'a'], ['β', 'v'], ['γ', 'g'], ['δ', 'd'], ['ε', 'e'], ['ζ', 'z'], ['η', 'i'], ['θ', 'th'], ['ι', 'i'], ['κ', 'k'], ['λ', 'l'], ['μ', 'm'], ['ν', 'n'], ['ξ', 'x'], ['ο', 'o'],
+    ['π', 'p'], ['ρ', 'r'], ['σ', 's'], ['ς', 's'], ['τ', 't'], ['υ', 'y'], ['φ', 'f'], ['χ', 'ch'], ['ψ', 'ps'], ['ω', 'o'],
+  ];
+  for (const [grk, latin] of table) {
+    assert.equal(transliterate(grk), latin, grk);
+    assert.equal(transliterate(grk.toUpperCase()), latin[0]!.toUpperCase() + latin.slice(1), grk.toUpperCase());
+  }
+  assert.equal(transliterate('Ά'), 'A');
+  assert.equal(transliterate('ά'), 'a');
+});
+
+test('what the tables do not cover is dropped, or kept only when asked, whole characters at a time', () => {
+  assert.equal(transliterate('a😀b'), 'a b', 'emoji become a space');
+  assert.equal(transliterate('😀', { keepUnicode: true }), ' ', 'not a letter or digit, so not kept');
+  assert.equal(transliterate('東京'), '  ');
+  assert.equal(transliterate('東京', { keepUnicode: true }), '東京');
+  assert.equal(transliterate('٣', { keepUnicode: true }), '٣', 'digits of other scripts');
+  assert.equal(transliterate('٣'), ' ');
+  assert.equal(transliterate('㈱', { keepUnicode: true }), '(株)', 'a character that unfolds to several is folded piece by piece');
+  assert.equal(transliterate('㈱'), '( )');
+  assert.equal(slugify('㈱ x', { allowUnicode: true }), '株-x');
+  assert.equal(transliterate('한', { keepUnicode: true }).normalize('NFC'), '한');
+  assert.equal(transliterate('ﬁne ǆ'), 'fine dz', 'a character may fold to several letters');
+  assert.equal(transliterate('\u0301'), '', 'a lone accent is nothing');
+  assert.equal(transliterate('\u0301', { keepUnicode: true }), '');
+});
+
+test('with allowUnicode the vowel signs of Indic scripts stay with their letters, accents on Latin letters still fold', () => {
+  assert.equal(slugify('हिन्दी भाषा', { allowUnicode: true }), 'हिन्दी-भाषा');
+  assert.equal(transliterate('कि', { keepUnicode: true }), 'कि');
+  assert.equal(slugify('x\u0301y Café', { allowUnicode: true }), 'xy-cafe');
+  assert.equal(slugify('हé', { allowUnicode: true }), 'हe', 'a letter after a kept letter is folded like any other');
+  assert.equal(slugify('हx\u0301', { allowUnicode: true }), 'हx', 'an accent belongs to the letter just before it, which here is Latin');
+  assert.equal(slugify('हिन्दी'), 'n-a', 'without it the script is dropped');
+});
+
+test('slugging a slug gives the same slug, for every script mode', () => {
+  for (const title of ['Hello World', 'Tokyo 東京 2026', 'İstanbul', 'ŉ', 'Ǣ µ', 'ﬁne ﬂow', 'Ａ１', 'हिन्दी भाषा', 'ΑΒΓ Ὀδυσσεύς', "It's ʼn", 'ʹ', 'カー', 'x\u0301y', 'ǅ', '한국어']) {
+    for (const allowUnicode of [false, true]) {
+      const once = slugify(title, { allowUnicode });
+      assert.equal(slugify(once, { allowUnicode }), once, `${title} / ${allowUnicode}`);
+      assert.equal(slugify(title, { allowUnicode, maxLength: 5 }), slugify(slugify(title, { allowUnicode, maxLength: 5 }), { allowUnicode, maxLength: 5 }), `${title} cut`);
+    }
+  }
+  assert.equal(slugify('Ǣ µ'), 'ae-m');
+  assert.equal(slugify('Ǣ µ', { allowUnicode: true }), 'ae-m', 'letters that fold to a table letter are folded');
+  assert.equal(slugify('ŉ', { allowUnicode: true }), 'n', 'an apostrophe that appears only after folding is removed too');
+});
+
+test('everything slugify returns with allowUnicode is a well-formed slug', () => {
+  for (const title of ['ʹ', 'カー', 'ʰ x', 'ᴬ', 'ǅ', 'Ω', 'हिन्दी', '東京', '٣']) {
+    const slug = slugify(title, { allowUnicode: true });
+    assert.equal(slug === 'n-a' || isValidSlug(slug, { allowUnicode: true }), true, `${title} -> ${slug}`);
+  }
+});
+
+test('slug options are checked, and the fallback cannot smuggle in a path', () => {
+  assert.throws(() => slugify('a', { separator: '--' }), /separator must be one of/);
+  assert.throws(() => slugify('a', { separator: '' }), InvalidSlug);
+  assert.throws(() => slugify('a', { separator: 'A' }), InvalidSlug);
+  assert.throws(() => slugify('a', { separator: ' ' }), InvalidSlug);
+  assert.throws(() => slugify('a', { separator: '\n' }), InvalidSlug);
+  assert.throws(() => slugify('a', { maxLength: 0 }), { name: 'InvalidSlug', message: '"" cannot be used as a slug: maxLength must be at least 1' });
+  assert.throws(() => slugify('a', { maxLength: Number.NaN }), InvalidSlug);
+  assert.equal(slugify('abc', { maxLength: 1 }), 'a');
+  for (const separator of ['_', '.', '~', '-', '0', 'x']) assert.equal(slugify('a b', { separator }), `a${separator}b`);
+  for (const fallback of ['../etc', 'a/b', 'a\\b', '', '..', '.', '.hidden', 'a\u202eb', 'a\u0000b', 'a b', 'A', '-x', 'é']) {
+    assert.throws(() => slugify('!!!', { fallback }), InvalidSlug, JSON.stringify(fallback));
+  }
+  assert.equal(slugify('!!!', { fallback: 'page_1.draft~2' }), 'page_1.draft~2');
+  assert.throws(() => slugify('real', { fallback: '../etc' }), InvalidSlug, 'a bad fallback is refused even when it would not be used');
+});
+
+test('a title longer than 10,000 characters is cut before anything else, whatever maxLength allows', () => {
+  assert.equal(slugify('a'.repeat(20_000) + ' b', { maxLength: 50_000 }).length, 10_000);
+  assert.equal(slugify('a'.repeat(10_000) + 'b', { maxLength: 50_000 }), 'a'.repeat(10_000));
+  assert.equal(slugify('a'.repeat(9_998) + ' b', { maxLength: 50_000 }), 'a'.repeat(9_998) + '-b');
+  assert.equal(slugify('a'.repeat(9_999) + ' b', { maxLength: 50_000 }), 'a'.repeat(9_999), 'the 10,001st character is the first one lost');
+  assert.equal(slugify('a'.repeat(10_000), { maxLength: 50_000 }).length, 10_000);
+});
+
+test('cutting at a word boundary also works for separators that are letters or digits', () => {
+  assert.equal(slugify('x x x x', { separator: 'x', maxLength: 3 }), 'xxx', 'nothing but separators: the first characters are kept');
+  assert.equal(slugify('a x b', { separator: 'x', maxLength: 2 }), 'a', 'the cut ends on the separator and the next character is one too: the separator is dropped');
+  assert.equal(slugify('abc def ghi', { separator: '.', maxLength: 8 }), 'abc.def');
+  assert.equal(slugify('abc def ghi', { separator: '~', maxLength: 8 }), 'abc~def');
+  assert.equal(slugify('abc def ghi', { separator: '_', maxLength: 7 }), 'abc_def');
+});
+
+test('which slugs are well-formed holds for every script class', () => {
+  const u = { allowUnicode: true };
+  for (const s of ['é', 'é-ü', '東京', '東京-東京', '٣', 'a-٣', 'हिन्दी', 'a-हि', 'ab-東京-2026', 'カー', 'a-カー', 'ʰ', 'x-ʰ']) assert.equal(isValidSlug(s, u), true, s);
+  for (const s of ['', '-', 'É', 'a-É', 'a-B', 'Aa', 'aB', 'a--b', '-a', 'a-', 'a b', 'a_b', 'a-b-', 'a/b', 'a\u202eb', 'a\u200bb', 'a.b', '東京 ']) assert.equal(isValidSlug(s, u), false, JSON.stringify(s));
+  assert.equal(isValidSlug('a-b-c'), true);
+  assert.equal(isValidSlug('東京'), false, 'without allowUnicode only ASCII');
+});
+
+test('every Windows device name and the other built-in reserved names are refused', () => {
+  const r = reserved([]);
+  for (const w of ['con', 'prn', 'aux', 'nul', 'com1', 'com2', 'com3', 'com4', 'lpt1', 'lpt2', 'lpt3', 'index', 'null', 'undefined', 'favicon-ico', 'robots-txt']) {
+    assert.match(reservedReason(w, r)!, /reserved word/, w);
+    assert.match(reservedReason(w.toUpperCase(), r)!, /reserved word/, w.toUpperCase());
+  }
+  assert.match(reservedReason('.hidden', r)!, /dot or underscore/);
+  assert.match(reservedReason('..', r)!, /dot or underscore/);
+  assert.equal(reservedReason('trailing.', r), null, 'only a leading dot matters');
+  assert.equal(reservedReason('trailing_', r), null);
+});
+
+test('unsafe bases are refused: separators, dot segments, control and invisible characters', async () => {
+  for (const base of ['', '.', '..', 'a/b', '../x', 'a\\b', 'a\u0000b', 'a\u202eb', 'a\u200bb', 'a b', 'a\u2028b', 'a\u2029b', 'a\ue000b', 'a\ud800b', 'a\uffffb']) {
+    await assert.rejects(uniqueSlug(base, () => false), InvalidSlug, JSON.stringify(base));
+  }
+  assert.equal(await uniqueSlug('fine.name', () => false), 'fine.name');
+});
+
+test('a base longer than the limit is cut, a suffix always fits, and no cut leaves a dangling or doubled separator', async () => {
+  assert.equal(await uniqueSlug('abcdefghij', () => false, { maxLength: 5 }), 'abcde');
+  assert.equal(await uniqueSlug('abcdefg.hij', (s) => s === 'abcdefg.hi', { maxLength: 10, separator: '.' }), 'abcdefg.2', 'cut at the dot, the dot dropped, then the suffix');
+  assert.equal(await uniqueSlug('abcdefg-hij', (s) => s === 'abcdefg-hi', { maxLength: 10 }), 'abcdefg-2');
+  assert.equal(await uniqueSlug('abc', (s) => s === 'abc', { maxLength: 3 }), 'a-2');
+  const tooSmall = () => true;
+  await assert.rejects(uniqueSlug('abc', tooSmall, { maxLength: 2, random: () => 0.1 }), SlugTaken, 'no suffix fits in two characters');
+  await assert.rejects(uniqueSlug('abc', tooSmall, { maxLength: 1, random: () => 0.1 }), SlugTaken);
+  await assert.rejects(uniqueSlug('abc', (s) => s === 'ab', { maxLength: 2, random: () => 0.1 }), SlugTaken, 'an empty slug is never made from a base that is too long for any suffix');
+  const seen: string[] = [];
+  await uniqueSlug('abcdefgh', (s) => { seen.push(s); return s === 'abcdefgh'; }, { maxLength: 3 }).catch(() => {});
+  assert.equal(seen.every((s) => [...s].length <= 3), true, 'no candidate is ever longer than the limit');
+  const random = await uniqueSlug('a-bcdef', (s) => s === 'a-bcdef', { maxLength: 9, attempts: 0, random: () => 0.5 });
+  assert.equal(random, 'a-' + Math.floor(0.5 * 36 ** 6).toString(36).padStart(6, '0'), 'the random suffix fits the limit and follows one separator');
+  assert.equal(await uniqueSlug('ab', (s) => s === 'ab', { attempts: 0, random: () => 0 }), 'ab-000000', 'the random part is zero-padded to six');
+  assert.equal(await uniqueSlug('ab', (s) => s === 'ab', { attempts: 0, random: () => 0.00001 }), 'ab-000gsn');
+});
+
+test('the separator and length limit of uniqueSlug are checked like those of slugify', async () => {
+  for (const separator of ['/', '\\', '', '--', ' ', 'A', '\u202e']) await assert.rejects(uniqueSlug('a', () => true, { separator }), /separator must be one of/, JSON.stringify(separator));
+  for (const maxLength of [0, -1, Number.NaN]) await assert.rejects(uniqueSlug('a', () => false, { maxLength }), InvalidSlug);
+  assert.equal(await uniqueSlug('a', (s) => s === 'a', { separator: '_' }), 'a_2');
+  assert.equal(await uniqueSlug('a', (s) => s === 'a', { separator: '0' }), 'a02');
+  assert.equal(await uniqueSlug('a', () => false, { maxLength: 1 }), 'a');
+});
+
+test('exactly `attempts` numbered tries are made, then exactly twenty random ones', async () => {
+  const numbered = new Set(['x', 'x-2', 'x-3', 'x-4', 'x-5', 'x-6']);
+  const slug = await uniqueSlug('x', (s) => numbered.has(s), { attempts: 5, random: () => 0.25 });
+  assert.equal(slug, 'x-' + Math.floor(0.25 * 36 ** 6).toString(36).padStart(6, '0'), 'x-7 is the sixth try and is not made');
+  const tried: string[] = [];
+  await assert.rejects(uniqueSlug('x', (s) => { tried.push(s); return true; }, { attempts: 3, random: () => 0.1 }), { name: 'SlugTaken', message: 'the slug "x" is already used in every attempt' });
+  assert.equal(tried.length, 1 + 3 + 20);
+  let calls = 0;
+  await assert.rejects(uniqueSlug('x', () => true, { attempts: 1, random: () => { calls += 1; return 0.1; } }), SlugTaken);
+  assert.equal(calls, 20);
+});
+
+test('isTaken can leave one record out, for its own name and for its old names', async () => {
+  const reg = new SlugRegistry();
+  await reg.assign('p1', 'post', 'Alpha');
+  reg.rename('p1', 'beta');
+  await reg.assign('p2', 'post', 'Gamma');
+  assert.equal(reg.isTaken('post', 'beta'), true);
+  assert.equal(reg.isTaken('post', 'beta', 'p1'), false, 'p1 may keep its own slug');
+  assert.equal(reg.isTaken('post', 'beta', 'p2'), true);
+  assert.equal(reg.isTaken('post', 'alpha'), true, 'an old name is still held');
+  assert.equal(reg.isTaken('post', 'alpha', 'p1'), false);
+  assert.equal(reg.isTaken('post', 'alpha', 'p2'), true);
+  assert.equal(reg.isTaken('post', 'ALPHA'), true, 'case does not matter');
+  assert.equal(reg.isTaken('category', 'alpha'), false);
+});
+
+test('taking an old name back drops only that name from the history; releasing drops only the one named', async () => {
+  const reg = new SlugRegistry();
+  await reg.assign('p1', 'post', 'a');
+  reg.rename('p1', 'b');
+  reg.rename('p1', 'c');
+  assert.deepEqual(reg.get('p1')!.history, ['a', 'b']);
+  reg.rename('p1', 'a');
+  assert.deepEqual(reg.get('p1')!.history, ['b', 'c'], 'a is current again; b and c stay as old names');
+  assert.equal(reg.resolve('post', 'b')?.kind, 'redirect');
+  assert.equal(reg.resolve('post', 'c')?.kind, 'redirect');
+  reg.rename('p1', 'd');
+  assert.deepEqual(reg.get('p1')!.history, ['b', 'c', 'a']);
+  assert.equal(reg.release('post', 'C'), true, 'release ignores case');
+  assert.deepEqual(reg.get('p1')!.history, ['b', 'a']);
+  assert.equal(reg.resolve('post', 'b')?.kind, 'redirect');
+  assert.equal(reg.resolve('post', 'a')?.kind, 'redirect');
+  assert.equal(reg.resolve('post', 'c'), null);
+  assert.equal(reg.release('post', 'd'), false, 'a current slug is not an old name');
+  assert.equal(reg.release('category', 'b'), false, 'other scopes are separate');
+});
+
+test('a saved registry with an unsafe slug or old slug is refused', () => {
+  for (const bad of ['../x', 'a/b', 'a\\b', '..', '', 'a\u202eb', 'a\u0000b']) {
+    assert.throws(() => SlugRegistry.restore([{ id: 'a', scope: 's', slug: bad, history: [] }]), InvalidSlug, JSON.stringify(bad));
+    assert.throws(() => SlugRegistry.restore([{ id: 'a', scope: 's', slug: 'ok', history: [bad] }]), InvalidSlug, `history ${JSON.stringify(bad)}`);
+  }
+  assert.deepEqual(SlugRegistry.restore([{ id: 'a', scope: 's', slug: 'ok', history: ['old'] }]).resolve('s', 'old'), { kind: 'redirect', id: 'a', from: 'old', to: 'ok' });
+});

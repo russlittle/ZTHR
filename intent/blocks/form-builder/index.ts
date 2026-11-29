@@ -85,6 +85,8 @@ export class FormError extends Error {
 const ID = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const TYPES: readonly FieldType[] = ['text', 'longtext', 'number', 'integer', 'email', 'date', 'boolean', 'select', 'multiselect', 'rating', 'hidden', 'calculated'];
 export const FIELD_TYPES = TYPES;
+/** Sizes a form may reach: the checker reports a definition that goes past them, so a rule or a page cannot be made to cost without limit. */
+export const LIMITS = { pages: 100, fields: 500, options: 500, routes: 100, rule: 1000 } as const;
 
 const fieldsOf = (f: FormDef): { field: Field; page: Page }[] => f.pages.flatMap((page) => page.fields.map((field) => ({ field, page })));
 
@@ -136,8 +138,15 @@ export function checkForm(form: FormDef): string[] {
     if (ids.has(f.id)) out.push(`field id "${f.id}" is used twice`);
     ids.add(f.id);
   }
+  if (form.pages.length > LIMITS.pages) out.push(`a form can have at most ${LIMITS.pages} pages`);
+  if (all.length > LIMITS.fields) out.push(`a form can have at most ${LIMITS.fields} fields`);
+  if ((form.routes?.length ?? 0) > LIMITS.routes) out.push(`a form can have at most ${LIMITS.routes} routes`);
   const check = (where: string, expr: string | undefined) => {
     if (expr === undefined) return;
+    if (expr.length > LIMITS.rule) {
+      out.push(`${where} is longer than ${LIMITS.rule} characters`);
+      return;
+    }
     for (const r of refsIn(expr)) if (!ids.has(r)) out.push(`${where} names the field "${r}", which does not exist`);
     try {
       parseFormula(translate(expr, new Map([...ids].map((x, i) => [x, i + 1]))));
@@ -164,11 +173,12 @@ export function checkForm(form: FormDef): string[] {
       if (!f.options?.length) out.push(`field "${f.id}" needs options`);
       else {
         const vals = f.options.map((o) => o.value);
+        if (vals.length > LIMITS.options) out.push(`field "${f.id}" has more than ${LIMITS.options} options`);
         if (new Set(vals).size !== vals.length) out.push(`field "${f.id}" has the same option value twice`);
         if (vals.some((v) => !v.length)) out.push(`field "${f.id}" has an empty option value`);
       }
     } else if (f.options) out.push(`field "${f.id}" has options but is not a choice`);
-    if (typeof f.min === 'number' && typeof f.max === 'number' && f.min > f.max) out.push(`field "${f.id}" has min above max`);
+    if (((typeof f.min === 'number' && typeof f.max === 'number') || (typeof f.min === 'string' && typeof f.max === 'string')) && f.min > f.max) out.push(`field "${f.id}" has min above max`);
     if (f.pattern !== undefined) {
       if (f.pattern.length > 200) out.push(`the pattern of "${f.id}" is too long`);
       else
@@ -245,6 +255,7 @@ export interface State {
 /** Work out what shows, what is required and what is calculated for these answers. Repeats until hiding settles. */
 export function evaluate(form: FormDef, answers: Answers): State {
   const all = fieldsOf(form);
+  for (const { field: f } of all) if (f.id === '__proto__') throw new FormError('a field cannot be called "__proto__"');
   const rows = new Map(all.map(({ field }, i) => [field.id, i + 1]));
   const n = all.length;
   let eff: Record<string, unknown> = {};
@@ -286,7 +297,7 @@ export function evaluate(form: FormDef, answers: Answers): State {
     });
     const next: Record<string, unknown> = {};
     for (const { field: f } of all) if (f.type !== 'calculated' && visible[f.id] && Object.hasOwn(eff, f.id)) next[f.id] = eff[f.id];
-    const same = Object.keys(next).length === Object.keys(eff).length && Object.keys(next).every((k) => next[k] === eff[k]);
+    const same = Object.keys(next).length === Object.keys(eff).length && Object.keys(next).every((k) => Object.is(next[k], eff[k]));
     if (same || pass === n + 1) {
       if (!same) throw new FormError('the rules of this form did not settle');
       const values: Record<string, Scalar> = {};
@@ -452,7 +463,7 @@ export function route(form: FormDef, values: Cleaned): (Destination & { route: s
   const all = fieldsOf(form);
   const rows = new Map(all.map(({ field }, i) => [field.id, i + 1]));
   const cells: Record<string, Scalar> = {};
-  all.forEach(({ field }, i) => (cells[`A${i + 1}`] = asCell(values[field.id])));
+  all.forEach(({ field }, i) => (cells[`A${i + 1}`] = asCell(Object.hasOwn(values, field.id) ? values[field.id] : undefined)));
   const hits: (Destination & { route: string })[] = [];
   const fallback: (Destination & { route: string })[] = [];
   for (const r of form.routes ?? []) {
@@ -473,7 +484,7 @@ export function route(form: FormDef, values: Cleaned): (Destination & { route: s
 /** The confirmation text with answers filled in ({name}); unknown or empty answers become nothing. */
 export function confirmation(form: FormDef, values: Cleaned): string {
   return (form.confirmation ?? 'Thank you. Your answers were received.').replace(/\{([^}]*)\}/g, (_m, id: string) => {
-    const v = values[id.trim()];
+    const v = Object.hasOwn(values, id.trim()) ? values[id.trim()] : undefined;
     return v === undefined ? '' : display(asCell(v));
   });
 }
@@ -497,12 +508,15 @@ export function prefill(form: FormDef, params: Readonly<Record<string, string>>)
     if (!Object.hasOwn(params, key)) continue;
     used.add(key);
     const raw = params[key]!;
-    if (raw.length > 500) continue;
+    if (raw.length > 500) {
+      used.delete(key);
+      continue;
+    }
     let v: Answer | undefined;
     switch (f.type) {
-      case 'number': v = /^-?\d+(\.\d+)?$/.test(raw.trim()) ? Number(raw) : undefined; break;
+      case 'number': v = /^-?\d+(\.\d+)?$/.test(raw.trim()) && Number.isFinite(Number(raw)) ? Number(raw) : undefined; break;
       case 'integer':
-      case 'rating': v = /^-?\d+$/.test(raw.trim()) ? Number(raw) : undefined; break;
+      case 'rating': v = /^-?\d+$/.test(raw.trim()) && Number.isSafeInteger(Number(raw)) ? Number(raw) : undefined; break;
       case 'boolean': v = raw === 'true' || raw === '1' || raw === 'on' ? true : raw === 'false' || raw === '0' || raw === 'off' ? false : undefined; break;
       case 'select': v = f.options?.some((o) => o.value === raw) ? raw : undefined; break;
       case 'multiselect': { const xs = raw.split(',').map((x) => x.trim()).filter(Boolean); v = xs.length && xs.every((x) => f.options?.some((o) => o.value === x)) && new Set(xs).size === xs.length ? xs : undefined; break; }
@@ -511,7 +525,7 @@ export function prefill(form: FormDef, params: Readonly<Record<string, string>>)
       default: v = raw.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim() || undefined;
     }
     if (v === undefined) used.delete(key);
-    else answers[f.id] = v;
+    else Object.defineProperty(answers, f.id, { value: v, enumerable: true, writable: true, configurable: true });
   }
   return { answers, ignored: Object.keys(params).filter((k) => !used.has(k)).sort() };
 }
