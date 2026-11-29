@@ -357,13 +357,16 @@ function unsync(b: Buffer): Buffer {
   return Buffer.from(out);
 }
 
+/** UTF-16 big-endian text. A stray final byte (an odd length) is dropped, as the little-endian reader does; `swap16` would throw. */
+const utf16be = (b: Uint8Array): string => Buffer.from(b.subarray(0, b.length - (b.length % 2))).swap16().toString('utf16le');
+
 function decodeText(enc: number, b: Buffer): string {
   if (enc === 0) return b.toString('latin1');
   if (enc === 3) return b.toString('utf8');
-  if (enc === 2) return Buffer.from(b).swap16().toString('utf16le');
+  if (enc === 2) return utf16be(b);
   if (enc === 1) {
     if (b.length >= 2 && b[0] === 0xff && b[1] === 0xfe) return b.subarray(2).toString('utf16le');
-    if (b.length >= 2 && b[0] === 0xfe && b[1] === 0xff) return Buffer.from(b.subarray(2)).swap16().toString('utf16le');
+    if (b.length >= 2 && b[0] === 0xfe && b[1] === 0xff) return utf16be(b.subarray(2));
     return b.toString('utf16le');
   }
   throw new Malformed(`unknown text encoding ${enc}`);
@@ -644,6 +647,7 @@ function writeId3(file: Buffer, e: TagEdit): Buffer {
   // when the new tag fits in the old one (footer included) the audio stays where it was
   const room = p ? p.size - 10 : 0;
   const total = body.length <= room ? room : body.length + 2048;
+  if (total > MAX_TAG) throw new TagError('the ID3 tag would be larger than 64 MiB');
   const header = Buffer.concat([Buffer.from('ID3', 'latin1'), Buffer.from([version, 0, 0]), toSyncsafe(total)]);
   const tag = Buffer.concat([header, body, Buffer.alloc(total - body.length)]);
   return Buffer.concat([tag, file.subarray(audioStart)]);
@@ -904,9 +908,9 @@ function readMp4(b: Buffer): ReadResult {
           const mime = v.type === 14 ? 'image/png' : v.type === 13 ? 'image/jpeg' : v.type === 12 ? 'image/gif' : undefined;
           if (mime && v.data.length) pictures.push({ type: 3, mime, description: '', data: Uint8Array.from(v.data) });
         }
-      } else if (it.name === '----' && it.mean === ITUNES && it.key && it.values[0]?.type === 1) {
+      } else if (it.name === '----' && it.mean === ITUNES && it.key && it.values.length > 0 && it.values.every((v) => v.type === 1)) {  // the writer rebuilds exactly these, and keeps any other iTunes item as it was
         const k = it.key.toUpperCase();
-        put(MB_READ[k] ?? k.replace(/ /g, '_'), [it.values[0].data.toString('utf8')]);
+        put(MB_READ[k] ?? k.replace(/ /g, '_'), [it.values[0]!.data.toString('utf8')]);
       }
     }
   }
