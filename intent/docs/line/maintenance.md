@@ -157,7 +157,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `cohorts` | 85.2% | none | 76 | 0 |
 | `columnar-agg` | 81.5% | none | 162 | 0 |
 | `comments` | 74.5% | none | 53 | 0 |
-| `config` | 71.1% | none | 46 | 0 |
+| `config` | 97.0% | none | 5 | 0 |
 | `conflicts` | 90.7% | none | 4 | 0 |
 | `consent` | 86.1% | none | 16 | 0 |
 | `console` | 98.3% | none | 12 | 0 |
@@ -327,7 +327,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `reports` | 81.9% | none | 41 | 0 |
 | `resilience` | 78.7% | none | 19 | 0 |
 | `rest-filter-syntax` | 72.0% | none | 551 | 0 |
-| `retention` | 70.8% | none | 28 | 0 |
+| `retention` | 96.0% | none | 5 | 0 |
 | `rich-text-collab` | 73.3% | none | 103 | 0 |
 | `rich-text-doc` | 68.8% | none | 874 | 0 |
 | `router` | 88.3% | none | 64 | 0 |
@@ -351,7 +351,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `slash-commands` | 80.9% | none | 184 | 0 |
 | `slo` | 78.2% | none | 29 | 0 |
 | `slugs` | 97.3% | none | 16 | 0 |
-| `smtp-protocol` | 71.0% | none | 511 | 0 |
+| `smtp-protocol` | 95.5% | none | 84 | 0 |
 | `snapshot-restore` | 72.1% | none | 143 | 0 |
 | `spam-heuristics` | 94.2% | none | 55 | 0 |
 | `speech` | 93.5% | none | 74 | 0 |
@@ -412,7 +412,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `wiki-pages` | 71.6% | none | 258 | 0 |
 | `workflow` | 81.8% | none | 35 | 0 |
 | `workflow-graph` | 72.8% | none | 288 | 0 |
-| `ws-rpc` | 70.6% | none | 180 | 0 |
+| `ws-rpc` | 96.8% | none | 20 | 0 |
 | `xml-dsig` | 94.5% | none | 70 | 0 |
 | `xmltv-epg` | 96.9% | none | 48 | 0 |
 | `zip-write` | 92.9% | none | 82 | 0 |

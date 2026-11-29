@@ -81,7 +81,7 @@ The 299 blocks calibrated so far, of 310:
 | `money` | not certified: 43 planted defects not rejected, and not ruled equivalent | 76.1% | 43 | 0 | 2026-11-29 |
 | `conflicts` | not certified: 4 planted defects not rejected, and not ruled equivalent | 90.7% | 4 | 0 | 2026-11-29 |
 | `paging` | not certified: 56 planted defects not rejected, and not ruled equivalent | 71.6% | 56 | 0 | 2026-11-29 |
-| `retention` | not certified: 28 planted defects not rejected, and not ruled equivalent | 70.8% | 28 | 0 | 2026-11-29 |
+| `retention` | not certified: 5 planted defects not rejected, and not ruled equivalent | 96.0% | 5 | 0 | 2026-11-29 |
 | `watchdog` | not certified: 29 planted defects not rejected, and not ruled equivalent | 75.0% | 29 | 0 | 2026-11-29 |
 | `expiry` | not certified: 18 planted defects not rejected, and not ruled equivalent | 72.3% | 18 | 0 | 2026-11-29 |
 | `tree` | not certified: 19 planted defects not rejected, and not ruled equivalent | 95.4% | 19 | 0 | 2026-11-29 |
@@ -95,7 +95,7 @@ The 299 blocks calibrated so far, of 310:
 | `ratelimit` | not certified: 2 planted defects not rejected, and not ruled equivalent | 97.8% | 2 | 0 | 2026-11-29 |
 | `uploadsafe` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.5% | 3 | 0 | 2026-11-29 |
 | `validate` | not certified: 8 planted defects not rejected, and not ruled equivalent | 97.9% | 8 | 0 | 2026-11-29 |
-| `config` | not certified: 46 planted defects not rejected, and not ruled equivalent | 71.1% | 46 | 0 | 2026-11-29 |
+| `config` | not certified: 5 planted defects not rejected, and not ruled equivalent | 97.0% | 5 | 0 | 2026-11-29 |
 | `observe` | not certified: 17 planted defects not rejected, and not ruled equivalent | 95.5% | 17 | 0 | 2026-11-29 |
 | `health` | not certified: 37 planted defects not rejected, and not ruled equivalent | 75.8% | 37 | 0 | 2026-11-29 |
 | `jobs` | not certified: 2 planted defects not rejected, and not ruled equivalent | 99.4% | 2 | 0 | 2026-11-29 |
@@ -192,7 +192,7 @@ The 299 blocks calibrated so far, of 310:
 | `webhook-catalog` | not certified: 163 planted defects not rejected, and not ruled equivalent | 77.4% | 163 | 0 | 2026-11-29 |
 | `template-engine` | not certified: 571 planted defects not rejected, and not ruled equivalent | 69.6% | 571 | 0 | 2026-11-29 |
 | `tenant-model` | not certified: 61 planted defects not rejected, and not ruled equivalent | 84.8% | 61 | 0 | 2026-11-29 |
-| `smtp-protocol` | not certified: 511 planted defects not rejected, and not ruled equivalent | 71.0% | 511 | 0 | 2026-11-29 |
+| `smtp-protocol` | not certified: 84 planted defects not rejected, and not ruled equivalent | 95.5% | 84 | 0 | 2026-11-29 |
 | `mail-queue` | not certified: 142 planted defects not rejected, and not ruled equivalent | 79.8% | 142 | 0 | 2026-11-29 |
 | `api-client` | not certified: 344 planted defects not rejected, and not ruled equivalent | 68.8% | 344 | 0 | 2026-11-29 |
 | `html-sanitize` | not certified: 126 planted defects not rejected, and not ruled equivalent | 90.7% | 126 | 0 | 2026-11-29 |
@@ -205,7 +205,7 @@ The 299 blocks calibrated so far, of 310:
 | `timeseries` | not certified: 159 planted defects not rejected, and not ruled equivalent | 80.0% | 159 | 0 | 2026-11-29 |
 | `json-patch` | not certified: 252 planted defects not rejected, and not ruled equivalent | 71.1% | 252 | 0 | 2026-11-29 |
 | `websocket-frames` | not certified: 135 planted defects not rejected, and not ruled equivalent | 79.2% | 135 | 0 | 2026-11-29 |
-| `ws-rpc` | not certified: 180 planted defects not rejected, and not ruled equivalent | 70.6% | 180 | 0 | 2026-11-29 |
+| `ws-rpc` | not certified: 20 planted defects not rejected, and not ruled equivalent | 96.8% | 20 | 0 | 2026-11-29 |
 | `magic-links` | not certified: 36 planted defects not rejected, and not ruled equivalent | 86.5% | 36 | 0 | 2026-11-29 |
 | `token-service` | not certified: 15 planted defects not rejected, and not ruled equivalent | 97.6% | 15 | 0 | 2026-11-29 |
 | `webauthn` | not certified: 19 planted defects not rejected, and not ruled equivalent | 98.3% | 19 | 0 | 2026-11-29 |
