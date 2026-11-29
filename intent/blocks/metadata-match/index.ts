@@ -20,7 +20,7 @@
  * Not here: reading names out of file names (media-name-parse), the network client for any particular provider,
  * and image downloads. Rate limits come back as an outcome with the wait, never as a sleep.
  */
-import { normalise, similarity, tokenSet, tokenSort } from '../fuzzy-match/index.ts';
+import { TooLong, normalise, similarity, tokenSet, tokenSort } from '../fuzzy-match/index.ts';
 import type { Remote } from '../sync/index.ts';
 
 export class MatchError extends Error {}
@@ -93,8 +93,10 @@ const numbers = (s: string): string => normalise(s).split(' ').filter((w) => /^\
 
 function titleScore(q: string, c: Candidate): { score: number; why: string } {
   let best = 0;
-  let why = '';
+  let why = 'title differs';
   const qn = comparable(q);
+  // a title of only punctuation folds to nothing, and nothing equals nothing: that is no evidence at all
+  if (qn === '') return { score: 0, why: 'the title has no letters or digits' };
   const qNums = numbers(q);
   for (const name of [c.title, ...(c.aliases ?? [])]) {
     const exact = comparable(name) === qn;
@@ -127,6 +129,12 @@ const yearScore = (a: number, b: number): number => {
   return d === 0 ? 1 : d === 1 ? 0.75 : d === 2 ? 0.3 : 0;
 };
 
+/** A number the scorer may weigh: present and finite (NaN and infinities are as good as missing). */
+const known = (n: number | undefined): n is number => n !== undefined && Number.isFinite(n);
+/** The most creators from either side that are compared with each other (the pairs grow with the product). */
+const MAX_CREATORS = 20;
+const names = (xs: readonly string[]): string[] => xs.filter((x) => comparable(x) !== '').slice(0, MAX_CREATORS);
+
 const WEIGHT = { title: 0.6, year: 0.25, creators: 0.12, runtime: 0.03 } as const;
 
 /** One candidate scored against what is known. A candidate of another kind scores zero. */
@@ -137,32 +145,44 @@ export function score(q: Query, c: Candidate): Scored {
   for (const [space, id] of Object.entries(q.externalIds ?? {})) {
     if (c.externalIds?.[space] !== undefined && c.externalIds[space]!.toLowerCase() === id.toLowerCase()) return { candidate: c, score: 1, parts: { id: 1 }, reasons: [`the ${space} id ${id} matches`] };
   }
-  const t = titleScore(q.title, c);
+  let t: { score: number; why: string };
+  try {
+    t = titleScore(q.title, c);
+  } catch (err) {
+    if (!(err instanceof TooLong)) throw err;
+    return { candidate: c, score: 0, parts: { title: 0 }, reasons: ['the title is too long to compare'] };
+  }
   parts.title = t.score;
   reasons.push(t.why);
   let used = WEIGHT.title;
   let total = WEIGHT.title * t.score;
-  if (q.year !== undefined && c.year !== undefined) {
+  if (known(q.year) && known(c.year)) {
     parts.year = yearScore(q.year, c.year);
     reasons.push(parts.year === 1 ? 'same year' : `${Math.abs(q.year - c.year)} year${Math.abs(q.year - c.year) === 1 ? '' : 's'} apart`);
     used += WEIGHT.year;
     total += WEIGHT.year * parts.year;
   }
-  if (q.creators?.length && c.creators?.length) {
-    parts.creators = Math.max(...q.creators.flatMap((a) => c.creators!.map((b) => Math.max(tokenSet(a, b), similarity(a, b)))));
+  const qc = names(q.creators ?? []);
+  const cc = names(c.creators ?? []);
+  if (qc.length && cc.length) {
+    parts.creators = qc.reduce((m, a) => cc.reduce((n, b) => Math.max(n, tokenSet(a, b), similarity(a, b)), m), 0);
     reasons.push(parts.creators >= 0.85 ? 'creator matches' : 'creator differs');
     used += WEIGHT.creators;
     total += WEIGHT.creators * parts.creators;
   }
-  if (q.runtimeMin !== undefined && c.runtimeMin !== undefined && q.runtimeMin > 0 && c.runtimeMin > 0) {
+  if (known(q.runtimeMin) && known(c.runtimeMin) && q.runtimeMin > 0 && c.runtimeMin > 0) {
     const rel = Math.abs(q.runtimeMin - c.runtimeMin) / Math.max(q.runtimeMin, c.runtimeMin);
     parts.runtime = rel <= 0.05 ? 1 : rel <= 0.15 ? 0.6 : 0;
     used += WEIGHT.runtime;
     total += WEIGHT.runtime * parts.runtime;
   }
   let s = total / used;
-  s = Math.min(1, s + 0.03 * (c.popularity ?? 0) * (s >= 0.6 ? 1 : 0));
+  const pop = known(c.popularity) ? Math.min(1, Math.max(0, c.popularity)) : 0;
+  s = Math.min(1, s + 0.03 * pop * (s >= 0.6 ? 1 : 0));
   if (parts.year === 0) s = Math.min(s, 0.7);
+  // every creator the file names is someone else: never confident enough to match without a person
+  if (parts.creators !== undefined && parts.creators < 0.5) s = Math.min(s, 0.8);
+  if (!Number.isFinite(s)) s = 0;
   return { candidate: c, score: Math.round(s * 1000) / 1000, parts, reasons };
 }
 

@@ -43,6 +43,11 @@ export interface Actor {
 /** The launch URL the learning system opens. */
 export function launchUrl(u: Unit, o: { endpoint: string; fetch: string; actor: Actor; registration: string }): string {
   const url = new URL(u.url);
+  for (const [name, href] of [['unit url', u.url], ['endpoint', o.endpoint], ['fetch', o.fetch]] as const) {
+    const scheme = new URL(href).protocol;
+    if (scheme !== 'https:' && scheme !== 'http:') throw new Error(`the ${name} must be an http(s) URL`);
+  }
+  if (url.username || url.password) throw new Error('the unit url must not carry credentials');
   url.searchParams.set('endpoint', o.endpoint);
   url.searchParams.set('fetch', o.fetch);
   url.searchParams.set('actor', JSON.stringify(o.actor));
@@ -80,7 +85,7 @@ export class Session {
     this.actor = actor;
     this.registration = registration;
     this.now = now;
-    this.before = history.filter((s) => s.context.registration === registration && s.object.id === u.id);
+    this.before = history.filter((s) => s.context?.registration === registration && s.object?.id === u.id && !!s.actor && sameActor(s.actor, actor));
   }
 
   private earlier(v: Verb) {
@@ -145,7 +150,11 @@ export class Session {
 }
 
 /** Whether two actors are the same learner: the same account name on the same home page. */
-export const sameActor = (a: Actor, b: Actor): boolean => a.account?.homePage === b.account?.homePage && a.account?.name === b.account?.name;
+export const sameActor = (a: Actor, b: Actor): boolean => {
+  const x = a.account;
+  const y = b.account;
+  return typeof x?.homePage === 'string' && typeof x.name === 'string' && x.homePage === y?.homePage && x.name === y.name;
+};
 
 /**
  * Whether this learner has satisfied the unit in this registration, from their statements across sessions. Only

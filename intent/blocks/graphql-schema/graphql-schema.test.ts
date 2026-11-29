@@ -420,9 +420,13 @@ test('limits: a fragment that spreads the next one twice, many times over, is me
 
 test('limits: a list of length 0 costs nothing, and an estimate too large for a number still exceeds the limit', () => {
   const s = S();
-  const q = `{ users(first: 0) { ...F0 } user(id: "1") { ...F0 } } ${bomb(1100)}`;
-  assert.equal(analyze(s, parse(q)).cost, Infinity);
-  assert.equal(validate(s, parse(q), { maxCost: 1e12 })[0]!.extensions!['code'], 'COST_LIMIT_EXCEEDED');
+  // list lengths of 1e200 (the assumed length and the largest, both raised) two lists deep, through two fragments,
+  // are 1e400: past the largest number (1.8e308), which is what a fragment bomb that spreads the next fragment twice
+  // reaches after about a thousand fragments
+  const huge = { defaultListSize: 1e200, maxListSize: 1e200 };
+  const q = '{ users(first: 0) { ...F0 } user(id: "1") { ...F0 } } fragment F0 on User { friends { ...F1 } } fragment F1 on User { friends { id } }';
+  assert.equal(analyze(s, parse(q), huge).cost, Infinity);
+  assert.equal(validate(s, parse(q), { maxCost: 1e12, ...huge })[0]!.extensions!['code'], 'COST_LIMIT_EXCEEDED');
   assert.equal(analyze(s, parse('{ users(first: 0) { id } }')).cost, 1, 'the list field itself, and nothing under it');
 });
 

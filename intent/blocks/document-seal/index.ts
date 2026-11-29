@@ -167,8 +167,14 @@ export class Sealer {
     let ts: Verified | undefined;
     if (r.timestamp) {
       try {
-        const request = makeRequest({ imprint: Buffer.from(r.manifestSha256, 'hex'), nonce: BigInt(r.timestamp.nonce), certReq: true });
-        ts = verifyResponse(Buffer.from(r.timestamp.response, 'base64'), { request, trustedRoots: this.o.trustedRoots ?? [], now: this.o.now() });
+        const t = r.timestamp;
+        // The nonce is written in one form only, so a record cannot carry the same number spelled another way ("0x10", " 16").
+        if (typeof t.nonce !== 'string' || !/^(0|[1-9][0-9]*)$/.test(t.nonce)) throw new Error('the timestamp nonce in the record is not a plain number');
+        const request = makeRequest({ imprint: Buffer.from(r.manifestSha256, 'hex'), nonce: BigInt(t.nonce), certReq: true });
+        const v = verifyResponse(Buffer.from(t.response, 'base64'), { request, trustedRoots: this.o.trustedRoots ?? [], now: this.o.now() });
+        // What the record says about the timestamp (shown on the certificate) must be what the authority's response says.
+        if (t.genTime !== v.genTime.toISOString() || t.tsa !== v.tsa || t.serial !== v.serial) throw new Error('the timestamp details in the record do not match the authority\'s response');
+        ts = v;
         const early = ts.genTime < new Date(m.completedAt);
         checks.push({ name: 'timestamp', ok: !early, detail: early ? 'the timestamp is dated before the document was completed' : `timestamped ${ts.genTime.toISOString()} by ${ts.tsa}` });
       } catch (e) {
@@ -179,7 +185,7 @@ export class Sealer {
       const bad = m.signers.filter((s) => { const e = o.evidence![s.id]; return !e || e.bundleSha256 !== s.evidenceSha256 || !e.ok; });
       checks.push({ name: 'evidence', ok: bad.length === 0, detail: bad.length ? `evidence is missing or altered for: ${bad.map((s) => s.name).join(', ')}` : 'every signer\'s evidence record is intact' });
     }
-    const report: Report = { ok: checks.every((c) => c.ok || c.optional), dated: checks.some((c) => c.name === 'timestamp' && c.ok), checks, ...(ts ? { timestamp: ts } : {}) };
+    const report: Report = { ok: checks.every((c) => c.ok || c.optional), dated: manOk && checks.some((c) => c.name === 'timestamp' && c.ok), checks, ...(ts ? { timestamp: ts } : {}) };
     if (o.original) {
       let at: number | null = null;
       const n = Math.min(presented.length, o.original.length);

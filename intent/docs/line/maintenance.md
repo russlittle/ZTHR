@@ -151,13 +151,13 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `change-feed` | 95.9% | none | 33 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 97.0% | none | 15 | 0 |
-| `chunker` | 64.9% | none | 182 | 0 |
+| `chunker` | 88.6% | none | 79 | 0 |
 | `client-registry` | 72.0% | none | 216 | 0 |
-| `cmi5` | 70.9% | none | 59 | 0 |
+| `cmi5` | 98.7% | none | 3 | 0 |
 | `cohorts` | 85.2% | none | 76 | 0 |
 | `columnar-agg` | 81.5% | none | 162 | 0 |
 | `comments` | 74.5% | none | 53 | 0 |
-| `config` | 71.1% | none | 46 | 0 |
+| `config` | 97.0% | none | 5 | 0 |
 | `conflicts` | 90.7% | none | 4 | 0 |
 | `consent` | 86.1% | none | 16 | 0 |
 | `console` | 98.3% | none | 12 | 0 |
@@ -171,7 +171,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `crdt-map` | 77.3% | none | 126 | 0 |
 | `crdt-text` | 79.9% | none | 131 | 0 |
 | `credential-vault` | 98.0% | none | 16 | 0 |
-| `crm-pipeline` | 68.7% | none | 309 | 0 |
+| `crm-pipeline` | 96.6% | none | 36 | 0 |
 | `crud-from-schema` | 91.5% | none | 121 | 0 |
 | `crypto` | 97.7% | none | 3 | 0 |
 | `custom-fields` | 71.7% | none | 279 | 0 |
@@ -186,7 +186,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `dns-wire` | 73.9% | none | 514 | 0 |
 | `doc-classify` | 72.3% | none | 188 | 0 |
 | `docparse` | 92.8% | none | 50 | 0 |
-| `document-seal` | 70.7% | none | 122 | 0 |
+| `document-seal` | 96.8% | none | 14 | 0 |
 | `document-templates` | 74.3% | none | 277 | 0 |
 | `drafts` | 82.1% | none | 15 | 0 |
 | `email-address` | 81.5% | none | 177 | 0 |
@@ -217,7 +217,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `geo` | 78.8% | none | 44 | 0 |
 | `geoip` | 81.2% | none | 199 | 0 |
 | `grants` | 99.2% | none | 3 | 0 |
-| `graphql-schema` | 67.1% | none | 1150 | 0 |
+| `graphql-schema` | 86.5% | none | 480 | 0 |
 | `health` | 75.8% | none | 37 | 0 |
 | `history` | 81.6% | none | 18 | 0 |
 | `hls-dash` | 79.8% | none | 336 | 0 |
@@ -239,7 +239,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `invoices` | 68.2% | none | 276 | 0 |
 | `iso-bmff-probe` | 90.4% | none | 162 | 0 |
 | `jobs` | 99.4% | none | 2 | 0 |
-| `json-patch` | 71.1% | none | 252 | 0 |
+| `json-patch` | 95.0% | none | 46 | 0 |
 | `json-schema` | 87.2% | none | 302 | 0 |
 | `jsonld` | 94.2% | none | 101 | 0 |
 | `jsonpath` | 72.1% | none | 785 | 0 |
@@ -251,7 +251,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `lifecycle-hooks` | 81.3% | none | 97 | 0 |
 | `link-preview` | 71.4% | none | 327 | 0 |
 | `llm-provider` | 90.6% | none | 196 | 0 |
-| `loadsoak` | 70.0% | none | 54 | 0 |
+| `loadsoak` | 93.6% | none | 19 | 0 |
 | `log-shipping` | 74.3% | none | 136 | 0 |
 | `login-flows` | 77.7% | none | 189 | 0 |
 | `magic-links` | 86.5% | none | 36 | 0 |
@@ -260,13 +260,13 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `markdown` | 69.8% | none | 758 | 0 |
 | `matroska-probe` | 95.8% | none | 68 | 0 |
 | `mcp` | 97.8% | none | 8 | 0 |
-| `mdns-ssdp` | 70.4% | none | 434 | 0 |
+| `mdns-ssdp` | 95.4% | none | 70 | 0 |
 | `media-assets` | 74.1% | none | 367 | 0 |
 | `media-name-parse` | 85.9% | none | 248 | 0 |
 | `menus` | 83.0% | none | 122 | 0 |
 | `message-search` | 71.2% | none | 223 | 0 |
-| `metadata-match` | 70.9% | none | 159 | 0 |
-| `microblog` | 69.0% | none | 313 | 0 |
+| `metadata-match` | 95.5% | none | 26 | 0 |
+| `microblog` | 96.5% | none | 43 | 0 |
 | `migrations` | 81.1% | none | 30 | 0 |
 | `mime` | 72.7% | none | 379 | 0 |
 | `moderation-model` | 77.9% | none | 137 | 0 |
@@ -321,13 +321,13 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `reading-time` | 75.6% | none | 87 | 0 |
 | `realm-model` | 82.1% | none | 103 | 0 |
 | `recurring-billing` | 77.9% | none | 118 | 0 |
-| `redirects` | 68.1% | none | 476 | 0 |
+| `redirects` | 92.4% | none | 118 | 0 |
 | `refdata` | 79.6% | none | 34 | 0 |
 | `relations` | 80.4% | none | 197 | 0 |
 | `reports` | 81.9% | none | 41 | 0 |
 | `resilience` | 78.7% | none | 19 | 0 |
 | `rest-filter-syntax` | 72.0% | none | 551 | 0 |
-| `retention` | 70.8% | none | 28 | 0 |
+| `retention` | 96.0% | none | 5 | 0 |
 | `rich-text-collab` | 73.3% | none | 103 | 0 |
 | `rich-text-doc` | 68.8% | none | 874 | 0 |
 | `router` | 88.3% | none | 64 | 0 |
@@ -338,9 +338,9 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `search` | 95.3% | none | 16 | 0 |
 | `secheaders` | 98.0% | none | 3 | 0 |
 | `secret-sharing` | 73.3% | none | 101 | 0 |
-| `semver` | 70.3% | none | 282 | 0 |
+| `semver` | 96.3% | none | 36 | 0 |
 | `sequences` | 74.7% | none | 188 | 0 |
-| `session-replay-plan` | 69.5% | none | 348 | 0 |
+| `session-replay-plan` | 93.3% | none | 85 | 0 |
 | `sessions` | 98.3% | none | 5 | 0 |
 | `shortcodes` | 77.4% | none | 165 | 0 |
 | `signature-capture` | 73.5% | none | 160 | 0 |
@@ -351,9 +351,9 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `slash-commands` | 80.9% | none | 184 | 0 |
 | `slo` | 78.2% | none | 29 | 0 |
 | `slugs` | 97.3% | none | 16 | 0 |
-| `smtp-protocol` | 71.0% | none | 511 | 0 |
+| `smtp-protocol` | 95.5% | none | 84 | 0 |
 | `snapshot-restore` | 72.1% | none | 143 | 0 |
-| `spam-heuristics` | 70.2% | none | 254 | 0 |
+| `spam-heuristics` | 94.2% | none | 55 | 0 |
 | `speech` | 93.5% | none | 74 | 0 |
 | `sql-builder` | 96.0% | none | 119 | 0 |
 | `state-store` | 82.9% | none | 78 | 0 |
@@ -368,7 +368,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `sync` | 73.9% | none | 43 | 0 |
 | `table-schema` | 98.4% | none | 32 | 0 |
 | `tabular` | 96.8% | none | 17 | 0 |
-| `tasks` | 70.1% | none | 240 | 0 |
+| `tasks` | 96.4% | none | 32 | 0 |
 | `tax-engine` | 71.6% | none | 282 | 0 |
 | `template-engine` | 69.6% | none | 571 | 0 |
 | `tenant-model` | 84.8% | none | 61 | 0 |
@@ -380,7 +380,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `timeline-assembly` | 76.9% | none | 120 | 0 |
 | `timeseries` | 80.0% | none | 159 | 0 |
 | `toc-outline` | 80.3% | none | 88 | 0 |
-| `token-count` | 70.3% | none | 171 | 0 |
+| `token-count` | 91.1% | none | 71 | 0 |
 | `token-service` | 97.6% | none | 15 | 0 |
 | `transcode-plan` | 91.5% | none | 120 | 0 |
 | `tree` | 95.4% | none | 19 | 0 |
@@ -412,10 +412,10 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `wiki-pages` | 71.6% | none | 258 | 0 |
 | `workflow` | 81.8% | none | 35 | 0 |
 | `workflow-graph` | 72.8% | none | 288 | 0 |
-| `ws-rpc` | 70.6% | none | 180 | 0 |
+| `ws-rpc` | 96.8% | none | 20 | 0 |
 | `xml-dsig` | 94.5% | none | 70 | 0 |
-| `xmltv-epg` | 68.8% | none | 466 | 0 |
-| `zip-write` | 68.1% | none | 321 | 0 |
+| `xmltv-epg` | 96.9% | none | 48 | 0 |
+| `zip-write` | 92.9% | none | 82 | 0 |
 
 ### The crew
 

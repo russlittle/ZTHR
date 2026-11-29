@@ -197,13 +197,17 @@ test('independent readers agree: Python\'s zipfile verifies every CRC, including
       ['zip64', await zipBuffer([{ name: 'a.txt', data: text }, { name: 's.txt', data: gen(Buffer.from(text)) }], { now: T, zip64: 'always' })],
       ['zip64-low', await zipBuffer([{ name: 'a', data: Buffer.alloc(500, 3), method: 'store' }, { name: 'b', data: 'after' }], { now: T, zip64Threshold: 300 })],
     ];
-    for (const [label, zip] of cases) {
+    const files = cases.map(([label, zip]) => {
       const f = join(dir, `${label}.zip`);
       writeFileSync(f, zip);
-      const r = tools('python3', ['-I', '-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); bad=z.testzip(); print(bad is None, len(z.namelist()))', f]);
-      assert.equal(r.status, 0, `${label}: ${r.stderr}`);
-      assert.match(r.stdout, /^True \d+/, `${label}: ${r.stdout}`);
-    }
+      return f;
+    });
+    // one Python for all the archives, which starts up once instead of once for each
+    const r = tools('python3', ['-I', '-c', 'import sys,zipfile\nfor f in sys.argv[1:]:\n    z=zipfile.ZipFile(f); bad=z.testzip(); print(bad is None, len(z.namelist()))', ...files]);
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.trim().split('\n');
+    assert.equal(lines.length, cases.length);
+    cases.forEach(([label], k) => assert.match(lines[k]!, /^True \d+/, `${label}: ${lines[k]}`));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -313,8 +317,8 @@ const rename = (zip: Buffer, from: string, to: string) => {
 };
 
 test('a stored size that is smaller than what the entry really inflates to is refused while inflating, not after', async () => {
-  const zip = await zipBuffer([{ name: 'bomb.bin', data: Buffer.alloc(20_000_000), method: 'deflate' }], { now: T });
-  assert.ok(zip.length < 100_000, 'twenty megabytes of zeros deflate to a few kilobytes');
+  const zip = await zipBuffer([{ name: 'bomb.bin', data: Buffer.alloc(8_000_000), method: 'deflate' }], { now: T });
+  assert.ok(zip.length < 100_000, 'eight megabytes of zeros deflate to a few kilobytes');
   const lie = Buffer.from(zip);
   lie.writeUInt32LE(10, cenAt(lie) + 24);
   assert.throws(() => readZipEntry(lie, listZip(lie).entries[0]!), /local header/, 'a lie told only in the directory is caught by the local header');
@@ -325,7 +329,7 @@ test('a stored size that is smaller than what the entry really inflates to is re
   assert.throws(() => readZipEntry(lie, e), (err: Error) => err instanceof ArchiveError && /more than the 10 bytes/.test(err.message));
   assert.ok(process.memoryUsage().arrayBuffers - rssBefore < 5_000_000, 'the output buffer was never grown to the real size');
   // The honest entry still reads.
-  assert.equal(readZipEntry(zip, listZip(zip).entries[0]!).length, 20_000_000);
+  assert.equal(readZipEntry(zip, listZip(zip).entries[0]!).length, 8_000_000);
 });
 
 test('an entry that declares more than the configurable cap is refused before any data is inflated', async () => {

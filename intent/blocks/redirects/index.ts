@@ -137,8 +137,8 @@ export function regexRisk(src: string, o: { maxLength?: number; maxUnbounded?: n
   if (!src.startsWith('^')) reasons.push('must start with ^');
   if (/\\[1-9]|\\k</.test(src)) reasons.push('backreferences are not allowed');
   if (/\(\?<[=!]/.test(src)) reasons.push('lookbehind is not allowed');
-  type G = { unbounded: number; alt: boolean; quant: boolean; capture: boolean };
-  const stack: G[] = [{ unbounded: 0, alt: false, quant: false, capture: false }];
+  type G = { alt: boolean; quant: boolean };
+  const stack: G[] = [{ alt: false, quant: false }];
   let groups = 0;
   let unbounded = 0;
   let i = 0;
@@ -162,10 +162,7 @@ export function regexRisk(src: string, o: { maxLength?: number; maxUnbounded?: n
       const q = quantAt(i);
       if (q) {
         stack[stack.length - 1]!.quant = true;
-        if (q.unbounded) {
-          stack[stack.length - 1]!.unbounded++;
-          unbounded++;
-        }
+        if (q.unbounded) unbounded++;
         i += q.len;
       }
       continue;
@@ -177,19 +174,17 @@ export function regexRisk(src: string, o: { maxLength?: number; maxUnbounded?: n
       const q = quantAt(i);
       if (q) {
         stack[stack.length - 1]!.quant = true;
-        if (q.unbounded) {
-          stack[stack.length - 1]!.unbounded++;
-          unbounded++;
-        }
+        if (q.unbounded) unbounded++;
         i += q.len;
       }
       continue;
     }
     if (c === '(') {
-      const capture = !src.startsWith('(?', i) || src.startsWith('(?<', i) && !/^\(\?<[=!]/.test(src.slice(i));
-      if (capture) groups++;
-      stack.push({ unbounded: 0, alt: false, quant: false, capture });
-      i += src.startsWith('(?', i) ? (src.startsWith('(?<', i) && !/^\(\?<[=!]/.test(src.slice(i)) ? src.indexOf('>', i) - i + 1 : 3) : 1;
+      const named = src.startsWith('(?<', i) && !/^\(\?<[=!]/.test(src.slice(i));
+      if (!src.startsWith('(?', i) || named) groups++;
+      stack.push({ alt: false, quant: false });
+      const nameEnd = named ? src.indexOf('>', i) : -1;
+      i += src.startsWith('(?', i) ? (nameEnd >= 0 ? nameEnd - i + 1 : 3) : 1;
       continue;
     }
     if (c === ')') {
@@ -201,16 +196,12 @@ export function regexRisk(src: string, o: { maxLength?: number; maxUnbounded?: n
       i++;
       const q = quantAt(i);
       const parent = stack[stack.length - 1]!;
-      parent.unbounded += g.unbounded;
       parent.quant ||= g.quant;
-      parent.alt ||= false;
+      parent.alt ||= g.alt;
       if (q) {
-        if (q.repeats && (g.quant || g.unbounded > 0)) reasons.push('a repeated group contains a repeat (nested quantifiers)');
+        if (q.repeats && g.quant) reasons.push('a repeated group contains a repeat (nested quantifiers)');
         if (q.repeats && g.alt) reasons.push('a repeated group contains alternatives');
-        if (q.unbounded) {
-          unbounded++;
-          parent.unbounded++;
-        }
+        if (q.unbounded) unbounded++;
         parent.quant = true;
         i += q.len;
       }
@@ -221,10 +212,7 @@ export function regexRisk(src: string, o: { maxLength?: number; maxUnbounded?: n
       const q = quantAt(i + 1);
       if (c !== '^' && c !== '$' && q) {
         stack[stack.length - 1]!.quant = true;
-        if (q.unbounded) {
-          stack[stack.length - 1]!.unbounded++;
-          unbounded++;
-        }
+        if (q.unbounded) unbounded++;
         i += q.len;
       }
     }
@@ -433,7 +421,7 @@ export class RuleSet {
             const n = m[1];
             if (n === undefined ? !hasSplat : n === 'splat' ? !hasSplat : !names.has(n)) out.push(`the destination uses ${m[0]} which the pattern does not define`);
           }
-          if (auth && /:[A-Za-z_]/.test(auth.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')) ) out.push('the host part of the destination cannot be filled from the request');
+          if (/:[A-Za-z_]/.test(auth)) out.push('the host part of the destination cannot be filled from the request');
         }
       }
     }
@@ -641,7 +629,7 @@ export class RuleSet {
       }
       const first = this.#find({ path: s, query: '', ...(r.methods?.[0] ? { method: r.methods[0] } : {}), ...(r.hosts?.[0] ? { host: r.hosts[0] } : {}) });
       if (first && first.rule.id !== r.id) shadowed.push({ id: r.id, by: first.rule.id });
-      if (r.status === 410 || !r.to) continue;
+      if (!r.to) continue;
       if (r.kind !== 'regex' && stripSlash(normalizePath(r.to)?.lower ?? r.to) === stripSlash(normalizePath(r.from)?.lower ?? r.from)) self.push(r.id);
       const ch = this.follow(s, { ...(r.methods?.[0] ? { method: r.methods[0] } : {}), ...(r.hosts?.[0] ? { host: r.hosts[0] } : {}) });
       if (ch.loop) {
@@ -662,9 +650,9 @@ export class RuleSet {
     const out: Rule[] = [];
     for (const r of this.list()) {
       const base: Rule = { id: r.id, from: r.from, kind: r.kind, status: r.status, caseSensitive: r.caseSensitive, query: r.query, priority: r.priority, enabled: r.enabled, ...(r.to !== undefined ? { to: r.to } : {}), ...(r.methods ? { methods: r.methods } : {}), ...(r.hosts ? { hosts: r.hosts } : {}), ...(r.note !== undefined ? { note: r.note } : {}), ...(r.sample !== undefined ? { sample: r.sample } : {}) };
-      if (r.kind === 'exact' && r.to && r.status !== 410 && r.to.startsWith('/') && !/[:*]/.test(r.to)) {
+      if (r.kind === 'exact' && r.to && r.to.startsWith('/') && !/[:*]/.test(r.to)) {
         const ch = this.follow(r.to);
-        if (!ch.loop && !ch.tooLong && (ch.hops.length > 1 || ch.status === 410)) {
+        if (!ch.loop && !ch.tooLong) {
           const { to: _drop, ...noTo } = base;
           out.push(ch.status === 410 ? { ...noTo, status: 410 } : { ...base, to: ch.final });
           continue;
@@ -732,9 +720,8 @@ export function parseCsv(text: string, o: { maxRows?: number; maxField?: number 
       end();
       any = true;
     } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && src[i + 1] === '\n') i++;
       end();
-      if (row.length > 1 || row[0] !== '' || any) rows.push(row);
+      if (row[0] !== '' || any) rows.push(row);
       row = [];
       any = false;
       if (rows.length > maxRows) throw new CsvError(`more than ${maxRows} rows`);
@@ -745,7 +732,7 @@ export function parseCsv(text: string, o: { maxRows?: number; maxField?: number 
     if (f.length > maxField) throw new CsvError(`a field is longer than ${maxField} characters`);
   }
   if (q) throw new CsvError('a quoted field is never closed');
-  if (f !== '' || row.length > 0 || any) {
+  if (f !== '' || any) {
     end();
     rows.push(row);
   }

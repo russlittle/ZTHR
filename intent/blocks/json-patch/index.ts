@@ -167,9 +167,9 @@ export interface ApplyOptions {
 function parentOf(root: Json, tokens: string[], i: number, p: string): { parent: Json; last: string } {
   if (tokens.length === 0) throw new PatchError('bad_target', 'the document root has no parent', i, p);
   let cur: Json | undefined = root;
-  for (const t of tokens.slice(0, -1)) {
-    cur = step(cur, t);
-    if (cur === undefined) throw new PatchError('not_found', `${formatPointer(tokens.slice(0, tokens.indexOf(t) + 1))} does not exist`, i, p);
+  for (let k = 0; k < tokens.length - 1; k++) {
+    cur = step(cur, tokens[k]!);
+    if (cur === undefined) throw new PatchError('not_found', `${formatPointer(tokens.slice(0, k + 1))} does not exist`, i, p);
   }
   return { parent: cur as Json, last: tokens[tokens.length - 1]! };
 }
@@ -265,6 +265,7 @@ export interface DryRun {
 export function dryRun(doc: Json, patch: Patch): DryRun {
   const problems = validatePatch(patch);
   if (problems.length) throw new PatchError('invalid_patch', problems.join('; '));
+  checkDoc(doc);
   let work = clone(doc);
   const errors: DryRun['errors'][number][] = [];
   patch.forEach((op, i) => {
@@ -274,7 +275,7 @@ export function dryRun(doc: Json, patch: Patch): DryRun {
     } catch (e) {
       work = before;
       const pe = e as PatchError;
-      errors.push({ index: i, op: op.op, path: op.path, code: pe.code ?? 'invalid_patch', message: pe.message });
+      errors.push({ index: i, op: op.op, path: op.path, code: e instanceof PatchError ? pe.code : 'invalid_patch', message: pe.message });
     }
   });
   return { ok: errors.length === 0, doc: work, errors };
@@ -305,7 +306,23 @@ export function invertPatch(doc: Json, patch: Patch): Operation[] {
       const parent = tokens.length ? getPointer(work, tokens.slice(0, -1)) : undefined;
       if (v !== undefined && !Array.isArray(parent)) u.push({ op: 'replace', path: op.path, value: clone(v) });
       else u.push({ op: 'remove', path: Array.isArray(parent) ? formatPointer([...tokens.slice(0, -1), tokens[tokens.length - 1] === '-' ? String(parent.length) : tokens[tokens.length - 1]!]) : op.path });
-    } else if (op.op === 'move') u.push({ op: 'move', path: op.from, from: op.path });
+    } else if (op.op === 'move') {
+      const from = parsePointer(op.from);
+      const same = from.length === tokens.length && from.every((t, k) => tokens[k] === t);
+      if (same) {
+        // moving a value onto itself changes nothing
+      } else if (tokens.length === 0 || (tokens.length < from.length && tokens.every((t, k) => from[k] === t))) {
+        // the target held the document, or something that contained the moved value: only a snapshot puts it back
+        u.push({ op: 'replace', path: '', value: clone(work) });
+      } else {
+        const parent = getPointer(work, tokens.slice(0, -1));
+        const overwritten = Array.isArray(parent) ? undefined : getPointer(work, tokens);
+        // where the value lands: "-" means the end of the array as it is after the value has been taken out of it
+        const landed = tokens[tokens.length - 1] === '-' ? formatPointer([...tokens.slice(0, -1), String((getPointer(applyOne(clone(work), op, i), tokens.slice(0, -1)) as Json[]).length - 1)]) : op.path;
+        u.push({ op: 'move', path: op.from, from: landed });
+        if (overwritten !== undefined) u.push({ op: 'add', path: op.path, value: clone(overwritten) });
+      }
+    }
     work = applyOne(work, op, i);
     undo.push(u);
   });

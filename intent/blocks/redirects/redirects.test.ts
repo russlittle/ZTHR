@@ -710,3 +710,115 @@ test('kill: destinations are checked on their own terms', () => {
   assert.equal(loc(star, '/docs/a/b'), '/m/a/b', 'trailing slashes after the star are ignored');
   assert.equal(loc(set([{ from: '/d/:x', to: '/e/:x' }]), '/d/a/'), '/e/a');
 });
+
+test('regexRisk ends on an unterminated group name, and alternatives inside a nested group still count as repeated', () => {
+  for (const src of ['^(?<n', '^(?<', '^/(?<name']) {
+    const r = regexRisk(src);
+    assert.deepEqual([r.ok, r.reasons], [false, ['unbalanced parentheses']], src);
+  }
+  assert.deepEqual(problems({ from: '^/(?<n', to: '/x' }).slice(0, 1), ['regex: unbalanced parentheses']);
+  for (const src of ['^((a|b))+$', '^((a|b)c)+$', '^(?:(a|b)c)*$', '^(x(?:a|b))+$', '^((a)|b){2}$']) {
+    assert.deepEqual(regexRisk(src).reasons, ['a repeated group contains alternatives'], src);
+  }
+  for (const src of ['^((a|b)c)?$', '^((a)b)+$', '^((a|b))$', '^(a)(b|c)$']) assert.equal(regexRisk(src).ok, true, src);
+  const named: [string, number, number][] = [['^/(?<n>a)(?<m>b)$', 2, 0], ['^(?<=a)(b)$', 1, 0], ['^(?<!a)b$', 0, 0], ['^(?<a+>b)$', 1, 0], ['^(?:a)(?=b)(?!c)$', 0, 0]];
+  for (const [src, groups, unbounded] of named) assert.deepEqual([regexRisk(src).groups, regexRisk(src).unbounded], [groups, unbounded], src);
+});
+
+test('regexRisk sees repeats on escapes and classes, and anchors take none', () => {
+  const table: [string, boolean, number][] = [
+    ['^/(\\d?)+$', false, 1], ['^/([a-z]?)+$', false, 1], ['^/(\\d{2})+$', false, 1], ['^/([a-z]{2,3})+$', false, 1], ['^/((b{2,3}))+$', false, 1], ['^/((a)?)+$', false, 1],
+    ['^/[a-z]?[a-z]{2}$', true, 0], ['^/\\d?\\d{2}$', true, 0], ['^/\\?+x+$', true, 2], ['^/\\??x+$', true, 1],
+    ['^/[a+]$', true, 0], ['^/[()]+$', true, 1], ['^/[\\]a+]$', true, 0], ['^/[+*(]x$', true, 0], ['^/[a][b]+$', true, 1], ['^/?ab{2}c+$', true, 1], ['^/(a{x})b{2,5}$', true, 0], ['^/[a]\\d[b]+x*$', true, 2], ['^+a', true, 0], ['^/a$+', true, 0], ['^/a$*', true, 0],
+  ];
+  for (const [src, ok, unbounded] of table) {
+    const r = regexRisk(src);
+    assert.deepEqual([r.ok, r.unbounded], [ok, unbounded], `${src}: ${r.reasons.join(', ')}`);
+  }
+  assert.equal(regexRisk('^/[()]+$').groups, 0);
+});
+
+test('problems: placeholder names are whole segments, glob destinations are checked only when there is one, and an empty destination is one problem', () => {
+  assert.ok(problems({ from: '/a/:x\ny', to: '/b' }).some((p) => /mixes text and a placeholder/.test(p)), 'the name runs to the end of the segment, newline included');
+  assert.ok(problems({ from: '/a/:x-y', to: '/b', kind: 'glob' }).some((p) => /"\:x-y" is not a placeholder name/.test(p)));
+  assert.ok(problems({ from: '/a/:x y', to: '/b', kind: 'glob' }).some((p) => /not a placeholder name/.test(p)));
+  assert.deepEqual(problems({ from: '/old/*', status: 410 }), []);
+  assert.deepEqual(problems({ from: '/old/:id', status: 410 }), []);
+  assert.deepEqual(problems({ from: '/a', to: '' }), ['a destination (to) is required']);
+  assert.deepEqual(problems({ from: '/a', to: '', status: 410 }), []);
+  const star = problems({ from: '/a/:id', to: 'https://*.example/x', kind: 'glob' });
+  assert.deepEqual(star, ['the host part of the destination cannot be filled from the request'], 'a * in the host is the host problem, not an undefined placeholder');
+  assert.deepEqual(problems({ from: '/a/*', to: 'https://h.example:8080/:splat' }), []);
+  assert.deepEqual(problems({ from: '/a/:id', to: 'https://h.example/x:id/:id' }).length, 0, 'a colon after the host is path text, the :id there is filled');
+  assert.deepEqual(problems({ from: '/a/:id', to: 'http://h.example/:nope' }), ['the destination uses :nope which the pattern does not define']);
+});
+
+test('problems: the destination is judged with its placeholders filled in, but a scheme colon is not a placeholder', () => {
+  const once = (r: Rule) => [...new Set(problems(r))];
+  const host = ['the host part of the destination cannot be filled from the request'];
+  assert.deepEqual(once({ from: '^/(a)$', to: 'https://$1' }), host, 'a filled capture leaves a URL that is still well formed');
+  assert.deepEqual(once({ from: '/a/:id', to: 'https://:id', kind: 'glob' }), host);
+  assert.deepEqual(once({ from: '/a/:id', to: 'https://:id.example/x', kind: 'glob' }), host);
+  assert.deepEqual(once({ from: '/a/*', to: 'https://*' }), host);
+  assert.deepEqual(once({ from: '/a', to: 'https://a:b' }), [], 'a colon after the scheme and a letter is filled like any other name');
+  assert.deepEqual(once({ from: '/a', to: 'https://a:bc/x' }), []);
+  assert.deepEqual(once({ from: '/a', to: 'http:h.example/x' }), [], 'the scheme itself is left alone');
+  assert.deepEqual(once({ from: '/a', to: 'HTTP:h.example/x' }), []);
+  assert.deepEqual(once({ from: '/a', to: 'x-y.z+w:h' }), ['the destination is not a path or an http(s) URL without credentials']);
+  assert.deepEqual(once({ from: '/a', to: '/p:q' }), []);
+  assert.deepEqual(once({ from: '/a', to: 'javascript:alert(1)' }), ['the destination is not a path or an http(s) URL without credentials']);
+});
+
+test('methods must be 3 to 10 letters', () => {
+  for (const m of ['GET', 'post', 'PROPPATCH', 'MKCALENDAR']) assert.deepEqual(problems({ from: '/a', to: '/b', methods: [m] }), [], m);
+  for (const m of ['', 'GE', 'ABCDEFGHIJK', 'G3T', 'GET ', 'GE-T', '1234']) assert.deepEqual(problems({ from: '/a', to: '/b', methods: ['GET', m] }), ['methods must be HTTP method names'], JSON.stringify(m));
+});
+
+test('check: shadowing honours the method and host of the rule, cycles are named in lower case and kept apart, and flatten keeps its distance from loops and 410', () => {
+  const byMethod = set([{ from: '/a', to: '/1', methods: ['GET'] }, { from: '/a', to: '/2', methods: ['POST'] }, { from: '/b', to: '/3', hosts: ['x.example'] }, { from: '/b', to: '/4', hosts: ['y.example'] }]);
+  assert.deepEqual(byMethod.check().shadowed, []);
+  const byHost = set([{ from: '/b', to: '/3', hosts: ['x.example'] }, { from: '/b', to: '/4', hosts: ['X.example'] }, { from: '/c', to: '/5', hosts: ['x.example'], methods: ['POST'] }, { from: '/c', to: '/6', hosts: ['x.example'], methods: ['POST'] }]);
+  assert.deepEqual(byHost.check().shadowed, [{ id: 'r2', by: 'r1' }, { id: 'r4', by: 'r3' }]);
+  const upper = set([{ from: '/A', to: '/b' }, { from: '/b', to: '/a' }]);
+  assert.deepEqual(upper.check().loops, [{ id: 'r1', cycle: ['/a', '/b'] }]);
+  const lasso = set([{ from: '/a', to: '/x' }, { from: '/x', to: '/b' }, { from: '/b', to: '/C' }, { from: '/c', to: '/b' }]);
+  assert.deepEqual(lasso.check().loops, [{ id: 'r1', cycle: ['/b', '/c'] }], 'the cycle starts where it closes, in lower case');
+  const two = set([{ from: '/a', to: '/b/c' }, { from: '/b/c', to: '/a' }, { from: '/a/b', to: '/c' }, { from: '/c', to: '/a/b' }]);
+  assert.deepEqual(two.check().loops.map((l) => l.cycle), [['/a', '/b/c'], ['/a/b', '/c']], 'two different cycles are both reported');
+  const loop = set([{ from: '/a', to: '/b' }, { from: '/b', to: '/a' }]);
+  assert.deepEqual(loop.flatten().map((r) => [r.from, r.to]), [['/a', '/b'], ['/b', '/a']]);
+  const long = set([{ from: '/a', to: '/b' }, { from: '/b', to: '/c' }, { from: '/c', to: '/d' }, { from: '/d', to: '/e' }], { maxHops: 2 });
+  assert.equal(long.follow('/b').tooLong, true);
+  assert.deepEqual(long.flatten().map((r) => [r.from, r.to]), [['/a', '/b'], ['/b', '/c'], ['/c', '/e'], ['/d', '/e']], 'a chain that is too long to follow is left as it is');
+  const gone = set([{ from: '/a', to: '/b' }, { from: '/b', status: 410 }]);
+  const flat = gone.flatten();
+  assert.deepEqual(flat.map((r) => [r.from, r.status, 'to' in r]), [['/a', 410, false], ['/b', 410, false]]);
+});
+
+test('CSV: a bare CR is a row end, and the character after it is kept', () => {
+  assert.deepEqual(parseCsv('a\n\rb'), [['a'], ['b']]);
+  assert.deepEqual(parseCsv('a\rb\r\nc\n\nd\r\r\ne'), [['a'], ['b'], ['c'], ['d'], ['e']]);
+  assert.deepEqual(parseCsv(''), []);
+});
+
+test('importCsv: empty input, header detection on trimmed cells, quote-escaped cells, regex rows, and joined messages', () => {
+  assert.deepEqual(importCsv(''), { rules: [], errors: [] });
+  assert.deepEqual(importCsv('\n\n'), { rules: [], errors: [] });
+  assert.deepEqual(importCsv('from,to,notes\n/a,/b,hello').rules, [{ from: '/a', to: '/b', status: 301 }], 'one header word is enough, other columns are ignored');
+  assert.deepEqual(importCsv(' From , TO \n /a , /b '), { rules: [{ from: '/a', to: '/b', status: 301 }], errors: [] }, 'header and data cells are trimmed');
+  const pathLike = importCsv('from, /x');
+  assert.deepEqual([pathLike.rules.length, pathLike.errors.map((e) => e.line)], [0, [1]], 'a row with a path in it is data even when a cell says "from"');
+  assert.deepEqual(importCsv('from, ^/x$').errors.map((e) => e.line), [1], 'spaces do not hide a ^');
+  const regexLike = importCsv('status,^/x$');
+  assert.deepEqual([regexLike.rules.length, regexLike.errors.map((e) => e.line)], [0, [1]], 'a cell that starts with ^ makes it data, one that ends with it does not');
+  const q = importCsv(["/a,/b,'=1", "/c,/d,x'=1", "/e,/f,'1", "/g,/h,'abc"].join('\n'));
+  assert.deepEqual(q.errors.map((e) => e.message), ['status "=1" is not a number', 'status "x\'=1" is not a number', 'status "\'1" is not a number', 'status "\'abc" is not a number']);
+  const re = importCsv(['^/p/(\\d+)$,/q/$1', '^/p/(\\d+)$,/other', '^/P/(\\d+)$,/q/$1', '^/x$,/y,302,regex', '^/x$,/z,301,regex', '/dup,/a', '/DUP/,/b'].join('\n'));
+  assert.deepEqual(re.rules.map((r) => r.from), ['^/p/(\\d+)$', '^/P/(\\d+)$', '^/x$', '/dup']);
+  assert.deepEqual(re.errors.map((e) => [e.line, e.message]), [[2, 'a rule for ^/p/(\\d+)$ appeared earlier in the file'], [5, 'a rule for ^/x$ appeared earlier in the file'], [7, 'a rule for /DUP/ appeared earlier in the file']]);
+  const kinds = importCsv(['/x,/a', '/x,/b,301,exact', '/x,/c,301,glob', '/y,/d,,exact', '/y/,/e'].join('\n'));
+  assert.deepEqual(kinds.rules.map((r) => [r.from, r.to, r.kind]), [['/x', '/a', undefined], ['/x', '/c', 'glob'], ['/y', '/d', 'exact']], 'a kind given in the file is the kind that was inferred without it');
+  assert.deepEqual(kinds.errors.map((e) => e.line), [2, 5]);
+  const many = importCsv('x,/y,999');
+  assert.deepEqual(many.errors, [{ line: 1, message: 'status 999 is not one of 301, 302, 303, 307, 308, 410; from must start with /' }]);
+});

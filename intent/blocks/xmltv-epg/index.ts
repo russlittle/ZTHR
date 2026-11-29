@@ -34,19 +34,24 @@ export function parseXmltvTime(s: string): number | undefined {
   const m = /^(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?\s*(?:(Z|UTC|GMT)|([+-])(\d{2}):?(\d{2}))?$/.exec(s.trim());
   if (!m) return undefined;
   const [y, mo, d, h, mi, se] = [m[1], m[2] ?? '01', m[3] ?? '01', m[4] ?? '00', m[5] ?? '00', m[6] ?? '00'].map(Number) as [number, number, number, number, number, number];
-  const t = Date.UTC(y, mo - 1, d, h, mi, se);
+  // The calendar is checked on the minute; a leap second (60) is then the start of the next minute, on any date.
+  const t = Date.UTC(y, mo - 1, d, h, mi, 0);
   const c = new Date(t);
   if (c.getUTCFullYear() !== y || c.getUTCMonth() !== mo - 1 || c.getUTCDate() !== d || h > 23 || mi > 59 || se > 60) return undefined;
   let off = 0;
   if (m[8]) {
-    if (Number(m[9]) > 14 || Number(m[10]) > 59) return undefined;
-    off = (m[8] === '-' ? -1 : 1) * (Number(m[9]) * 60 + Number(m[10]));
+    const oh = Number(m[9]);
+    const om = Number(m[10]);
+    if (om > 59 || oh * 60 + om > 14 * 60) return undefined;
+    off = (m[8] === '-' ? -1 : 1) * (oh * 60 + om);
   }
-  return t - off * 60_000;
+  return t + se * 1000 - off * 60_000;
 }
 
 export function formatXmltvTime(ms: number, offsetMinutes = 0): string {
+  if (!Number.isInteger(offsetMinutes) || Math.abs(offsetMinutes) > 14 * 60) throw new XmltvError('an offset is a whole number of minutes, at most 14 hours either way');
   const d = new Date(ms + offsetMinutes * 60_000);
+  if (!(d.getUTCFullYear() >= 100 && d.getUTCFullYear() <= 9999)) throw new XmltvError('a time must fall in the years 0100 to 9999 to be written');
   const p = (n: number, w = 2) => String(n).padStart(w, '0');
   const a = Math.abs(offsetMinutes);
   return `${p(d.getUTCFullYear(), 4)}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())} ${offsetMinutes < 0 ? '-' : '+'}${p(Math.floor(a / 60))}${p(a % 60)}`;
@@ -137,7 +142,17 @@ function sanitise(src: string): string {
     .replace(/^﻿/, '')
     .replace(/<!DOCTYPE\s+tv\s+SYSTEM\s+(?:"[^"]*"|'[^']*')\s*>/i, '')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, '')
-    .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});)/g, '&amp;');
+    .split(/(?=<!\[CDATA\[)/)
+    .map(strayAmpersands)
+    .join('');
+}
+
+/** Ampersands that start no entity become `&amp;`, except inside CDATA, where every character is literal. */
+function strayAmpersands(piece: string): string {
+  const fix = (t: string) => t.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});)/g, '&amp;');
+  if (!piece.startsWith('<![CDATA[')) return fix(piece);
+  const end = piece.indexOf(']]>');
+  return end < 0 ? piece : piece.slice(0, end + 3) + fix(piece.slice(end + 3));
 }
 
 export function parseXmltv(src: string, o: { maxBytes?: number; maxProgrammes?: number; maxStopAfterMs?: number } = {}): Xmltv {
@@ -241,7 +256,7 @@ export function toXmltv(x: { channels: readonly Channel[]; programmes: readonly 
       `<programme start="${formatXmltvTime(p.start, off)}"${p.stop !== undefined ? ` stop="${formatXmltvTime(p.stop, off)}"` : ''} channel="${escapeAttr(p.channel)}">`,
       ...p.title.map((t) => `<title${l(t)}>${escapeText(t.text)}</title>`), ...p.subTitle.map((t) => `<sub-title${l(t)}>${escapeText(t.text)}</sub-title>`), ...p.desc.map((t) => `<desc${l(t)}>${escapeText(t.text)}</desc>`),
       ...(credits.length ? [`<credits>${credits.join('')}</credits>`] : []), ...(p.date ? [`<date>${escapeText(p.date)}</date>`] : []), ...p.categories.map((t) => `<category${l(t)}>${escapeText(t.text)}</category>`),
-      ...p.keywords.map((k) => `<keyword>${escapeText(k)}</keyword>`), ...(p.language ? [`<language>${escapeText(p.language)}</language>`] : []), ...(p.lengthMs ? [`<length units="seconds">${Math.round(p.lengthMs / 1000)}</length>`] : []),
+      ...p.keywords.map((k) => `<keyword>${escapeText(k)}</keyword>`), ...(p.language ? [`<language>${escapeText(p.language)}</language>`] : []), ...(p.lengthMs !== undefined && Number.isFinite(p.lengthMs) && p.lengthMs > 0 ? [`<length units="seconds">${Math.round(p.lengthMs / 1000)}</length>`] : []),
       ...p.icons.map((i) => `<icon src="${escapeAttr(i)}"/>`), ...p.urls.map((u) => `<url>${escapeText(u)}</url>`), ...p.episodeNums.map((e) => `<episode-num system="${escapeAttr(e.system)}">${escapeText(e.value)}</episode-num>`),
       ...(p.aspect || p.quality ? [`<video>${p.aspect ? `<aspect>${escapeText(p.aspect)}</aspect>` : ''}${p.quality ? `<quality>${escapeText(p.quality)}</quality>` : ''}</video>`] : []), ...(p.stereo ? [`<audio><stereo>${escapeText(p.stereo)}</stereo></audio>`] : []),
       ...(p.previouslyShown ? ['<previously-shown/>'] : []), ...(p.premiere ? ['<premiere/>'] : []), ...(p.lastChance ? ['<last-chance/>'] : []), ...(p.isNew ? ['<new/>'] : []),
@@ -270,13 +285,22 @@ export function episodeOf(p: Pick<Programme, 'episodeNums'>): Episode {
   let part: number | undefined;
   let parts: number | undefined;
   const ids: Record<string, string> = {};
+  // Numbers a file can write without limit stay exact integers, or are taken as not there.
+  const whole = (t: string | undefined): number | undefined => {
+    const n = t ? Number(t) : NaN;
+    return Number.isSafeInteger(n) ? n : undefined;
+  };
+  const next = (t: string | undefined): number | undefined => {
+    const n = whole(t);
+    return n !== undefined && Number.isSafeInteger(n + 1) ? n + 1 : undefined;
+  };
   const ns = (v: string) => {
     const m = /^\s*(\d*)(?:\s*\/\s*(\d+))?\s*\.\s*(\d*)(?:\s*\/\s*(\d+))?\s*\.\s*(\d*)(?:\s*\/\s*(\d+))?\s*$/.exec(v);
     if (!m) return;
-    if (m[1]) season = Number(m[1]) + 1;
-    if (m[3]) episode = Number(m[3]) + 1;
-    if (m[5]) part = Number(m[5]) + 1;
-    if (m[6]) parts = Number(m[6]);
+    season = next(m[1]) ?? season;
+    episode = next(m[3]) ?? episode;
+    part = next(m[5]) ?? part;
+    parts = whole(m[6]) ?? parts;
   };
   for (const e of p.episodeNums) {
     const sys = e.system.toLowerCase();
@@ -293,9 +317,11 @@ export function episodeOf(p: Pick<Programme, 'episodeNums'>): Episode {
     } else if (sys === 'dd_progid' || sys === 'imdb.com' || sys === 'thetvdb.com' || sys === 'themoviedb.org') ids[sys] = e.value.trim();
     else if (sys === 'season-episode') {
       const m = /^(\d+)\.(\d+)$/.exec(e.value.trim());
-      if (m && season === undefined) {
-        season = Number(m[1]);
-        episode = Number(m[2]);
+      const sn = m ? whole(m[1]) : undefined;
+      const ep = m ? whole(m[2]) : undefined;
+      if (sn !== undefined && ep !== undefined && season === undefined) {
+        season = sn;
+        episode = ep;
       }
     }
   }
@@ -546,7 +572,7 @@ export function localParts(ms: number, timeZone: string): { day: number; minutes
 
 const hm = (s: string) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(s);
-  if (!m || Number(m[1]) > 24 || Number(m[2]) > 59) throw new XmltvError(`${JSON.stringify(s)} is not a time like 20:30`);
+  if (!m || Number(m[2]) > 59 || Number(m[1]) * 60 + Number(m[2]) > 24 * 60) throw new XmltvError(`${JSON.stringify(s)} is not a time like 20:30`);
   return Number(m[1]) * 60 + Number(m[2]);
 };
 

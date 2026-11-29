@@ -63,22 +63,43 @@ export interface Step {
   readonly why: string;
 }
 
-export function sweep(items: readonly Item[], policies: Readonly<Record<string, Policy>>, now: number): { steps: Step[]; held: number; noPolicy: string[] } {
+const validDays = (n: number | null) => n === null || (Number.isFinite(n) && n >= 0);
+
+/**
+ * Plans the sweep. A record under a legal hold is never touched, and neither is anything it depends on: purging a
+ * parent would leave the held record pointing at nothing. A kind whose policy has a negative or non-numeric duration
+ * is not swept at all and is named in `invalid`, so a typo cannot delete early.
+ */
+export function sweep(items: readonly Item[], policies: Readonly<Record<string, Policy>>, now: number): { steps: Step[]; held: number; noPolicy: string[]; invalid: string[] } {
   const steps: Step[] = [];
   const noPolicy = new Set<string>();
+  const invalid = new Set<string>();
+  const byKey = new Map(items.map((x) => [key(x), x]));
+  const protectedKeys = new Set<string>();
+  const up = items.filter((x) => x.hold).map(key);
+  while (up.length) {
+    const k = up.pop()!;
+    if (protectedKeys.has(k)) continue;
+    protectedKeys.add(k);
+    for (const p of byKey.get(k)?.parents ?? []) up.push(key(p));
+  }
   let held = 0;
   for (const x of items) {
-    const p = policies[x.kind];
+    const p = Object.hasOwn(policies, x.kind) ? policies[x.kind] : undefined;
     if (!p) {
       noPolicy.add(x.kind);
       continue;
     }
-    if (x.hold) {
+    if (!validDays(p.trashDays) || !validDays(p.keepDays)) {
+      invalid.add(x.kind);
+      continue;
+    }
+    if (protectedKeys.has(key(x))) {
       held++;
       continue;
     }
     if (x.trashedAt != null && now - x.trashedAt >= p.trashDays * DAY) steps.push({ kind: x.kind, id: x.id, action: 'purge', why: `in the trash ${p.trashDays} days` });
     else if (x.trashedAt == null && x.closedAt != null && p.keepDays !== null && now - x.closedAt >= p.keepDays * DAY) steps.push({ kind: x.kind, id: x.id, action: p.then, why: `closed more than ${p.keepDays} days` });
   }
-  return { steps, held, noPolicy: [...noPolicy].sort() };
+  return { steps, held, noPolicy: [...noPolicy].sort(), invalid: [...invalid].sort() };
 }

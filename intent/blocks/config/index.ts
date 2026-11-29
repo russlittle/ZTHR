@@ -38,7 +38,7 @@ export interface SecretSource {
   get(name: string): Promise<string | undefined>;
 }
 
-export const envSecrets = (env: Readonly<Record<string, string | undefined>>): SecretSource => ({ get: async (n) => env[n] });
+export const envSecrets = (env: Readonly<Record<string, string | undefined>>): SecretSource => ({ get: async (n) => (Object.hasOwn(env, n) ? env[n] : undefined) });
 
 const DURATION = /^(\d+)\s*(ms|s|m|h|d)$/;
 const toMs = (v: string) => {
@@ -81,15 +81,15 @@ function convert(s: Setting, raw: string): { value?: string | number | boolean |
  * collected and reported together, so one deploy shows everything wrong.
  */
 export async function load(decl: readonly Setting[], env: Readonly<Record<string, string | undefined>>, secrets: SecretSource, o: { production: boolean }): Promise<Values> {
-  const out: Record<string, string | number | boolean | readonly string[]> = {};
+  const entries: [string, string | number | boolean | readonly string[]][] = [];
   const problems: string[] = [];
   const seen = new Set<string>();
   for (const s of decl) {
     if (seen.has(s.name)) problems.push(`${s.name} is declared twice`);
     seen.add(s.name);
     // An empty variable counts as unset, so `NAME=` in a deploy file gets the default rather than nothing.
-    const raw = s.secret ? await secrets.get(s.name) : env[s.name] || s.default;
-    if (raw === undefined || raw === '') {
+    const raw = s.secret ? await secrets.get(s.name) : (Object.hasOwn(env, s.name) ? env[s.name] : undefined) || s.default;
+    if (raw === undefined || raw.trim() === '') {
       if (s.required) problems.push(`${s.name} is required: ${s.description}`);
       continue;
     }
@@ -100,12 +100,14 @@ export async function load(decl: readonly Setting[], env: Readonly<Record<string
     }
     if (o.production && s.unsafeInProduction) {
       const why = s.unsafeInProduction(raw);
-      if (why) problems.push(`${s.name} ${why}`);
+      // A secret's value must not reach the error, even from a message that quotes it.
+      if (why) problems.push(s.secret && why.includes(raw) ? `${s.name} is not safe for production` : `${s.name} ${why}`);
     }
-    out[s.name] = c.value!;
+    entries.push([s.name, c.value!]);
   }
   if (problems.length) throw new Unsafe(problems);
-  return out;
+  // fromEntries defines own properties, so a setting named like an Object.prototype member cannot change the result's prototype.
+  return Object.fromEntries(entries);
 }
 
 /** A copy safe to log: every secret's value replaced by a marker. */
@@ -144,12 +146,14 @@ export interface Drift {
   readonly live: unknown;
 }
 
+const own = (o: Readonly<Record<string, unknown>>, k: string) => (Object.hasOwn(o, k) ? o[k] : undefined);
+
 /**
  * Settings whose live value differs from the signed declaration. Both sides are reported as given, so pass each
  * secret as its fingerprint, never its value.
  */
 export function drift(declared: Readonly<Record<string, unknown>>, live: Readonly<Record<string, unknown>>): Drift[] {
   const out: Drift[] = [];
-  for (const k of new Set([...Object.keys(declared), ...Object.keys(live)])) if (JSON.stringify(declared[k]) !== JSON.stringify(live[k])) out.push({ name: k, declared: declared[k], live: live[k] });
+  for (const k of new Set([...Object.keys(declared), ...Object.keys(live)])) if (JSON.stringify(own(declared, k)) !== JSON.stringify(own(live, k))) out.push({ name: k, declared: own(declared, k), live: own(live, k) });
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }

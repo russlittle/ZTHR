@@ -98,6 +98,29 @@ export interface Mailbox {
 const LIMITS = { command: 512, path: 256, local: 64, domain: 255, label: 63, data: 1000 } as const;
 export const SMTP_LIMITS = LIMITS;
 
+const isIPv4 = (t: string): boolean => /^\d{1,3}(\.\d{1,3}){3}$/.test(t) && t.split('.').every((o) => Number(o) <= 255);
+
+/** "[192.0.2.1]" or "[IPv6:2001:db8::1]" (RFC 5321 section 4.1.3): octets are at most 255, groups at most four hex digits. */
+function isAddressLiteral(text: string): boolean {
+  const m = /^\[(?:IPv6:([0-9A-Fa-f:.]+)|([0-9.]+))\]$/.exec(text);
+  if (!m) return false;
+  if (m[2] !== undefined) return isIPv4(m[2]);
+  let v6 = m[1]!;
+  let groups = 8;
+  const dot = v6.lastIndexOf(':') + 1;
+  if (v6.includes('.')) {
+    if (!isIPv4(v6.slice(dot))) return false;
+    v6 = `${v6.slice(0, dot)}0:0`;
+  }
+  const halves = v6.split('::');
+  if (halves.length > 2) return false;
+  const parts = halves.map((h) => (h === '' ? [] : h.split(':')));
+  if (!parts.every((h) => h.every((g) => /^[0-9A-Fa-f]{1,4}$/.test(g)))) return false;
+  const n = parts.reduce((a, h) => a + h.length, 0);
+  groups -= n;
+  return halves.length === 2 ? groups >= 1 : groups === 0;
+}
+
 /**
  * Reads a path: "<>" (the null reverse path, as null), "<local@domain>", with an obsolete source route ignored.
  * Quoted local parts and [address literals] are accepted; non-ASCII only when `utf8` is set (RFC 6531).
@@ -138,7 +161,7 @@ export function parsePath(text: string, o: { utf8?: boolean; allowNull?: boolean
   }
   if (local.length > LIMITS.local) throw new ProtocolError(`the name before the @ is longer than ${LIMITS.local}`);
   if (rest.startsWith('[')) {
-    if (!/^\[(IPv6:[0-9A-Fa-f:.]+|\d{1,3}(\.\d{1,3}){3})\]$/.test(rest)) throw new ProtocolError('not a valid address literal');
+    if (!isAddressLiteral(rest)) throw new ProtocolError('not a valid address literal');
   } else {
     if (rest.length > LIMITS.domain || rest.length < 1) throw new ProtocolError(`a domain is 1 to ${LIMITS.domain} long`);
     const labels = rest.split('.');
@@ -171,7 +194,7 @@ const PARAMS = /^[A-Za-z0-9][A-Za-z0-9-]*(=[\x21-\x3c\x3e-\x7e]+)?$/;
 function params(rest: string, utf8: boolean): Record<string, string> {
   const out: Record<string, string> = {};
   for (const p of rest.split(' ').filter(Boolean)) {
-    if (!PARAMS.test(p) && !(utf8 && /^[A-Za-z0-9-]+=\S+$/u.test(p))) throw new BadCommand(501, `"${p.slice(0, 30)}" is not a valid parameter`);
+    if (!PARAMS.test(p) && !(utf8 && /^[A-Za-z0-9-]+=[^\s\x00-\x1f\x7f]+$/u.test(p))) throw new BadCommand(501, `"${p.slice(0, 30)}" is not a valid parameter`);
     const [k, v] = p.split(/=(.*)/s);
     const key = k!.toUpperCase();
     if (Object.hasOwn(out, key)) throw new BadCommand(501, `${key} is given twice`);
@@ -360,6 +383,7 @@ export class ServerSession {
   private dataBytes = 0;
   private overflow = false;
   private tail: Buffer = Buffer.alloc(0);
+  private upgrading = false;
 
   constructor(o: ServerOptions) {
     this.o = { maxSize: 10 * 1024 * 1024, maxRecipients: 100, maxAuthFailures: 3, maxErrors: 10, ...o };
@@ -380,6 +404,7 @@ export class ServerSession {
 
   /** The socket has been upgraded: the session forgets everything but the encryption (RFC 3207). */
   tlsStarted(): void {
+    this.upgrading = false;
     this.tls = true;
     this.state = 'greeted';
     this.client = '';
@@ -409,6 +434,12 @@ export class ServerSession {
     let close = false;
     let startTls = false;
     if (this.state === 'closed') return { write: '', close: true, startTls: false };
+    if (this.upgrading) {
+      // Bytes read in the clear between STARTTLS and the handshake are never run (RFC 3207 section 4.2 and CVE-2011-0411).
+      this.state = 'closed';
+      this.buf = Buffer.alloc(0);
+      return { write: '', close: true, startTls: false };
+    }
     this.buf = Buffer.concat([this.buf, typeof chunk === 'string' ? Buffer.from(chunk, 'latin1') : chunk]);
     for (;;) {
       if (this.state === 'data') {
@@ -434,6 +465,7 @@ export class ServerSession {
       write += out.write;
       if (out.startTls) {
         startTls = true;
+        this.upgrading = true;
         // Anything the client sent after STARTTLS was read before the handshake; it must not run after it.
         this.buf = Buffer.alloc(0);
         break;
@@ -465,7 +497,7 @@ export class ServerSession {
   }
 
   private env(): Partial<Envelope> {
-    return { from: this.from ?? '', to: this.rcpts, tls: this.tls, client: this.client, ...(this.user !== undefined ? { authenticatedAs: this.user } : {}) };
+    return { from: this.from ?? '', to: [...this.rcpts], tls: this.tls, client: this.client, ...(this.user !== undefined ? { authenticatedAs: this.user } : {}) };
   }
 
   private line(line: string, more: boolean): Output {
@@ -473,7 +505,8 @@ export class ServerSession {
     if (this.state === 'auth-plain' || this.state === 'auth-login-user' || this.state === 'auth-login-pass' || this.state === 'auth-xoauth-error') return this.authLine(line);
     let cmd: Command;
     try {
-      cmd = parseCommand(line, { utf8: true });
+      // Non-ASCII mailboxes are accepted only for a transaction that declared SMTPUTF8 (RFC 6531 section 3.4).
+      cmd = parseCommand(line, { utf8: this.params.SMTPUTF8 !== undefined });
     } catch (e) {
       if (e instanceof BadCommand) return this.bad(e.code, e.message, e.code === 500 ? '5.5.2' : e.code === 555 ? '5.5.4' : '5.5.4');
       throw e;
@@ -762,6 +795,8 @@ export class ClientSession {
   private mech = '';
 
   constructor(o: ClientOptions) {
+    // The name goes into a command line: it may not carry a line break, a space or any control character.
+    if (!/^[^\s\x00-\x1f\x7f]{1,255}$/u.test(o.ehlo)) throw new ProtocolError('the EHLO name must be one domain or address literal, with no spaces or control characters');
     this.o = o;
     this.tls = !!o.alreadyTls;
   }
