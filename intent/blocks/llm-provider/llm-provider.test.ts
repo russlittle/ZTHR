@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Meter } from '../costmeter/index.ts';
+import { BreakerOpen, TimedOut } from '../resilience/index.ts';
 import {
   LlmClient, TwinProvider, ProviderError, InvalidRequest, StructuredOutputError, openAiAdapter, anthropicAdapter,
   toOpenAiBody, fromOpenAiResponse, toAnthropicBody, fromAnthropicResponse, parseSse, checkRequest, costOf, meterRates, httpError,
@@ -458,4 +459,1090 @@ test('structured output through the Anthropic adapter, end to end', async () => 
   assert.equal(sent!.headers['anthropic-version'], '2023-06-01');
   assert.equal(sent!.url, 'https://api.anthropic.com/v1/messages');
   assert.equal(JSON.parse(sent!.body).tool_choice.name, STRUCTURED_TOOL);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Secrets, bounds, tool-call checks and streams that are cut or spliced
+// ---------------------------------------------------------------------------------------------------------------
+
+const KEY = `sk-${'q7Zr'.repeat(6)}`;
+
+test('an error body never shows any part of the key, even when the key sits across the length cut', () => {
+  for (const pad of [280, 290, 294, 295, 296, 297, 299, 300]) {
+    const body = `${'x'.repeat(pad)}${KEY} and more text after it`;
+    const e = httpError(401, {}, body, [KEY]);
+    assert.ok(!e.message.includes(KEY.slice(0, 6)), `pad ${pad}: ${e.message}`);
+    const j = httpError(500, {}, JSON.stringify({ error: { message: `${'y '.repeat(pad / 2)}${KEY}` } }), [KEY]);
+    assert.ok(!j.message.includes(KEY.slice(0, 6)), `json pad ${pad}`);
+    const bearer = httpError(500, {}, `${'z'.repeat(pad)} Bearer abcdefghijklmnop12345`, []);
+    assert.ok(!/Bearer\s+abcdef/.test(bearer.message), `bearer pad ${pad}`);
+  }
+  assert.ok(httpError(500, {}, 'x'.repeat(5000), []).message.length < 340);
+});
+
+test('a provider that puts the key in its error text does not get it into the caller\'s error or the error records', async () => {
+  const leaky = new TwinProvider('a', [new ProviderError('bad_request', `rejected the key ${KEY}`, { status: 400 })]);
+  const { c } = clientFor([leaky], { secrets: [KEY] });
+  await assert.rejects(c.complete(req()), (e) => e instanceof ProviderError && e.kind === 'bad_request' && e.status === 400 && !e.message.includes(KEY) && e.message.includes('[redacted]'));
+  assert.ok(c.errors().every((r) => !r.message.includes(KEY)));
+  const slow = new TwinProvider('a', [new ProviderError('rate_limit', `key ${KEY}`, { retryAfterMs: 5 }), 'fine']);
+  const w = clientFor([slow], { secrets: [KEY] });
+  assert.equal((await w.c.complete(req())).text, 'fine');
+  assert.deepEqual(w.sleeps, [100], 'the error is still retried, after the jittered wait');
+  const long = new TwinProvider('a', [new ProviderError('rate_limit', `key ${KEY}`, { retryAfterMs: 5000 }), 'fine']);
+  const l = clientFor([long], { secrets: [KEY] });
+  await l.c.complete(req());
+  assert.deepEqual(l.sleeps, [5000], 'a retry-after survives the scrub');
+  const plain = new TwinProvider('a', [new ProviderError('bad_request', 'nothing secret here')]);
+  const p = clientFor([plain], { secrets: [KEY] });
+  const err = await p.c.complete(req()).catch((e: unknown) => e);
+  assert.equal((err as ProviderError).message, 'nothing secret here');
+  assert.equal(plain.calls.length, 1);
+});
+
+test('a client refuses settings that would remove a bound: no tries, endless repairs, a spend limit that is not a number', () => {
+  const t = new TwinProvider('a', ['x']);
+  const build = (o: Record<string, unknown>) => () => new LlmClient({ providers: [t], now: () => new Date(0), ...o });
+  for (const bad of [{ attempts: 0 }, { attempts: -1 }, { attempts: 1.5 }, { attempts: Number.NaN }, { attempts: 21 }, { attempts: Infinity },
+    { maxRepairs: -1 }, { maxRepairs: Infinity }, { maxRepairs: 11 }, { maxRepairs: 0.5 }, { budgetUsd: Number.NaN }, { budgetUsd: -1 }, { budgetUsd: 'x' },
+    { timeoutMs: 0 }, { timeoutMs: Number.NaN }, { idleTimeoutMs: -5 }, { baseMs: -1 }, { maxMs: Number.NaN }, { maxRetryAfterMs: -1 }, { keep: 0 }, { keep: 1.5 },
+    { breaker: { threshold: 0, coolDownMs: 10 } }, { breaker: { threshold: 2, coolDownMs: -1 } }]) {
+    assert.throws(build(bad), InvalidRequest, JSON.stringify(bad));
+  }
+  assert.doesNotThrow(build({ attempts: 1, maxRepairs: 0, budgetUsd: 0, timeoutMs: 1, idleTimeoutMs: 1, baseMs: 0, maxMs: 0, maxRetryAfterMs: 0, keep: 1, breaker: { threshold: 1, coolDownMs: 0 } }));
+  assert.doesNotThrow(build({ attempts: 20, maxRepairs: 10 }));
+  assert.doesNotThrow(build({}));
+  for (const bad of [0, -1, 1.5, 1_000_001, Number.NaN]) {
+    assert.throws(() => openAiAdapter({ apiKey: 'k', transport: async () => ok({}), defaultMaxTokens: bad }), InvalidRequest, String(bad));
+    assert.throws(() => anthropicAdapter({ apiKey: 'k', transport: async () => ok({}), defaultMaxTokens: bad }), InvalidRequest, String(bad));
+  }
+  assert.throws(() => openAiAdapter({ apiKey: 'k', transport: async () => ok({}), maxBodyBytes: 0 }), InvalidRequest);
+  assert.throws(() => anthropicAdapter({ apiKey: 'k', transport: async () => ok({}), maxBodyBytes: Number.NaN }), InvalidRequest);
+});
+
+test('the retry loop ends: a model that always fails is tried exactly `attempts` times, however large the setting', async () => {
+  const t = new TwinProvider('a', [new ProviderError('server', 'down')], { repeatLast: true });
+  const { c } = clientFor([t], { attempts: 20 });
+  await assert.rejects(c.complete(req()), ProviderError);
+  assert.equal(t.calls.length, 20);
+});
+
+const LOOKUP = { name: 'lookup', description: 'find', parameters: { type: 'object', required: ['q'], properties: { q: { type: 'string', minLength: 2 }, n: { type: 'integer', maximum: 5 } }, additionalProperties: false } };
+
+test('tool-call arguments are checked against the schema of the tool they name; a call to a tool that was not offered is invalid', async () => {
+  const t = new TwinProvider('a', [
+    { toolCalls: [{ name: 'lookup', arguments: { q: 'cats', n: 2 } }] },
+    { toolCalls: [{ name: 'lookup', arguments: { q: 5, n: 9, extra: true } }] },
+    { toolCalls: [{ name: 'delete_everything', arguments: { q: 'x' } }] },
+    { toolCalls: [{ name: 'lookup', arguments: { q: 'ok' } }, { name: 'lookup', arguments: {} }] },
+  ]);
+  const { c } = clientFor([t]);
+  const call = (tools = [LOOKUP]) => c.complete(req({ tools }));
+  const good = await call();
+  assert.deepEqual(good.toolCalls[0], { id: 'twin_0_0', name: 'lookup', arguments: { q: 'cats', n: 2 } });
+  const bad = await call();
+  const b = bad.toolCalls[0]!;
+  assert.equal(b.invalid, undefined);
+  assert.deepEqual(b.arguments, { q: 5, n: 9, extra: true }, 'the arguments are kept so they can be shown');
+  assert.ok(b.schemaProblems && b.schemaProblems.length >= 2, JSON.stringify(b.schemaProblems));
+  assert.ok(b.schemaProblems!.every((p) => typeof p === 'string' && p.includes(':')));
+  const unknown = await call();
+  assert.match(unknown.toolCalls[0]!.invalid!, /^the tool delete_everything was not offered/);
+  assert.deepEqual(unknown.toolCalls[0]!.arguments, {});
+  const mixed = await call();
+  assert.equal(mixed.toolCalls[0]!.schemaProblems, undefined);
+  assert.ok(mixed.toolCalls[1]!.schemaProblems!.some((p) => /q/.test(p)));
+  assert.equal(mixed.message.content.filter((p) => p.type === 'tool_call').length, 2);
+});
+
+test('tool calls from a model that was offered no tools at all are invalid', async () => {
+  const t = new TwinProvider('a', [{ toolCalls: [{ name: 'lookup', arguments: { q: 'cats' } }] }]);
+  const { c } = clientFor([t]);
+  const r = await c.complete(req());
+  assert.match(r.toolCalls[0]!.invalid!, /not offered/);
+});
+
+test('streamed tool calls are checked too: the end event and the final response agree', async () => {
+  const t = new TwinProvider('a', [{ toolCalls: [{ name: 'lookup', arguments: { q: 1 } }] }]);
+  const { c } = clientFor([t]);
+  const ev = await all(c.stream(req({ tools: [LOOKUP] })));
+  const end = ev.find((e) => e.type === 'tool_call_end') as Extract<StreamEvent, { type: 'tool_call_end' }>;
+  const done = ev.at(-1) as Extract<StreamEvent, { type: 'done' }>;
+  assert.ok(end.call.schemaProblems!.length > 0);
+  assert.deepEqual(done.response.toolCalls[0]!.schemaProblems, end.call.schemaProblems);
+  const un = await all(new LlmClient({ providers: [new TwinProvider('a', [{ toolCalls: [{ name: 'zzz', arguments: {} }] }])], now: () => new Date(0), routes: { m: [{ provider: 'a', model: 'x' }] } }).stream(req({ tools: [LOOKUP] })));
+  assert.match((un.find((e) => e.type === 'tool_call_end') as Extract<StreamEvent, { type: 'tool_call_end' }>).call.invalid!, /not offered/);
+});
+
+test('a tool whose schema cannot be compiled is refused before any model is called', async () => {
+  const t = new TwinProvider('a', ['x']);
+  const { c } = clientFor([t]);
+  await assert.rejects(c.complete(req({ tools: [{ name: 'broken', description: 'd', parameters: { type: 'string', pattern: '(' } }] })), (e) => e instanceof InvalidRequest && /broken/.test(e.message));
+  assert.equal(t.calls.length, 0);
+});
+
+const sse = (...events: unknown[]) => events.map((e) => (e === '[DONE]' ? 'data: [DONE]\n\n' : `data: ${JSON.stringify(e)}\n\n`)).join('');
+const oa = (adapterBody: string) => openAiAdapter({ apiKey: 'k-123456', transport: async () => ({ status: 200, headers: {}, body: chunks(adapterBody, 11) }) });
+const an = (adapterBody: string) => anthropicAdapter({ apiKey: 'k-123456', transport: async () => ({ status: 200, headers: {}, body: chunks(adapterBody, 11) }) });
+const kindOf = async (p: ReturnType<typeof oa>) => code(() => all(p.stream(req(), 'm', {})));
+const chunk = (delta: unknown, finish: string | null = null, id = 'c1') => ({ id, choices: [{ index: 0, delta, finish_reason: finish }] });
+
+test('an OpenAI stream that stops before the reply is complete is an error, not a short answer', async () => {
+  assert.equal(await kindOf(oa(sse(chunk({ content: 'Hel' })))), 'network');
+  assert.equal(await kindOf(oa(sse(chunk({ content: 'Hel' }), chunk({ content: 'lo' })))), 'network');
+  assert.equal(await kindOf(oa('')), 'network');
+  assert.equal(await kindOf(oa(sse(chunk({ tool_calls: [{ index: 0, id: 'c', function: { name: 'f', arguments: '{"a":' } }] })))), 'network');
+  assert.equal(await kindOf(oa(sse(chunk({ content: 'Hello' }), chunk({}, 'stop')))), undefined, 'a finish reason without [DONE] is complete');
+  assert.equal(await kindOf(oa(sse(chunk({ content: 'Hello' }), '[DONE]'))), undefined, '[DONE] alone is complete');
+  const ev = await all(oa(sse(chunk({ content: 'Hel' }), chunk({}, 'length'), '[DONE]')).stream(req(), 'm', {}));
+  assert.equal((ev.at(-1) as Extract<StreamEvent, { type: 'done' }>).response.finish, 'length');
+});
+
+test('an OpenAI stream that switches to another reply or another tool call part way is refused', async () => {
+  assert.equal(await kindOf(oa(sse(chunk({ content: 'one ' }, null, 'a'), chunk({ content: 'two' }, null, 'b'), chunk({}, 'stop', 'b')))), 'invalid_response');
+  const tc = (id: string | undefined, args: string) => chunk({ tool_calls: [{ index: 0, ...(id ? { id } : {}), function: { arguments: args, name: id ? 'f' : undefined } }] });
+  assert.equal(await kindOf(oa(sse(tc('call_1', '{"a":'), tc('call_2', '1}'), chunk({}, 'tool_calls')))), 'invalid_response');
+  assert.equal(await kindOf(oa(sse(tc('call_1', '{"a":'), tc('call_1', '1}'), tc(undefined, ''), chunk({}, 'tool_calls')))), undefined);
+});
+
+const ANT = {
+  start: { type: 'message_start', message: { id: 'm1', model: 'x', usage: { input_tokens: 5, output_tokens: 1 } } },
+  text: (i: number) => ({ type: 'content_block_start', index: i, content_block: { type: 'text', text: '' } }),
+  tool: (i: number) => ({ type: 'content_block_start', index: i, content_block: { type: 'tool_use', id: `t${i}`, name: 'f', input: {} } }),
+  td: (i: number, text: string) => ({ type: 'content_block_delta', index: i, delta: { type: 'text_delta', text } }),
+  jd: (i: number, partial_json: string) => ({ type: 'content_block_delta', index: i, delta: { type: 'input_json_delta', partial_json } }),
+  end: { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 7 } },
+  stop: { type: 'message_stop' },
+};
+const asse = (...events: unknown[]) => events.map((e) => `event: x\ndata: ${JSON.stringify(e)}\n\n`).join('');
+
+test('an Anthropic stream with no message_stop is an error, so a cut reply cannot pass for a whole one', async () => {
+  assert.equal(await kindOf(an(asse(ANT.start, ANT.text(0), ANT.td(0, 'partial')))), 'network');
+  assert.equal(await kindOf(an(asse(ANT.start, ANT.text(0), ANT.td(0, 'whole'), ANT.end))), 'network');
+  assert.equal(await kindOf(an(asse(ANT.start, ANT.tool(0), ANT.jd(0, '{"a":')))), 'network');
+  assert.equal(await kindOf(an('')), 'network');
+  assert.equal(await kindOf(an(asse(ANT.start, ANT.text(0), ANT.td(0, 'whole'), ANT.end, ANT.stop))), undefined);
+  const ev = await all(an(asse(ANT.start, ANT.text(0), ANT.td(0, 'whole'), ANT.end, ANT.stop, ANT.td(0, ' smuggled after the end'))).stream(req(), 'm', {}));
+  assert.equal((ev.at(-1) as Extract<StreamEvent, { type: 'done' }>).response.text, 'whole', 'nothing after message_stop is read');
+});
+
+test('an Anthropic stream that restarts, reuses a block or sends to the wrong kind of block is refused', async () => {
+  const bad = (...events: unknown[]) => kindOf(an(asse(...events, ANT.end, ANT.stop)));
+  assert.equal(await bad(ANT.start, ANT.text(0), ANT.td(0, 'a'), ANT.start, ANT.td(0, 'b')), 'invalid_response', 'a second message_start');
+  assert.equal(await bad(ANT.start, ANT.text(0), ANT.td(0, 'a'), ANT.text(0)), 'invalid_response', 'a block started twice');
+  assert.equal(await bad(ANT.start, ANT.tool(0), ANT.jd(0, '{"a":'), ANT.tool(0)), 'invalid_response', 'a tool block started twice');
+  assert.equal(await bad(ANT.start, ANT.text(0), ANT.td(3, 'stray')), 'invalid_response', 'a delta for a block never started');
+  assert.equal(await bad(ANT.start, ANT.jd(0, '{}')), 'invalid_response', 'tool input for a block never started');
+  assert.equal(await bad(ANT.start, ANT.tool(0), ANT.td(0, 'text in a tool')), 'invalid_response');
+  assert.equal(await bad(ANT.start, ANT.text(0), ANT.jd(0, '{"a":1}')), 'invalid_response');
+  assert.equal(await bad(ANT.start, { type: 'content_block_start', content_block: { type: 'text', text: '' } }), 'invalid_response', 'a block with no index');
+  assert.equal(await bad(ANT.start, { type: 'content_block_delta', index: -1, delta: { type: 'text_delta', text: 'x' } }), 'invalid_response');
+  assert.equal(await bad(ANT.start, ANT.text(0), ANT.td(0, 'a'), ANT.text(1), ANT.td(1, 'b'), ANT.tool(2), ANT.jd(2, '{}')), undefined, 'a well-formed reply with three blocks');
+});
+
+test('the client reports a provider stream that ends without its final response', async () => {
+  const cut = new TwinProvider('a', ['x']);
+  cut.stream = async function* () { yield { type: 'text', delta: 'half an ans' }; };
+  const { c } = clientFor([cut]);
+  const got: string[] = [];
+  await assert.rejects((async () => { for await (const e of c.stream(req())) if (e.type === 'text') got.push(e.delta); })(), (e) => e instanceof ProviderError && e.kind === 'invalid_response' && /cut short/.test(e.message));
+  assert.deepEqual(got, ['half an ans']);
+  assert.equal(c.errors().at(-1)!.kind, 'invalid_response');
+  assert.equal(c.usage().length, 0);
+  await assert.rejects(c.collect(req()), (e) => e instanceof ProviderError && e.kind === 'invalid_response');
+  const empty = new TwinProvider('a', ['x']);
+  empty.stream = async function* () { /* nothing at all */ };
+  await assert.rejects(clientFor([empty]).c.collect(req()), (e) => e instanceof ProviderError);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Request checks, helpers, wire formats and the twin, pinned in detail
+// ---------------------------------------------------------------------------------------------------------------
+
+const bad = (r: LlmRequest, re: RegExp) => assert.throws(() => checkRequest(r), (e) => e instanceof InvalidRequest && re.test(e.message), String(re));
+const A = (parts: unknown[]) => ({ role: 'assistant' as const, content: parts as never });
+const U = (parts: unknown[]) => ({ role: 'user' as const, content: parts as never });
+const TC = (id: string, name = 'f') => ({ type: 'tool_call', id, name, arguments: {} });
+const TR = (id: string) => ({ type: 'tool_result', id, content: 'r' });
+const TOOL = { name: 'f', description: 'd', parameters: { type: 'object' } };
+
+test('checkRequest: each rule refuses with its own message, and accepts what is exactly at its limit', () => {
+  bad(req({ messages: [] }), /at least one message/);
+  bad(req({ messages: 'x' as never }), /at least one message/);
+  assert.doesNotThrow(() => checkRequest(req({ messages: Array.from({ length: 5000 }, () => user('x')) })));
+  bad(req({ messages: Array.from({ length: 5001 }, () => user('x')) }), /at most 5000 messages/);
+  bad(req({ messages: [{ role: 'system', content: [] } as never] }), /message 0 has the role "system"; use user or assistant/);
+  bad(req({ messages: [{ role: 'user', content: [] }] }), /message 0 has no content/);
+  bad(req({ messages: [{ role: 'user', content: 'hi' as never }] }), /message 0 has no content/);
+  bad(req({ messages: [U([{ type: 'text', text: 5 }])] }), /message 0 has a text part with no text/);
+  assert.doesNotThrow(() => checkRequest(req({ messages: [U([{ type: 'text', text: '' }])] })));
+  bad(req({ messages: [U([TC('a')])] }), /message 0: only the assistant makes tool calls/);
+  bad(req({ messages: [user('x'), A([TC('a', 'bad name!')])] }), /message 1: "bad name!" is not a valid tool name/);
+  bad(req({ messages: [A([TC('a', 'x'.repeat(100) + '!')])] }), new RegExp(`"${'x'.repeat(40)}" is not`));
+  assert.doesNotThrow(() => checkRequest(req({ messages: [A([TC('a', 'a'.repeat(64))])] })));
+  bad(req({ messages: [A([TC('a', 'a'.repeat(65))])] }), /not a valid tool name/);
+  bad(req({ messages: [A([{ type: 'tool_call', id: '', name: 'f', arguments: {} }])] }), /message 0: a tool call needs an id/);
+  bad(req({ messages: [A([{ type: 'tool_call', id: 7, name: 'f', arguments: {} }])] }), /a tool call needs an id/);
+  bad(req({ messages: [A([TC('a'), TC('a')])] }), /message 0: the tool call id a is used twice/);
+  bad(req({ messages: [A([TC('a')]), U([TR('a')]), A([TC('a')])] }), /the tool call id a is used twice/);
+  bad(req({ messages: [A([TC('a')]), A([TR('a')])] }), /message 1: tool results are sent as the user/);
+  bad(req({ messages: [U([TR('zzz')])] }), /message 0: the tool result zzz answers a call that was never made/);
+  bad(req({ messages: [U([{ type: 'tool_result', id: 'q'.repeat(100), content: '' }])] }), new RegExp(`the tool result ${'q'.repeat(40)} answers`));
+  bad(req({ messages: [A([TC('a')]), U([TR('a'), TR('a')])] }), /message 1: the tool call a is answered twice/);
+  bad(req({ messages: [U([{ type: 'image' }])] }), /message 0 has a part of an unknown type/);
+  assert.doesNotThrow(() => checkRequest(req({ messages: [user('q'), A([TC('a'), TC('b')]), U([TR('b'), TR('a')])] })));
+  bad(req({ tools: [{ ...TOOL, name: 'no good' }] }), /"no good" is not a valid tool name \(letters, digits, _ and -, up to 64\)/);
+  bad(req({ tools: [{ ...TOOL, name: 'y'.repeat(70) + '!' }] }), new RegExp(`"${'y'.repeat(40)}" is not a valid tool name`));
+  bad(req({ tools: [TOOL, TOOL] }), /the tool f is listed twice/);
+  assert.doesNotThrow(() => checkRequest(req({ tools: [TOOL, { ...TOOL, name: 'g' }] })));
+  bad(req({ tools: [TOOL], toolChoice: { name: 'g' } }), /toolChoice names g, which is not in tools/);
+  assert.doesNotThrow(() => checkRequest(req({ tools: [TOOL], toolChoice: { name: 'f' } })));
+  bad(req({ toolChoice: 'required' }), /toolChoice needs tools/);
+  bad(req({ toolChoice: { name: 'f' } }), /which is not in tools/);
+  assert.doesNotThrow(() => checkRequest(req({ toolChoice: 'auto' })));
+  assert.doesNotThrow(() => checkRequest(req({ toolChoice: 'none' })));
+  assert.doesNotThrow(() => checkRequest(req({ tools: [TOOL], toolChoice: 'required' })));
+});
+
+test('checkRequest: numeric and list limits are inclusive where they say so', () => {
+  for (const ok1 of [1, 1_000_000]) assert.doesNotThrow(() => checkRequest(req({ maxTokens: ok1 })), String(ok1));
+  for (const no of [0, 1_000_001, 1.5, Number.NaN, -1, Infinity]) bad(req({ maxTokens: no }), /maxTokens must be a whole number from 1 to 1,000,000/);
+  for (const ok1 of [0, 1, 2, 0.5]) assert.doesNotThrow(() => checkRequest(req({ temperature: ok1 })), String(ok1));
+  for (const no of [-0.1, 2.0001, Number.NaN, Infinity]) bad(req({ temperature: no }), /temperature must be from 0 to 2/);
+  const stop = (s: unknown) => req({ stop: s as string[] });
+  assert.doesNotThrow(() => checkRequest(stop(Array.from({ length: 8 }, (_, i) => `s${i}`))));
+  assert.doesNotThrow(() => checkRequest(stop(['x'.repeat(100)])));
+  assert.doesNotThrow(() => checkRequest(stop([])));
+  for (const no of [Array.from({ length: 9 }, (_, i) => `s${i}`), ['x'.repeat(101)], [''], [5], ['ok', '']]) bad(stop(no), /stop is at most 8 non-empty strings of at most 100 characters/);
+  assert.doesNotThrow(() => checkRequest(req({ responseSchema: { name: 'ok_name-1', schema: {} } })));
+  bad(req({ responseSchema: { name: 'no good', schema: {} } }), /the response schema name must be letters, digits, _ and -/);
+  bad(req({ responseSchema: { name: '', schema: {} } }), /response schema name/);
+});
+
+test('redact: keys of six characters or more, bearer tokens and sk- keys; short or empty secrets are left alone', () => {
+  assert.equal(redact('a abcdef b', ['abcdef']), 'a [redacted] b');
+  assert.equal(redact('a abcde b', ['abcde']), 'a abcde b');
+  assert.equal(redact('abcdef abcdef', ['abcdef']), '[redacted] [redacted]');
+  assert.equal(redact('nothing here'), 'nothing here');
+  assert.equal(redact('x sk-12345678 y'), 'x [redacted] y');
+  assert.equal(redact('x sk-1234567 y'), 'x sk-1234567 y');
+  assert.equal(redact('x Bearer abcdefgh y'), 'x [redacted] y');
+  assert.equal(redact('x Bearer   abcdefgh y'), 'x [redacted] y');
+  assert.equal(redact('x Bearer abcdefg y'), 'x Bearer abcdefg y');
+  assert.equal(redact('x Bearer a.b-c_d~e+f/g=h y'), 'x [redacted] y');
+  assert.equal(redact('xsk-12345678'), 'xsk-12345678', 'a word boundary is needed');
+  assert.equal(redact('sk-ab_cd-efgh1234'), '[redacted]');
+});
+
+test('extractJson: the whole text, trimmed, or the first fenced block, with or without the json tag', () => {
+  assert.deepEqual(extractJson('\n\t {"a":1} \n'), { a: 1 });
+  assert.deepEqual(extractJson('Here:\n```json\n{"a":1}\n```\nDone'), { a: 1 });
+  assert.deepEqual(extractJson('Here:\n```\n{"a":2}\n```'), { a: 2 });
+  assert.deepEqual(extractJson('```JSON\n[1]\n```'), [1]);
+  assert.deepEqual(extractJson('```json {"a":3}\n```'.replace(' {', '\n{')), { a: 3 });
+  assert.deepEqual(extractJson('```json\n{"a":4}```'), { a: 4 });
+  assert.deepEqual(extractJson('```json  \n{"a":5}\n```'), { a: 5 });
+  assert.deepEqual(extractJson('```json\n{"a":\n6}\n```'), { a: 6 });
+  assert.deepEqual(extractJson('```json\n{"a":1}\n``` and later ```json\n{"a":2}\n```'), { a: 1 });
+  assert.deepEqual(extractJson('```\n\n{"a":7}\n```'), { a: 7 });
+  assert.throws(() => extractJson('no json here'), /the reply is not JSON/);
+  assert.throws(() => extractJson('```json\nnot json\n```'), SyntaxError);
+  assert.throws(() => extractJson('```json{"a":1}```'), /not JSON/);
+});
+
+test('costOf and meterRates: the messages and units are exact', () => {
+  assert.throws(() => costOf(MODELS[0]!, { inputTokens: 1, outputTokens: -1 }), /token counts must be finite and zero or more/);
+  assert.throws(() => costOf(MODELS[0]!, { inputTokens: 1, outputTokens: 1, cacheWriteTokens: Infinity }), /finite/);
+  assert.throws(() => costOf(MODELS[0]!, { inputTokens: 1, outputTokens: 1, cacheReadTokens: Number.NaN }), /finite/);
+  assert.equal(costOf({ id: 'x', inputPerMTok: 10, outputPerMTok: 0, cacheWriteMultiple: 1.25, cacheReadMultiple: 0.1 }, { inputTokens: 1e6, outputTokens: 0, cacheWriteTokens: 1e6, cacheReadTokens: 1e6 }), 10 + 12.5 + 1);
+  assert.equal(costOf({ id: 'x', inputPerMTok: 10, outputPerMTok: 0 }, { inputTokens: 0, outputTokens: 0, cacheWriteTokens: 1e6, cacheReadTokens: 1e6 }), 20);
+  assert.deepEqual(meterRates([MODELS[0]!, MODELS[1]!]), [
+    { meter: 'llm.big.input', unit: 'token', microCentsPerUnit: 300 }, { meter: 'llm.big.output', unit: 'token', microCentsPerUnit: 1500 },
+    { meter: 'llm.small.input', unit: 'token', microCentsPerUnit: 100 }, { meter: 'llm.small.output', unit: 'token', microCentsPerUnit: 200 },
+  ]);
+});
+
+test('parseSse: fields, comments, value spacing, size limits, byte-order mark and bytes split inside a character', async () => {
+  const parse = async (chunksIn: (string | Uint8Array)[], max?: number) => all(parseSse(chunksIn, max));
+  assert.deepEqual(await parse(['event: a\ndata: 1\n\n']), [{ event: 'a', data: '1' }]);
+  assert.deepEqual(await parse(['data:1\n\n', 'data:  2\n\n']), [{ event: undefined, data: '1' }, { event: undefined, data: ' 2' }]);
+  assert.deepEqual(await parse(['data\n\n']), [{ event: undefined, data: '' }]);
+  assert.deepEqual(await parse(['data: a\ndata: b\n\n']), [{ event: undefined, data: 'a\nb' }]);
+  assert.deepEqual(await parse([': comment\ndata: x\n\n']), [{ event: undefined, data: 'x' }]);
+  assert.deepEqual(await parse(['dat: ignored\nretry: 5\nid: 9\nevent: e\n\ndata: y\n\n']), [{ event: undefined, data: 'y' }], 'an event with no data is dropped and does not leak its name');
+  assert.deepEqual(await parse(['event: one\ndata: 1\n\ndata: 2\n\n']), [{ event: 'one', data: '1' }, { event: undefined, data: '2' }]);
+  assert.deepEqual(await parse(['data: a:b\n\n']), [{ event: undefined, data: 'a:b' }]);
+  assert.deepEqual(await parse(['event\ndata: a\n\n']), [{ event: '', data: 'a' }]);
+  assert.deepEqual(await parse(['data: a\r\n\r\ndata: b\r\rdata: c\n\n']), [{ event: undefined, data: 'a' }, { event: undefined, data: 'b' }, { event: undefined, data: 'c' }]);
+  assert.deepEqual(await parse(['data: a\r', '\n\r', '\n']), [{ event: undefined, data: 'a' }]);
+  assert.deepEqual(await parse(['data: a\n\ndata: tail']), [{ event: undefined, data: 'a' }, { event: undefined, data: 'tail' }]);
+  assert.deepEqual(await parse(['data: tail\r']), [{ event: undefined, data: 'tail' }]);
+  assert.deepEqual(await parse(['data: tail\n']), [{ event: undefined, data: 'tail' }]);
+  assert.deepEqual(await parse(['﻿data: a\n\n']), [{ event: undefined, data: 'a' }]);
+  assert.deepEqual(await parse(['data: a\n\n', '﻿data: b\n\n']), [{ event: undefined, data: 'a' }, { event: '﻿data'.length ? undefined : undefined, data: 'b' }].slice(0, 1), 'a mark later in the stream is data, so no event comes from it');
+  const bytes = new TextEncoder().encode('data: héllo ☃\n\n');
+  for (let cut = 1; cut < bytes.length; cut++) assert.deepEqual(await parse([bytes.subarray(0, cut), bytes.subarray(cut)]), [{ event: undefined, data: 'héllo ☃' }], `cut ${cut}`);
+  assert.deepEqual(await parse([new TextEncoder().encode('data: x\n\n')]), [{ event: undefined, data: 'x' }]);
+  assert.deepEqual(await parse(['data: ' + 'x'.repeat(10) + '\n\n'], 10), [{ event: undefined, data: 'x'.repeat(10) }], 'exactly the limit is allowed');
+  await assert.rejects(parse(['data: ' + 'x'.repeat(11) + '\n\n'], 10), (e) => e instanceof ProviderError && e.kind === 'invalid_response' && /a stream event is larger than 10 bytes/.test(e.message));
+  await assert.rejects(parse(['data: abcdef\ndata: ghijkl\n\n'], 10), /larger than 10 bytes/);
+  assert.deepEqual(await parse(['data: abcde\n\ndata: fghij\n\n'], 5).then((r) => r.length), 2, 'the size is per event');
+  await assert.rejects(parse(['x'.repeat(10_011)], 10), (e) => e instanceof ProviderError && e.kind === 'invalid_response' && /a stream line is too long/.test(e.message));
+  assert.deepEqual(await parse(['x'.repeat(10_010)], 10), [], 'a long unterminated line at the limit is waited for');
+  assert.deepEqual(await parse(['data: ' + 'z'.repeat(3), '\n\n']), [{ event: undefined, data: 'zzz' }]);
+});
+
+test('httpError: the message is taken from the body, tidied and cut, and each status has its own kind and wording', () => {
+  const e = (status: number, body: string, h: Record<string, string> = {}, secrets: string[] = []) => httpError(status, h, body, secrets);
+  assert.equal(e(429, '{"error":{"message":"slow  down\\n now"}}').message, 'rate limited: slow down now');
+  assert.equal(e(429, '{"error":"plain string"}').message, 'rate limited: plain string');
+  assert.equal(e(429, '{"message":"top level"}').message, 'rate limited: top level');
+  assert.equal(e(429, '{"error":{"message":7},"message":"fallback"}').message, 'rate limited: {"error":{"message":7},"message":"fallback"}', 'a non-text message is not used');
+  assert.equal(e(429, '{"error":{"code":1},"message":"top"}').message, 'rate limited: top');
+  assert.equal(e(429, '{"error":{"message":"inner"},"message":"outer"}').message, 'rate limited: inner');
+  assert.equal(e(500, 'plain  text\n\tbody ').message, 'the provider failed (500): plain text body');
+  assert.equal(e(500, '').message, 'the provider failed (500): HTTP 500');
+  assert.equal(e(500, '   ').message, 'the provider failed (500): HTTP 500');
+  assert.equal(e(502, '{"error":{"message":""}}').message, 'the provider failed (502): {"error":{"message":""}}');
+  assert.equal(e(500, '[1,2]').message, 'the provider failed (500): [1,2]');
+  assert.equal(e(500, 'null').message, 'the provider failed (500): null');
+  assert.equal(e(500, 'x'.repeat(400)).message, `the provider failed (500): ${'x'.repeat(300)}`);
+  assert.equal(e(400, 'x'.repeat(300)).message, `the provider rejected the request (400): ${'x'.repeat(300)}`);
+  assert.equal(e(401, 'no').message, 'the provider refused the key: no');
+  assert.equal(e(403, 'no').kind, 'auth');
+  assert.equal(e(529, 'busy').message, 'the provider is overloaded: busy');
+  assert.equal(e(529, 'busy').kind, 'overloaded');
+  assert.deepEqual([e(408, 'slow').kind, e(408, 'slow').message], ['timeout', 'the provider timed out: slow']);
+  assert.deepEqual([e(504, 'slow').kind, e(504, 'slow').message], ['timeout', 'the provider timed out: slow']);
+  assert.deepEqual([e(404, 'gone').kind, e(404, 'gone').message], ['bad_request', 'the provider rejected the request (404): gone']);
+  assert.deepEqual([e(499, 'x').kind, e(500, 'x').kind, e(503, 'x').kind], ['bad_request', 'server', 'server']);
+  assert.equal(e(500, 'x').status, 500);
+  assert.equal(e(500, 'x').retryAfterMs, undefined);
+  assert.equal(e(500, 'secret=abcdef12 here', {}, ['abcdef12']).message, 'the provider failed (500): secret=[redacted] here');
+});
+
+test('retry-after headers: milliseconds first, then seconds, plain numbers only, capped at ten minutes', () => {
+  const ra = (h: Record<string, string>) => httpError(429, h, 'x', []).retryAfterMs;
+  assert.equal(ra({ 'retry-after-ms': '250' }), 250);
+  assert.equal(ra({ 'retry-after-ms': '1.5' }), 1.5);
+  assert.equal(ra({ 'retry-after-ms': '250', 'retry-after': '9' }), 250);
+  assert.equal(ra({ 'retry-after': '9' }), 9000);
+  assert.equal(ra({ 'retry-after': '1.5' }), 1500);
+  assert.equal(ra({ 'retry-after': '0' }), 0);
+  assert.equal(ra({ 'retry-after': '9999' }), 600_000);
+  assert.equal(ra({ 'retry-after-ms': '9999999' }), 600_000);
+  assert.equal(ra({ 'retry-after-ms': 'x', 'retry-after': '3' }), 3000);
+  for (const no of ['abc', '5s', ' 5', '5 ', '.5', '5.', '-5', '', '1e3', 'Wed, 21 Oct 2015 07:28:00 GMT', '5.x', '1.5.2', '5\n']) {
+    assert.equal(ra({ 'retry-after': no }), undefined, JSON.stringify(no));
+    assert.equal(ra({ 'retry-after-ms': no }), undefined, JSON.stringify(no));
+  }
+  assert.equal(ra({}), undefined);
+});
+
+test('the reply body is read up to the limit and no further, whether it comes as text or as pieces', async () => {
+  const mk = (body: HttpResponse['body'], max: number) => openAiAdapter({ apiKey: 'k-123456', maxBodyBytes: max, transport: async () => ({ status: 200, headers: {}, body }) });
+  const reply = JSON.stringify({ choices: [{ message: { content: 'x' }, finish_reason: 'stop' }] });
+  const n = reply.length;
+  assert.equal((await mk(reply, n).complete(req(), 'm', {})).text, 'x');
+  await assert.rejects(mk(reply, n - 1).complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.kind === 'invalid_response' && e.message === 'the reply is too large');
+  assert.equal((await mk(chunks(reply, 7), n).complete(req(), 'm', {})).text, 'x');
+  await assert.rejects(mk(chunks(reply, 7), n - 1).complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.message === 'the reply is too large');
+  async function* strings() { yield reply.slice(0, 10); yield reply.slice(10); }
+  assert.equal((await mk(strings(), n).complete(req(), 'm', {})).text, 'x');
+  await assert.rejects(mk(strings(), n - 1).complete(req(), 'm', {}), /too large/);
+  const euro = JSON.stringify({ choices: [{ message: { content: '€€' }, finish_reason: 'stop' }] });
+  const bytes = new TextEncoder().encode(euro);
+  async function* split() { yield bytes.subarray(0, 40); yield bytes.subarray(40); }
+  assert.equal((await mk(split(), 10_000).complete(req(), 'm', {})).text, '€€');
+  await assert.rejects(mk('not json at all', 100).complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.kind === 'invalid_response' && /the provider's reply was not understood: the body is not JSON/.test(e.message));
+  await assert.rejects(anthropicAdapter({ apiKey: 'k-123456', transport: async () => ok('nope') }).complete(req(), 'm', {}), /the body is not JSON/);
+  await assert.rejects(anthropicAdapter({ apiKey: 'k-123456', maxBodyBytes: 5, transport: async () => ok('{"content":[]}') }).complete(req(), 'm', {}), /the reply is too large/);
+  assert.equal((await openAiAdapter({ apiKey: 'k-123456', transport: async () => ok(reply) }).complete(req(), 'm', {})).text, 'x', 'the default limit is generous');
+});
+
+test('transport: what is sent, how failures are classified, and that no key is ever in an error', async () => {
+  const seen: HttpRequest[] = [];
+  const reply = ok({ choices: [{ message: { content: 'x' }, finish_reason: 'stop' }] });
+  const p = openAiAdapter({ apiKey: KEY, transport: async (r) => { seen.push(r); return reply; } });
+  const ctl = new AbortController();
+  await p.complete(req(), 'gpt', { signal: ctl.signal });
+  await p.complete(req(), 'gpt', {});
+  assert.equal(seen[0]!.method, 'POST');
+  assert.equal(seen[0]!.headers['content-type'], 'application/json');
+  assert.equal(seen[0]!.headers['authorization'], `Bearer ${KEY}`);
+  assert.equal(seen[0]!.stream, false);
+  assert.equal(seen[0]!.signal, ctl.signal);
+  assert.ok(!('signal' in seen[1]!));
+  assert.equal(JSON.parse(seen[0]!.body).model, 'gpt');
+  assert.ok(!seen[0]!.body.includes(KEY));
+  const dead = new AbortController();
+  dead.abort();
+  const neverCalled = openAiAdapter({ apiKey: KEY, transport: async () => { throw new Error('should not be called'); } });
+  await assert.rejects(neverCalled.complete(req(), 'm', { signal: dead.signal }), (e) => e instanceof ProviderError && e.kind === 'aborted' && e.message === 'the call was cancelled');
+  const throwsError = (m: string) => openAiAdapter({ apiKey: KEY, transport: async () => { throw new Error(m); } });
+  await assert.rejects(throwsError(`connect failed with ${KEY} and more`).complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.kind === 'network' && !e.message.includes(KEY) && e.message.includes('[redacted]'));
+  await assert.rejects(throwsError('x'.repeat(500)).complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.message.length === 300);
+  await assert.rejects(openAiAdapter({ apiKey: KEY, transport: async () => { throw 'a string'; } }).complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.kind === 'network' && e.message === 'a string');
+  await assert.rejects(openAiAdapter({ apiKey: KEY, transport: async () => { throw new ProviderError('timeout', 'mine'); } }).complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.kind === 'timeout' && e.message === 'mine');
+  const late = new AbortController();
+  await assert.rejects(openAiAdapter({ apiKey: KEY, transport: async () => { late.abort(); throw new Error('socket closed'); } }).complete(req(), 'm', { signal: late.signal }), (e) => e instanceof ProviderError && e.kind === 'aborted' && e.message === 'the call was cancelled');
+  for (const status of [199, 300, 301, 404, 500]) await assert.rejects(openAiAdapter({ apiKey: KEY, transport: async () => ({ status, headers: {}, body: '' }) }).complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.status === status, String(status));
+  for (const status of [200, 201, 299]) assert.equal((await openAiAdapter({ apiKey: KEY, transport: async () => ({ ...reply, status }) }).complete(req(), 'm', {})).text, 'x');
+  const withKey = openAiAdapter({ apiKey: KEY, transport: async () => ({ status: 401, headers: {}, body: `bad key ${KEY}` }) });
+  await assert.rejects(withKey.complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.kind === 'auth' && !e.message.includes(KEY.slice(0, 8)));
+  const huge = openAiAdapter({ apiKey: KEY, transport: async () => ({ status: 500, headers: {}, body: 'x'.repeat(200_000) }) });
+  await assert.rejects(huge.complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.kind === 'server' && e.message === 'the provider failed (500): HTTP 500', 'a body over 100 kB is not read');
+  const unreadable = openAiAdapter({ apiKey: KEY, transport: async () => ({ status: 500, headers: {}, body: (async function* () { throw new Error('reset'); })() }) });
+  await assert.rejects(unreadable.complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.message === 'the provider failed (500): HTTP 500');
+});
+
+test('OpenAI request body: each field only when it applies', () => {
+  const b = (r: Partial<LlmRequest>, o = {}, stream = false) => toOpenAiBody(req(r), 'm', o, stream);
+  assert.deepEqual(b({}), { model: 'm', messages: [{ role: 'user', content: 'hi' }], max_tokens: 4096 });
+  assert.equal(b({}, { defaultMaxTokens: 77 }).max_tokens, 77);
+  assert.equal(b({ maxTokens: 5 }, { defaultMaxTokens: 77 }).max_tokens, 5);
+  assert.ok(!('temperature' in b({})));
+  assert.equal(b({ temperature: 0 }).temperature, 0);
+  assert.ok(!('stop' in b({ stop: [] })));
+  assert.ok(!('system' in b({})) && (b({}).messages as unknown[]).length === 1);
+  assert.ok(!('tools' in b({ tools: [] })) && !('tool_choice' in b({ tools: [], toolChoice: 'auto' })));
+  assert.ok(!('tool_choice' in b({ tools: [TOOL] })));
+  assert.equal(b({ tools: [TOOL], toolChoice: 'required' }).tool_choice, 'required');
+  assert.deepEqual(b({ tools: [TOOL] }).tools, [{ type: 'function', function: { name: 'f', description: 'd', parameters: { type: 'object' } } }]);
+  assert.ok(!('response_format' in b({})));
+  assert.equal(((b({ responseSchema: { name: 'o', schema: {} } }, { strict: true }).response_format as { json_schema: { strict: boolean } }).json_schema.strict), true);
+  assert.equal(((b({ responseSchema: { name: 'o', schema: {} } }).response_format as { json_schema: { strict: boolean } }).json_schema.strict), false);
+  assert.ok(!('stream' in b({})) && !('stream_options' in b({})));
+  const s = b({}, {}, true);
+  assert.equal(s.stream, true);
+  assert.deepEqual(s.stream_options, { include_usage: true });
+  const history = b({ messages: [user('q'), A([{ type: 'text', text: 'let me look' }, TC('c1', 'f')]), U([{ type: 'tool_result', id: 'c1', content: 'boom', isError: true }]), A([{ type: 'text', text: 'done' }])] });
+  assert.deepEqual(history.messages, [
+    { role: 'user', content: 'q' },
+    { role: 'assistant', content: 'let me look', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'f', arguments: '{}' } }] },
+    { role: 'tool', tool_call_id: 'c1', content: 'Error: boom' },
+    { role: 'assistant', content: 'done' },
+  ]);
+  const both = b({ messages: [A([TC('c1')]), U([{ type: 'tool_result', id: 'c1', content: 'ok' }]), U([{ type: 'text', text: '' }])] });
+  assert.deepEqual(both.messages, [{ role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'f', arguments: '{}' } }] }, { role: 'tool', tool_call_id: 'c1', content: 'ok' }, { role: 'user', content: '' }]);
+  const textOnlyEmpty = b({ messages: [A([{ type: 'text', text: '' }])] });
+  assert.deepEqual(textOnlyEmpty.messages, [{ role: 'assistant', content: '' }]);
+});
+
+test('OpenAI reply parsing: what is refused, and the defaults for what is missing', () => {
+  const parse = (j: unknown, models: never[] = []) => fromOpenAiResponse(j, 'p', 'asked', models);
+  const refuses = (j: unknown, re: RegExp) => assert.throws(() => parse(j), (e) => e instanceof ProviderError && e.kind === 'invalid_response' && re.test(e.message), JSON.stringify(j));
+  refuses(null, /^the provider's reply was not understood: no choices$/);
+  refuses({}, /no choices/);
+  refuses({ choices: 'x' }, /no choices/);
+  refuses({ choices: [null] }, /no choices/);
+  refuses({ choices: [{}] }, /^the provider's reply was not understood: no message$/);
+  refuses({ choices: [{ message: 5 }] }, /no message/);
+  refuses({ choices: [{ message: { content: 5 } }] }, /content is not text/);
+  refuses({ choices: [{ message: { tool_calls: [5] } }] }, /a tool call has no function/);
+  refuses({ choices: [{ message: { tool_calls: [{ id: 'a' }] } }] }, /a tool call has no function/);
+  refuses({ choices: [{ message: { tool_calls: [{ id: 5, function: { name: 'f' } }] } }] }, /a tool call id is not text/);
+  refuses({ choices: [{ message: { tool_calls: [{ id: 'a', function: { name: 5 } }] } }] }, /a tool name is not text/);
+  refuses({ choices: [{ message: { tool_calls: [{ id: 'a', function: { name: 'f', arguments: 5 } }] } }] }, /tool arguments is not text/);
+  const empty = parse({ choices: [{ message: {} }] });
+  assert.deepEqual([empty.id, empty.model, empty.text, empty.finish, empty.message.content, empty.costUsd], ['', 'asked', '', 'stop', [{ type: 'text', text: '' }], 0]);
+  assert.deepEqual(parse({ choices: [{ message: { content: null } }] }).text, '');
+  const noArgs = parse({ choices: [{ message: { tool_calls: [{ id: 'a', function: { name: 'f' } }] } }] });
+  assert.deepEqual([noArgs.toolCalls, noArgs.finish], [[{ id: 'a', name: 'f', arguments: {} }], 'tool_calls']);
+  assert.equal(parse({ choices: [{ message: { content: 'x' }, finish_reason: 'weird' }] }).finish, 'stop');
+  assert.equal(parse({ choices: [{ message: { tool_calls: [{ id: 'a', function: { name: 'f' } }] }, finish_reason: 'weird' }] }).finish, 'tool_calls');
+  assert.equal(parse({ choices: [{ message: { content: 'x' }, finish_reason: 'function_call' }] }).finish, 'tool_calls');
+  assert.equal(parse({ choices: [{ message: { content: 'x' }, finish_reason: 7 }] }).finish, 'stop');
+  const named = parse({ id: 'r', model: 'actual', choices: [{ message: { content: 'x' } }] });
+  assert.deepEqual([named.id, named.model, named.provider], ['r', 'actual', 'p']);
+  assert.equal(parse({ id: 5, model: 5, choices: [{ message: { content: 'x' } }] }).id, '');
+  assert.equal(parse({ id: 5, model: 5, choices: [{ message: { content: 'x' } }] }).model, 'asked');
+  const rich = fromOpenAiResponse({ choices: [{ message: { content: 'hello', tool_calls: [{ id: 'a', function: { name: 'f', arguments: '{"k":1}' } }] } }] }, 'p', 'm');
+  assert.deepEqual(rich.message, { role: 'assistant', content: [{ type: 'text', text: 'hello' }, { type: 'tool_call', id: 'a', name: 'f', arguments: { k: 1 } }] });
+  const usage = (u: unknown) => parse({ choices: [{ message: { content: 'x' } }], usage: u }).usage;
+  assert.deepEqual(usage(undefined), { inputTokens: 0, outputTokens: 0 });
+  assert.deepEqual(usage('x'), { inputTokens: 0, outputTokens: 0 });
+  assert.deepEqual(usage({ prompt_tokens: -5, completion_tokens: 'x' }), { inputTokens: 0, outputTokens: 0 });
+  assert.deepEqual(usage({ prompt_tokens: Infinity, completion_tokens: Number.NaN }), { inputTokens: 0, outputTokens: 0 });
+  assert.deepEqual(usage({ prompt_tokens: 0, completion_tokens: 0 }), { inputTokens: 0, outputTokens: 0 });
+  assert.deepEqual(usage({ prompt_tokens: 3, completion_tokens: 4, prompt_tokens_details: { cached_tokens: 9 } }), { inputTokens: 0, outputTokens: 4, cacheReadTokens: 9 });
+  assert.deepEqual(usage({ prompt_tokens: 10, completion_tokens: 4, prompt_tokens_details: 'x' }), { inputTokens: 10, outputTokens: 4 });
+  const priced = fromOpenAiResponse({ model: 'm1', choices: [{ message: { content: 'x' } }], usage: { prompt_tokens: 1000, completion_tokens: 1000 } }, 'p', 'asked', [{ id: 'm1', inputPerMTok: 1, outputPerMTok: 2 }]);
+  assert.equal(priced.costUsd, 0.003);
+  const other = fromOpenAiResponse({ model: 'm2', choices: [{ message: { content: 'x' } }], usage: { prompt_tokens: 1000, completion_tokens: 1000 } }, 'p', 'asked', [{ id: 'm1', inputPerMTok: 1, outputPerMTok: 2 }]);
+  assert.equal(other.costUsd, 0);
+});
+
+test('Anthropic request body: each field only when it applies, tool choices, and the reserved structured-output tool', () => {
+  const b = (r: Partial<LlmRequest>, o = {}, stream = false) => toAnthropicBody(req(r), 'm', o, stream);
+  assert.deepEqual(b({}), { model: 'm', max_tokens: 4096, messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] });
+  assert.equal(b({}, { defaultMaxTokens: 9 }).max_tokens, 9);
+  assert.equal(b({ maxTokens: 3 }, { defaultMaxTokens: 9 }).max_tokens, 3);
+  assert.equal(b({ system: 'sys' }).system, 'sys');
+  assert.ok(!('system' in b({})) && !('system' in b({ system: '' })));
+  assert.equal(b({ temperature: 0 }).temperature, 0);
+  assert.ok(!('temperature' in b({})));
+  assert.deepEqual(b({ stop: ['a', 'b'] }).stop_sequences, ['a', 'b']);
+  assert.ok(!('stop_sequences' in b({ stop: [] })) && !('stop_sequences' in b({})));
+  assert.ok(!('tools' in b({})) && !('tool_choice' in b({})) && !('tools' in b({ tools: [] })));
+  assert.deepEqual(b({ tools: [TOOL] }).tools, [{ name: 'f', description: 'd', input_schema: { type: 'object' } }]);
+  assert.ok(!('tool_choice' in b({ tools: [TOOL] })));
+  assert.deepEqual(b({ tools: [TOOL], toolChoice: 'auto' }).tool_choice, { type: 'auto' });
+  assert.deepEqual(b({ tools: [TOOL], toolChoice: 'none' }).tool_choice, { type: 'none' });
+  assert.deepEqual(b({ tools: [TOOL], toolChoice: 'required' }).tool_choice, { type: 'any' });
+  assert.deepEqual(b({ tools: [TOOL], toolChoice: { name: 'f' } }).tool_choice, { type: 'tool', name: 'f' });
+  assert.ok(!('stream' in b({})));
+  assert.equal(b({}, {}, true).stream, true);
+  const schema = { type: 'object' };
+  const forced = b({ responseSchema: { name: 'out', schema } });
+  assert.deepEqual(forced.tools, [{ name: STRUCTURED_TOOL, description: 'Reply with a JSON value that matches the out schema.', input_schema: schema }]);
+  assert.deepEqual(forced.tool_choice, { type: 'tool', name: STRUCTURED_TOOL });
+  const mixed = b({ responseSchema: { name: 'out', schema }, tools: [TOOL] });
+  assert.deepEqual((mixed.tools as { name: string }[]).map((t) => t.name), ['f', STRUCTURED_TOOL]);
+  assert.ok(!('tool_choice' in mixed), 'the model may call the tools or answer');
+  assert.deepEqual(b({ responseSchema: { name: 'out', schema }, tools: [TOOL], toolChoice: 'required' }).tool_choice, { type: 'any' });
+  assert.throws(() => b({ responseSchema: { name: 'out', schema }, tools: [{ ...TOOL, name: STRUCTURED_TOOL }] }), (e) => e instanceof InvalidRequest && e.message === `${STRUCTURED_TOOL} is reserved for structured output`);
+  assert.equal(STRUCTURED_TOOL, 'respond_with_json');
+  const history = b({ messages: [user('q'), A([TC('t1')]), U([{ type: 'tool_result', id: 't1', content: 'bad', isError: true }, TR('zz')].slice(0, 1))] });
+  assert.deepEqual(history.messages, [
+    { role: 'user', content: [{ type: 'text', text: 'q' }] },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'f', input: {} }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'bad', is_error: true }] },
+  ]);
+  assert.deepEqual((b({ messages: [A([TC('t1')]), U([TR('t1')])] }).messages as { content: unknown[] }[])[1]!.content, [{ type: 'tool_result', tool_use_id: 't1', content: 'r' }]);
+});
+
+test('Anthropic reply parsing: blocks, refusals, defaults and what is refused', () => {
+  const parse = (j: unknown, structured = false) => fromAnthropicResponse(j, 'p', 'asked', [], structured);
+  const refuses = (j: unknown, re: RegExp) => assert.throws(() => parse(j), (e) => e instanceof ProviderError && e.kind === 'invalid_response' && re.test(e.message), JSON.stringify(j));
+  refuses(null, /^the provider's reply was not understood: no content$/);
+  refuses({ content: 'x' }, /no content/);
+  refuses({ content: [3] }, /^the provider's reply was not understood: a content block is not an object$/);
+  refuses({ content: [{ type: 'text', text: 5 }] }, /text is not text/);
+  refuses({ content: [{ type: 'tool_use', id: 'a', name: 'f', input: 'x' }] }, /^the provider's reply was not understood: tool input is not an object$/);
+  refuses({ content: [{ type: 'tool_use', id: 'a', name: 'f', input: [1] }] }, /tool input is not an object/);
+  refuses({ content: [{ type: 'tool_use', id: 5, name: 'f', input: {} }] }, /a tool id is not text/);
+  refuses({ content: [{ type: 'tool_use', id: 'a', name: 5, input: {} }] }, /a tool name is not text/);
+  const empty = parse({ content: [] });
+  assert.deepEqual([empty.id, empty.model, empty.text, empty.finish, empty.usage], ['', 'asked', '', 'stop', { inputTokens: 0, outputTokens: 0 }]);
+  assert.equal(parse({ content: [{ type: 'thinking', thinking: 'hm' }, { type: 'text', text: 'a' }, { type: 'text', text: 'b' }] }).text, 'ab');
+  for (const [reason, finish] of [['end_turn', 'stop'], ['stop_sequence', 'stop'], ['max_tokens', 'length'], ['tool_use', 'tool_calls'], ['refusal', 'content_filter'], ['pause_turn', 'stop'], ['other', 'stop']] as const) assert.equal(parse({ content: [], stop_reason: reason }).finish, finish, reason);
+  assert.equal(parse({ content: [], stop_reason: 5 }).finish, 'stop');
+  const named = parse({ id: 'i', model: 'm2', content: [] });
+  assert.deepEqual([named.id, named.model], ['i', 'm2']);
+  assert.deepEqual([parse({ id: 4, model: 4, content: [] }).id, parse({ id: 4, model: 4, content: [] }).model], ['', 'asked']);
+  const tool = { type: 'tool_use', id: 'a', name: STRUCTURED_TOOL, input: { v: 1 } };
+  const other = { type: 'tool_use', id: 'b', name: 'f', input: {} };
+  const plain = parse({ content: [tool], stop_reason: 'tool_use' });
+  assert.equal(plain.toolCalls.length, 1);
+  assert.equal(plain.finish, 'tool_calls');
+  const s1 = parse({ content: [tool], stop_reason: 'tool_use' }, true);
+  assert.deepEqual([s1.text, s1.toolCalls, s1.finish], ['{"v":1}', [], 'stop']);
+  const s2 = parse({ content: [tool, other], stop_reason: 'tool_use' }, true);
+  assert.deepEqual([s2.text, s2.toolCalls.map((c) => c.name), s2.finish], ['{"v":1}', ['f'], 'tool_calls']);
+  const s3 = parse({ content: [{ type: 'text', text: 'x' }, other], stop_reason: 'tool_use' }, true);
+  assert.deepEqual([s3.text, s3.toolCalls.length], ['x', 1]);
+  assert.equal(parse({ content: [{ type: 'tool_use', id: 'a', name: 'f', input: { __proto__: 1, ok: 2 } }] }).toolCalls[0]!.arguments['ok'], 2);
+  const usage = (u: unknown) => parse({ content: [], usage: u }).usage;
+  assert.deepEqual(usage({ input_tokens: 5, output_tokens: 6, cache_read_input_tokens: 7, cache_creation_input_tokens: 8 }), { inputTokens: 5, outputTokens: 6, cacheReadTokens: 7, cacheWriteTokens: 8 });
+  assert.deepEqual(usage({ input_tokens: 5, output_tokens: 6, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }), { inputTokens: 5, outputTokens: 6 });
+  assert.deepEqual(usage({ input_tokens: -5, output_tokens: 'x', cache_read_input_tokens: -1 }), { inputTokens: 0, outputTokens: 0 });
+  assert.deepEqual(usage('x'), { inputTokens: 0, outputTokens: 0 });
+  assert.deepEqual(usage({ input_tokens: 0, output_tokens: 0 }), { inputTokens: 0, outputTokens: 0 });
+});
+
+test('adapters: names, URLs and options', async () => {
+  const seen: HttpRequest[] = [];
+  const tp: Transport = async (r) => { seen.push(r); return ok({ choices: [{ message: { content: 'x' } }], content: [{ type: 'text', text: 'x' }] }); };
+  const o1 = openAiAdapter({ apiKey: 'k-123456', transport: tp });
+  assert.equal(o1.name, 'openai');
+  await o1.complete(req(), 'm', {});
+  assert.equal(seen[0]!.url, 'https://api.openai.com/v1/chat/completions');
+  const o2 = openAiAdapter({ apiKey: 'k-123456', transport: tp, name: 'gw', baseUrl: 'https://gw.test/x/', strict: true, defaultMaxTokens: 11, models: [{ id: 'm', inputPerMTok: 1, outputPerMTok: 1 }] });
+  assert.equal(o2.name, 'gw');
+  const r = await o2.complete(req({ responseSchema: { name: 'o', schema: {} } }), 'm', {});
+  assert.equal(r.provider, 'gw');
+  assert.equal(seen[1]!.url, 'https://gw.test/x/chat/completions');
+  const body = JSON.parse(seen[1]!.body);
+  assert.equal(body.max_tokens, 11);
+  assert.equal(body.response_format.json_schema.strict, true);
+  const a1 = anthropicAdapter({ apiKey: 'k-123456', transport: tp });
+  assert.equal(a1.name, 'anthropic');
+  await a1.complete(req(), 'm', {});
+  assert.equal(seen[2]!.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(seen[2]!.headers['anthropic-version'], '2023-06-01');
+  const a2 = anthropicAdapter({ apiKey: 'k-123456', transport: tp, name: 'claude', baseUrl: 'https://c.test/', version: '2024-01-01', defaultMaxTokens: 13 });
+  assert.equal(a2.name, 'claude');
+  await a2.complete(req(), 'm', {});
+  assert.equal(seen[3]!.url, 'https://c.test/v1/messages');
+  assert.equal(seen[3]!.headers['anthropic-version'], '2024-01-01');
+  assert.equal(seen[3]!.headers['x-api-key'], 'k-123456');
+  assert.equal(JSON.parse(seen[3]!.body).max_tokens, 13);
+  await o1.complete(req(), 'm', {});
+  assert.equal(JSON.parse(seen[4]!.body).max_tokens, 4096);
+  assert.equal(seen[4]!.stream, false);
+  await all(o1.stream(req(), 'm', {})).catch(() => undefined);
+  assert.equal(seen[5]!.stream, true);
+  await all(a1.stream(req(), 'm', {})).catch(() => undefined);
+  assert.equal(seen[6]!.stream, true);
+  assert.equal(JSON.parse(seen[6]!.body).stream, true);
+  assert.ok(!('stream' in JSON.parse(seen[2]!.body)));
+});
+
+test('adapters: a streamed reply that comes back as one body is refused', async () => {
+  await assert.rejects(all(openAiAdapter({ apiKey: 'k-123456', transport: async () => ok('data: {}') }).stream(req(), 'm', {})), (e) => e instanceof ProviderError && e.kind === 'invalid_response' && /expected a stream/.test(e.message));
+  await assert.rejects(all(anthropicAdapter({ apiKey: 'k-123456', transport: async () => ok('data: {}') }).stream(req(), 'm', {})), /expected a stream/);
+});
+
+test('OpenAI streaming: the details of each event', async () => {
+  const run = async (body: string, r: Partial<LlmRequest> = {}, models: never[] = []) => all(openAiAdapter({ apiKey: KEY, models, transport: async () => ({ status: 200, headers: {}, body: chunks(body, 13) }) }).stream(req(r), 'asked', {}));
+  const done = (ev: StreamEvent[]) => (ev.at(-1) as Extract<StreamEvent, { type: 'done' }>).response;
+  const ev = await run(sse(chunk({ content: 'a' }, null, 'id1'), 5, { id: 'id1', model: 'real', choices: [{ delta: { content: '' } }] }, chunk({ content: 'b' }, 'stop', 'id1'), { id: 'id1', choices: [], usage: { prompt_tokens: 9, completion_tokens: 3, prompt_tokens_details: { cached_tokens: 4 } } }, '[DONE]'));
+  assert.deepEqual(ev.map((e) => e.type), ['text', 'text', 'usage', 'done']);
+  assert.deepEqual(ev.filter((e) => e.type === 'usage')[0], { type: 'usage', usage: { inputTokens: 5, outputTokens: 3, cacheReadTokens: 4 } });
+  const d = done(ev);
+  assert.deepEqual([d.id, d.model, d.text, d.finish, d.provider], ['id1', 'real', 'ab', 'stop', 'openai']);
+  assert.deepEqual(d.usage, { inputTokens: 5, outputTokens: 3, cacheReadTokens: 4 });
+  const noModel = done(await run(sse(chunk({ content: 'a' }, 'stop'), '[DONE]')));
+  assert.deepEqual([noModel.model, noModel.id], ['asked', 'c1']);
+  const priced = done(await run(sse(chunk({ content: 'a' }, 'stop'), { model: 'm1', choices: [], usage: { prompt_tokens: 1000, completion_tokens: 1000 } }, '[DONE]'), {}, [{ id: 'm1', inputPerMTok: 1, outputPerMTok: 2 }] as never));
+  assert.equal(priced.costUsd, 0.003);
+  assert.equal(await code(() => run('data: not json\n\n')), 'invalid_response');
+  await assert.rejects(run('data: not json\n\n'), /a stream event is not JSON/);
+  assert.equal(done(await run(sse(5, 'x', null, chunk({ content: 'z' }, 'stop'), '[DONE]'))).text, 'z', 'events that are not objects are skipped');
+  assert.equal(done(await run(sse({ choices: [], x: 1 }, { choices: [null] }, { choices: 'x' }, chunk({ content: 'z' }, 'stop'), '[DONE]'))).text, 'z');
+  await assert.rejects(run(sse({ error: { message: `bad ${KEY} here` } })), (e) => e instanceof ProviderError && e.kind === 'server' && !e.message.includes(KEY.slice(0, 8)) && /bad \[redacted\] here/.test(e.message));
+  await assert.rejects(run(sse({ error: {} })), (e) => e instanceof ProviderError && e.message === 'the stream failed');
+  await assert.rejects(run(sse({ error: { message: 'x'.repeat(500) } })), (e) => e instanceof ProviderError && e.message.length === 300);
+  assert.equal(done(await run(sse(chunk({}, 'stop'), '[DONE]'))).finish, 'stop');
+  assert.equal(done(await run(sse(chunk({}, 'length'), '[DONE]'))).finish, 'length');
+  assert.equal(done(await run(sse(chunk({}, 'strange'), '[DONE]'))).finish, 'stop');
+  assert.equal(done(await run(sse({ id: 'c1', choices: [{ delta: 'text' }] }, chunk({ content: 'q' }, 'stop'), '[DONE]'))).text, 'q');
+  assert.equal(done(await run(sse(chunk({ content: 'q' }, 'stop'), { usage: null, choices: [] }, '[DONE]'))).usage.inputTokens, 0);
+  const tools = await run(sse(
+    chunk({ tool_calls: [{ index: 1, function: { name: 'g', arguments: '{"b":' } }, { id: 'fixed', index: 0, function: { name: 'f' } }, 'junk', { function: { name: 'ignored' } }, { index: 'x' }] }),
+    chunk({ tool_calls: [{ index: 0, function: { name: 'x', arguments: '{"a":1}' } }, { index: 1, function: { arguments: '2}' } }, { index: 1, function: { name: '', arguments: '' } }] }),
+    chunk({}, 'stop'), '[DONE]'));
+  const starts = tools.filter((e) => e.type === 'tool_call_start') as Extract<StreamEvent, { type: 'tool_call_start' }>[];
+  assert.deepEqual(starts.map((s) => [s.id, s.name]), [['call_1', 'g'], ['fixed', 'f']], 'one start per call, with a default id');
+  const deltas = tools.filter((e) => e.type === 'tool_call_delta') as Extract<StreamEvent, { type: 'tool_call_delta' }>[];
+  assert.deepEqual(deltas.map((x) => [x.id, x.argumentsDelta]), [['call_1', '{"b":'], ['fixed', '{"a":1}'], ['call_1', '2}']]);
+  const end = tools.filter((e) => e.type === 'tool_call_end') as Extract<StreamEvent, { type: 'tool_call_end' }>[];
+  assert.deepEqual(end.map((x) => x.call), [{ id: 'call_1', name: 'g', arguments: { b: 2 } }, { id: 'fixed', name: 'fx', arguments: { a: 1 } }]);
+  const final = done(tools);
+  assert.equal(final.finish, 'tool_calls', 'a stop with tool calls means tool_calls');
+  assert.equal(final.toolCalls.length, 2);
+  assert.equal(done(await run(sse(chunk({ tool_calls: [{ index: 0, id: 'a', function: { name: 'f', arguments: '{}' } }] }, 'length'), '[DONE]'))).finish, 'length');
+  assert.equal(done(await run(sse(chunk({ tool_calls: [{ index: 0, id: 'a', function: { name: 'f', arguments: '{}' } }] }, 'content_filter'), '[DONE]'))).finish, 'content_filter');
+  assert.equal(done(await run(sse(chunk({ content: 'x' }, 'stop'), '[DONE]'))).finish, 'stop');
+  const big = openAiAdapter({ apiKey: KEY, maxBodyBytes: 20, transport: async () => ({ status: 200, headers: {}, body: chunks(sse(chunk({ tool_calls: [{ index: 0, id: 'a', function: { name: 'f', arguments: 'x'.repeat(21) } }] })), 50) }) });
+  await assert.rejects(all(big.stream(req(), 'm', {})), (e) => e instanceof ProviderError && e.kind === 'invalid_response' && /tool arguments are too large/.test(e.message));
+  const exact = openAiAdapter({ apiKey: KEY, maxBodyBytes: 20, transport: async () => ({ status: 200, headers: {}, body: chunks(sse(chunk({ tool_calls: [{ index: 0, id: 'a', function: { name: 'f', arguments: 'x'.repeat(20) } }] }, 'stop')), 50) }) });
+  assert.equal(done(await all(exact.stream(req(), 'm', {}))).toolCalls[0]!.invalid, 'the arguments are not valid JSON');
+});
+
+test('Anthropic streaming: the details of each event', async () => {
+  const run = async (events: unknown[], r: Partial<LlmRequest> = {}, models: never[] = []) => all(anthropicAdapter({ apiKey: KEY, models, transport: async () => ({ status: 200, headers: {}, body: chunks(asse(...events), 17) }) }).stream(req(r), 'asked', {}));
+  const done = (ev: StreamEvent[]) => (ev.at(-1) as Extract<StreamEvent, { type: 'done' }>).response;
+  const full = await run([ANT.start, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: 'start ' } }, ANT.td(0, 'more'), { type: 'ping' }, ANT.end, ANT.stop], {}, [{ id: 'x', inputPerMTok: 1000, outputPerMTok: 1000 }] as never);
+  assert.deepEqual(full.filter((e) => e.type === 'text').map((e) => (e as { delta: string }).delta), ['start ', 'more']);
+  const d = done(full);
+  assert.deepEqual([d.id, d.model, d.text, d.finish, d.provider], ['m1', 'x', 'start more', 'stop', 'anthropic']);
+  assert.deepEqual(d.usage, { inputTokens: 5, outputTokens: 7 });
+  assert.equal(d.costUsd, 0.012);
+  assert.deepEqual(full.filter((e) => e.type === 'usage'), [{ type: 'usage', usage: { inputTokens: 5, outputTokens: 7 } }]);
+  const noOut = done(await run([ANT.start, { type: 'message_delta', delta: {} , usage: {} }, ANT.stop]));
+  assert.deepEqual(noOut.usage, { inputTokens: 5, outputTokens: 1 }, 'the output count from the start stays when the delta has none');
+  assert.equal(noOut.finish, 'stop');
+  const cache = done(await run([{ type: 'message_start', message: { id: 'a', usage: { input_tokens: 3, cache_read_input_tokens: 4, cache_creation_input_tokens: 5, output_tokens: 1 } } }, ANT.end, ANT.stop]));
+  assert.deepEqual(cache.usage, { inputTokens: 3, outputTokens: 7, cacheReadTokens: 4, cacheWriteTokens: 5 });
+  assert.deepEqual([cache.id, cache.model], ['a', 'asked']);
+  assert.deepEqual([done(await run([{ type: 'message_start', message: { id: 4, model: 4 } }, ANT.stop])).id, done(await run([{ type: 'message_start', message: 'x' }, ANT.stop])).model], ['', 'asked']);
+  for (const [reason, finish] of [['max_tokens', 'length'], ['tool_use', 'tool_calls'], ['refusal', 'content_filter'], ['odd', 'stop']] as const) assert.equal(done(await run([ANT.start, { type: 'message_delta', delta: { stop_reason: reason }, usage: { output_tokens: 1 } }, ANT.stop])).finish, finish, reason);
+  assert.equal(done(await run([ANT.start, { type: 'message_delta', delta: { stop_reason: 5 }, usage: {} }, ANT.stop])).finish, 'stop');
+  const tools = await run([ANT.start, ANT.text(0), ANT.td(0, 'hi'), ANT.tool(1), ANT.jd(1, '{"a":'), ANT.jd(1, '1}'), { type: 'content_block_delta', index: 1, delta: { type: 'other' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta' } }, ANT.end, ANT.stop]);
+  assert.deepEqual(tools.map((e) => e.type), ['text', 'tool_call_start', 'tool_call_delta', 'tool_call_delta', 'usage', 'tool_call_end', 'done']);
+  assert.deepEqual(tools[1], { type: 'tool_call_start', id: 't1', name: 'f' });
+  assert.deepEqual(tools[2], { type: 'tool_call_delta', id: 't1', argumentsDelta: '{"a":' });
+  assert.deepEqual(tools[5], { type: 'tool_call_end', call: { id: 't1', name: 'f', arguments: { a: 1 } } });
+  assert.deepEqual(done(tools).message.content, [{ type: 'text', text: 'hi' }, { type: 'tool_call', id: 't1', name: 'f', arguments: { a: 1 } }]);
+  assert.equal(await code(() => run([ANT.start, { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 5, name: 'f' } }])), 'invalid_response');
+  await assert.rejects(run([ANT.start, { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 5, name: 'f' } }]), /a tool id is not text/);
+  await assert.rejects(run([ANT.start, { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'a', name: 5 } }]), /a tool name is not text/);
+  await assert.rejects(run([ANT.start, { type: 'content_block_start', index: 0, content_block: 'x' }, ANT.td(0, 'x')].slice(0, 2).concat([{ type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{}' } } as never])), /tool input arrived inside a text block/);
+  await assert.rejects(all(anthropicAdapter({ apiKey: KEY, transport: async () => ({ status: 200, headers: {}, body: chunks('data: oops\n\n', 5) }) }).stream(req(), 'm', {})), /a stream event is not JSON/);
+  assert.equal(done(await run([5, 'x', ANT.start, ANT.stop])).id, 'm1', 'events that are not objects are skipped');
+  const big = anthropicAdapter({ apiKey: KEY, maxBodyBytes: 10, transport: async () => ({ status: 200, headers: {}, body: chunks(asse(ANT.start, ANT.tool(0), ANT.jd(0, 'x'.repeat(11)), ANT.stop), 30) }) });
+  await assert.rejects(all(big.stream(req(), 'm', {})), /tool arguments are too large/);
+  const exact = anthropicAdapter({ apiKey: KEY, maxBodyBytes: 10, transport: async () => ({ status: 200, headers: {}, body: chunks(asse(ANT.start, ANT.tool(0), ANT.jd(0, 'x'.repeat(10)), ANT.stop), 30) }) });
+  assert.equal(done(await all(exact.stream(req(), 'm', {}))).toolCalls[0]!.invalid, 'the arguments are not valid JSON');
+});
+
+test('Anthropic streaming with a response schema: the forced tool shows up as text and as the final text, other tools stay tools', async () => {
+  const schema = { name: 'out', schema: { type: 'object' } };
+  const events = [ANT.start, { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 's', name: STRUCTURED_TOOL, input: {} } }, ANT.jd(0, '{"a":'), ANT.jd(0, '1}'), ANT.tool(1), ANT.jd(1, '{}'), ANT.end, ANT.stop];
+  const ev = await all(anthropicAdapter({ apiKey: KEY, transport: async () => ({ status: 200, headers: {}, body: chunks(asse(...events), 19) }) }).stream(req({ responseSchema: schema, tools: [TOOL] }), 'm', {}));
+  assert.deepEqual(ev.map((e) => e.type), ['text', 'text', 'tool_call_start', 'tool_call_delta', 'usage', 'tool_call_end', 'done']);
+  assert.deepEqual(ev.filter((e) => e.type === 'text').map((e) => (e as { delta: string }).delta), ['{"a":', '1}']);
+  assert.deepEqual((ev.find((e) => e.type === 'tool_call_start') as { id: string }).id, 't1');
+  const d = (ev.at(-1) as Extract<StreamEvent, { type: 'done' }>).response;
+  assert.equal(d.text, '{"a":1}');
+  assert.deepEqual(d.toolCalls.map((c) => c.name), ['f']);
+  const alone = await all(anthropicAdapter({ apiKey: KEY, transport: async () => ({ status: 200, headers: {}, body: chunks(asse(...events.slice(0, 4), ANT.end, ANT.stop), 19) }) }).stream(req({ responseSchema: schema }), 'm', {}));
+  const d2 = (alone.at(-1) as Extract<StreamEvent, { type: 'done' }>).response;
+  assert.deepEqual([d2.text, d2.toolCalls, d2.finish], ['{"a":1}', [], 'stop']);
+  assert.ok(!alone.some((e) => e.type === 'tool_call_start' || e.type === 'tool_call_end'));
+  const plain = await all(anthropicAdapter({ apiKey: KEY, transport: async () => ({ status: 200, headers: {}, body: chunks(asse(...events.slice(0, 4), ANT.end, ANT.stop), 19) }) }).stream(req({ tools: [TOOL] }), 'm', {}));
+  assert.ok(plain.some((e) => e.type === 'tool_call_start'), 'without a response schema it is an ordinary tool');
+});
+
+test('Anthropic stream errors: every type has its kind, and the key is scrubbed', async () => {
+  const kind = async (type: unknown, message?: unknown) => {
+    const err = await all(anthropicAdapter({ apiKey: KEY, transport: async () => ({ status: 200, headers: {}, body: chunks(asse(ANT.start, { type: 'error', error: { type, message } }), 9) }) }).stream(req(), 'm', {})).catch((e: unknown) => e);
+    return err as ProviderError;
+  };
+  assert.deepEqual([(await kind('overloaded_error', 'x')).kind, (await kind('rate_limit_error', 'x')).kind, (await kind('authentication_error', 'x')).kind, (await kind('invalid_request_error', 'x')).kind, (await kind('api_error', 'x')).kind, (await kind(undefined, 'x')).kind], ['overloaded', 'rate_limit', 'auth', 'bad_request', 'server', 'server']);
+  assert.equal((await kind('api_error', undefined)).message, 'the stream failed');
+  assert.equal((await kind('api_error', `leak ${KEY} end`)).message, 'leak [redacted] end');
+  assert.equal((await kind('api_error', 'x'.repeat(400))).message.length, 300);
+  const noObj = await all(anthropicAdapter({ apiKey: KEY, transport: async () => ({ status: 200, headers: {}, body: chunks(asse(ANT.start, { type: 'error', error: 'bad' }), 9) }) }).stream(req(), 'm', {})).catch((e: unknown) => e);
+  assert.ok(noObj instanceof ProviderError && noObj.kind === 'server' && noObj.message === 'the stream failed');
+});
+
+test('the twin: construction, scripts, usage estimates and the exact events of a stream', async () => {
+  assert.throws(() => new TwinProvider('t', ['x'], { chunkSize: 0 }), (e) => e instanceof RangeError && e.message === 'chunkSize must be at least 1');
+  assert.doesNotThrow(() => new TwinProvider('t', ['x'], { chunkSize: 1 }));
+  const t = new TwinProvider('t', ['one']);
+  await t.complete(req(), 'm', {});
+  await assert.rejects(t.complete(req(), 'm', {}), (e) => e instanceof ProviderError && e.kind === 'server' && e.message === 'the twin has no reply for call 2');
+  const ac = new AbortController();
+  ac.abort();
+  const calls = new TwinProvider('t', ['one', 'two']);
+  await assert.rejects(calls.complete(req(), 'm', { signal: ac.signal }), (e) => e instanceof ProviderError && e.kind === 'aborted' && e.message === 'the call was cancelled');
+  assert.equal(calls.calls.length, 0, 'a cancelled call is not recorded');
+  assert.deepEqual(await new TwinProvider('t', (r, i) => `call ${i} of ${r.messages.length}`).complete(req(), 'm', {}).then((r) => r.text), 'call 0 of 1');
+  const f = new TwinProvider('t', (_r, i) => (i === 0 ? new ProviderError('timeout', 'slow') : i === 1 ? { failWith: new ProviderError('overloaded', 'x') } : 'ok'));
+  assert.equal(await code(() => f.complete(req(), 'm', {})), 'timeout');
+  assert.equal(await code(() => f.complete(req(), 'm', {})), 'overloaded');
+  assert.equal((await f.complete(req(), 'm', {})).text, 'ok');
+  const est = await new TwinProvider('t', [{ text: 'abcdefgh', toolCalls: [{ name: 'f', arguments: { k: 'v' } }] }]).complete(req({ system: 'sysx', messages: [user('abcdefgh'), A([{ type: 'text', text: 'abcd' }, TC('c', 'f')]), U([TR('c')])] }), 'm', {});
+  const inText = ['sysx', 'abcdefgh', 'abcd', '{}', 'r'].join('\n');
+  assert.equal(est.usage.inputTokens, estimateTokens(inText));
+  assert.equal(est.usage.outputTokens, estimateTokens('abcdefgh{"k":"v"}'));
+  assert.deepEqual(est.toolCalls[0], { id: 'twin_0_0', name: 'f', arguments: { k: 'v' } });
+  assert.equal(est.id, 'twin_0');
+  assert.equal(est.finish, 'tool_calls');
+  const nosys = await new TwinProvider('t', ['x']).complete(req({ messages: [user('abcdefgh')] }), 'm', {});
+  assert.equal(nosys.usage.inputTokens, estimateTokens('\nabcdefgh'));
+  const given = await new TwinProvider('t', [{ text: 'x', usage: { cacheReadTokens: 3, inputTokens: 0, outputTokens: 0 }, finish: 'length', toolCalls: [{ name: 'f', arguments: {}, id: 'mine' }] }]).complete(req(), 'm', {});
+  assert.deepEqual([given.usage, given.finish, given.toolCalls[0]!.id], [{ inputTokens: 0, outputTokens: 0, cacheReadTokens: 3 }, 'length', 'mine']);
+  assert.ok(!('cacheReadTokens' in (await new TwinProvider('t', [{ text: 'x', usage: { cacheReadTokens: 0 } }]).complete(req(), 'm', {})).usage));
+  assert.equal((await new TwinProvider('t', [{}]).complete(req(), 'm', {})).text, '');
+  assert.deepEqual((await new TwinProvider('t', [{}]).complete(req(), 'm', {})).message.content, [{ type: 'text', text: '' }]);
+  const priced = await new TwinProvider('t', [{ text: 'x', usage: { inputTokens: 1e6, outputTokens: 0 } }], { models: [{ id: 'm', inputPerMTok: 2, outputPerMTok: 1 }] }).complete(req(), 'm', {});
+  assert.equal(priced.costUsd, 2);
+  const ev = await all(new TwinProvider('t', [{ text: 'abcde', toolCalls: [{ name: 'f', arguments: { a: 1 } }], usage: { inputTokens: 1, outputTokens: 2 } }], { chunkSize: 4 }).stream(req(), 'm', {}));
+  assert.deepEqual(ev.slice(0, 7), [
+    { type: 'text', delta: 'abcd' }, { type: 'text', delta: 'e' }, { type: 'tool_call_start', id: 'twin_0_0', name: 'f' },
+    { type: 'tool_call_delta', id: 'twin_0_0', argumentsDelta: '{"a"' }, { type: 'tool_call_delta', id: 'twin_0_0', argumentsDelta: ':1}' },
+    { type: 'tool_call_end', call: { id: 'twin_0_0', name: 'f', arguments: { a: 1 } } }, { type: 'usage', usage: { inputTokens: 1, outputTokens: 2 } },
+  ]);
+  assert.equal(ev.length, 8);
+  assert.equal(ev[7]!.type, 'done');
+  const exact = await all(new TwinProvider('t', [{ text: 'abcd', toolCalls: [{ name: 'f', arguments: { a: 1 } }] }], { chunkSize: 4 }).stream(req(), 'm', {}));
+  assert.deepEqual(exact.map((e) => e.type), ['text', 'tool_call_start', 'tool_call_delta', 'tool_call_delta', 'tool_call_end', 'usage', 'done']);
+  assert.deepEqual(exact.filter((e) => e.type === 'tool_call_delta').map((e) => (e as { argumentsDelta: string }).argumentsDelta), ['{"a"', ':1}']);
+});
+
+test('the twin: a stream that fails after a number of events, and a stream that is cancelled', async () => {
+  const collect = async (r: ConstructorParameters<typeof TwinProvider>[1], o: ConstructorParameters<typeof TwinProvider>[2], signal?: AbortSignal) => {
+    const got: StreamEvent[] = [];
+    let err: unknown;
+    try { for await (const e of new TwinProvider('t', r, o).stream(req(), 'm', signal ? { signal } : {})) got.push(e); } catch (e) { err = e; }
+    return { got, err };
+  };
+  for (const n of [0, 1, 2, 3]) {
+    const r = await collect([{ text: 'abcdefgh', failAfterEvents: n }], { chunkSize: 4 });
+    assert.equal(r.got.length, n, `n=${n}`);
+    assert.ok(r.err instanceof ProviderError && r.err.kind === 'network' && r.err.message === 'the twin dropped the stream', `n=${n}`);
+  }
+  const tools = await collect([{ text: '', toolCalls: [{ name: 'f', arguments: { a: 1 } }], failAfterEvents: 1 }], { chunkSize: 4 });
+  assert.deepEqual(tools.got.map((e) => e.type), ['tool_call_start']);
+  const mid = await collect([{ text: '', toolCalls: [{ name: 'f', arguments: { a: 1 } }], failAfterEvents: 3 }], { chunkSize: 4 });
+  assert.deepEqual(mid.got.map((e) => e.type), ['tool_call_start', 'tool_call_delta', 'tool_call_delta']);
+  const own = await collect([{ text: 'abcd', failAfterEvents: 1, failWith: new ProviderError('overloaded', 'mine') }], { chunkSize: 4 });
+  assert.ok(own.err instanceof ProviderError && own.err.kind === 'overloaded' && own.err.message === 'mine');
+  const atEnd = await collect([{ text: 'abcd', failAfterEvents: 2 }], { chunkSize: 4 });
+  assert.deepEqual(atEnd.got.map((e) => e.type), ['text', 'usage']);
+  const lastGap = await collect([{ text: 'abcd', failAfterEvents: 3 }], { chunkSize: 4 });
+  assert.deepEqual([lastGap.got.length, lastGap.err], [3, undefined], 'a limit past the last event never fires');
+  assert.ok(atEnd.err instanceof ProviderError && atEnd.err.kind === 'network', 'the drop comes before the final response');
+  const never = await collect([{ text: 'abcd', failAfterEvents: 50 }], { chunkSize: 4 });
+  assert.deepEqual([never.got.length, never.err], [3, undefined]);
+  const overflow = await collect([{ text: 'abcdefgh', failAfterEvents: 3 }], { chunkSize: 4 });
+  assert.deepEqual([overflow.got.length, overflow.err instanceof ProviderError], [3, true]);
+  const ac = new AbortController();
+  const t = new TwinProvider('t', [{ text: 'abcdefgh' }], { chunkSize: 4 });
+  const got: string[] = [];
+  await assert.rejects((async () => { for await (const e of t.stream(req(), 'm', { signal: ac.signal })) { got.push(e.type); ac.abort(); } })(), (e) => e instanceof ProviderError && e.kind === 'aborted' && e.message === 'the call was cancelled');
+  assert.deepEqual(got, ['text']);
+  const pre = new AbortController();
+  pre.abort();
+  await assert.rejects(all(new TwinProvider('t', ['x']).stream(req(), 'm', { signal: pre.signal })), (e) => e instanceof ProviderError && e.kind === 'aborted');
+  assert.equal((await collect([{ text: '' }], {})).got.length, 2, 'no text means a usage event and the end');
+});
+
+test('client: setup mistakes are named', () => {
+  const t = new TwinProvider('a', ['x']);
+  const mk = (o: Record<string, unknown>) => () => new LlmClient({ providers: [t], now: () => new Date(0), ...o });
+  assert.throws(() => new LlmClient({ providers: [t, new TwinProvider('a', ['y'])], now: () => new Date(0) }), (e) => e instanceof InvalidRequest && e.message === 'two providers are named a');
+  assert.throws(mk({ routes: { r: [] } }), (e) => e instanceof InvalidRequest && e.message === 'the route r has no targets');
+  assert.throws(mk({ routes: { r: [{ provider: 'a', model: 'x' }, { provider: 'zzz', model: 'x' }] } }), (e) => e instanceof InvalidRequest && e.message === 'the route r names the unknown provider zzz');
+  assert.doesNotThrow(mk({ routes: { r: [{ provider: 'a', model: 'x' }] }, models: [{ provider: 'a', id: 'x', inputPerMTok: 1, outputPerMTok: 1 }] }));
+});
+
+test('client: a model name is a route, or provider/model; anything else is refused with its name', async () => {
+  const a = new TwinProvider('a', ['x'], { repeatLast: true });
+  const b = new TwinProvider('b', ['y'], { repeatLast: true });
+  const c = new LlmClient({ providers: [a, b], now: () => new Date(0), routes: { fast: [{ provider: 'b', model: 'small' }], 'a/odd': [{ provider: 'a', model: 'routed' }] } });
+  await c.complete(req({ model: 'fast' }));
+  assert.deepEqual([b.calls[0]!.model, a.calls.length], ['small', 0]);
+  await c.complete(req({ model: 'a/some/model:v1' }));
+  assert.equal(a.calls[0]!.model, 'some/model:v1', 'only the first slash splits');
+  await c.complete(req({ model: 'a/odd' }));
+  assert.equal(a.calls[1]!.model, 'routed', 'a route wins over provider/model');
+  await c.complete(req({ model: 'a/' }));
+  assert.equal(a.calls[2]!.model, '');
+  const err = (m: string) => c.complete(req({ model: m })).catch((e: unknown) => e);
+  for (const m of ['nope', '/a', 'zzz/model', 'toString', '__proto__', 'constructor']) {
+    const e = await err(m);
+    assert.ok(e instanceof InvalidRequest && e.message === `there is no model or route called "${m}"`, `${m}: ${(e as Error).message}`);
+  }
+  assert.equal(((await err('q'.repeat(200))) as Error).message, `there is no model or route called "${'q'.repeat(80)}"`);
+  assert.equal(await code(() => new LlmClient({ providers: [a], now: () => new Date(0) }).complete(req({ model: 'toString' }))), 'other:InvalidRequest');
+});
+
+test('client: the spend limit and the meter budget are checked before each call, with their messages', async () => {
+  const a = new TwinProvider('a', [{ text: 'x', usage: { inputTokens: 1000, outputTokens: 500 } }], { repeatLast: true });
+  const { c } = clientFor([a], { budgetUsd: 0.0105 });
+  await c.complete(req());
+  await assert.rejects(c.complete(req()), (e) => e instanceof ProviderError && e.kind === 'budget' && e.message === 'the spend limit of $0.0105 has been reached', 'spending exactly the limit stops further calls');
+  const zero = clientFor([new TwinProvider('a', ['x'])], { budgetUsd: 0 });
+  await assert.rejects(zero.c.complete(req()), (e) => e instanceof ProviderError && e.kind === 'budget');
+  const under = clientFor([a], { budgetUsd: 0.0106 });
+  await under.c.complete(req());
+  assert.equal((await under.c.complete(req())).text, 'x', 'just under the limit still allows one more');
+  const meter = new Meter(meterRates(MODELS), [{ name: 'chat', cents: 1, feature: 'chat', tenant: 'acme', hard: true }]);
+  const m = clientFor([new TwinProvider('a', [{ text: 'x', usage: { inputTokens: 1000, outputTokens: 500 } }], { repeatLast: true })], { meter });
+  await m.c.complete(req({ feature: 'chat', tenant: 'acme' }));
+  await assert.rejects(m.c.complete(req({ feature: 'chat', tenant: 'acme' })), (e) => e instanceof ProviderError && e.kind === 'budget' && e.message === 'the budget for chat is spent');
+  assert.equal((await m.c.complete(req({ feature: 'chat', tenant: 'other' }))).text, 'x', 'another tenant has its own budget');
+  assert.equal((await m.c.complete(req({ feature: 'chat' }))).text, 'x', 'no tenant means the default one');
+  const dm = new Meter(meterRates(MODELS), [{ name: 'd', cents: 1, feature: 'chat', tenant: 'default', hard: true }]);
+  const d = clientFor([new TwinProvider('a', [{ text: 'x', usage: { inputTokens: 1000, outputTokens: 500 } }], { repeatLast: true })], { meter: dm });
+  await d.c.complete(req({ feature: 'chat' }));
+  assert.equal(await code(() => d.c.complete(req({ feature: 'chat' }))), 'budget');
+  assert.equal(dm.spent('2024-05', { feature: 'chat', tenant: 'default' }), 1.05);
+  const none = clientFor([new TwinProvider('a', ['x'], { repeatLast: true })], { meter: dm });
+  await none.c.complete(req());
+  assert.equal(dm.spent('2024-05', { feature: 'llm', tenant: 'default' }), 0, 'a call with no feature is metered under "llm" without cost rates for the twin model');
+});
+
+test('client: the meter is fed input (with cache tokens) and output units under the model the call used', async () => {
+  const seen: { meter: string; units: number; feature: string; tenant: string }[] = [];
+  const meter = { allowed: () => true, record: (u: { meter: string; units: number; feature: string; tenant: string }) => { seen.push(u); } } as unknown as Meter;
+  const a = new TwinProvider('a', [{ text: 'x', usage: { inputTokens: 100, outputTokens: 40, cacheReadTokens: 10 } }]);
+  const { c } = clientFor([a], { meter });
+  await c.complete(req({ feature: 'f', tenant: 't' }));
+  assert.deepEqual(seen.map((s) => [s.meter, s.units, s.feature, s.tenant]), [['llm.big.input', 110, 'f', 't'], ['llm.big.output', 40, 'f', 't']]);
+  seen.length = 0;
+  await clientFor([new TwinProvider('a', ['x'])], { meter }).c.complete(req());
+  assert.deepEqual(seen.map((s) => [s.feature, s.tenant]), [['llm', 'default'], ['llm', 'default']]);
+  const failing = { allowed: () => true, record: () => { throw new Error('meter down'); } } as unknown as Meter;
+  const f = clientFor([new TwinProvider('a', ['x'])], { meter: failing });
+  assert.equal((await f.c.complete(req())).text, 'x');
+  assert.equal(f.c.meterFailures, 1);
+  const noMeter = clientFor([new TwinProvider('a', ['x'])]);
+  assert.equal((await noMeter.c.complete(req())).text, 'x');
+  assert.equal(noMeter.c.meterFailures, 0);
+});
+
+test('client: errors thrown by providers are classified, scrubbed and recorded; records are kept up to a limit', async () => {
+  const raising = (e: unknown) => { const t = new TwinProvider('a', ['x']); t.complete = async () => { throw e; }; return t; };
+  const run = (e: unknown, o: Record<string, unknown> = {}) => clientFor([raising(e)], { attempts: 1, ...o }).c.complete(req()).then(() => { throw new Error('expected a failure'); }, (x: unknown) => x as ProviderError);
+  const plain = await run(new Error(`oops ${KEY} ${'z'.repeat(400)}`), { secrets: [KEY] });
+  assert.ok(plain.kind === 'network' && plain.message.length === 300 && !plain.message.includes(KEY.slice(0, 6)));
+  assert.equal((await run('just text')).message, 'just text');
+  assert.equal((await run(new Error(`k ${KEY}`))).message, `k ${KEY}`.replace(KEY, '[redacted]'), 'sk- keys are scrubbed even when not configured');
+  assert.equal((await run(7)).message, '7');
+  const slow = await run(new TimedOut(1234));
+  assert.deepEqual([slow.kind, slow.message], ['timeout', 'no answer within 1234 ms']);
+  const open = await run(new BreakerOpen(0));
+  assert.deepEqual([open.kind, open.message], ['overloaded', 'this model keeps failing; it is not being called for now']);
+  const keep = clientFor([new TwinProvider('a', [new ProviderError('server', 'x')], { repeatLast: true })], { attempts: 5, keep: 3 });
+  await keep.c.complete(req()).catch(() => undefined);
+  assert.equal(keep.c.errors().length, 3);
+  const two = clientFor([new TwinProvider('a', [new ProviderError('server', 'x')], { repeatLast: true })], { attempts: 2, keep: 2 });
+  await two.c.complete(req()).catch(() => undefined);
+  assert.equal(two.c.errors().length, 2, 'exactly the limit is kept');
+  const longMsg = clientFor([new TwinProvider('a', [new ProviderError('bad_request', 'm'.repeat(500))])], { attempts: 1 });
+  await longMsg.c.complete(req()).catch(() => undefined);
+  assert.equal(longMsg.c.errors()[0]!.message.length, 300);
+  assert.deepEqual(Object.keys(longMsg.c.errors()[0]!).sort(), ['at', 'kind', 'message', 'model', 'provider']);
+  const rec = clientFor([new TwinProvider('a', ['x'], { repeatLast: true })], { keep: 2 });
+  for (let i = 0; i < 4; i++) await rec.c.complete(req());
+  assert.equal(rec.c.usage().length, 2);
+  const one = clientFor([new TwinProvider('a', ['x'], { repeatLast: true })], { keep: 1 });
+  await one.c.complete(req());
+  assert.equal(one.c.usage().length, 1);
+  await one.c.complete(req());
+  assert.equal(one.c.usage().length, 1);
+  assert.equal(one.c.spentUsd >= 0, true);
+});
+
+test('client: retry timing, attempt limits and the Retry-After ceiling', async () => {
+  const mk = (err: ProviderError, o: Record<string, unknown> = {}) => { const t = new TwinProvider('a', [err], { repeatLast: true }); return { t, ...clientFor([t], { baseMs: 100, maxMs: 1000, ...o }) }; };
+  const a = mk(new ProviderError('server', 'x'), { attempts: 4 });
+  await a.c.complete(req()).catch(() => undefined);
+  assert.equal(a.t.calls.length, 4);
+  assert.deepEqual(a.sleeps, [50, 100, 200], 'full jitter at half: base * 2^attempt, no sleep after the last try');
+  const capped = mk(new ProviderError('server', 'x'), { attempts: 6, baseMs: 1000, maxMs: 1500 });
+  await capped.c.complete(req()).catch(() => undefined);
+  assert.deepEqual(capped.sleeps, [500, 750, 750, 750, 750]);
+  const exact = mk(new ProviderError('rate_limit', 'x', { retryAfterMs: 30_000 }), { attempts: 2 });
+  await exact.c.complete(req()).catch(() => undefined);
+  assert.equal(exact.t.calls.length, 2, 'a Retry-After equal to the ceiling is waited for');
+  assert.deepEqual(exact.sleeps, [30_000]);
+  const over = mk(new ProviderError('rate_limit', 'x', { retryAfterMs: 30_001 }), { attempts: 3 });
+  await over.c.complete(req()).catch(() => undefined);
+  assert.equal(over.t.calls.length, 1, 'a longer one is not waited for');
+  assert.deepEqual(over.sleeps, []);
+  const custom = mk(new ProviderError('rate_limit', 'x', { retryAfterMs: 500 }), { attempts: 2, maxRetryAfterMs: 499 });
+  await custom.c.complete(req()).catch(() => undefined);
+  assert.equal(custom.t.calls.length, 1);
+  const shorter = mk(new ProviderError('rate_limit', 'x', { retryAfterMs: 10 }), { attempts: 2 });
+  await shorter.c.complete(req()).catch(() => undefined);
+  assert.deepEqual(shorter.sleeps, [50], 'the longer of the jitter and the Retry-After');
+  const once = mk(new ProviderError('server', 'x'), { attempts: 1 });
+  await once.c.complete(req()).catch(() => undefined);
+  assert.equal(once.t.calls.length, 1);
+  for (const kind of ['auth', 'bad_request', 'content_filter', 'invalid_response', 'budget', 'aborted'] as const) {
+    const n = mk(new ProviderError(kind, 'x'), { attempts: 3 });
+    await n.c.complete(req()).catch(() => undefined);
+    assert.equal(n.t.calls.length, 1, `${kind} is not retried`);
+  }
+  for (const kind of ['rate_limit', 'overloaded', 'timeout', 'server', 'network'] as const) {
+    const n = mk(new ProviderError(kind, 'x'), { attempts: 2 });
+    await n.c.complete(req()).catch(() => undefined);
+    assert.equal(n.t.calls.length, 2, `${kind} is retried`);
+    assert.equal(new ProviderError(kind, 'x').retryable, true);
+  }
+  for (const kind of ['auth', 'bad_request', 'content_filter', 'invalid_response', 'budget', 'aborted'] as const) assert.equal(new ProviderError(kind, 'x').retryable, false);
+  assert.equal(new ProviderError('server', 'x').retryAfterMs, undefined);
+});
+
+test('client: which failures move on to the next model, and what is thrown when every model fails', async () => {
+  const outcome = async (kind: ProviderError['kind']) => {
+    const a = new TwinProvider('a', [new ProviderError(kind, 'first')], { repeatLast: true });
+    const b = new TwinProvider('b', ['second']);
+    const { c } = clientFor([a, b], { attempts: 1 });
+    const r = await c.complete(req()).catch((e: unknown) => e as ProviderError);
+    return r instanceof ProviderError ? `${r.kind}:${r.message}` : r.text;
+  };
+  for (const kind of ['rate_limit', 'overloaded', 'timeout', 'server', 'network', 'auth', 'invalid_response'] as const) assert.equal(await outcome(kind), 'second', kind);
+  for (const kind of ['bad_request', 'content_filter', 'budget', 'aborted'] as const) assert.equal(await outcome(kind), `${kind}:first`, kind);
+  const a = new TwinProvider('a', [new ProviderError('server', 'A failed')], { repeatLast: true });
+  const b = new TwinProvider('b', [new ProviderError('overloaded', 'B failed')], { repeatLast: true });
+  const { c } = clientFor([a, b], { attempts: 2 });
+  await assert.rejects(c.complete(req()), (e) => e instanceof ProviderError && e.kind === 'overloaded' && e.message === 'B failed');
+  assert.deepEqual([a.calls.length, b.calls.length], [2, 2]);
+  const rec = clientFor([new TwinProvider('a', ['ok']), new TwinProvider('b', ['ok'])], {});
+  const r = await rec.c.complete(req());
+  assert.deepEqual(rec.c.usage()[0]!.fellBackFrom, []);
+  assert.equal(r.provider, 'a');
+});
+
+test('client: usage records carry the model that answered, the latency, and the route', async () => {
+  let now = Date.parse('2024-05-01T00:00:00Z');
+  const t = new TwinProvider('a', ['x']);
+  t.complete = async (rq, model) => { now += 250; return { ...(await new TwinProvider('a', ['x']).complete(rq, model, {})), model: 'actual-model' }; };
+  const c = new LlmClient({ providers: [t], now: () => new Date(now), routes: { m: [{ provider: 'a', model: 'asked' }] } });
+  await c.complete(req());
+  assert.deepEqual([c.usage()[0]!.model, c.usage()[0]!.latencyMs, c.usage()[0]!.route, c.usage()[0]!.provider], ['actual-model', 250, 'm', 'a']);
+  const blank = new TwinProvider('a', ['x']);
+  const orig = blank.complete.bind(blank);
+  blank.complete = async (rq, model, ctx) => ({ ...(await orig(rq, model, ctx)), model: '' });
+  const c2 = new LlmClient({ providers: [blank], now: () => new Date(0), routes: { m: [{ provider: 'a', model: 'asked' }] } });
+  await c2.complete(req());
+  assert.equal(c2.usage()[0]!.model, 'asked');
+  let clock = 1000;
+  const back = new TwinProvider('a', ['x']);
+  const o2 = back.complete.bind(back);
+  back.complete = async (rq, model, ctx) => { clock -= 500; return o2(rq, model, ctx); };
+  const c3 = new LlmClient({ providers: [back], now: () => new Date(clock) });
+  await c3.complete(req({ model: 'a/x' }));
+  assert.equal(c3.usage()[0]!.latencyMs, 0, 'a clock that runs backwards gives 0, not a negative');
+  const prices = new LlmClient({ providers: [new TwinProvider('a', [{ text: 'x', usage: { inputTokens: 1e6, outputTokens: 0 } }])], now: () => new Date(0), models: [{ provider: 'a', id: 'x', inputPerMTok: 4, outputPerMTok: 1 }] });
+  const r = await prices.complete(req({ model: 'a/x' }));
+  assert.deepEqual([r.costUsd, prices.spentUsd, prices.usage()[0]!.costUsd], [4, 4, 4]);
+  const unpriced = new LlmClient({ providers: [new TwinProvider('a', [{ text: 'x', usage: { inputTokens: 1e6, outputTokens: 0 } }], { models: [{ id: 'x', inputPerMTok: 3, outputPerMTok: 0 }] })], now: () => new Date(0) });
+  assert.equal((await unpriced.complete(req({ model: 'a/x' }))).costUsd, 3, 'with no client price the provider\'s own cost stands');
+});
+
+test('client: the caller\'s signal reaches the provider and ends the call without a retry', async () => {
+  const seen: (AbortSignal | undefined)[] = [];
+  const t = new TwinProvider('a', ['x']);
+  t.complete = async (_r, _m, ctx) => { seen.push(ctx.signal); return new TwinProvider('a', ['x']).complete(req(), 'm', {}); };
+  const c = new LlmClient({ providers: [t], now: () => new Date(0) });
+  const ac = new AbortController();
+  await c.complete(req({ model: 'a/x' }), { signal: ac.signal });
+  assert.ok(seen[0] !== undefined && seen[0] !== ac.signal && !seen[0].aborted);
+  const hang = new TwinProvider('a', ['x']);
+  const seenSignals: AbortSignal[] = [];
+  hang.complete = (_r, _m, ctx) => new Promise((_res, rej) => { seenSignals.push(ctx.signal!); ctx.signal!.addEventListener('abort', () => rej(new Error('stopped'))); });
+  const c2 = new LlmClient({ providers: [hang], now: () => new Date(0), timeoutMs: 5000 });
+  const ctl = new AbortController();
+  const p = c2.complete(req({ model: 'a/x' }), { signal: ctl.signal });
+  setTimeout(() => ctl.abort(), 10);
+  await assert.rejects(p, (e) => e instanceof ProviderError && e.kind === 'aborted' && e.message === 'the call was cancelled');
+  assert.equal(seenSignals.length, 1);
+  assert.equal(seenSignals[0]!.aborted, true, 'the outer cancel reached the provider');
+  const pre = new AbortController();
+  pre.abort();
+  await assert.rejects(c2.complete(req({ model: 'a/x' }), { signal: pre.signal }), (e) => e instanceof ProviderError && e.kind === 'aborted' && e.message === 'the call was cancelled');
+  assert.equal(seenSignals.length, 1, 'a call cancelled before it starts never reaches the provider');
+  await assert.rejects(all(c2.stream(req({ model: 'a/x' }), { signal: pre.signal })), (e) => e instanceof ProviderError && e.kind === 'aborted' && e.message === 'the call was cancelled');
+});
+
+test('client: a call that gets no answer in time times out with the limit named, and the provider is told to stop', async () => {
+  let told = false;
+  const hang = new TwinProvider('a', ['x']);
+  hang.complete = (_r, _m, ctx) => new Promise((_res, rej) => { ctx.signal!.addEventListener('abort', () => { told = true; rej(new Error('late failure')); }); });
+  const c = new LlmClient({ providers: [hang], now: () => new Date(0), timeoutMs: 15, attempts: 1 });
+  await assert.rejects(c.complete(req({ model: 'a/x' })), (e) => e instanceof ProviderError && e.kind === 'timeout' && e.message === 'no answer within 15 ms');
+  assert.equal(told, true);
+  const defaults = new LlmClient({ providers: [new TwinProvider('a', ['ok'])], now: () => new Date(0) });
+  assert.equal((await defaults.complete(req({ model: 'a/x' }))).text, 'ok');
+  const t0 = Date.now();
+  const real = new LlmClient({ providers: [Object.assign(new TwinProvider('a', [new ProviderError('server', 'x'), 'fine']), {})], now: () => new Date(), baseMs: 40, maxMs: 40, random: () => 0.99 });
+  assert.equal((await real.complete(req({ model: 'a/x' }))).text, 'fine');
+  assert.ok(Date.now() - t0 >= 30, 'with no sleep given it really waits');
+});
+
+test('client: a failing model trips its own breaker, not another model\'s', async () => {
+  const a = new TwinProvider('a', [new ProviderError('server', 'down')], { repeatLast: true });
+  const b = new TwinProvider('b', ['fine'], { repeatLast: true });
+  const { c } = clientFor([a, b], { attempts: 1, breaker: { threshold: 2, coolDownMs: 60_000 } });
+  await c.complete(req());
+  await c.complete(req());
+  const before = a.calls.length;
+  await c.complete(req());
+  assert.equal(a.calls.length, before, 'the open breaker keeps a from being called');
+  assert.equal(b.calls.length, 3);
+  assert.equal(c.errors().filter((e) => e.provider === 'a').length, 2, 'a skipped call is not an error of the provider');
+  assert.equal(c.usage().at(-1)!.fellBackFrom.join(), 'a/big');
+  const only = clientFor([a], { attempts: 3, breaker: { threshold: 1, coolDownMs: 1000 } });
+  const e = await only.c.complete(req()).catch((x: unknown) => x as ProviderError);
+  assert.equal(only.c ? a.calls.length - before : 0, 1, 'an open breaker is not retried');
+  assert.ok(e instanceof ProviderError);
 });

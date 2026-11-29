@@ -177,7 +177,7 @@ class Parser {
   args(): Ast[] {
     const out: Ast[] = [];
     if (this.eat(')')) return out;
-    for (;;) { out.push(this.expression()); if (this.eat(',')) { if (out.length > 32) this.err('too many arguments'); continue; } this.need(')'); return out; }
+    for (;;) { out.push(this.expression()); if (out.length > 32) this.err('too many arguments'); if (this.eat(',')) continue; this.need(')'); return out; }
   }
   primary(): Ast {
     const t = this.cur;
@@ -282,7 +282,7 @@ export function references(c: Compiled | string): string[] {
       default: return;
     }
   };
-  walk(ast, new Set());
+  bounded(() => walk(ast, new Set()));
   return [...out].sort();
 }
 
@@ -334,6 +334,7 @@ class Runtime {
   }
   tick() { if (++this.steps > this.lim.maxSteps) throw new ExpressionLimitError(`more than ${this.lim.maxSteps} steps`); }
   alloc(n: number) {
+    if (!(n > 0)) return; // zero, negative and NaN requests allocate nothing and must never credit or poison the budget
     if (n > this.lim.maxSize) throw new ExpressionLimitError(`a string or list larger than ${this.lim.maxSize}`);
     this.memory += n;
     if (this.memory > this.lim.maxMemory) throw new ExpressionLimitError(`more than ${this.lim.maxMemory} units of memory`);
@@ -362,9 +363,10 @@ function getProp(rt: Runtime, obj: unknown, key: unknown, opt: boolean): unknown
   const k = String(key);
   if (BAD_KEYS.has(k)) throw new ExpressionForbidden(`access to ${k} is not allowed`);
   void rt;
-  if (typeof obj === 'string') return k === 'length' ? [...obj].length : /^\d+$/.test(k) ? obj[Number(k)] : undefined;
-  if (Array.isArray(obj)) return k === 'length' ? obj.length : /^\d+$/.test(k) ? obj[Number(k)] : undefined;
+  if (typeof obj === 'string') return k === 'length' ? [...obj].length : /^(?:0|[1-9]\d*)$/.test(k) ? obj[Number(k)] : undefined;
+  if (Array.isArray(obj)) return k === 'length' ? obj.length : /^(?:0|[1-9]\d*)$/.test(k) ? checkData(obj[Number(k)]) : undefined;
   if (obj instanceof Namespace) return Object.hasOwn(obj.members, k) ? obj.members[k] : undefined;
+  if (obj instanceof Fn || obj instanceof Closure) return undefined; // internals of functions are not data
   if (typeof obj === 'object') { checkData(obj); return Object.hasOwn(obj as object, k) ? checkData((obj as Record<string, unknown>)[k]) : undefined; }
   return undefined;
 }
@@ -383,8 +385,9 @@ function show(v: unknown): string {
   if (v === undefined || v === null) return '';
   if (typeof v === 'string') return v;
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  if (v instanceof Fn || v instanceof Closure || v instanceof Namespace) throw err('a function cannot be shown as text');
-  try { return JSON.stringify(v) ?? ''; } catch { throw err('that value cannot be shown as text'); }
+  try {
+    return JSON.stringify(v, (_k, x) => { if (x instanceof Fn || x instanceof Closure || x instanceof Namespace) throw err('a function cannot be shown as text'); return x; }) ?? '';
+  } catch (e) { if (e instanceof ExpressionRuntimeError) throw e; throw err('that value cannot be shown as text'); }
 }
 
 const sortKey = (a: unknown, b: unknown) => { const x = show(a), y = show(b); return x < y ? -1 : x > y ? 1 : 0; };
@@ -481,7 +484,7 @@ const BUILTINS: Record<string, unknown> = {
   keys: new Fn('keys', (a, rt) => (a[0] && typeof a[0] === 'object' && !Array.isArray(a[0]) ? rt.arr(Object.keys(checkData(a[0]) as object)) : [])),
   values: new Fn('values', (a, rt) => (a[0] && typeof a[0] === 'object' && !Array.isArray(a[0]) ? rt.arr(Object.values(checkData(a[0]) as object)) : [])),
   entries: new Fn('entries', (a, rt) => (a[0] && typeof a[0] === 'object' && !Array.isArray(a[0]) ? rt.arr(Object.entries(checkData(a[0]) as object)) : [])),
-  range: new Fn('range', (a, rt) => { const lo = a.length > 1 ? num(a[0], 'range') : 0; const hi = num(a.length > 1 ? a[1] : a[0], 'range'); const st = a[2] === undefined ? 1 : num(a[2], 'range'); if (st === 0) throw err('range needs a step other than 0'); rt.alloc(Math.max(0, Math.ceil((hi - lo) / st))); const out: number[] = []; for (let i = lo; st > 0 ? i < hi : i > hi; i += st) out.push(i); return out; }),
+  range: new Fn('range', (a, rt) => { const lo = a.length > 1 ? num(a[0], 'range') : 0; const hi = num(a.length > 1 ? a[1] : a[0], 'range'); const st = a[2] === undefined ? 1 : num(a[2], 'range'); if (st === 0) throw err('range needs a step other than 0'); rt.alloc(Math.max(0, Math.ceil((hi - lo) / st))); const count = Math.max(0, Math.ceil((hi - lo) / st)); const out: number[] = []; for (let i = lo; out.length < count && (st > 0 ? i < hi : i > hi); i += st) out.push(i); return out; }),
   String: new Fn('String', (a, rt) => rt.str(show(a[0]))),
   Number: new Fn('Number', (a) => (typeof a[0] === 'string' && a[0].trim() === '' ? 0 : typeof a[0] === 'number' ? a[0] : typeof a[0] === 'string' || typeof a[0] === 'boolean' || a[0] === null ? Number(a[0]) : NaN)),
   Boolean: new Fn('Boolean', (a) => truthy(a[0])),
@@ -603,12 +606,25 @@ function evalAst(rt: Runtime, a: Ast, scope: Scope | undefined): unknown {
   }
 }
 
+/** Native stack exhaustion on a very deep (but within-limits) expression is a limit, not a crash. */
+function bounded<T>(f: () => T): T {
+  try { return f(); } catch (e) { if (e instanceof RangeError) throw new ExpressionLimitError('the expression is nested too deeply to evaluate'); throw e; }
+}
+
+/** A result may not carry functions inside lists or objects either. */
+function assertData(v: unknown, depth: number): void {
+  if (v instanceof Fn || v instanceof Closure || v instanceof Namespace) throw err(depth === 0 ? 'the result is a function, not a value' : 'the result contains a function, not a value');
+  if (v === null || typeof v !== 'object') return;
+  if (depth > 100) throw new ExpressionLimitError('the result is nested too deeply');
+  for (const x of Array.isArray(v) ? v : Object.values(v)) assertData(x, depth + 1);
+}
+
 /** Evaluates one expression against a context and returns its value (undefined, null, text, number, boolean, list or object). */
 export function evaluate(expression: string | Compiled, ctx: unknown, o: Options = {}): unknown {
   const c = typeof expression === 'string' ? compile(expression, o.limits) : expression;
   const rt = new Runtime(ctx, o);
-  const v = evalAst(rt, c.ast, undefined);
-  if (v instanceof Fn || v instanceof Closure || v instanceof Namespace) throw err('the result is a function, not a value');
+  const v = bounded(() => evalAst(rt, c.ast, undefined));
+  assertData(v, 0);
   return v;
 }
 
@@ -668,7 +684,7 @@ export function render(template: string | Template, ctx: unknown, o: RenderOptio
   for (const s of t.segments) {
     if ('text' in s) out += s.text;
     else {
-      const v = evalAst(rt, s.expr.ast, undefined);
+      const v = bounded(() => evalAst(rt, s.expr.ast, undefined));
       const txt = show(v);
       out += o.escape === 'html' ? escapeHtml(txt) : txt;
     }

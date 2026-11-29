@@ -150,6 +150,15 @@ export interface Options {
 
 const cmp = (a: unknown, b: unknown): number => (a === b ? 0 : a === undefined || a === null ? -1 : b === undefined || b === null ? 1 : (a as number | string) < (b as number | string) ? -1 : 1);
 
+/** A declared name looked up in a record of declarations: "constructor" or "toString" in a request is not one. */
+const own = <T>(r: Readonly<Record<string, T>> | undefined, k: string): T | undefined => (r && Object.hasOwn(r, k) ? r[k] : undefined);
+
+/** What an id taken from a path may be: it goes to the store as a key, so no control characters, slashes or dot segments, and a bounded length. */
+const validId = (id: string): boolean => id.length > 0 && id.length <= 200 && id !== '.' && id !== '..' && !/[\u0000-\u001f\u007f/\\]/.test(id);
+const MAX_IN = 100;
+const MAX_PARAMS = 100;
+const MAX_SORT = 5;
+
 export function matches(r: Rec, w: Where): boolean {
   const v = r[w.field];
   switch (w.op) {
@@ -159,7 +168,7 @@ export function matches(r: Rec, w: Where): boolean {
     case 'lte': return v != null && cmp(v, w.value) <= 0;
     case 'gt': return v != null && cmp(v, w.value) > 0;
     case 'gte': return v != null && cmp(v, w.value) >= 0;
-    case 'in': return Array.isArray(w.value) && w.value.includes(v);
+    case 'in': return Array.isArray(w.value) && w.value.some((x) => x === v || (v === undefined && x === null));
     case 'contains': return typeof v === 'string' && typeof w.value === 'string' && v.toLowerCase().includes(w.value.toLowerCase());
   }
 }
@@ -255,13 +264,16 @@ export function declare(entities: readonly Entity[]): Entity[] {
   const names = new Set<string>();
   const plurals = new Set<string>();
   const out = entities.map(withSystemFields);
-  for (const e of out) {
+  for (const [ix, e] of out.entries()) {
     if (!/^[A-Z][A-Za-z0-9]*$/.test(e.name)) problems.push(`${e.name}: the name must start with a capital letter and use letters and digits`);
     if (names.has(e.name)) problems.push(`${e.name}: declared twice`);
     names.add(e.name);
     if (!/^[a-z][a-z0-9-]*$/.test(e.plural)) problems.push(`${e.name}: the plural "${e.plural}" must be a lower-case path segment`);
     if (plurals.has(e.plural)) problems.push(`${e.name}: the path /${e.plural} is used twice`);
     plurals.add(e.plural);
+    const declared = entities[ix]!;
+    for (const n of Object.keys(SYSTEM)) if (Object.hasOwn(declared.fields, n)) problems.push(`${e.name}.${n}: the name is the server's own field and cannot be declared`);
+    if (e.timestamps !== false) for (const n of Object.keys(STAMPS)) if (Object.hasOwn(declared.fields, n)) problems.push(`${e.name}.${n}: the name is the server's own timestamp and cannot be declared (set timestamps to false to use it)`);
     for (const [n, f] of Object.entries(e.fields)) {
       const at = `${e.name}.${n}`;
       if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(n)) problems.push(`${at}: the field name is not a plain identifier`);
@@ -287,9 +299,9 @@ export function declare(entities: readonly Entity[]): Entity[] {
         problems.push(`${e.name}.${rn}: the relation points at ${r.entity}, which is not declared`);
         continue;
       }
-      if (e.fields[rn]) problems.push(`${e.name}.${rn}: the relation has the same name as a field`);
-      if (r.kind === 'one' && !e.fields[r.field]) problems.push(`${e.name}.${rn}: ${e.name} has no field ${r.field}`);
-      if (r.kind === 'many' && !other.fields[r.field]) problems.push(`${e.name}.${rn}: ${r.entity} has no field ${r.field}`);
+      if (own(e.fields, rn)) problems.push(`${e.name}.${rn}: the relation has the same name as a field`);
+      if (r.kind === 'one' && !own(e.fields, r.field)) problems.push(`${e.name}.${rn}: ${e.name} has no field ${r.field}`);
+      if (r.kind === 'many' && !own(other.fields, r.field)) problems.push(`${e.name}.${rn}: ${r.entity} has no field ${r.field}`);
     }
   }
   if (problems.length) throw new BadSchema(problems);
@@ -343,15 +355,20 @@ export interface Crud {
 export function crud(o: Options): Crud {
   const entities = declare(o.entities);
   const prefix = o.prefix ?? '';
-  const defaultLimit = o.defaultLimit ?? 20;
   const maxLimit = o.maxLimit ?? 100;
   const expandLimit = o.expandLimit ?? 25;
+  const optionProblems: string[] = [];
+  if (!/^(?:\/[A-Za-z0-9._~-]+)*$/.test(prefix)) optionProblems.push('prefix must be empty or start with / and have no trailing /');
+  for (const [n, v] of [['maxLimit', maxLimit], ['expandLimit', expandLimit], ['defaultLimit', o.defaultLimit ?? 20]] as const) if (!Number.isInteger(v) || v < 1) optionProblems.push(`${n} must be a whole number of at least 1`);
+  if (optionProblems.length) throw new BadSchema(optionProblems);
+  // A page is never larger than the largest the caller may ask for.
+  const defaultLimit = Math.min(o.defaultLimit ?? 20, maxLimit);
   const byName = new Map(entities.map((e) => [e.name, e]));
   const can = (s: Subject, action: string, kind: string, r: Rec) => decide(o.policy, s, action, kind, r).allowed;
   const ops = (e: Entity) => e.operations ?? (['list', 'get', 'create', 'update', 'delete'] as const);
 
   const readable = (e: Entity, s: Subject, r: Rec, n: string): boolean => {
-    const f = e.fields[n];
+    const f = own(e.fields, n);
     return !!f && (!f.readAction || can(s, f.readAction, e.name, r));
   };
   const project = (e: Entity, s: Subject, r: Rec, only?: readonly string[]): Rec => {
@@ -377,7 +394,7 @@ export function crud(o: Options): Crud {
   const schemas = new Map(entities.map((e) => [e.name, { create: writeSchema(e, 'create'), update: writeSchema(e, 'update') }]));
 
   const coerce = (e: Entity, name: string, raw: string, path: string): unknown => {
-    const f = e.fields[name]!;
+    const f = own(e.fields, name)!;
     if (f.nullable && raw === 'null') return null;
     let v: unknown = raw;
     if (f.type === 'integer' || f.type === 'number') {
@@ -400,17 +417,19 @@ export function crud(o: Options): Crud {
     let cursor: string | null = null;
     let fields: string[] | undefined;
     let expand: string[] = [];
+    if ([...params.keys()].length > MAX_PARAMS) throw new Problem(400, 'The query is not valid', [{ path: '', message: `has more than ${MAX_PARAMS} parameters` }]);
     for (const [k, raw] of params) {
       const m = /^filter\[([^\]]+)\](?:\[([^\]]+)\])?$/.exec(k);
       if (m) {
         const name = m[1]!;
         const op = (m[2] ?? 'eq') as Op;
-        const f = e.fields[name];
+        const f = own(e.fields, name);
         if (!f || !f.filterable) issues.push({ path: k, message: `${name} cannot be filtered by` });
         else if (!readable(e, s, {}, name) && f.readAction) issues.push({ path: k, message: `${name} cannot be filtered by` });
         else if (!TYPE_OPS[f.type].includes(op)) issues.push({ path: k, message: `${op} does not apply to a ${f.type} field` });
         else {
           try {
+            if (op === 'in' && raw.split(',').length > MAX_IN) throw new Problem(400, 'Invalid filter', [{ path: k, message: `may list at most ${MAX_IN} values` }]);
             where.push({ field: name, op, value: op === 'in' ? raw.split(',').map((x) => coerce(e, name, x, k)) : coerce(e, name, raw, k) });
           } catch (x) {
             if (x instanceof Problem) issues.push(...(x.errors ?? []));
@@ -424,15 +443,16 @@ export function crud(o: Options): Crud {
       } else if (k === 'cursor') cursor = raw;
       else if (k === 'fields') {
         fields = raw.split(',').filter(Boolean);
-        for (const n of fields) if (!e.fields[n]) issues.push({ path: 'fields', message: `${n} is not a field` });
+        for (const n of fields) if (!own(e.fields, n)) issues.push({ path: 'fields', message: `${n} is not a field` });
       } else if (k === 'expand') {
-        expand = raw.split(',').filter(Boolean);
-        for (const n of expand) if (!e.relations?.[n]) issues.push({ path: 'expand', message: `${n} is not a relation of ${e.name}` });
+        expand = [...new Set(raw.split(',').filter(Boolean))];
+        for (const n of expand) if (!own(e.relations, n)) issues.push({ path: 'expand', message: `${n} is not a relation of ${e.name}` });
       } else issues.push({ path: k, message: 'is not a known parameter' });
     }
     const sortNames = sortRaw !== null ? sortRaw.split(',').filter(Boolean) : [...(e.defaultSort ?? [e.timestamps === false ? 'id' : 'createdAt'])];
     const sort = sortNames.map((n) => ({ field: n.replace(/^-/, ''), desc: n.startsWith('-') }));
-    for (const x of sort) if (!e.fields[x.field]?.sortable || (e.fields[x.field]!.readAction && !readable(e, s, {}, x.field))) issues.push({ path: 'sort', message: `${x.field} cannot be sorted by` });
+    if (sortRaw !== null && sortNames.length > MAX_SORT) issues.push({ path: 'sort', message: `may name at most ${MAX_SORT} fields` });
+    for (const x of sort) if (!own(e.fields, x.field)?.sortable || (own(e.fields, x.field)!.readAction && !readable(e, s, {}, x.field))) issues.push({ path: 'sort', message: `${x.field} cannot be sorted by` });
     if (issues.length) throw new Problem(400, 'The query is not valid', issues);
     let offset = 0;
     const sig = [...where.map((w) => `${w.field}:${w.op}:${JSON.stringify(w.value)}`), sortNames.join(',')].join('&');
@@ -446,7 +466,7 @@ export function crud(o: Options): Crud {
 
   const expandInto = async (e: Entity, s: Subject, row: Rec, names: readonly string[], out: Rec) => {
     for (const n of names) {
-      const rel = e.relations![n]!;
+      const rel = own(e.relations, n)!;
       const other = byName.get(rel.entity)!;
       if (rel.kind === 'one') {
         const id = row[rel.field];
@@ -464,13 +484,13 @@ export function crud(o: Options): Crud {
     const input = body as Rec;
     const sch = schemas.get(e.name)![mode];
     const issues = validateValue(sch, input).map((p) => ({ path: p.path, message: p.message }));
-    for (const n of Object.keys(input)) if (e.fields[n]?.readOnly) issues.push({ path: `/${n}`, message: 'is set by the server and cannot be written' });
+    for (const n of Object.keys(input)) if (own(e.fields, n)?.readOnly) issues.push({ path: `/${n}`, message: 'is set by the server and cannot be written' });
     const seen = new Set(issues.map((i) => i.path));
     const dedup = issues.filter((i) => !(i.message === 'is not allowed here' && seen.has(i.path) && issues.some((j) => j.path === i.path && j !== i)));
     if (dedup.length) throw new Problem(422, 'The record is not valid', dedup);
     const target = { ...(current ?? {}), ...input };
     for (const n of Object.keys(input)) {
-      const w = e.fields[n]!.writeAction;
+      const w = own(e.fields, n)!.writeAction;
       if (w && !can(s, w, e.name, current ?? target)) throw new Problem(403, `You may not write ${n}`);
     }
     return input;
@@ -521,7 +541,9 @@ export function crud(o: Options): Crud {
 
     if (op === 'list') {
       const q = parseList(e, s, params);
-      const r = await o.store.list(e.name, { where: q.where, sort: q.sort, limit: q.limit, offset: q.offset, visible: (x) => can(s, 'list', e.name, x) && can(s, 'read', e.name, x) });
+      // A row whose filtered field the subject may not read on that row does not match: the filter would otherwise tell them its value.
+      const gated = [...new Set(q.where.map((w) => w.field))].filter((n) => own(e.fields, n)?.readAction);
+      const r = await o.store.list(e.name, { where: q.where, sort: q.sort, limit: q.limit, offset: q.offset, visible: (x) => can(s, 'list', e.name, x) && can(s, 'read', e.name, x) && gated.every((n) => readable(e, s, x, n)) });
       const data: Rec[] = [];
       for (const row of r.rows) {
         const p = project(e, s, row, q.fields);
@@ -533,15 +555,19 @@ export function crud(o: Options): Crud {
     if (op === 'create') {
       const input = validateWrite(e, s, 'create', req.body);
       const stamp = o.now().toISOString();
-      const rec: Rec = { id: o.newId() };
+      const newId = o.newId();
+      if (typeof newId !== 'string' || !validId(newId)) throw new Problem(500, 'The server could not assign an id');
+      const rec: Rec = { id: newId };
       for (const [n, f] of Object.entries(e.fields)) if (f.default !== undefined) rec[n] = structuredClone(f.default);
       Object.assign(rec, input);
       if (e.timestamps !== false) Object.assign(rec, { createdAt: stamp, updatedAt: stamp });
       if (!can(s, 'create', e.name, rec)) throw new Problem(403, `You may not create ${e.plural}`);
       await uniqueCheck(e, rec);
+      if (await o.store.get(e.name, newId)) throw new Problem(500, 'The server could not assign an id');
       await guard(() => o.store.insert(e.name, rec));
       return json(201, project(e, s, rec), { location: `${prefix}/${e.plural}/${encodeURIComponent(String(rec['id']))}` });
     }
+    if (!validId(id!)) throw new Problem(404, `No such ${e.name}`);
     const current = await o.store.get(e.name, id!);
     if (!current || !can(s, 'read', e.name, current)) throw new Problem(404, `No such ${e.name}`);
     if (op === 'get') {
@@ -550,11 +576,11 @@ export function crud(o: Options): Crud {
       let fields: string[] | undefined;
       for (const [k, raw] of params) {
         if (k === 'expand') {
-          expand = raw.split(',').filter(Boolean);
-          for (const n of expand) if (!e.relations?.[n]) issues.push({ path: 'expand', message: `${n} is not a relation of ${e.name}` });
+          expand = [...new Set(raw.split(',').filter(Boolean))];
+          for (const n of expand) if (!own(e.relations, n)) issues.push({ path: 'expand', message: `${n} is not a relation of ${e.name}` });
         } else if (k === 'fields') {
           fields = raw.split(',').filter(Boolean);
-          for (const n of fields) if (!e.fields[n]) issues.push({ path: 'fields', message: `${n} is not a field` });
+          for (const n of fields) if (!own(e.fields, n)) issues.push({ path: 'fields', message: `${n} is not a field` });
         } else issues.push({ path: k, message: 'is not a known parameter' });
       }
       if (issues.length) throw new Problem(400, 'The query is not valid', issues);

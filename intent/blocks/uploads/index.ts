@@ -135,8 +135,13 @@ export class Uploads {
   async start(owner: string, id: string, destination: string, totalLength?: number): Promise<Session> {
     if (!/^[A-Za-z0-9._-]{1,128}$/.test(id)) throw new BadChunk('an upload id is 1 to 128 letters, digits, dots, dashes or underscores');
     await this.checkQuota(owner, totalLength);
-    const kept = await this.sessions.get(owner, id);
-    const s: Session = kept && this.now() - kept.touched <= this.rules.idleMs ? { ...kept, destination, ...(totalLength !== undefined ? { totalLength } : {}), touched: this.now() } : { id, owner, destination, ...(totalLength !== undefined ? { totalLength } : {}), chunks: {}, touched: this.now() };
+    let kept = await this.sessions.get(owner, id);
+    if (kept && this.now() - kept.touched > this.rules.idleMs) {
+      // An expired session is gone; its chunks go with it rather than staying in the store with nothing to name them.
+      await this.discard(kept);
+      kept = undefined;
+    }
+    const s: Session = kept ? { ...kept, destination, ...(totalLength !== undefined ? { totalLength } : {}), touched: this.now() } : { id, owner, destination, ...(totalLength !== undefined ? { totalLength } : {}), chunks: {}, touched: this.now() };
     await this.sessions.set(s);
     return s;
   }

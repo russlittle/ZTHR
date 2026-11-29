@@ -51,7 +51,7 @@ const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', a
 
 export function decodeEntities(s: string): string {
   if (!s.includes('&')) return s;
-  return s.replace(/&(#x[0-9a-fA-F]{1,6}|#\d{1,7}|[a-zA-Z][a-zA-Z0-9]{1,10});/g, (m, e: string) => {
+  return s.replace(/&(#[xX][0-9a-fA-F]{1,6}|#\d{1,7}|[a-zA-Z][a-zA-Z0-9]{1,10});/g, (m, e: string) => {
     if (e[0] === '#') {
       const cp = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       return cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : '�';
@@ -63,7 +63,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const escAttr = (s: string) => esc(s).replace(/"/g, '&quot;');
 
 const AUTO_CLOSE: Record<string, readonly string[]> = {
-  p: ['p'], li: ['li'], dt: ['dt', 'dd'], dd: ['dt', 'dd'], tr: ['tr', 'td', 'th'], td: ['td', 'th'], th: ['td', 'th'], option: ['option'], thead: ['tbody', 'tfoot'], tbody: ['thead', 'tbody', 'tfoot'],
+  p: ['p'], li: ['li'], dt: ['dt', 'dd'], dd: ['dt', 'dd'], tr: ['tr'], td: ['td', 'th'], th: ['td', 'th'], option: ['option'], thead: ['thead', 'tbody', 'tfoot'], tbody: ['thead', 'tbody', 'tfoot'], tfoot: ['thead', 'tbody', 'tfoot'],
 };
 const BLOCKS_CLOSE_P = new Set(['div', 'table', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'hr', 'form', 'section', 'p']);
 
@@ -565,27 +565,51 @@ export function safeUrl(u: string, o: { allowDataImage?: boolean; image?: boolea
   // Browsers drop tabs, newlines and other control characters inside a scheme, so "java\tscript:" is javascript.
   const v = u.replace(new RegExp('[\\u0000-\\u0020\\u007f-\\u009f\\u200b-\\u200f\\u2028\\u2029\\ufeff]', 'g'), '').toLowerCase();
   if (!v) return false;
-  if (v.startsWith('#') || v.startsWith('/') || v.startsWith('?')) return !v.startsWith('//') || false;
+  // "//host" and, because browsers read a backslash as a slash, "/\host" and "\\host" are protocol-relative.
+  if (/^[\\/]{2}/.test(v)) return false;
+  if (v.startsWith('#') || v.startsWith('/') || v.startsWith('?')) return true;
   const m = /^([a-z][a-z0-9+.-]*):/.exec(v);
   if (!m) return true;
-  if (['http', 'https', 'mailto', 'tel'].includes(m[1]!)) return true;
-  if (m[1] === 'cid') return !!o.image || true;
+  if (['http', 'https', 'mailto', 'tel', 'cid'].includes(m[1]!)) return true;
   if (m[1] === 'data') return !!o.allowDataImage && !!o.image && /^data:image\/(png|gif|jpe?g|webp);base64,[a-z0-9+/=]+$/.test(v);
   return false;
+}
+
+/** Resolves CSS escapes ("\\65 " and "\\p" both stand for a character) so that a keyword cannot hide behind one. */
+function cssUnescape(s: string): string {
+  return s.replace(/\\([0-9a-f]{1,6})\s?|\\([^\n])/gi, (_m, hex: string | undefined, ch: string | undefined) => {
+    if (hex === undefined) return ch!;
+    const cp = parseInt(hex, 16);
+    return cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : '\ufffd';
+  });
 }
 
 function cleanStyle(value: string): string {
   const ok: Decl[] = [];
   for (const d of parseDeclarations(value)) {
     if (!SAFE_PROPS.has(d.prop)) continue;
-    const v = d.value;
+    // markup and rule delimiters have no place in a value: inside a <style> block they would end the block or the rule
+    if (/[<{}]/.test(d.value)) continue;
+    const v = cssUnescape(d.value);
     // old script-in-CSS routes, and any url() that is not a plain http(s) or cid address
     if (/expression\s*\(|javascript:|vbscript:|behavior\s*:|-moz-binding|@import/i.test(v)) continue;
+    if (/\bsrc\s*\(|image-set\s*\(/i.test(v)) continue;
     if (/url\s*\(/i.test(v) && ![...v.matchAll(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi)].every((m) => /^(https?:|cid:)/i.test((m[1] ?? m[2] ?? m[3] ?? '').trim()))) continue;
-    if (/\\[0-9a-f]{1,6}/i.test(v) && /(expression|javascript|url)/i.test(v.replace(/\\[0-9a-f]{1,6}\s?/gi, ''))) continue;
     ok.push(d);
   }
   return fmt(ok);
+}
+
+/** Whether a conditional comment's body is free of anything active, in the forms a browser would read it. */
+function harmlessConditional(text: string): boolean {
+  if (!/^\[if [^\]]*\]>/.test(text)) return false;
+  // a comment ends at "--!>" in a browser: whatever follows would be live markup
+  if (text.includes('--!>')) return false;
+  const squeezed = text.replace(/[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, '');
+  const reads = [cssUnescape(text), cssUnescape(squeezed)];
+  if (reads.some((r) => /&#|&(colon|tab|newline);/i.test(r))) return false;
+  const active = /<\s*(script|iframe|frame|frameset|object|embed|applet|form|link|base|meta|svg|math|template|noscript|audio|video|input|button|select|textarea)\b|\bon[a-z]+\s*=|(java|vb)script:|data:text|expression\s*\(|behavior\s*:|-moz-binding|@import/i;
+  return !reads.some((r) => active.test(r));
 }
 
 export interface SanitizeOptions {
@@ -603,7 +627,7 @@ export function sanitize(html: string, o: SanitizeOptions = {}): string {
     for (const c of e.children) {
       if (c.kind === 'comment') {
         // Conditional comments are how Outlook gets its own markup; they are kept only when they carry no active content.
-        if (/^\[if [^\]]*\]>/.test(c.text) && !/<\s*(script|iframe|object|embed|form|link)\b|\bon[a-z]+\s*=|javascript:/i.test(c.text)) out.push(c);
+        if (harmlessConditional(c.text)) out.push(c);
         continue;
       }
       if (c.kind === 'text') {
@@ -613,8 +637,8 @@ export function sanitize(html: string, o: SanitizeOptions = {}): string {
       if (DROP_WITH_CONTENT.has(c.tag) || c.tag === 'link' || c.tag === 'base') continue;
       if (c.tag === 'style') {
         const css = parseCss(textOf(c));
-        const keep = css.rules.map((r) => `${r.selector} { ${cleanStyle(fmt(r.decls))} }`).filter((r) => !/\{\s*\}$/.test(r));
-        const text = [...keep, ...css.kept.filter((k) => /^@media|^@font-face/i.test(k) && !/expression|javascript:|@import|url\s*\(\s*['"]?(?!https?:|cid:)/i.test(k))].join('\n');
+        const keep = css.rules.filter((r) => !/[<{}\\]/.test(r.selector)).map((r) => `${r.selector} { ${cleanStyle(fmt(r.decls))} }`).filter((r) => !/\{\s*\}$/.test(r));
+        const text = [...keep, ...css.kept.filter((k) => /^@media|^@font-face/i.test(k) && !k.includes('<') && !/expression|javascript:|vbscript:|behavior\s*:|-moz-binding|@import|\bsrc\s*\(|image-set\s*\(|url\s*\(\s*['"]?(?!https?:|cid:)/i.test(cssUnescape(k)))].join('\n');
         c.children = text ? [{ kind: 'text', text, parent: c }] : [];
         if (text) out.push(c);
         continue;
@@ -643,6 +667,8 @@ export function sanitize(html: string, o: SanitizeOptions = {}): string {
         } else if (k === 'target') c.attrs.set('target', '_blank');
       }
       if (c.tag === 'a' && c.attrs.get('target') === '_blank') c.attrs.set('rel', 'noopener noreferrer');
+      // a meta tag may not act as a header: only Content-Type is kept of http-equiv (refresh would redirect the reader)
+      if (c.tag === 'meta' && c.attrs.has('http-equiv') && (c.attrs.get('http-equiv') ?? '').toLowerCase() !== 'content-type') c.attrs.delete('http-equiv');
       if (c.tag === 'meta' && !['viewport', 'color-scheme', 'supported-color-schemes', 'x-apple-disable-message-reformatting', 'format-detection'].includes((c.attrs.get('name') ?? '').toLowerCase()) && !c.attrs.has('charset') && (c.attrs.get('http-equiv') ?? '').toLowerCase() !== 'content-type') continue;
       out.push(c);
     }
@@ -806,8 +832,9 @@ export function toText(html: string, o: { width?: number } = {}): string {
             for (const x of c.children) if (x.kind === 'el' && (x.tag === 'ul' || x.tag === 'ol')) {
               const saved = out;
               out = '';
+              // the nested list starts on its own line, numbered or bulleted as it says
               visit({ ...c, children: [x] } as El, { ordered: false, n: 1 });
-              out = saved + out.split('\n').map((l) => (l ? `  ${l}` : l)).join('\n');
+              out = saved + (saved.endsWith('\n') ? '' : '\n') + out.replace(/^\n+/, '').split('\n').map((l) => (l ? `  ${l}` : l)).join('\n');
             }
           } else out += inline(c).trim();
           void before;
@@ -889,8 +916,8 @@ export function darkModeHints(html: string, dark: Readonly<Record<string, string
   const rules: string[] = [];
   const outlook: string[] = [];
   for (const [sel, body] of Object.entries(dark)) {
-    if (!parseSelector(sel) && !/^[\w.#\s>,:[\]="-]+$/.test(sel)) throw new EmailHtmlError(`${JSON.stringify(sel)} is not a selector`);
-    const decls = parseDeclarations(body).filter((d) => SAFE_PROPS.has(d.prop)).map((d) => ({ ...d, important: true }));
+    if (/[<{}\\]/.test(sel) || (!parseSelector(sel) && !/^[\w.#\s>,:[\]="-]+$/.test(sel))) throw new EmailHtmlError(`${JSON.stringify(sel)} is not a selector`);
+    const decls = parseDeclarations(cleanStyle(body)).map((d) => ({ ...d, important: true }));
     if (!decls.length) continue;
     rules.push(`${sel} { ${fmt(decls)} }`);
     const bgOnly = decls.filter((d) => d.prop.startsWith('background'));

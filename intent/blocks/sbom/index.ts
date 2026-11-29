@@ -50,7 +50,9 @@ const dec = (s: string): string => {
     throw new SbomError('a package URL has a bad percent escape');
   }
 };
-const enc = (s: string): string => encodeURIComponent(s).replace(/%3A/gi, ':');
+/** Percent-encode everything but the unreserved characters and ":" (the package URL canonical form); encodeURIComponent alone leaves !'()* bare. */
+const enc = (s: string): string => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%3A/gi, ':');
+const QUALIFIER_KEY = /^[a-z][a-z0-9._-]*$/;
 
 function normalise(p: Purl): Purl {
   const lower = ['npm', 'github', 'bitbucket', 'gitlab', 'golang', 'composer', 'cargo', 'gem', 'nuget', 'hex', 'pub', 'swift', 'cocoapods'].includes(p.type);
@@ -63,8 +65,16 @@ function normalise(p: Purl): Purl {
     namespace = namespace?.toLowerCase();
   }
   void lower;
+  let qualifiers: Record<string, string> | undefined;
+  if (p.qualifiers) {
+    for (const [lk, v] of Object.entries(p.qualifiers).map(([k, v]) => [k.toLowerCase(), v] as const).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) {
+      if (!QUALIFIER_KEY.test(lk)) throw new SbomError(`bad qualifier key ${JSON.stringify(lk.slice(0, 20))}`);
+      if (qualifiers && Object.hasOwn(qualifiers, lk)) throw new SbomError(`the qualifier ${JSON.stringify(lk)} appears twice`);
+      if (v !== '') (qualifiers ??= {})[lk] = v;
+    }
+  }
   if (['deb', 'rpm', 'apk', 'alpm'].includes(p.type)) namespace = namespace?.toLowerCase();
-  return { type: p.type, ...(namespace ? { namespace } : {}), name, ...(p.version ? { version: p.version } : {}), ...(p.qualifiers && Object.keys(p.qualifiers).length ? { qualifiers: p.qualifiers } : {}), ...(p.subpath ? { subpath: p.subpath } : {}) };
+  return { type: p.type, ...(namespace ? { namespace } : {}), name, ...(p.version ? { version: p.version } : {}), ...(qualifiers ? { qualifiers } : {}), ...(p.subpath ? { subpath: p.subpath } : {}) };
 }
 
 export function parsePurl(text: string): Purl {
@@ -86,12 +96,15 @@ export function parsePurl(text: string): Purl {
   const q = rest.indexOf('?');
   if (q >= 0) {
     qualifiers = {};
+    const keys = new Set<string>();
     for (const kv of rest.slice(q + 1).split('&')) {
       if (kv === '') continue;
       const eq = kv.indexOf('=');
       if (eq <= 0) throw new SbomError('a qualifier is key=value');
       const k = kv.slice(0, eq).toLowerCase();
-      if (!/^[a-z][a-z0-9._-]*$/.test(k)) throw new SbomError(`bad qualifier key ${JSON.stringify(k.slice(0, 20))}`);
+      if (!QUALIFIER_KEY.test(k)) throw new SbomError(`bad qualifier key ${JSON.stringify(k.slice(0, 20))}`);
+      if (keys.has(k)) throw new SbomError(`the qualifier ${JSON.stringify(k)} appears twice`);
+      keys.add(k);
       const val = dec(kv.slice(eq + 1));
       if (val !== '') qualifiers[k] = val;
     }
@@ -106,10 +119,13 @@ export function parsePurl(text: string): Purl {
   const at = path.lastIndexOf('@');
   if (at > path.lastIndexOf('/') && at > 0) {
     version = dec(path.slice(at + 1));
+    if (version === '') throw new SbomError('a package URL has an empty version');
     path = path.slice(0, at);
   }
   const segs = path.split('/').filter((s) => s !== '');
   if (!segs.length) throw new SbomError('a package URL needs a name');
+  // An @ belongs to the version separator or opens a scope (an unencoded npm scope is tolerated); anywhere else it must be %40.
+  if (segs.some((g, i) => g.indexOf('@', 1) >= 0 || (i === segs.length - 1 && g.startsWith('@')))) throw new SbomError('an @ in a package URL name must be written %40');
   const name = dec(segs[segs.length - 1]!);
   const ns = segs.slice(0, -1).map(dec);
   if (name === '' || ns.some((s) => s === '')) throw new SbomError('a package URL has an empty part');
@@ -120,17 +136,20 @@ export function formatPurl(p: Purl): string {
   if (!TYPE.test(p.type)) throw new SbomError(`bad package type ${JSON.stringify(String(p.type).slice(0, 20))}`);
   if (!p.name) throw new SbomError('a package URL needs a name');
   const n = normalise(p);
+  for (const part of [n.namespace, n.name, n.version, n.subpath, ...Object.values(n.qualifiers ?? {})]) if (part !== undefined && /[\u0000-\u001f]/.test(part)) throw new SbomError('a package URL contains control characters');
+  const nsParts = n.namespace?.split('/');
+  if (nsParts?.some((g) => g === '')) throw new SbomError('a package URL has an empty part');
+  const subParts = n.subpath?.split('/');
+  if (subParts?.some((g) => g === '' || g === '.' || g === '..')) throw new SbomError('a package URL subpath has an empty, . or .. segment');
   let s = `pkg:${n.type}/`;
-  if (n.namespace) s += `${n.namespace.split('/').map(enc).join('/')}/`;
+  if (nsParts) s += `${nsParts.map(enc).join('/')}/`;
   s += enc(n.name);
   if (n.version) s += `@${enc(n.version)}`;
   if (n.qualifiers) {
-    const parts = Object.keys(n.qualifiers)
-      .sort()
-      .map((k) => `${k.toLowerCase()}=${enc(n.qualifiers![k]!)}`);
+    const parts = Object.keys(n.qualifiers).map((k) => `${k}=${enc(n.qualifiers![k]!)}`);
     if (parts.length) s += `?${parts.join('&')}`;
   }
-  if (n.subpath) s += `#${n.subpath.split('/').map(enc).join('/')}`;
+  if (subParts) s += `#${subParts.map(enc).join('/')}`;
   return s;
 }
 
@@ -169,6 +188,95 @@ const LIMITS = { bytes: 50_000_000, components: 100_000, depth: 40, edges: 1_000
 const str = (x: unknown, max = 2000): string | undefined => (typeof x === 'string' && x.length > 0 && x.length <= max ? x : undefined);
 const obj = (x: unknown): Record<string, unknown> | undefined => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : undefined);
 const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+/** The own entries of a record by a key that came from a document: a ref like "constructor" must not find Object.prototype. */
+const own = <T>(r: Readonly<Record<string, T>>, k: string): T | undefined => (Object.hasOwn(r, k) ? r[k] : undefined);
+
+/**
+ * SPDX license expression (SPDX 2.3 annex D): license ids (with an optional +), LicenseRef-s, WITH exceptions, AND, OR
+ * and parentheses, with WITH binding tighter than AND and AND tighter than OR. Operators are upper case; ids are not
+ * checked against the SPDX list. NONE and NOASSERTION are whole-field values, not parts of an expression.
+ */
+export function isLicenseExpression(text: string): boolean {
+  if (typeof text !== 'string' || text.length === 0 || text.length > 1000) return false;
+  const tokens = text.match(/[()]|[^\s()]+/g) ?? [];
+  const OPS = ['AND', 'OR', 'WITH', 'NONE', 'NOASSERTION'];
+  let i = 0;
+  const simple = (): boolean => {
+    const t = tokens[i];
+    if (t === undefined || OPS.includes(t)) return false;
+    if (!/^(?:(?:DocumentRef-[A-Za-z0-9.-]+:)?LicenseRef-[A-Za-z0-9.-]+|(?!LicenseRef-)[A-Za-z0-9.-]+\+?)$/.test(t)) return false;
+    i++;
+    return true;
+  };
+  const exception = (): boolean => {
+    const t = tokens[i];
+    if (t === undefined || OPS.includes(t) || !/^(?:(?:DocumentRef-[A-Za-z0-9.-]+:)?AdditionRef-[A-Za-z0-9.-]+|[A-Za-z0-9.-]+)$/.test(t)) return false;
+    i++;
+    return true;
+  };
+  const primary = (depth: number): boolean => {
+    if (tokens[i] === '(') {
+      if (depth > 20) return false;
+      i++;
+      if (!or(depth + 1) || tokens[i] !== ')') return false;
+      i++;
+      return true;
+    }
+    if (!simple()) return false;
+    if (tokens[i] === 'WITH') {
+      i++;
+      return exception();
+    }
+    return true;
+  };
+  const and = (depth: number): boolean => {
+    if (!primary(depth)) return false;
+    while (tokens[i] === 'AND') {
+      i++;
+      if (!primary(depth)) return false;
+    }
+    return true;
+  };
+  const or = (depth: number): boolean => {
+    if (!and(depth)) return false;
+    while (tokens[i] === 'OR') {
+      i++;
+      if (!and(depth)) return false;
+    }
+    return true;
+  };
+  return or(0) && i === tokens.length;
+}
+
+/** Hash algorithms both formats can carry: the CycloneDX and SPDX spellings and the length of the value in hex digits. */
+const HASHES: Readonly<Record<string, { readonly cdx: string; readonly spdx: string; readonly hex: number }>> = {
+  MD5: { cdx: 'MD5', spdx: 'MD5', hex: 32 },
+  SHA1: { cdx: 'SHA-1', spdx: 'SHA1', hex: 40 },
+  SHA256: { cdx: 'SHA-256', spdx: 'SHA256', hex: 64 },
+  SHA384: { cdx: 'SHA-384', spdx: 'SHA384', hex: 96 },
+  SHA512: { cdx: 'SHA-512', spdx: 'SHA512', hex: 128 },
+  SHA3256: { cdx: 'SHA3-256', spdx: 'SHA3-256', hex: 64 },
+  SHA3384: { cdx: 'SHA3-384', spdx: 'SHA3-384', hex: 96 },
+  SHA3512: { cdx: 'SHA3-512', spdx: 'SHA3-512', hex: 128 },
+  BLAKE2B256: { cdx: 'BLAKE2b-256', spdx: 'BLAKE2b-256', hex: 64 },
+  BLAKE2B384: { cdx: 'BLAKE2b-384', spdx: 'BLAKE2b-384', hex: 96 },
+  BLAKE2B512: { cdx: 'BLAKE2b-512', spdx: 'BLAKE2b-512', hex: 128 },
+  BLAKE3: { cdx: 'BLAKE3', spdx: 'BLAKE3', hex: 64 },
+};
+/** A hash in the model's spelling (the CycloneDX algorithm name, lower-case hex), or nothing when the algorithm is unknown or the value is not that algorithm's length of hex. */
+function hashOf(alg: string | undefined, value: string | undefined): { alg: string; value: string } | undefined {
+  if (!alg || !value) return undefined;
+  const h = own(HASHES, alg.toUpperCase().replace(/-/g, ''));
+  return h && value.length === h.hex && /^[0-9a-fA-F]+$/.test(value) ? { alg: h.cdx, value: value.toLowerCase() } : undefined;
+}
+const spdxAlg = (alg: string): string | undefined => own(HASHES, alg.toUpperCase().replace(/-/g, ''))?.spdx;
+
+const CDX_TYPES: Readonly<Record<string, readonly string[]>> = {
+  '1.4': ['application', 'framework', 'library', 'container', 'operating-system', 'device', 'firmware', 'file'],
+  '1.5': ['application', 'framework', 'library', 'container', 'platform', 'operating-system', 'device', 'device-driver', 'firmware', 'file', 'machine-learning-model', 'data'],
+  '1.6': ['application', 'framework', 'library', 'container', 'platform', 'operating-system', 'device', 'device-driver', 'firmware', 'file', 'machine-learning-model', 'data', 'cryptographic-asset'],
+};
+const UUID_URN = /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function load(input: unknown): Record<string, unknown> {
   let v = input;
@@ -219,18 +327,19 @@ export function parseCycloneDx(input: unknown): Sbom {
       for (const l of arr(c.licenses)) {
         const lo = obj(l);
         const inner = obj(lo?.license);
-        const id = str(inner?.id, 200) ?? str(inner?.name, 200) ?? str(lo?.expression, 500);
+        const lid = str(inner?.id, 200);
+        const expr = str(lo?.expression, 500);
+        const id = (lid && /^[A-Za-z0-9.+-]+$/.test(lid) ? lid : undefined) ?? str(inner?.name, 200) ?? (expr && isLicenseExpression(expr) ? expr : undefined);
         if (id) licenses.push(id);
       }
       const hashes = arr(c.hashes).flatMap((h) => {
         const ho = obj(h);
-        const alg = str(ho?.alg, 20);
-        const value = str(ho?.content, 200);
-        return alg && value && /^[0-9a-fA-F]+$/.test(value) ? [{ alg, value: value.toLowerCase() }] : [];
+        const x = hashOf(str(ho?.alg, 20), str(ho?.content, 200));
+        return x ? [x] : [];
       });
       const supplier = str(obj(c.supplier)?.name, 300);
       const version = str(c.version, 200);
-      comps.push({ ref, name, ...(version ? { version } : {}), type: str(c.type, 40) ?? 'library', ...(purl ? { purl } : {}), licenses, hashes, ...(supplier ? { supplier } : {}) });
+      comps.push({ ref, name, ...(version ? { version } : {}), type: CDX_TYPES['1.6']!.includes(str(c.type, 40) ?? '') ? str(c.type, 40)! : 'library', ...(purl ? { purl } : {}), licenses, hashes, ...(supplier ? { supplier } : {}) });
       walk(arr(c.components), depth + 1);
     }
   };
@@ -243,54 +352,77 @@ export function parseCycloneDx(input: unknown): Sbom {
     const rname = str(rootComp.name, 500);
     root = str(rootComp['bom-ref'], 1000) ?? (rname ? `${rname}@${str(rootComp.version, 200) ?? ''}` : undefined);
   }
-  const deps: Record<string, string[]> = {};
+  const depMap = new Map<string, string[]>();
   let edges = 0;
   for (const d of arr(o.dependencies)) {
     const dobj = obj(d);
     const ref = str(dobj?.ref, 1000);
     if (!ref) continue;
-    const list = arr(dobj?.dependsOn).filter((x): x is string => typeof x === 'string');
+    const list = [...new Set(arr(dobj?.dependsOn).filter((x): x is string => typeof x === 'string'))];
     edges += list.length;
     if (edges > LIMITS.edges) throw new SbomError('too many dependency edges');
-    deps[ref] = list;
+    depMap.set(ref, list);
   }
+  // Object.fromEntries defines own properties, so a ref called "__proto__" is an entry and not the prototype.
+  const deps: Record<string, string[]> = Object.fromEntries(depMap);
   const tools = obj(meta?.tools);
   const toolName = str(arr(tools?.components ?? meta?.tools).map((t) => obj(t)?.name).find((n) => typeof n === 'string') as string | undefined, 200);
-  const serial = str(o.serialNumber, 100);
+  const serialRaw = str(o.serialNumber, 100);
+  const serial = serialRaw && UUID_URN.test(serialRaw) ? serialRaw : undefined;
   const created = str(meta?.timestamp, 40);
   const name = str(rootComp?.name, 500);
   return { format: 'cyclonedx', specVersion: spec, ...(serial ? { serial } : {}), ...(created ? { created } : {}), ...(toolName ? { tool: toolName } : {}), ...(name ? { name } : {}), ...(root ? { root } : {}), ...(root && rootVersion && !seen.has(root) ? { rootVersion } : {}), components: comps, dependencies: deps };
 }
 
+/** The licenses of one component as the AND of its parts when every part is an SPDX expression; undefined when some part is free text. */
+function combinedLicense(list: readonly string[]): string | undefined {
+  if (!list.length || !list.every(isLicenseExpression)) return undefined;
+  return list.length === 1 ? list[0]! : list.map((l) => (/\s/.test(l) ? `(${l})` : l)).join(' AND ');
+}
+
 export function writeCycloneDx(s: Sbom, o: { now?: () => Date; serial?: () => string; specVersion?: '1.4' | '1.5' | '1.6' } = {}): Record<string, unknown> {
+  const specVersion = o.specVersion ?? '1.5';
   const refs = new Set(s.components.map((c) => c.ref));
   if (refs.size !== s.components.length) throw new SbomError('two components share a ref');
   const rootComp = s.root ? s.components.find((c) => c.ref === s.root) : undefined;
-  const license = (l: string) => (/[\s()]/.test(l) || / (AND|OR|WITH) /.test(l) ? { expression: l } : /^[A-Za-z0-9.+-]+$/.test(l) && /[0-9]|^[A-Z]+$/.test(l) ? { license: { id: l } } : { license: { name: l } });
+  const types = CDX_TYPES[specVersion] ?? CDX_TYPES['1.5']!;
+  // The schema allows either any number of license entries or exactly one expression, never both: an expression for
+  // the whole set when every license is one, otherwise a named license per entry.
+  const licenses = (list: readonly string[]) => {
+    const expression = combinedLicense(list);
+    return expression !== undefined ? [{ expression }] : list.map((name) => ({ license: { name } }));
+  };
   const comp = (c: Component) => ({
-    type: c.type,
+    type: types.includes(c.type) ? c.type : 'library',
     'bom-ref': c.ref,
     name: c.name,
     ...(c.version ? { version: c.version } : {}),
     ...(c.purl ? { purl: c.purl } : {}),
     ...(c.supplier ? { supplier: { name: c.supplier } } : {}),
-    ...(c.licenses.length ? { licenses: c.licenses.map(license) } : {}),
-    ...(c.hashes.length ? { hashes: c.hashes.map((h) => ({ alg: h.alg, content: h.value })) } : {}),
+    ...(c.licenses.length ? { licenses: licenses(c.licenses) } : {}),
+    ...(hashesOf(c).length ? { hashes: hashesOf(c).map((h) => ({ alg: h.alg, content: h.value })) } : {}),
   });
+  const hashesOf = (c: Component) => c.hashes.flatMap((h) => hashOf(h.alg, h.value) ?? []);
+  const described = rootComp ? rootComp.ref : s.name && s.root ? s.root : undefined;
+  const known = new Set([...refs, ...(described ? [described] : [])]);
+  const serial = s.serial && UUID_URN.test(s.serial) ? s.serial : `urn:uuid:${(o.serial ?? randomUUID)()}`;
   return {
     bomFormat: 'CycloneDX',
-    specVersion: o.specVersion ?? '1.5',
-    serialNumber: s.serial ?? `urn:uuid:${(o.serial ?? randomUUID)()}`,
+    specVersion,
+    serialNumber: serial,
     version: 1,
     metadata: {
       timestamp: s.created ?? (o.now ?? (() => new Date()))().toISOString(),
-      ...(s.tool ? { tools: { components: [{ type: 'application', name: s.tool }] } } : {}),
+      // 1.4 lists tools as an array; 1.5 and later use an object with components.
+      ...(s.tool ? { tools: specVersion === '1.4' ? [{ name: s.tool }] : { components: [{ type: 'application', name: s.tool }] } } : {}),
       ...(rootComp ? { component: comp(rootComp) } : s.name ? { component: { type: 'application', ...(s.root ? { 'bom-ref': s.root } : {}), name: s.name, ...(s.rootVersion ? { version: s.rootVersion } : {}) } } : {}),
     },
     components: s.components.filter((c) => c.ref !== s.root).map(comp),
+    // Only refs the document defines, each dependency once: a dependsOn list is a set, and a dangling ref names nothing.
     dependencies: Object.keys(s.dependencies)
+      .filter((ref) => known.has(ref))
       .sort()
-      .map((ref) => ({ ref, dependsOn: [...(s.dependencies[ref] ?? [])].sort() })),
+      .map((ref) => ({ ref, dependsOn: [...new Set(s.dependencies[ref] ?? [])].filter((d) => known.has(d)).sort() })),
   };
 }
 
@@ -317,12 +449,11 @@ export function parseSpdx(input: unknown): Sbom {
       const ro = obj(r);
       if (ro?.referenceType === 'purl' && typeof ro.referenceLocator === 'string') purl = checkPurl(ro.referenceLocator) ?? purl;
     }
-    const lic = [str(p.licenseConcluded, 500), str(p.licenseDeclared, 500)].find((l) => l && l !== 'NOASSERTION' && l !== 'NONE');
+    const lic = [str(p.licenseConcluded, 500), str(p.licenseDeclared, 500)].find((l) => l && l !== 'NOASSERTION' && l !== 'NONE' && isLicenseExpression(l));
     const hashes = arr(p.checksums).flatMap((h) => {
       const ho = obj(h);
-      const alg = str(ho?.algorithm, 20);
-      const value = str(ho?.checksumValue, 200);
-      return alg && value && /^[0-9a-fA-F]+$/.test(value) ? [{ alg, value: value.toLowerCase() }] : [];
+      const x = hashOf(str(ho?.algorithm, 20), str(ho?.checksumValue, 200));
+      return x ? [x] : [];
     });
     const sup = str(p.supplier, 300);
     const version = str(p.versionInfo, 200);
@@ -355,7 +486,7 @@ export function writeSpdx(input: Sbom, o: { now?: () => Date; namespace?: () => 
   const s: Sbom = input.root && !input.components.some((c) => c.ref === input.root) && input.name ? { ...input, components: [{ ref: input.root, name: input.name, ...(input.rootVersion ? { version: input.rootVersion } : {}), type: 'application', licenses: [], hashes: [] }, ...input.components] } : input;
   const idOf = (ref: string) => (/^SPDXRef-[A-Za-z0-9.-]+$/.test(ref) ? ref : `SPDXRef-${ref.replace(/[^A-Za-z0-9.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'x'}`);
   const ids = new Map<string, string>();
-  const used = new Set<string>();
+  const used = new Set<string>(['SPDXRef-DOCUMENT']);
   for (const c of s.components) {
     let id = idOf(c.ref);
     let n = 1;
@@ -363,6 +494,26 @@ export function writeSpdx(input: Sbom, o: { now?: () => Date; namespace?: () => 
     used.add(id);
     ids.set(c.ref, id);
   }
+  // A license that is not an SPDX expression (a free-text name) is declared as a LicenseRef with its text, as SPDX asks.
+  const extracted = new Map<string, string>();
+  const refOf = (text: string): string => {
+    const base = `LicenseRef-${text.replace(/[^A-Za-z0-9.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'x'}`;
+    let id = base;
+    for (let n = 2; extracted.has(id) && extracted.get(id) !== text; n++) id = `${base}-${n}`;
+    extracted.set(id, text);
+    return id;
+  };
+  const licenseOf = (list: readonly string[]): string => {
+    if (!list.length) return 'NOASSERTION';
+    const parts = list.map((l) => (isLicenseExpression(l) ? l : refOf(l)));
+    return parts.length === 1 ? parts[0]! : parts.map((l) => (/\s/.test(l) ? `(${l})` : l)).join(' AND ');
+  };
+  const created = new Date(s.created ?? (o.now ?? (() => new Date()))());
+  const checksums = (c: Component) =>
+    c.hashes.flatMap((h) => {
+      const x = hashOf(h.alg, h.value);
+      return x ? [{ algorithm: spdxAlg(x.alg)!, checksumValue: x.value }] : [];
+    });
   const rel: { spdxElementId: string; relationshipType: string; relatedSpdxElement: string }[] = [];
   if (s.root && ids.has(s.root)) rel.push({ spdxElementId: 'SPDXRef-DOCUMENT', relationshipType: 'DESCRIBES', relatedSpdxElement: ids.get(s.root)! });
   for (const a of Object.keys(s.dependencies).sort()) for (const b of [...(s.dependencies[a] ?? [])].sort()) if (ids.has(a) && ids.has(b)) rel.push({ spdxElementId: ids.get(a)!, relationshipType: 'DEPENDS_ON', relatedSpdxElement: ids.get(b)! });
@@ -372,20 +523,21 @@ export function writeSpdx(input: Sbom, o: { now?: () => Date; namespace?: () => 
     SPDXID: 'SPDXRef-DOCUMENT',
     name: s.name ?? 'sbom',
     documentNamespace: s.serial?.startsWith('http') ? s.serial : (o.namespace ?? (() => `https://example.invalid/spdx/${randomUUID()}`))(),
-    creationInfo: { created: (s.created ?? (o.now ?? (() => new Date()))().toISOString()).replace(/\.\d+Z$/, 'Z'), creators: [`Tool: ${s.tool ?? 'sbom-block'}`] },
+    creationInfo: { created: (Number.isNaN(created.getTime()) ? (o.now ?? (() => new Date()))() : created).toISOString().replace(/\.\d+Z$/, 'Z'), creators: [`Tool: ${s.tool ?? 'sbom-block'}`] },
     packages: s.components.map((c) => ({
       SPDXID: ids.get(c.ref)!,
       name: c.name,
       ...(c.version ? { versionInfo: c.version } : {}),
       downloadLocation: 'NOASSERTION',
       filesAnalyzed: false,
-      licenseConcluded: c.licenses[0] ?? 'NOASSERTION',
-      licenseDeclared: c.licenses[0] ?? 'NOASSERTION',
+      licenseConcluded: licenseOf(c.licenses),
+      licenseDeclared: licenseOf(c.licenses),
       copyrightText: 'NOASSERTION',
       ...(c.supplier ? { supplier: `Organization: ${c.supplier}` } : {}),
-      ...(c.hashes.length ? { checksums: c.hashes.map((h) => ({ algorithm: h.alg.toUpperCase().replace(/^SHA-/, 'SHA'), checksumValue: h.value })) } : {}),
+      ...(checksums(c).length ? { checksums: checksums(c) } : {}),
       ...(c.purl ? { externalRefs: [{ referenceCategory: 'PACKAGE-MANAGER', referenceType: 'purl', referenceLocator: c.purl }] } : {}),
     })),
+    ...(extracted.size ? { hasExtractedLicensingInfos: [...extracted].map(([licenseId, text]) => ({ licenseId, extractedText: text, name: text.slice(0, 200) })) } : {}),
     relationships: rel,
   };
 }
@@ -448,7 +600,7 @@ function pathsFromRoot(s: Sbom): Map<string, string[]> {
   const q = [s.root];
   for (let i = 0; i < q.length; i++) {
     const cur = q[i]!;
-    for (const n of s.dependencies[cur] ?? []) {
+    for (const n of own(s.dependencies, cur) ?? []) {
       if (out.has(n)) continue;
       out.set(n, [...out.get(cur)!, n]);
       q.push(n);
@@ -505,6 +657,7 @@ export interface VexStatement {
 }
 
 const CDX_STATE: Record<string, VexStatus> = { not_affected: 'not_affected', false_positive: 'not_affected', resolved: 'fixed', resolved_with_pedigree: 'fixed', exploitable: 'affected', in_triage: 'under_investigation' };
+const JUSTIFICATIONS = ['code_not_present', 'code_not_reachable', 'requires_configuration', 'requires_dependency', 'requires_environment', 'protected_by_compiler', 'protected_at_runtime', 'protected_at_perimeter', 'protected_by_mitigating_control'];
 const TO_CDX: Record<VexStatus, string> = { not_affected: 'not_affected', fixed: 'resolved', affected: 'exploitable', under_investigation: 'in_triage' };
 
 export function parseVex(input: unknown): VexStatement[] {
@@ -514,12 +667,13 @@ export function parseVex(input: unknown): VexStatement[] {
     const v = obj(raw);
     const id = str(v?.id, 200);
     const a = obj(v?.analysis);
-    const status = CDX_STATE[str(a?.state, 40) ?? ''];
+    const status = own(CDX_STATE, str(a?.state, 40) ?? '');
     if (!id || !status) continue;
     for (const af of arr(v?.affects)) {
       const ref = str(obj(af)?.ref, 2048);
       if (!ref) continue;
-      const just = str(a?.justification, 100);
+      const j = str(a?.justification, 100);
+      const just = j && JUSTIFICATIONS.includes(j) ? j : undefined;
       const detail = str(a?.detail, 2000);
       out.push({ vuln: id, product: ref, status, ...(just ? { justification: just } : {}), ...(detail ? { detail } : {}) });
     }
@@ -528,6 +682,10 @@ export function parseVex(input: unknown): VexStatement[] {
 }
 
 export function writeVex(statements: readonly VexStatement[]): Record<string, unknown> {
+  for (const s of statements) {
+    if (!Object.hasOwn(TO_CDX, s.status)) throw new SbomError(`${JSON.stringify(String(s.status).slice(0, 30))} is not a VEX status`);
+    if (s.justification !== undefined && !JUSTIFICATIONS.includes(s.justification)) throw new SbomError(`${JSON.stringify(s.justification.slice(0, 40))} is not a CycloneDX justification`);
+  }
   const byVuln = new Map<string, VexStatement[]>();
   for (const s of statements) (byVuln.get(`${s.vuln}\u0000${s.status}\u0000${s.justification ?? ''}\u0000${s.detail ?? ''}`) ?? byVuln.set(`${s.vuln}\u0000${s.status}\u0000${s.justification ?? ''}\u0000${s.detail ?? ''}`, []).get(`${s.vuln}\u0000${s.status}\u0000${s.justification ?? ''}\u0000${s.detail ?? ''}`)!).push(s);
   return {
@@ -578,10 +736,25 @@ export function applyVex(findings: readonly Finding[], statements: readonly VexS
 
 export function diffSboms(a: Sbom, b: Sbom): { added: Component[]; removed: Component[]; changed: { name: string; from: string | undefined; to: string | undefined }[] } {
   const key = (c: Component) => (c.purl ? purlKey(parsePurl(c.purl)) : `name/${c.name}`);
-  const ma = new Map(a.components.map((c) => [key(c), c]));
-  const mb = new Map(b.components.map((c) => [key(c), c]));
-  const added = [...mb].filter(([k]) => !ma.has(k)).map(([, c]) => c);
-  const removed = [...ma].filter(([k]) => !mb.has(k)).map(([, c]) => c);
-  const changed = [...mb].filter(([k, c]) => ma.has(k) && ma.get(k)!.version !== c.version).map(([k, c]) => ({ name: c.name, from: ma.get(k)!.version, to: c.version }));
+  // A package can appear at several versions in one SBOM, so each package is the set of versions it is present at.
+  const group = (s: Sbom) => {
+    const m = new Map<string, Component[]>();
+    for (const c of s.components) (m.get(key(c)) ?? m.set(key(c), []).get(key(c))!).push(c);
+    return m;
+  };
+  const ga = group(a);
+  const gb = group(b);
+  const added = [...gb].filter(([k]) => !ga.has(k)).flatMap(([, cs]) => cs);
+  const removed = [...ga].filter(([k]) => !gb.has(k)).flatMap(([, cs]) => cs);
+  const changed: { name: string; from: string | undefined; to: string | undefined }[] = [];
+  for (const [k, cs] of gb) {
+    const before = ga.get(k);
+    if (!before) continue;
+    const va = new Set(before.map((c) => c.version));
+    const vb = new Set(cs.map((c) => c.version));
+    const gone = [...va].filter((v) => !vb.has(v));
+    const came = [...vb].filter((v) => !va.has(v));
+    for (let i = 0; i < Math.max(gone.length, came.length); i++) changed.push({ name: cs[0]!.name, from: gone[i], to: came[i] });
+  }
   return { added, removed, changed };
 }

@@ -182,7 +182,8 @@ export function parseTime(s: string): number | undefined {
 
 const p = (n: number, w = 2) => String(n).padStart(w, '0');
 function parts(ms: number) {
-  const t = Math.max(0, Math.round(ms));
+  const r = Math.round(ms);
+  const t = r > 0 ? Math.min(r, MAX_TIME) : 0; // NaN and negative times print as zero, huge ones as the 100 hour ceiling the readers accept
   return { h: Math.floor(t / 3_600_000), m: Math.floor(t / 60_000) % 60, s: Math.floor(t / 1000) % 60, ms: t % 1000 };
 }
 export const formatTime = (ms: number, sep: ',' | '.' = '.'): string => {
@@ -259,7 +260,7 @@ export function parseSrt(text: string, o: Limits = {}): Doc {
 }
 
 export function toSrt(d: Doc): string {
-  return d.cues.map((c, i) => `${i + 1}\n${formatTime(c.start, ',')} --> ${formatTime(c.end, ',')}\n${srtText(c.text)}\n`).join('\n');
+  return d.cues.map((c, i) => `${i + 1}\n${formatTime(c.start, ',')} --> ${formatTime(c.end, ',')}\n${srtText(cleanText(c.text))}\n`).join('\n');
 }
 /** SRT players read a little HTML: tags stay, `>` is plain, `&` and `<` stay escaped. A blank line would end the cue. */
 const srtText = (t: string) => t.replace(/\n{2,}/g, '\n').replace(/&gt;/g, '>');
@@ -337,7 +338,7 @@ export function toVtt(d: Doc): string {
       if (c.x !== undefined) set += ` position:${Math.round(c.x)}%`;
       set += ` align:${col === 1 ? 'left' : col === 3 ? 'right' : 'center'}`;
     }
-    const text = c.text.replace(/<font color="(#[0-9a-f]{6})">/g, '<c.c$1>').replace(/<\/font>/g, '</c>').replace(/\n{2,}/g, '\n');
+    const text = cleanText(c.text).replace(/<font color="(#[0-9a-f]{6})">/g, '<c.c$1>').replace(/<\/font>/g, '</c>').replace(/\n{2,}/g, '\n');
     return `${c.id && !c.id.includes('-->') && !/[\r\n]/.test(c.id) ? `${c.id}\n` : ''}${formatTime(c.start)} --> ${formatTime(c.end)}${set}\n${text.replace(/<c\.c#([0-9a-f]{6})>/g, '<c.c$1>')}\n`;
   });
   return `WEBVTT\n\n${body.join('\n')}`;
@@ -397,8 +398,8 @@ export function parseAss(text: string, o: Limits = {}): Doc {
     const val = kv[2]!;
     if (section === 'script info') {
       if (key === 'title') meta.title = val.trim();
-      else if (key === 'playresx' && num(val)) meta.playResX = num(val)!;
-      else if (key === 'playresy' && num(val)) meta.playResY = num(val)!;
+      else if (key === 'playresx' && (num(val) ?? 0) > 0) meta.playResX = num(val)!;
+      else if (key === 'playresy' && (num(val) ?? 0) > 0) meta.playResY = num(val)!;
       else if (key === 'language') meta.language = val.trim();
     } else if (section === 'v4+ styles' || section === 'v4 styles') {
       if (key === 'format') styleFmt = val.split(',').map((x) => x.trim().toLowerCase());
@@ -534,16 +535,18 @@ const XML = 'http://www.w3.org/XML/1998/namespace';
 /** A TTML time expression in ms: clock (with frames), offset (h m s ms f t), as the file's frame and tick rates say. */
 export function parseTtmlTime(s: string, frameRate = 30, tickRate?: number): number | undefined {
   const t = s.trim();
+  const rateOk = frameRate > 0 && Number.isFinite(frameRate);
+  const inRange = (v: number) => (Number.isFinite(v) && v >= 0 && v <= MAX_TIME ? Math.round(v) : undefined);
   let m = /^(\d{2,}):(\d{2}):(\d{2})(?:\.(\d+)|:(\d+)(?:\.\d+)?)?$/.exec(t);
   if (m) {
     const base = Number(m[1]) * 3_600_000 + Number(m[2]) * 60_000 + Number(m[3]) * 1000;
-    return Math.round(base + (m[4] ? frac(m[4]) : m[5] ? (Number(m[5]) / frameRate) * 1000 : 0));
+    return inRange(base + (m[4] ? frac(m[4]) : m[5] ? (rateOk ? (Number(m[5]) / frameRate) * 1000 : NaN) : 0));
   }
   m = /^(\d+(?:\.\d+)?)(h|ms|m|s|f|t)$/.exec(t);
   if (!m) return undefined;
   const n = Number(m[1]);
-  const v = m[2] === 'h' ? n * 3_600_000 : m[2] === 'm' ? n * 60_000 : m[2] === 's' ? n * 1000 : m[2] === 'ms' ? n : m[2] === 'f' ? (n / frameRate) * 1000 : tickRate ? (n / tickRate) * 1000 : NaN;
-  return Number.isFinite(v) ? Math.round(v) : undefined;
+  const v = m[2] === 'h' ? n * 3_600_000 : m[2] === 'm' ? n * 60_000 : m[2] === 's' ? n * 1000 : m[2] === 'ms' ? n : m[2] === 'f' ? (rateOk ? (n / frameRate) * 1000 : NaN) : tickRate && tickRate > 0 ? (n / tickRate) * 1000 : NaN;
+  return inRange(v);
 }
 
 interface TProps {
@@ -671,8 +674,13 @@ export function parseTtml(text: string, o: Limits = {}): Doc {
         if (!text) continue;
         if (cues.length >= max) throw new SubtitleError(`more than ${max} cues`);
         const start = offset + b;
+        const stop = en !== undefined ? offset + en : start + dur!;
+        if (start > MAX_TIME || stop > MAX_TIME) {
+          warnings.push('a paragraph with a time past 100 hours was skipped');
+          continue;
+        }
         const xs = c.attrs[`{${TTS}}textAlign`];
-        cues.push(cue(start, en !== undefined ? offset + en : start + dur!, text, { ...(c.attrs[`{${XML}}id`] ? { id: c.attrs[`{${XML}}id`]! } : {}), ...(xs === 'left' || xs === 'start' ? { align: 1 } : xs === 'right' || xs === 'end' ? { align: 3 } : {}) }));
+        cues.push(cue(start, stop, text, { ...(c.attrs[`{${XML}}id`] ? { id: c.attrs[`{${XML}}id`]! } : {}), ...(xs === 'left' || xs === 'start' ? { align: 1 } : xs === 'right' || xs === 'end' ? { align: 3 } : {}) }));
       }
     }
   };
@@ -711,7 +719,9 @@ export const convert = (text: string, to: Format, from?: Format, o: Limits = {})
 // ---------------------------------------------------------------- changes
 
 const withCues = (d: Doc, cues: Cue[], warnings: readonly string[] = d.warnings): Doc => ({ ...d, cues, warnings });
-const retime = (c: Cue, f: (t: number) => number): Cue => ({ ...c, start: Math.round(f(c.start)), end: Math.round(f(c.end)) });
+/** Times stay whole milliseconds no later than the 100 hours the readers accept; a NaN becomes zero. */
+const fit = (t: number) => (Number.isNaN(t) ? 0 : Math.min(MAX_TIME, Math.round(t)));
+const retime = (c: Cue, f: (t: number) => number): Cue => ({ ...c, start: fit(f(c.start)), end: fit(f(c.end)) });
 
 /** Move cues by `ms` (negative earlier). With `from`, only cues starting at or after it. Cues left wholly before zero are dropped, others start at zero. */
 export function shift(d: Doc, ms: number, o: { from?: number } = {}): Doc {
@@ -725,7 +735,7 @@ export function shift(d: Doc, ms: number, o: { from?: number } = {}): Doc {
     const s = c.start + Math.round(ms);
     const e = c.end + Math.round(ms);
     if (e <= 0) continue;
-    out.push({ ...c, start: Math.max(0, s), end: e });
+    out.push({ ...c, start: Math.min(MAX_TIME, Math.max(0, s)), end: Math.min(MAX_TIME, e) });
   }
   return withCues(d, out);
 }
@@ -743,6 +753,7 @@ export function changeFrameRate(d: Doc, subtitleFps: number, videoFps: number): 
 
 /** Two known points, "this cue should be at that time": a straight line through both. */
 export function syncTwoPoints(d: Doc, a: { from: number; to: number }, b: { from: number; to: number }): Doc {
+  if (![a.from, a.to, b.from, b.to].every(Number.isFinite)) throw new SubtitleError('the sync points must be numbers');
   if (a.from === b.from) throw new SubtitleError('the two points must be at different times');
   const k = (b.to - a.to) / (b.from - a.from);
   const out = d.cues.map((c) => retime(c, (t) => a.to + (t - a.from) * k)).filter((c) => c.end > 0).map((c) => ({ ...c, start: Math.max(0, c.start) }));

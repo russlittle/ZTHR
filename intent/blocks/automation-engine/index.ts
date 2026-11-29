@@ -36,6 +36,7 @@ export class AutomationError extends Error {
 type Tok = { t: 'num' | 'str' | 'id' | 'op'; v: string };
 const MAX_TEMPLATE = 4096;
 const MAX_OUTPUT = 65_536;
+const MAX_NEST = 100;
 const BLOCKED = new Set(['__proto__', 'constructor', 'prototype']);
 
 function tokenize(src: string): Tok[] {
@@ -95,6 +96,15 @@ class Parser {
   constructor(toks: Tok[]) {
     this.toks = toks;
   }
+  private depth = 0;
+  private nest<T>(f: () => T): T {
+    if (++this.depth > MAX_NEST) throw new TemplateError('the expression is nested too deeply');
+    try {
+      return f();
+    } finally {
+      this.depth--;
+    }
+  }
   private peek = () => this.toks[this.i];
   private is(v: string) {
     const p = this.peek();
@@ -110,9 +120,11 @@ class Parser {
     return n;
   }
   private or(): Node {
-    let a = this.and();
-    while (this.is('or')) (this.i++, (a = { k: 'bin', op: 'or', a, b: this.and() }));
-    return a;
+    return this.nest(() => {
+      let a = this.and();
+      while (this.is('or')) (this.i++, (a = { k: 'bin', op: 'or', a, b: this.and() }));
+      return a;
+    });
   }
   private and(): Node {
     let a = this.not();
@@ -122,7 +134,7 @@ class Parser {
   private not(): Node {
     if (this.is('not')) {
       this.i++;
-      return { k: 'un', op: 'not', a: this.not() };
+      return { k: 'un', op: 'not', a: this.nest(() => this.not()) };
     }
     return this.cmp();
   }
@@ -165,7 +177,7 @@ class Parser {
   private unary(): Node {
     if (this.is('-')) {
       this.i++;
-      return { k: 'un', op: '-', a: this.unary() };
+      return { k: 'un', op: '-', a: this.nest(() => this.unary()) };
     }
     return this.filters();
   }
@@ -250,6 +262,12 @@ const num = (v: unknown, name: string): number => {
   return n;
 };
 const text = (v: unknown): string => (v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+/** A text built inside an expression may not outgrow the output cap, so a loop of `v ~ v` cannot eat memory. */
+const capped = (s: string): string => {
+  if (s.length > MAX_OUTPUT) throw new TemplateError('the result is too long');
+  return s;
+};
 
 function getKey(of: unknown, key: unknown): unknown {
   if (of === null || of === undefined) return undefined;
@@ -375,9 +393,9 @@ function evalNode(n: Node, vars: Readonly<Record<string, unknown>>, env: Templat
         case 'in':
           return Array.isArray(b) ? b.some((x) => x === a) : typeof b === 'string' ? b.includes(text(a)) : b && typeof b === 'object' ? Object.hasOwn(b, text(a)) : false;
         case '~':
-          return text(a) + text(b);
+          return capped(text(a) + text(b));
         case '+':
-          return typeof a === 'string' && typeof b === 'string' ? a + b : num(a, '+') + num(b, '+');
+          return typeof a === 'string' && typeof b === 'string' ? capped(a + b) : num(a, '+') + num(b, '+');
         case '-':
           return num(a, '-') - num(b, '-');
         case '*':
@@ -442,6 +460,8 @@ export function renderData(v: unknown, vars: Readonly<Record<string, unknown>>, 
   if (typeof v === 'string') return render(v, vars, env);
   if (Array.isArray(v)) return v.map((x) => renderData(x, vars, env, depth + 1));
   if (v && typeof v === 'object') {
+    const proto = Object.getPrototypeOf(v);
+    if (proto !== Object.prototype && proto !== null) return v;
     const o: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(v)) Object.defineProperty(o, k, { value: renderData(x, vars, env, depth + 1), enumerable: true, writable: true, configurable: true });
     return o;
@@ -547,6 +567,10 @@ class Stop extends Error {
   }
 }
 class Aborted extends Error {}
+/** Thrown inside the other branches of a parallel action once one branch has failed or stopped the run. */
+class Halted extends Error {}
+/** How deep one run's event may start another run that fires an event again, before the engine calls it a loop. */
+const MAX_CHAIN = 8;
 
 const clockMinutes = (s: string): number => {
   const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s);
@@ -565,6 +589,7 @@ interface Live {
   readonly auto: Automation;
   readonly trace: Trace;
   aborted: boolean;
+  halted: boolean;
   wake: (() => void) | undefined;
 }
 
@@ -597,6 +622,7 @@ export class Engine {
   private readonly lastNumeric = new Map<string, boolean>();
 
   private readonly env: Environment;
+  private chain = 0;
 
   constructor(env: Environment) {
     this.env = env;
@@ -609,11 +635,19 @@ export class Engine {
   add(a: Automation): void {
     this.validate(a);
     this.autos.set(a.id, a);
+    // A hold waiting under the old definition would run that old definition's actions.
+    for (let i = this.holds.length - 1; i >= 0; i--) if (this.holds[i]!.auto.id === a.id) this.holds.splice(i, 1);
   }
 
   remove(id: string): void {
     this.autos.delete(id);
     for (const r of this.running.get(id) ?? []) this.abort(r);
+    for (const q of this.queues.get(id) ?? []) {
+      q.trace.status = 'aborted';
+      q.trace.reason = 'stopped by a newer run or by removal';
+      q.trace.finishedAt = this.env.now();
+      q.resolve(q.trace);
+    }
     this.queues.delete(id);
     for (let i = this.holds.length - 1; i >= 0; i--) if (this.holds[i]!.auto.id === id) this.holds.splice(i, 1);
   }
@@ -650,7 +684,7 @@ export class Engine {
     const walk = (actions: readonly Action[], depth: number) => {
       if (depth > 10) throw new AutomationError(`${a.alias}: actions are nested too deeply`);
       for (const x of actions) {
-        if ('delay' in x) seconds(x.delay);
+        if ('delay' in x && !(typeof x.delay === 'string' && x.delay.includes('{{'))) seconds(x.delay);
         if ('if' in x) (walk(x.then, depth + 1), walk(x.else ?? [], depth + 1));
         if ('choose' in x) (x.choose.forEach((c) => walk(c.sequence, depth + 1)), walk(x.default ?? [], depth + 1));
         if ('repeat' in x) {
@@ -839,6 +873,7 @@ export class Engine {
       this.keep(a.id, trace);
       return { runId, done: Promise.resolve(trace) };
     };
+    if (this.chain >= MAX_CHAIN) return reject('a run started runs in a loop');
     if (mode === 'single' && active.length) return reject('already running');
     if (mode === 'parallel' && active.length >= max) return reject(`already ${max} runs at once`);
     if (mode === 'restart') for (const r of active) this.abort(r);
@@ -871,7 +906,7 @@ export class Engine {
   }
 
   private start(a: Automation, inVars: Record<string, unknown>, trace: Trace, skipConditions: boolean): Promise<Trace> {
-    const live: Live = { auto: a, trace, aborted: false, wake: undefined };
+    const live: Live = { auto: a, trace, aborted: false, halted: false, wake: undefined };
     const list = this.running.get(a.id) ?? [];
     list.push(live);
     this.running.set(a.id, list);
@@ -913,6 +948,7 @@ export class Engine {
   private async runSeq(run: Live, actions: readonly Action[], path: string, vars: Record<string, unknown>, step: { n: number }): Promise<void> {
     for (let i = 0; i < actions.length; i++) {
       if (run.aborted) throw new Aborted();
+      if (run.halted) throw new Halted();
       if (++step.n > MAX_STEPS) throw new Stop(`more than ${MAX_STEPS} steps in one run`, true);
       const x = actions[i]!;
       const p = `${path}/${i}`;
@@ -923,7 +959,7 @@ export class Engine {
       try {
         await this.runOne(run, x, p, vars, step);
       } catch (e) {
-        if (e instanceof Aborted || e instanceof Stop) throw e;
+        if (e instanceof Aborted || e instanceof Stop || e instanceof Halted) throw e;
         const msg = e instanceof Error ? e.message : String(e);
         run.trace.steps.push({ path: p, type: 'error', at: this.env.now(), error: msg });
         if (!x.continueOnError) throw new Stop(`${p}: ${msg}`, true);
@@ -1036,7 +1072,12 @@ export class Engine {
       log('variables', Object.keys(x.variables));
     } else if ('event' in x) {
       const data = renderData(x.eventData ?? {}, vars, t) as Record<string, unknown>;
-      this.env.fire?.(x.event, data);
+      this.chain++;
+      try {
+        this.env.fire?.(x.event, data);
+      } finally {
+        this.chain--;
+      }
       log('event', x.event);
     } else if ('stop' in x) {
       log('stop', x.stop);
@@ -1077,7 +1118,21 @@ export class Engine {
       }
     } else if ('parallel' in x) {
       log('parallel', x.parallel.length);
-      await Promise.all(x.parallel.map((seq, i) => this.runSeq(run, seq, `${p}/parallel/${i}`, { ...vars } as Record<string, unknown>, step)));
+      let failure: unknown;
+      await Promise.all(
+        x.parallel.map(async (seq, i) => {
+          try {
+            await this.runSeq(run, seq, `${p}/parallel/${i}`, { ...vars } as Record<string, unknown>, step);
+          } catch (e) {
+            if (e instanceof Halted) return;
+            failure ??= e;
+            run.halted = true;
+            for (const w of [...this.waiters]) if (w.run === run) (this.waiters.delete(w), w.settle(true));
+          }
+        }),
+      );
+      run.halted = false;
+      if (failure !== undefined) throw failure;
     }
   }
 

@@ -82,7 +82,7 @@ function multipleOf(x: number, m: number): boolean {
   if (!(m > 0)) return false;
   const q = x / m;
   if (Number.isInteger(q)) return true;
-  const dec = (n: number) => { const s = String(n); if (/e-/i.test(s)) return Number(s.split(/e-/i)[1]); const i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1; };
+  const dec = (n: number) => { const s = String(n); if (/e-/i.test(s)) { const [mant, exp] = s.split(/e-/i); return Number(exp) + (mant!.split('.')[1]?.length ?? 0); } const i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1; };
   const d = Math.min(Math.max(dec(x), dec(m)), 15);
   const f = 10 ** d;
   return Math.round(x * f) % Math.round(m * f) === 0;
@@ -142,7 +142,8 @@ const FORMATS: Record<string, (s: string) => boolean> = {
   'hostname': validHostname,
   'json-pointer': (s) => s === '' || (/^(\/([^~/]|~[01])*)+$/.test(s)),
   'regex': (s) => { try { new RegExp(s, 'u'); return true; } catch { return false; } },
-  'duration': (s) => /^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/.test(s),
+  // RFC 3339 appendix A: a week count stands alone; the other units combine in order, and T needs a time unit after it
+  'duration': (s) => /^P(?:\d+W|(?!$)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?)$/.test(s),
 };
 export const formatNames = (): string[] => Object.keys(FORMATS);
 
@@ -150,6 +151,8 @@ export const formatNames = (): string[] => Object.keys(FORMATS);
 
 const ROOT = 'urn:jsonschema:root';
 const SKIP_WALK = new Set(['enum', 'const', 'default', 'examples', 'required', 'type']);
+/** Keywords whose value maps names to schemas: inside one, a name such as "type" or "default" is a name, not a keyword. */
+const SCHEMA_MAPS = new Set(['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']);
 interface Doc { readonly root: SchemaValue; readonly anchors: Map<string, SchemaValue> }
 
 function hereOf(u: string): string { const i = u.indexOf('#'); return i < 0 ? u : u.slice(0, i); }
@@ -166,13 +169,14 @@ class Registry {
   add(schema: SchemaValue, defaultBase: string): void {
     const root = isObj(schema) && typeof schema.$id === 'string' ? hereOf(resolveUri(schema.$id, defaultBase).href) : defaultBase;
     if (this.docs.has(root)) { if (this.docs.get(root)!.root !== schema) throw new SchemaError(`two different schemas have the id ${root}`); return; }
-    this.walk(schema, root, root, 0);
+    this.walk(schema, root, root, 0, false);
   }
 
-  private walk(s: unknown, base: string, doc: string, depth: number): void {
+  private walk(s: unknown, base: string, doc: string, depth: number, isMap: boolean): void {
     if (depth > 200) throw new SchemaError('the schema is nested too deeply');
-    if (Array.isArray(s)) { for (const x of s) this.walk(x, base, doc, depth + 1); return; }
+    if (Array.isArray(s)) { for (const x of s) this.walk(x, base, doc, depth + 1, false); return; }
     if (!isObj(s)) return;
+    if (isMap) { for (const v of Object.values(s)) if (v !== null && typeof v === 'object') this.walk(v, base, doc, depth + 1, false); return; }
     let b = base, d = doc;
     if (typeof s.$id === 'string') {
       const u = resolveUri(s.$id, base);
@@ -196,7 +200,7 @@ class Registry {
       const r = s[kw];
       if (typeof r === 'string') this.refs.push({ node: s, ref: r, keyword: kw });
     }
-    for (const [k, v] of Object.entries(s)) if (!SKIP_WALK.has(k) && v !== null && typeof v === 'object') this.walk(v, b, d, depth + 1);
+    for (const [k, v] of Object.entries(s)) if (!SKIP_WALK.has(k) && v !== null && typeof v === 'object') this.walk(v, b, d, depth + 1, SCHEMA_MAPS.has(k));
   }
 
   resolveAll(): void {
@@ -208,7 +212,8 @@ class Registry {
     const docUri = hereOf(u.href);
     const doc = this.docs.get(docUri);
     if (!doc) throw new SchemaError(`$ref "${ref}" points at ${docUri}, which was not provided (remote schemas are never fetched)`);
-    const frag = decodeURIComponent(u.hash.replace(/^#/, ''));
+    let frag: string;
+    try { frag = decodeURIComponent(u.hash.replace(/^#/, '')); } catch { throw new SchemaError(`$ref "${ref}" has a malformed escape in its fragment`); }
     if (frag === '') return doc.root;
     if (frag.startsWith('/')) {
       let cur: unknown = doc.root;
@@ -260,15 +265,16 @@ export function compile(schema: SchemaValue, o: CompileOptions = {}): Validator 
     return r;
   };
   // fail early on bad patterns
-  const checkPatterns = (s: unknown, d: number): void => {
+  const checkPatterns = (s: unknown, d: number, isMap: boolean): void => {
     if (d > 200) return;
-    if (Array.isArray(s)) { s.forEach((x) => checkPatterns(x, d + 1)); return; }
+    if (Array.isArray(s)) { s.forEach((x) => checkPatterns(x, d + 1, false)); return; }
     if (!isObj(s)) return;
+    if (isMap) { Object.values(s).forEach((x) => checkPatterns(x, d + 1, false)); return; }
     if (typeof s.pattern === 'string') regex(s.pattern);
     if (isObj(s.patternProperties)) Object.keys(s.patternProperties).forEach(regex);
-    for (const [k, v] of Object.entries(s)) if (!SKIP_WALK.has(k)) checkPatterns(v, d + 1);
+    for (const [k, v] of Object.entries(s)) if (!SKIP_WALK.has(k)) checkPatterns(v, d + 1, SCHEMA_MAPS.has(k));
   };
-  checkPatterns(schema, 0);
+  checkPatterns(schema, 0, false);
 
   const test = (p: string, s: string): boolean => s.length <= maxPat && regex(p).test(s);
 
@@ -276,10 +282,10 @@ export function compile(schema: SchemaValue, o: CompileOptions = {}): Validator 
     const ev: Ev = { valid: true, props: new Set(), items: new Set() };
     if (s === true) return ev;
     const before = errs.length;
-    const fail = (kw: string, code: string, message: string) => {
-      errs.push({ path: pathOf(ptr), code, message, pointer: ptr.map((p) => `/${esc(p)}`).join(''), schemaPath: [...sp, kw].map((p) => `/${esc(p)}`).join('') });
+    const fail = (kw: string | undefined, code: string, message: string) => {
+      errs.push({ path: pathOf(ptr), code, message, pointer: ptr.map((p) => `/${esc(p)}`).join(''), schemaPath: (kw === undefined ? sp : [...sp, kw]).map((p) => `/${esc(p)}`).join('') });
     };
-    if (s === false) { fail('', 'false', 'nothing is allowed here'); ev.valid = false; return ev; }
+    if (s === false) { fail(undefined, 'false', 'nothing is allowed here'); ev.valid = false; return ev; }
     if (++st.depth.n > maxDepth) throw new SchemaLimitError(`validation went deeper than ${maxDepth} levels (a $ref cycle or a very deep instance)`);
     try {
       const sub = (kw: string, child: SchemaValue, i: unknown, p: string[], extraSp: string[] = [], e = errs) => run(child, i, p, [...sp, kw, ...extraSp], e, st);
@@ -498,9 +504,18 @@ export function example(schema: SchemaValue, o: ExampleOptions = {}): unknown {
     for (const kw of ['oneOf', 'anyOf'] as const) {
       if (Array.isArray(s[kw]) && (s[kw] as unknown[]).length) {
         const opts = (s[kw] as SchemaValue[]);
+        // what the schema itself says beside the alternatives (its own type, properties and required)
+        const rest: Record<string, unknown> = { ...s };
+        delete rest.oneOf; delete rest.anyOf; delete rest.$ref; delete rest.$dynamicRef; delete rest.allOf;
+        const beside = Object.keys(rest).some((k) => !k.startsWith('$') && k !== 'description' && k !== 'title') ? gen(rest as SchemaValue, d + 1) : undefined;
         let last: unknown;
         for (const c of rng ? [pick(opts), ...opts] : opts) {
-          try { last = gen(c, d + 1); const r = isObj(last) && isObj(base) ? { ...base, ...last } : last; if (v.validate(r).valid || !isObj(s) ) return r; } catch (e) { if (!(e instanceof SchemaError)) throw e; }
+          try {
+            last = gen(c, d + 1);
+            const r = isObj(last) ? { ...base, ...(isObj(beside) ? beside : {}), ...last } : last;
+            // only the root can be checked against a validator; deeper down the first alternative that can be built stands
+            if (s !== schema || v.validate(r).valid) return r;
+          } catch (e) { if (!(e instanceof SchemaError)) throw e; }
         }
         return last;
       }
@@ -520,7 +535,7 @@ export function example(schema: SchemaValue, o: ExampleOptions = {}): unknown {
         return Number(x.toPrecision(12));
       }
       case 'string': {
-        if (typeof s.format === 'string' && EXAMPLE_FORMATS[s.format]) return EXAMPLE_FORMATS[s.format];
+        if (typeof s.format === 'string' && own(EXAMPLE_FORMATS, s.format)) return EXAMPLE_FORMATS[s.format];
         if (typeof s.pattern === 'string') throw new SchemaError('cannot generate a string for a pattern; give the schema an example or default');
         const min = typeof s.minLength === 'number' ? s.minLength : 0;
         const max = typeof s.maxLength === 'number' ? s.maxLength : Infinity;
@@ -547,7 +562,8 @@ export function example(schema: SchemaValue, o: ExampleOptions = {}): unknown {
         for (const k of Object.keys(props)) if (!own(out, k) && rng && rng() < 0.5) Object.defineProperty(out, k, { value: gen(props[k] as SchemaValue, d + 1), enumerable: true, writable: true, configurable: true });
         const min = typeof s.minProperties === 'number' ? s.minProperties : 0;
         for (let i = 0; Object.keys(out).length < min; i++) { const k = `extra${i}`; Object.defineProperty(out, k, { value: isObj(s.additionalProperties) ? gen(s.additionalProperties as SchemaValue, d + 1) : null, enumerable: true, writable: true, configurable: true }); }
-        return Object.assign(base, out);
+        for (const k of Object.keys(out)) Object.defineProperty(base, k, { value: out[k], enumerable: true, writable: true, configurable: true });
+        return base;
       }
       default: throw new SchemaError(`cannot generate a ${t}`);
     }
@@ -646,10 +662,10 @@ export function diff(oldS: SchemaValue, newS: SchemaValue, o: DiffOptions = {}):
     // for minimum-style keywords a smaller number is wider; for maximum-style a larger one is
     for (const kw of ['minimum', 'exclusiveMinimum', 'minLength', 'minItems', 'minProperties', 'minContains']) bound(kw, true);
     for (const kw of ['maximum', 'exclusiveMaximum', 'maxLength', 'maxItems', 'maxProperties', 'maxContains']) bound(kw, false);
-    if (a.multipleOf !== b.multipleOf) { if (b.multipleOf === undefined) wider(`${at}/multipleOf`, 'multipleOf', 'multipleOf was removed'); else narrower(`${at}/multipleOf`, 'multipleOf', `multipleOf is now ${String(b.multipleOf)}`); }
+    if (a.multipleOf !== b.multipleOf) { if (b.multipleOf === undefined) wider(`${at}/multipleOf`, 'multipleOf', 'multipleOf was removed'); else if (typeof a.multipleOf === 'number' && typeof b.multipleOf === 'number' && multipleOf(a.multipleOf, b.multipleOf)) wider(`${at}/multipleOf`, 'multipleOf', `multipleOf ${a.multipleOf} became ${b.multipleOf}, which every old multiple satisfies`); else narrower(`${at}/multipleOf`, 'multipleOf', `multipleOf is now ${String(b.multipleOf)}`); }
     if (a.pattern !== b.pattern) { if (b.pattern === undefined) wider(`${at}/pattern`, 'pattern', 'the pattern was removed'); else if (a.pattern === undefined) narrower(`${at}/pattern`, 'pattern', 'a pattern was added'); else unknown(`${at}/pattern`, 'pattern', 'the pattern changed'); }
     if (a.format !== b.format) { if (b.format === undefined) wider(`${at}/format`, 'format', 'the format was removed'); else if (a.format === undefined) narrower(`${at}/format`, 'format', `format ${String(b.format)} was added`); else unknown(`${at}/format`, 'format', `the format changed from ${String(a.format)} to ${String(b.format)}`); }
-    if (a.uniqueItems !== b.uniqueItems) { if (b.uniqueItems === true) narrower(`${at}/uniqueItems`, 'uniqueItems', 'items must now be unique'); else wider(`${at}/uniqueItems`, 'uniqueItems', 'items need no longer be unique'); }
+    if ((a.uniqueItems === true) !== (b.uniqueItems === true)) { if (b.uniqueItems === true) narrower(`${at}/uniqueItems`, 'uniqueItems', 'items must now be unique'); else wider(`${at}/uniqueItems`, 'uniqueItems', 'items need no longer be unique'); }
 
     const ra = new Set((a.required as string[] | undefined) ?? []), rb = new Set((b.required as string[] | undefined) ?? []);
     for (const k of rb) if (!ra.has(k)) narrower(`${at}/required`, 'required', `${k} is now required`);
@@ -670,11 +686,18 @@ export function diff(oldS: SchemaValue, newS: SchemaValue, o: DiffOptions = {}):
     }
     if (closedA !== closedB) { if (closedB) narrower(`${at}/additionalProperties`, 'additionalProperties', 'extra properties are now rejected'); else wider(`${at}/additionalProperties`, 'additionalProperties', 'extra properties are now allowed'); }
     else if (isObj(a.additionalProperties) && isObj(b.additionalProperties)) walk(a.additionalProperties as SchemaValue, b.additionalProperties as SchemaValue, `${at}/additionalProperties`, depth + 1);
+    else if (isObj(b.additionalProperties) && !isObj(a.additionalProperties)) narrower(`${at}/additionalProperties`, 'additionalProperties', 'extra properties now have rules');
+    else if (isObj(a.additionalProperties) && !isObj(b.additionalProperties)) wider(`${at}/additionalProperties`, 'additionalProperties', 'extra properties no longer have rules');
 
     if (a.items !== undefined && b.items !== undefined) walk(a.items as SchemaValue, b.items as SchemaValue, `${at}/items`, depth + 1);
     else if (a.items === undefined && b.items !== undefined) narrower(`${at}/items`, 'items', 'items now have rules');
     else if (a.items !== undefined && b.items === undefined) wider(`${at}/items`, 'items', 'items no longer have rules');
-    if (Array.isArray(a.prefixItems) && Array.isArray(b.prefixItems)) (a.prefixItems as SchemaValue[]).forEach((x, i) => { if (i < (b.prefixItems as unknown[]).length) walk(x, (b.prefixItems as SchemaValue[])[i]!, `${at}/prefixItems/${i}`, depth + 1); else wider(`${at}/prefixItems/${i}`, 'prefixItems', 'a positional rule was removed'); });
+    const xa = Array.isArray(a.prefixItems) ? (a.prefixItems as SchemaValue[]) : [], xb = Array.isArray(b.prefixItems) ? (b.prefixItems as SchemaValue[]) : [];
+    for (let i = 0; i < Math.max(xa.length, xb.length); i++) {
+      if (i < xa.length && i < xb.length) walk(xa[i]!, xb[i]!, `${at}/prefixItems/${i}`, depth + 1);
+      else if (i < xa.length) wider(`${at}/prefixItems/${i}`, 'prefixItems', 'a positional rule was removed');
+      else narrower(`${at}/prefixItems/${i}`, 'prefixItems', 'a positional rule was added');
+    }
 
     for (const kw of ['allOf', 'anyOf', 'oneOf', 'not', 'if', 'then', 'else']) if (!jsonEqual(a[kw], b[kw])) {
       if (a[kw] === undefined) narrower(`${at}/${kw}`, kw, `${kw} was added`);

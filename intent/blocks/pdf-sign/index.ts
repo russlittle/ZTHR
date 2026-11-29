@@ -625,6 +625,7 @@ const HASH_OID: Readonly<Record<HashName, string>> = { sha256: '2.16.840.1.101.3
 const OID_HASH: Readonly<Record<string, HashName | 'sha1' | 'md5'>> = { '2.16.840.1.101.3.4.2.1': 'sha256', '2.16.840.1.101.3.4.2.2': 'sha384', '2.16.840.1.101.3.4.2.3': 'sha512', '1.3.14.3.2.26': 'sha1', '1.2.840.113549.2.5': 'md5' };
 const RSA_SIG_OID: Readonly<Record<HashName, string>> = { sha256: '1.2.840.113549.1.1.11', sha384: '1.2.840.113549.1.1.12', sha512: '1.2.840.113549.1.1.13' };
 const EC_SIG_OID: Readonly<Record<HashName, string>> = { sha256: '1.2.840.10045.4.3.2', sha384: '1.2.840.10045.4.3.3', sha512: '1.2.840.10045.4.3.4' };
+const EC_CURVES: ReadonlySet<string> = new Set(['prime256v1', 'secp384r1', 'secp521r1']);
 const OID = { data: '1.2.840.113549.1.7.1', signedData: '1.2.840.113549.1.7.2', contentType: '1.2.840.113549.1.9.3', messageDigest: '1.2.840.113549.1.9.4', signingTime: '1.2.840.113549.1.9.5', signingCertV1: '1.2.840.113549.1.9.16.2.12', signingCertV2: '1.2.840.113549.1.9.16.2.47', rsaEncryption: '1.2.840.113549.1.1.1' };
 
 /** Anything that can sign: a key in memory, a hardware module, a remote service. */
@@ -641,6 +642,8 @@ export interface Signer {
 export function keySigner(privateKey: KeyObject, certificate: Uint8Array, chain: readonly Uint8Array[] = []): Signer {
   const t = privateKey.asymmetricKeyType;
   if (t !== 'rsa' && t !== 'ec') throw new PdfSignError('only RSA and ECDSA keys sign PDFs here');
+  const curve = privateKey.asymmetricKeyDetails?.namedCurve;
+  if (t === 'ec' && (!curve || !EC_CURVES.has(curve))) throw new PdfSignError(`the elliptic curve ${curve ?? 'unknown'} is not supported; P-256, P-384 and P-521 are`);
   return { certificate, chain, algorithm: t === 'rsa' ? 'rsa' : 'ecdsa', sign: (data, hash) => cryptoSign(hash, data, privateKey) };
 }
 
@@ -779,8 +782,11 @@ export function prepareSignature(input: Uint8Array, o: SignOptions): Prepared {
   const pageRef = pages[pageIndex]!;
   const page = doc.get(pageRef.num) as PdfDict;
 
-  const size = Number(doc.trailer.entries.get('Size'));
-  const maxNum = Math.max(size, ...doc.entries.keys()) + 1;
+  const declared = Number(doc.trailer.entries.get('Size'));
+  const size = Number.isInteger(declared) && declared >= 0 ? declared : 0;
+  let highest = size;
+  for (const n of doc.entries.keys()) if (n > highest) highest = n;
+  const maxNum = highest + 1;
   const sigNum = maxNum;
   const widgetNum = maxNum + 1;
   const apNum = maxNum + 2;
@@ -978,6 +984,8 @@ interface FieldInfo {
   readonly name: string;
   readonly ft: string | null;
   readonly value: PdfObj;
+  /** The /V entry as written (a reference, if it is one), so that the place of the signature dictionary can be checked. */
+  readonly valueRaw: PdfObj | undefined;
 }
 
 /** The terminal fields of the AcroForm with their full names, their type and value inherited from parents as the standard says. */
@@ -987,7 +995,7 @@ function fieldsOf(doc: Doc): FieldInfo[] {
   if (!isDict(acro)) return [];
   const out: FieldInfo[] = [];
   const seen = new Set<number>();
-  const walk = (o: PdfObj, prefix: string, ft: string | null, value: PdfObj, depth: number) => {
+  const walk = (o: PdfObj, prefix: string, ft: string | null, value: PdfObj, valueRaw: PdfObj | undefined, depth: number) => {
     if (depth > 16 || out.length > 10_000) return;
     if (isRef(o)) {
       if (seen.has(o.num)) return;
@@ -999,13 +1007,14 @@ function fieldsOf(doc: Doc): FieldInfo[] {
     const full = t === null ? prefix : prefix ? `${prefix}.${t}` : t;
     const myFt = doc.resolve(d.entries.get('FT'));
     const nextFt = isName(myFt) ? myFt.value : ft;
+    const myRaw = d.entries.has('V') ? d.entries.get('V') : valueRaw;
     const myV = d.entries.has('V') ? doc.resolve(d.entries.get('V')) : value;
     const kids = doc.resolve(d.entries.get('Kids'));
-    if (Array.isArray(kids) && kids.length) kids.forEach((k) => walk(k, full, nextFt, myV, depth + 1));
-    else out.push({ name: full, ft: nextFt, value: myV });
+    if (Array.isArray(kids) && kids.length) kids.forEach((k) => walk(k, full, nextFt, myV, myRaw, depth + 1));
+    else out.push({ name: full, ft: nextFt, value: myV, valueRaw: myRaw });
   };
   const fields = doc.resolve(acro.entries.get('Fields'));
-  if (Array.isArray(fields)) fields.forEach((f) => walk(f, '', null, null, 0));
+  if (Array.isArray(fields)) fields.forEach((f) => walk(f, '', null, null, undefined, 0));
   return out;
 }
 
@@ -1028,12 +1037,14 @@ export function verifyPdf(input: Uint8Array, o: VerifyOptions): Report {
     const key = `${f.name}`;
     if (seenSig.has(key)) continue;
     seenSig.add(key);
-    signatures.push(verifyOne(input, f.name, v, o));
+    const entry = isRef(f.valueRaw) ? doc.entries.get(f.valueRaw.num) : undefined;
+    signatures.push(verifyOne(input, f.name, v, o, entry && entry.type === 1 && entry.a >= 0 ? entry.a : null));
   }
   return { signatures, unsignedFields: unsigned };
 }
 
-function verifyOne(file: Uint8Array, field: string, v: PdfDict, o: VerifyOptions): Signature {
+/** `at` is where the signature dictionary starts in the file, or null when it is not an object written at a known place. */
+function verifyOne(file: Uint8Array, field: string, v: PdfDict, o: VerifyOptions, at: number | null): Signature {
   const problems: string[] = [];
   const br = v.entries.get('ByteRange');
   const contents = v.entries.get('Contents');
@@ -1047,6 +1058,9 @@ function verifyOne(file: Uint8Array, field: string, v: PdfDict, o: VerifyOptions
   if (!isString(contents)) return fail(field, range, ['the signature has no contents']);
   if (a !== 0) problems.push('the byte range does not start at the start of the file');
   if (b < a || c < b + 2 || c + d > file.length) problems.push('the byte range overlaps itself or runs past the file');
+  // The dictionary that names the signature (its reason, location, time and SubFilter) has to be part of what was signed:
+  // an object of that number written later would let an update rewrite them under a signature that still verifies.
+  if (at === null || at >= b) problems.push('the signature dictionary was written or changed after the document was signed');
   if (problems.length) return fail(field, range, problems);
   // The gap must be exactly the hex string that holds the signature, so nothing else can hide in it.
   const gap = latin1(file.subarray(b, c));
@@ -1080,6 +1094,8 @@ function verifyOne(file: Uint8Array, field: string, v: PdfDict, o: VerifyOptions
     const ok = info.sigOid === OID.rsaEncryption || (hash !== null && info.sigOid === RSA_SIG_OID[hash]);
     if (!ok) problems.push(`signature algorithm ${info.sigOid} does not fit an RSA key and ${hashName ?? 'this digest'}`);
   } else if (keyType === 'ec') {
+    const curve = cert.publicKey.asymmetricKeyDetails?.namedCurve;
+    if (!curve || !EC_CURVES.has(curve)) problems.push(`the elliptic curve ${curve ?? 'unknown'} is not supported; P-256, P-384 and P-521 are`);
     if (!hash || info.sigOid !== EC_SIG_OID[hash]) problems.push(`signature algorithm ${info.sigOid} does not fit an ECDSA key and ${hashName ?? 'this digest'}`);
   } else problems.push(`a ${keyType ?? 'unknown'} key is not supported`);
 

@@ -357,7 +357,7 @@ Each rebuild is measured against a reference implementation, the way the Files a
 
 **Why it is high value.** It guards the most sensitive data a person owns, its server surface is small, and the wire protocol is fixed by official clients, so every behaviour can be compared byte for byte with a reference.
 
-**Blocks it uses.** 34 blocks in all: 20 already built and 14 new.
+**Blocks it uses.** 34 blocks in all, every one built: 20 from the foundation library and 14 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, jobs, watchdog, backups, retention, cache, objects, uploads.
 - New: argon2id, password-hash, vault-model, password-policy, webauthn, magic-links, secret-sharing, password-generator, jwt, token-service, webpush, smtp-protocol, mail-queue, snapshot-restore.
@@ -389,7 +389,7 @@ flowchart LR
 
 **Why it is high value.** Almost every product needs uptime checks and a status page, the checks are well defined, and it exercises probes, alert rules and public pages that every other rebuild reuses.
 
-**Blocks it uses.** 32 blocks in all: 19 already built and 13 new.
+**Blocks it uses.** 32 blocks in all, every one built: 19 from the foundation library and 13 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, jobs, watchdog, backups, retention, cache, notify.
 - New: uptime-probes, push-monitors, status-pages, alert-rules, asn1-der, cert-store, dns-wire, timeseries, prometheus-text, webpush, api-client, websocket-frames, ws-rpc.
@@ -421,7 +421,7 @@ flowchart LR
 
 **Why it is high value.** Analytics is a universal need, the data model is simple, and it reuses ingest, rollups and charts that every dashboard product needs.
 
-**Blocks it uses.** 28 blocks in all: 15 already built and 16 new.
+**Blocks it uses.** 28 blocks in all, every one built: 15 from the foundation library and 16 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, consent, analytics.
 - New: web-analytics, ua-parse, geoip, timeseries, columnar-agg, cohorts, sketches, rest-filter-syntax, view-engine, dashboards, svg-writer, chart-spec, stats-basic, experiments, tenant-model, webhook-catalog.
@@ -453,7 +453,7 @@ flowchart LR
 
 **Why it is high value.** Email at volume is hard to get right, costs real money on hosted services, and the same blocks serve receipts, digests and marketing automation.
 
-**Blocks it uses.** 35 blocks in all: 23 already built and 13 new.
+**Blocks it uses.** 35 blocks in all, every one built: 23 from the foundation library and 13 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, jobs, watchdog, backups, retention, cache, importer, consent, analytics, reports, query.
 - New: smtp-protocol, mail-queue, mail-tracking, campaigns, subscriber-lists, segments, mime, bounce-classify, html-sanitize, email-html, template-engine, email-address, dkim-sign.
@@ -485,7 +485,7 @@ flowchart LR
 
 **Why it is high value.** Booking is a daily-use product with a sharp definition of correct: no double bookings, correct across time zones and daylight-saving changes. The library already holds the time and booking cores.
 
-**Blocks it uses.** 42 blocks in all: 26 already built and 27 new.
+**Blocks it uses.** 42 blocks in all, every one built: 26 from the foundation library and 27 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, jobs, watchdog, backups, retention, cache, i18n, notify, pwa, palette, ux, booking, time, payments.
 - New: icalendar, caldav, sun-calc, pricing, ledger, inventory, cart, checkout, assignment-rules, smtp-protocol, mail-queue, sequences, embed-protocol, webhook-catalog, jwt, client-registry, oauth2-server, websocket-frames, ws-rpc, webrtc-signaling, call-rooms, entitlements, tenant-model, api-client, credential-vault, formula-engine, form-builder.
@@ -517,7 +517,7 @@ flowchart LR
 
 **Why it is high value.** Every organisation drowns in documents; the pipeline (intake, extract, classify, search) is what most document products need.
 
-**Blocks it uses.** 43 blocks in all: 27 already built and 17 new.
+**Blocks it uses.** 43 blocks in all, every one built: 27 from the foundation library and 17 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, jobs, watchdog, backups, retention, cache, objects, uploads, uploadsafe, imagemeta, tree, pdf, search, docparse, privacy.
 - New: fuzzy-match, doc-classify, consume-inbox, pdf-parse, ocr-plan, thumbnails, storage-policies, imap-protocol, mime, email-threading, custom-fields, workflow-graph, unicode-text, template-engine, document-templates, zip-write, multipart-parse.
@@ -549,7 +549,7 @@ flowchart LR
 
 **Why it is high value.** Documentation is every team's second product; the page tree, revisions and permissions are reused by every knowledge product, and the library already holds history, search and tree.
 
-**Blocks it uses.** 40 blocks in all: 30 already built and 11 new.
+**Blocks it uses.** 40 blocks in all, every one built: 30 from the foundation library and 11 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, jobs, watchdog, backups, retention, cache, i18n, notify, pwa, palette, ux, oidc, pdf, search, grants, drafts, history, tree.
 - New: html-sanitize, markdown, wiki-pages, toc-outline, text-diff, xml-dsig, saml, ldap, template-engine, webhook-catalog, zip-write.
@@ -581,7 +581,7 @@ flowchart LR
 
 **Why it is high value.** Signing is high-value and high-trust, the process is a precise state machine, and the sealing and evidence blocks are reused anywhere a record must be provably unchanged.
 
-**Blocks it uses.** 32 blocks in all: 20 already built and 17 new.
+**Blocks it uses.** 32 blocks in all, every one built: 20 from the foundation library and 17 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, jobs, watchdog, backups, retention, cache, pdf, oidc.
 - New: pdf-parse, pdf-forms, esign-envelope, signature-capture, asn1-der, trusted-timestamp, pdf-sign, document-seal, template-engine, document-templates, webhook-catalog, tenant-model, smtp-protocol, mail-queue, html-sanitize, email-html, zip-write.
@@ -613,7 +613,7 @@ flowchart LR
 
 **Why it is high value.** Identity is the shared dependency of every other rebuild and has a public conformance suite, so correctness can be proved rather than argued.
 
-**Blocks it uses.** 41 blocks in all: 18 already built and 24 new.
+**Blocks it uses.** 41 blocks in all, every one built: 18 from the foundation library and 24 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, jobs, watchdog, backups, retention, cache.
 - New: realm-model, client-registry, jwt, oauth2-server, token-service, oidc-provider, xml-dsig, saml, ldap, json-patch, scim, identity-brokering, login-flows, webauthn, argon2id, password-hash, password-policy, magic-links, signing-keys, access-policy, iam-policy, tenant-model, webhook-catalog, cors-cookies.
@@ -646,7 +646,7 @@ flowchart LR
 
 **Why it is high value.** It is the most-starred application in the inventory, and its engine (graph, expressions, credentials, retries, run history) is the connective tissue the factory itself needs.
 
-**Blocks it uses.** 39 blocks in all: 24 already built and 14 new.
+**Blocks it uses.** 39 blocks in all, every one built: 24 from the foundation library and 14 added for it.
 
 - Already built: validate, config, observe, health, secheaders, accounts, sessions, rbac, audit, migrations, paging, ratelimit, crypto, jobs, watchdog, backups, retention, cache, webhooks, etl, importer, tabular, mcp, resilience.
 - New: workflow-graph, expression-engine, json-schema, node-registry, credential-vault, api-client, trigger-polling, execution-log, json-patch, jsonpath, llm-provider, agent-loop, webhook-catalog, template-engine.
