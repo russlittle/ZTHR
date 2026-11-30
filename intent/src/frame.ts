@@ -78,6 +78,17 @@ export interface Question {
   readonly protects: string;
   readonly consequence: Consequence;
   readonly sourceOrigin?: Origin;
+  /** What the studio would answer, and on what evidence. Shown as a recommendation; it is never the person's answer until they confirm it. */
+  readonly suggest?: Suggestion;
+}
+
+/** A recommended answer: the options it would pick, in one line why, and which reading said each option. */
+export interface Suggestion {
+  /** The options recommended; none where the readings split and only the person can choose. */
+  readonly picks: readonly string[];
+  readonly why: string;
+  /** For each option, the model families whose reading gave it, so a split is shown side by side, not hidden. */
+  readonly from?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**

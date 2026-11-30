@@ -60,6 +60,7 @@ export function sections(path: string, text: string): Sections {
   let where: 'end' | 'notes' | 'variants' | 'info' | null = null;
   let level = 0;
   let end: string[] = [];
+  let endLabelled = false;
   const notes: Note[] = [];
   const variants: Variant[] = [];
   const labelled: Labelled[] = [];
@@ -81,8 +82,12 @@ export function sections(path: string, text: string): Sections {
     if (label) {
       const text = body.replace(label.re, '').trim();
       if (text) {
-        if (label.slot === 'end') end.push(text);
-        else labelled.push({ slot: label.slot, text, origin });
+        // One end serves the whole product: the first good-hire answer states it, and every further answer is an
+        // outcome of its own, never run on into the first.
+        if (label.slot === 'end' && !endLabelled) {
+          end.push(text);
+          endLabelled = true;
+        } else labelled.push({ slot: label.slot === 'end' ? 'outcome' : label.slot, text, origin });
       }
       return;
     }
