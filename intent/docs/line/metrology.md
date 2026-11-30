@@ -104,7 +104,7 @@ The 305 blocks calibrated so far, of 316:
 | `rbac` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.5% | 3 | 0 | 2026-11-29 |
 | `secheaders` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.0% | 3 | 0 | 2026-11-29 |
 | `apikeys` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-29 |
-| `accounts` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-29 |
+| `accounts` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
 | `sessions` | not certified: 5 planted defects not rejected, and not ruled equivalent | 98.3% | 5 | 0 | 2026-11-29 |
 | `oidc` | not certified: 4 planted defects not rejected, and not ruled equivalent | 98.3% | 4 | 0 | 2026-11-29 |
 | `webhooks` | not certified: 7 planted defects not rejected, and not ruled equivalent | 97.4% | 7 | 0 | 2026-11-29 |

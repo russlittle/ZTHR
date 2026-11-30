@@ -14,6 +14,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_PROJECTS, REPO_ROOT, cmp, readProject, type Project } from './sbom.ts';
 
+/**
+ * The licences the repository's own products are released under (LICENSING.md). They judge only the project itself:
+ * every dependency must still be on ALLOWED.
+ */
+export const OWN: readonly string[] = ['Apache-2.0', 'FSL-1.1-ALv2'];
+
 /** Permissive licences compatible with shipping under Apache-2.0. */
 export const ALLOWED: readonly string[] = ['Apache-2.0', 'MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'BlueOak-1.0.0', 'CC0-1.0', 'Python-2.0'];
 
@@ -85,11 +91,11 @@ export interface Row {
 }
 
 /** One row per distinct production name@version of a project, plus one for the project itself. */
-export function check(project: Project, label: string, allowed: readonly string[] = ALLOWED): Row[] {
-  const verdict = (licence: string | undefined): { ok: boolean; reason: string } => {
+export function check(project: Project, label: string, allowed: readonly string[] = ALLOWED, own: readonly string[] = OWN): Row[] {
+  const verdict = (licence: string | undefined, list: readonly string[] = allowed): { ok: boolean; reason: string } => {
     if (!licence) return { ok: false, reason: 'no licence' };
     try {
-      return satisfies(parseSpdx(licence), allowed) ? { ok: true, reason: 'allowed' } : { ok: false, reason: 'not on the allow list' };
+      return satisfies(parseSpdx(licence), list) ? { ok: true, reason: 'allowed' } : { ok: false, reason: 'not on the allow list' };
     } catch (err) {
       return { ok: false, reason: `not an SPDX expression (${(err as Error).message})` };
     }
@@ -101,7 +107,7 @@ export function check(project: Project, label: string, allowed: readonly string[
     if (rows.has(key)) continue;
     rows.set(key, { project: label, name: p.name, version: p.version, licence: p.licence ?? '-', source: p.licenceSource, ...verdict(p.licence) });
   }
-  const self: Row = { project: label, name: `${project.name} (this project)`, version: project.version, licence: project.licence ?? '-', source: 'package.json', ...verdict(project.licence) };
+  const self: Row = { project: label, name: `${project.name} (this project)`, version: project.version, licence: project.licence ?? '-', source: 'package.json', ...verdict(project.licence, own) };
   return [self, ...[...rows.keys()].sort(cmp).map((k) => rows.get(k) as Row)];
 }
 

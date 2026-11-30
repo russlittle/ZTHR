@@ -60,6 +60,18 @@ export const history = (ws: Workspace): History[] =>
     .filter(Boolean)
     .map((l) => JSON.parse(l) as History);
 
+/** What a workspace holds, as prepare() takes it: the words, readings and answers, and what the studio keeps beside them. */
+export function input(dir: string): Parameters<typeof prepare>[0] {
+  const files = list(join(dir, 'sources')).map((f) => ({ path: f, text: readFileSync(join(dir, 'sources', f), 'utf8') }));
+  const readings = list(join(dir, 'readings')).map((f) => JSON.parse(readFileSync(join(dir, 'readings', f), 'utf8')) as unknown);
+  const answers = JSON.parse(readFileSync(join(dir, 'answers.json'), 'utf8')) as Record<string, Given>;
+  const optional = <T>(f: string): T | undefined => (existsSync(join(dir, f)) ? (JSON.parse(readFileSync(join(dir, f), 'utf8')) as T) : undefined);
+  const options = optional<NonNullable<Parameters<typeof prepare>[0]['options']>>('options.json');
+  const journeys = optional<NonNullable<Parameters<typeof prepare>[0]['journeys']>>('journeys.json');
+  const people = optional<NonNullable<Parameters<typeof prepare>[0]['people']>>('people.json');
+  return { files, readings, answers, ...(options ? { options } : {}), ...(journeys ? { journeys } : {}), ...(people ? { people } : {}) };
+}
+
 export function load(ws: Workspace): Prepared {
   const files = list(join(ws.dir, 'sources')).map((f) => ({ path: f, text: readFileSync(join(ws.dir, 'sources', f), 'utf8') }));
   const readings = list(join(ws.dir, 'readings')).map((f) => JSON.parse(readFileSync(join(ws.dir, 'readings', f), 'utf8')) as unknown);

@@ -77,12 +77,18 @@ test('issue gives a bearer pair; the access token is an RFC 9068 at+jwt with the
   assert.deepEqual([i.active, i.sub, i.scope, i.token_type, i.client_id], [true, 'ana', 'read write', 'access_token', 'web']);
 });
 
+/** A token with one signature character changed for a different one, so the signature always differs. Changing the last characters can leave the decoded bytes the same, because base64url's last character carries padding bits. */
+const tamper = (jwt: string): string => {
+  const i = jwt.lastIndexOf('.') + 5;
+  return jwt.slice(0, i) + (jwt[i] === 'A' ? 'B' : 'A') + jwt.slice(i + 1);
+};
+
 test('introspection says only {active:false} to anything wrong', () => {
   const { svc, t } = make();
   const p = svc.issue(grant);
   const other = make({ keys: { k1: { alg: 'ES256', ...generateKeyPairSync('ec', { namedCurve: 'P-256' }) } as JwtKey } });
   const foreign = other.svc.issue(grant).access_token;
-  for (const bad of [foreign, 'nonsense', '', 'a.b.c', p.access_token.slice(0, -2) + 'AA', p.refresh_token + 'x', undefined as unknown as string]) assert.deepEqual(svc.introspect(bad), { active: false });
+  for (const bad of [foreign, 'nonsense', '', 'a.b.c', tamper(p.access_token), p.refresh_token + 'x', undefined as unknown as string]) assert.deepEqual(svc.introspect(bad), { active: false });
   t.now += 600_000;
   assert.deepEqual(svc.introspect(p.access_token), { active: false }, 'expired at its exp second');
   assert.equal(svc.introspect(p.refresh_token).active, true, 'the refresh token outlives it');
