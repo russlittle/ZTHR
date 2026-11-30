@@ -4,6 +4,7 @@
  * happen. Each suggestion here is worked out by rule from the datum and says which balloons it comes from. A
  * person adds it with one tap, and only then is it in the package; their own journeys go in beside them.
  */
+import { nameHead } from './names.ts';
 import type { Ballooned } from './frame.ts';
 import type { Prepared } from './pipeline.ts';
 import { same } from './diff.ts';
@@ -50,7 +51,7 @@ export function suggestJourneys(p: Prepared): Suggestion[] {
   // Everyone on the other side of an activity walks their own part, and only their part.
   for (const person of st.filter((s) => s.slot === 'people' && /other side/.test(s.text))) {
     const name = who(person);
-    const rule = st.find((s) => s.slot === 'constraints' && s.text.toLowerCase().includes(singular(name.split(/[ ,]/)[0]!.toLowerCase())) && !/^never/i.test(s.text));
+    const rule = st.find((s) => s.slot === 'constraints' && s.text.toLowerCase().includes(nameHead(name)) && !/^never/i.test(s.text));
     add('other side', `${name} use it too. Their journey proves they can do their part and see no more than they should.`, [person.balloon, ...(rule ? [rule.balloon] : [])], { persona: singular(name), goal: rule ? `As ${name}: ${rule.text}` : `As ${name}, do their part in "${outcomes[0]?.text ?? first.goal}", and see nothing beyond it` }, name);
   }
   // Every thing that must never happen gets a journey that tries to make it happen, and must be refused.

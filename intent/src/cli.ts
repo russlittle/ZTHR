@@ -34,6 +34,64 @@ if (cmd === 'agents') {
   if (code < 0) await new Promise<void>((done) => process.stdin.on('end', done));
   process.exit(Math.max(code, 0));
 }
+if (cmd === 'floor') {
+  // The factory floor: work orders from a build package, then each order through a worker and its acceptance.
+  const { planPackage, planWorkspace, run } = await import('./floor.ts');
+  const arg = (k: string) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : undefined; };
+  const into = arg('--into');
+  if (rest[0] === 'plan' && arg('--package') && into) {
+    const orders = planPackage(arg('--package')!, into, rest.includes('--pilot'));
+    process.stdout.write(`${orders.length} orders${orders[0]?.pilot ? ' (pilot: not signed and released, nothing ships)' : ''}, routing in ${into}/routing.md\n`);
+    process.exit(0);
+  }
+  if (rest[0] === 'plan' && arg('--workspace') && into) {
+    const orders = await planWorkspace(arg('--workspace')!, into);
+    process.stdout.write(`${orders.length} orders (pilot from the workspace: nothing is issued, nothing ships), routing in ${into}/routing.md\n`);
+    process.exit(0);
+  }
+  if (rest[0] === 'journey' && rest[1]) {
+    const { implemented } = await import('./floor.ts');
+    const { readFileSync: rf } = await import('node:fs');
+    const ok = implemented(rf(rest[1], 'utf8'));
+    process.stdout.write(`${ok ? 'implemented' : 'not implemented: a skeleton is reported unknown, never passed'}  ${rest[1]}\n`);
+    process.exit(ok ? 0 : 1);
+  }
+  if (rest[0] === 'run' && arg('--orders') && into) {
+    const results = run(arg('--orders')!, into, arg('--worker') ?? process.env['FLOOR_WORKER'] ?? null);
+    for (const r of results) process.stdout.write(`${r.accepted ? 'accepted' : 'not accepted'}  ${r.order}${r.failed ? `  (${r.failed})` : ''}\n`);
+    process.exit(results.some((r) => !r.accepted) ? 1 : 0);
+  }
+  process.stderr.write('usage: intent floor plan --package <release dir> --into <build dir> [--pilot]\n       intent floor plan --workspace <dir> --into <build dir>   (a pilot: nothing is issued)\n       intent floor run --orders <dir> --into <build dir> [--worker "<cmd>"]\n');
+  process.exit(2);
+}
+if (cmd === 'walk') {
+  // One round of the maturity loop on a workspace: take every default, then report stops, pedantic questions and friction edges.
+  const { nextNextNext, pedantic } = await import('./defaults.ts');
+  const { edges } = await import('./loop.ts');
+  const i = rest.indexOf('--workspace');
+  if (i < 0 || !rest[i + 1]) {
+    process.stderr.write('usage: intent walk --workspace <dir>\n');
+    process.exit(2);
+  }
+  const { readdirSync: rd, readFileSync: rf } = await import('node:fs');
+  const { join: j } = await import('node:path');
+  const dir = rest[i + 1]!;
+  const inp = {
+    files: rd(j(dir, 'sources')).sort().map((f) => ({ path: f, text: rf(j(dir, 'sources', f), 'utf8') })),
+    readings: rd(j(dir, 'readings')).sort().map((f) => JSON.parse(rf(j(dir, 'readings', f), 'utf8')) as unknown),
+    answers: JSON.parse(rf(j(dir, 'answers.json'), 'utf8')),
+  };
+  const w = nextNextNext(inp as never);
+  const out = [
+    `Next, next, next: overall ${w.review.overall}; ${w.review.panel.map((r) => `${r.name} ${r.grade}`).join(', ')}`,
+    `People: ${w.review.people.map((x) => `${x.name} ${x.grade}`).join('; ')}`,
+    `Stops (questions with nothing to take): ${w.stops.length}${w.stops.map((q) => `\n  - ${q.text}`).join('')}`,
+    `Pedantic questions (no answer changes the build): ${pedantic(inp as never, w).map((q) => `\n  - ${q.text}`).join('') || 'none'}`,
+    `Friction edges: ${edges(w.prepared, w.review).map((e) => `\n  - ${e.kind}: ${e.sides.join(' vs ') || e.id} (balloons ${e.balloons.join(', ') || 'none'})`).join('') || 'none'}`,
+  ];
+  process.stdout.write(`${out.join('\n')}\n`);
+  process.exit(w.stops.length ? 1 : 0);
+}
 const files: { path: string; text: string }[] = [];
 const readings: unknown[] = [];
 let answers = {};

@@ -3,6 +3,7 @@
  * flows for states with no way in or out, and the frame for the pairings every intent needs. Each gap is a
  * question that names what it protects.
  */
+import { nameHead } from './names.ts';
 import type { Question, Statement } from './frame.ts';
 
 // ---------------------------------------------------------------- Decision tables
@@ -145,7 +146,7 @@ export function checkPairings(statements: readonly Statement[]): Question[] {
   const people = statements.filter((s) => s.slot === 'people');
   const primary = people.find((s) => /who it is for/.test(s.text)) ?? people.find((s) => !/other side/.test(s.text));
   const nameOf = (s: Statement) => s.text.replace(/\s*\(.*\)$/, '').trim();
-  const head = (n: string) => n.split(/[ ,]/)[0]!.toLowerCase().replace(/(ies)$/, 'y').replace(/(?<!s)s$/, '').replace(/[^a-z]/g, '');
+  const head = nameHead;
   const said = (n: string, never: boolean) => {
     const h = head(n);
     return h.length > 2 && statements.some((s) => s.slot === 'constraints' && /^never\b/i.test(s.text) === never && new RegExp(`\\b${h}`).test(s.text.toLowerCase()));
