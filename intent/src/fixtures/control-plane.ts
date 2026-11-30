@@ -133,7 +133,8 @@ const substantive = (l: string) => {
 };
 
 const ASSERTION = /\bassert\b|\bexpect\(|\.(?:equal|deepEqual|strictEqual|match|ok|throws|rejects)\(/;
-const SKIPPED = /\b(?:test|it|describe)\.(?:skip|only|todo)\(|\{\s*(?:skip|only|todo)\s*:\s*(?!false)|\bStryker disable\b/;
+/** A test call that is skipped, focused or left to do, or a mutation-disable comment: at the start of a statement. */
+const SKIPPED = /^\s*(?:test|it|describe)\.(?:skip|only|todo)\(|^\s*(?:test|it|describe)\(.*\{\s*(?:skip|only|todo)\s*:(?!\s*false\b)|\/[/*]\s*Stryker disable\b/;
 
 interface GateFacts {
   readonly id: string;
