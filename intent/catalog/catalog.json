@@ -2699,6 +2699,20 @@
       ],
       "tests": 19,
       "home": "intent/blocks/model-panel"
+    },
+    {
+      "name": "sis-connector",
+      "purpose": "Credit awards sent to a student information system exactly once per idempotency key: a canonical award record, a mapped Ethos-style JSON adapter, a signed webhook, a CSV file and a printable registrar form, safe retries, signed confirm-back, a log of every send, and a mock receiver",
+      "requires": [
+        "idempotency",
+        "outbound",
+        "resilience",
+        "tabular",
+        "validate",
+        "webhooks"
+      ],
+      "tests": 29,
+      "home": "intent/blocks/sis-connector"
     }
   ]
 }
