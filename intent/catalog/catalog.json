@@ -384,9 +384,9 @@
     },
     {
       "name": "audit",
-      "purpose": "A hash-chained audit log of changes and sensitive reads, verifiable end to end and against a published head",
+      "purpose": "A hash-chained audit log of changes and sensitive reads, verifiable end to end and against a published head, with a conditional append so instances sharing a store cannot fork the chain",
       "requires": [],
-      "tests": 11,
+      "tests": 16,
       "home": "intent/blocks/audit"
     },
     {
