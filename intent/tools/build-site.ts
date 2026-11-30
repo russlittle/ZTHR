@@ -12,6 +12,7 @@
  *   /fleet         everything in service
  *   /deployment    deployment engineering: environments, deploys, over-the-air updates and monitoring
  *   /mission       mission control: the front office, which runs the plant
+ *   /admin         People: who may use the tools, for admins (the factory's standard admin surface)
  *   /lines         product lines
  *   /metrology     the lab: the measures QA uses, gauge certificates, control charts, the claims audit
  *   /maintenance   the night shift: the tags, the morning report, gauge scores and the crew
@@ -26,7 +27,8 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { build, type Plugin } from 'esbuild';
+import { adminPage } from '../src/admin/page.ts';
 import { lineBar, type Dept } from '../src/console/line.ts';
 import { AREAS, area, standingOf, type AreaKey } from '../src/console/plant-model.ts';
 import { evidenceFor, stateLine, standingPanel } from './area-pages.ts';
@@ -44,7 +46,7 @@ const GATED = !process.argv.includes('--open');
 const PAGES = [...new Set(AREAS.map((a) => a.page))];
 const gate = (html: string) => {
   if (!GATED) return html;
-  const out = html.replace('<html lang="en">', '<html lang="en" class="gated">').replace(new RegExp(`(<script src="/(${PAGES.join('|')})/app\\.js"></script>)`), '<script src="/console/gate.js"></script>\n$1');
+  const out = html.replace('<html lang="en">', '<html lang="en" class="gated">').replace(new RegExp(`(<script src="/(${[...PAGES, 'admin'].join('|')})/app\\.js"></script>)`), '<script src="/console/gate.js"></script>\n$1');
   if (!out.includes('class="gated"') || !out.includes('/console/gate.js')) throw new Error('a gated page did not take the gate');
   return out;
 };
@@ -59,14 +61,22 @@ const withLine = (html: string, d: Dept) => {
 const facts = plantFacts();
 const standing = standingOf(facts);
 
+// Pages run the factory's blocks unchanged: what the blocks take from node:crypto comes from src/browser instead.
+const browserCrypto: Plugin = {
+  name: 'node-crypto-for-the-browser',
+  setup(b) {
+    b.onResolve({ filter: /^node:crypto$/ }, () => ({ path: join(HERE, 'src/browser/node-crypto.ts') }));
+  },
+};
 async function bundle(entry: string, out: string) {
-  await build({ entryPoints: [join(HERE, entry)], bundle: true, format: 'iife', target: 'es2022', minify: true, outfile: join(OUT, out), logLevel: 'warning', legalComments: 'none' });
+  await build({ entryPoints: [join(HERE, entry)], bundle: true, format: 'iife', target: 'es2022', minify: true, outfile: join(OUT, out), logLevel: 'warning', legalComments: 'none', plugins: [browserCrypto] });
 }
 
-for (const d of [...PAGES, 'console']) mkdirSync(join(OUT, d), { recursive: true });
+for (const d of [...PAGES, 'console', 'admin']) mkdirSync(join(OUT, d), { recursive: true });
 await bundle('src/studio/app.ts', 'intent/app.js');
 await bundle('src/gate.ts', 'console/gate.js');
 await bundle('src/tour.ts', 'console/tour.js');
+await bundle('src/admin/app.ts', 'admin/app.js');
 for (const [src, dir] of [['mission', 'mission'], ['factory', 'factory'], ['lines', 'lines'], ['shipping', 'shipping'], ['fleet', 'fleet'], ['metrology', 'metrology'], ['maintenance', 'maintenance'], ['process', 'process'], ['rework', 'rework'], ['deployment', 'deployment']] as const) await bundle(`src/console/${src}.ts`, `${dir}/app.js`);
 // The calibration certificates and the night shift's records, as this commit holds them: metrology and maintenance
 // read them, and say so when there are none.
@@ -104,6 +114,16 @@ for (const a of AREAS) {
   writeFileSync(join(OUT, `${a.page}/index.html`), gate(withLine(html, a.key)));
 }
 
+// People: the factory's standard admin surface, here for the plant's own people. Each area can be given on its own,
+// and so can each product served under the site.
+const people = adminPage({
+  name: 'ZTHR',
+  areas: [...AREAS.filter((a, i) => AREAS.findIndex((b) => b.page === a.page) === i).map((a) => ({ key: a.page, label: a.label })), { key: 'cpl', label: 'Credit for prior learning (CPL)' }],
+  script: '/admin/app.js',
+  styles: ['/console/console.css', '/console/bar.css'],
+});
+writeFileSync(join(OUT, 'admin/index.html'), gate(withLine(people, 'mission')));
+
 // How it works: the plant's docs as pages, generated from the same sources as docs/line/*.md, with the depth ladder.
 const head = readFileSync(join(HERE, 'site/factory.html'), 'utf8').split('<title>')[0]!.replace('<link rel="stylesheet" href="/console/bar.css">', '<link rel="stylesheet" href="/console/bar.css">\n<link rel="stylesheet" href="/console/docs.css">');
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -138,4 +158,4 @@ writeFileSync(join(OUT, 'plant/index.html'), plant.replace(plantScript[0], '<scr
 copyFileSync(join(HERE, 'site/docs.css'), join(OUT, 'console/docs.css'));
 copyFileSync(join(HERE, 'site/console.css'), join(OUT, 'console/console.css'));
 copyFileSync(join(HERE, 'site/bar.css'), join(OUT, 'console/bar.css'));
-console.log(`built ${PAGES.map((x) => `/${x}`).join(', ')}, /line and /plant into ${OUT}${GATED ? ', behind Google sign-in by invitation' : ', open'}`);
+console.log(`built ${PAGES.map((x) => `/${x}`).join(', ')}, /admin, /line and /plant into ${OUT}${GATED ? ', behind Google sign-in by invitation' : ', open'}`);
