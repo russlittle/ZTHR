@@ -9,6 +9,7 @@
  */
 import catalogData from '../catalog/catalog.json' with { type: 'json' };
 import needsData from '../lexicon/needs.json' with { type: 'json' };
+import earnedData from '../catalog/earned.json' with { type: 'json' };
 import { Index, fold, stem, words } from '../blocks/search/index.ts';
 
 export interface LibraryBlock {
@@ -38,7 +39,7 @@ export interface Match {
 export const STOCK = 0.8;
 /** At or above this a block answers part of the need and is extended. */
 export const MODIFY = 0.6;
-/** At or above this a block is worth a person's look, and is listed, never added. */
+/** At or above this a block answers part of the need, and the factory weighs extending it against making the part. */
 export const CANDIDATE = 0.4;
 /** How many blocks the search hands on to be judged. */
 const SHORTLIST = 30;
@@ -177,3 +178,97 @@ export const sentences = (text: string): string[] =>
     .split(/(?<=[.;!?])\s+|\s+\((?=[^)]{20,}\))/)
     .map((s) => s.replace(/[()]/g, ' ').trim())
     .filter((s) => stems(s).length > 0);
+
+/** What a block has already earned: lines of code, tests, and its last measured mutation score (0 to 100). */
+export interface Earned {
+  readonly lines: number;
+  readonly tests: number;
+  readonly mutation: number | null;
+}
+export const EARNED = (earnedData as { blocks: Record<string, Earned> }).blocks;
+
+/** The factory's decision on a block that answers part of a need: extend it, or make the part. */
+export interface Weighed {
+  readonly block: string;
+  readonly answer: string;
+  readonly confidence: number;
+  /** Lines of the block the need would reuse: the block's lines for the answer, times how much of that answer the need says. */
+  readonly reused: number;
+  /** Of those, the lines already held by mutation tests (reused times the block's mutation score). */
+  readonly earned: number;
+  /** Lines still to make for the part of the need the block does not say, at the library's own lines per unit of need. */
+  readonly custom: number;
+  readonly take: boolean;
+  readonly reason: string;
+}
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2) : 0;
+};
+const rateCache = new WeakMap<object, number>();
+
+/**
+ * Lines per unit of need across the library: for each block with measured lines, its lines over the weight of
+ * everything it answers, and the median of those. It turns the weight of a need still unanswered into the lines it
+ * would take to make, at the rate the library itself was built.
+ */
+export function libraryRate(lib: readonly LibraryBlock[] = LIBRARY, ev: Readonly<Record<string, Earned>> = EARNED): number {
+  const hit = rateCache.get(ev);
+  if (hit !== undefined && lib === LIBRARY) return hit;
+  const b = build(lib);
+  const rates = lib.flatMap((x, i) => {
+    const e = ev[x.name];
+    const w = b.answerStems[i]!.reduce((a, s) => a + s.stems.reduce((n, t) => n + b.idf(t), 0), 0);
+    return e && e.lines > 0 && w > 0 ? [e.lines / w] : [];
+  });
+  const r = median(rates);
+  if (lib === LIBRARY) rateCache.set(ev, r);
+  return r;
+}
+
+/**
+ * Extend a block that answers part of a need, or make the part: decided by machine-native measures only, the lines
+ * the block gives that its tests and mutation score already hold, against the lines the part still needs made.
+ *
+ * An extension is merged back into the block, so the block's tests and mutation floor then hold it in every app that
+ * uses the block. That is cheaper than making the part only when what the block brings already earned is at least as
+ * much as what is left to make: then most of the part arrives tested. When the part left to make is larger, the
+ * extension would be mostly new code carried inside a fleet block, held and re-run wherever that block runs, for a
+ * part only this intent asked for; it is made as the part instead, where its tests are earned once, and the block's
+ * answer is recorded against it.
+ */
+export function weigh(need: string, m: Match, lib: readonly LibraryBlock[] = LIBRARY, ev: Readonly<Record<string, Earned>> = EARNED): Weighed {
+  const b = build(lib);
+  const at = lib.findIndex((x) => x.name === m.block);
+  const block = lib[at];
+  const e = ev[m.block];
+  const q = expand(need);
+  const pct = (x: number) => `${Math.round(x)}`;
+  if (!block || !e || e.lines <= 0) {
+    const custom = Math.round(libraryRate(lib, ev) * [...q.said].reduce((a, s) => a + b.idf(s), 0));
+    return { block: m.block, answer: m.answer, confidence: m.confidence, reused: 0, earned: 0, custom, take: false, reason: `Made: ${m.block} has no measured code to reuse, so the part (about ${custom} lines) is made` };
+  }
+  const weightOf = (ss: Iterable<string>) => [...ss].reduce((a, s) => a + b.idf(s), 0);
+  const answers = b.answerStems[at]!;
+  const all = answers.reduce((a, x) => a + weightOf(x.stems), 0) || 1;
+  const own = answers.find((x) => x.answer === m.answer)?.stems ?? stems(m.answer);
+  const reused = Math.round((e.lines * m.confidence * weightOf(own)) / all);
+  const held = e.tests > 0 && e.mutation !== null ? e.mutation / 100 : 0;
+  const earned = Math.round(reused * held);
+  // What the block says, in any of its own words: the part of the need left over is what has to be made.
+  const says = new Set([...stems(block.purpose), ...answers.flatMap((x) => x.stems), ...(block.asks ?? []).flatMap(stems)]);
+  const custom = Math.round(libraryRate(lib, ev) * weightOf([...q.said].filter((s) => !says.has(s))));
+  const take = earned > 0 && earned >= custom;
+  const facts = `${m.block} gives about ${reused} lines for "${m.answer}" (${Math.round(m.confidence * 100)}% of it said), ${earned} of them held by ${e.tests} tests at ${e.mutation === null ? 'no measured' : `a ${pct(e.mutation)}%`} mutation score; about ${custom} lines are left to make`;
+  return {
+    block: m.block,
+    answer: m.answer,
+    confidence: m.confidence,
+    reused,
+    earned,
+    custom,
+    take,
+    reason: take ? `Extended: ${facts}, so extending the block is cheaper than making the part` : `Made: ${facts}, more than the block brings earned, so the part is made and the block's answer recorded against it`,
+  };
+}

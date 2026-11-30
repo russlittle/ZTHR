@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { asks, manifest, manifestFiles, negated, unanswered } from '../src/manifest.ts';
+import { asks, elsewhere, manifest, manifestFiles, negated, unanswered, willNot } from '../src/manifest.ts';
 import { load } from '../src/workspace.ts';
 import { prepare } from '../src/pipeline.ts';
 import { release } from '../src/release.ts';
@@ -90,16 +90,29 @@ test('the library is searched for every need: what the rules leave to be made is
   assert.ok(added.length >= 30);
   for (const l of added) {
     assert.ok(l.source === 'stock' || l.source === 'modify', l.part);
-    assert.ok(l.why.length && l.why.every((w) => w.text.startsWith('The library answers this: ') && w.balloons.length), l.part);
+    assert.ok(l.why.length && l.why.every((w) => (w.text.startsWith('The library answers this: ') || /^The library answers part of this: .+ Extended: .+ so extending the block is cheaper than making the part$/.test(w.text)) && w.balloons.length), l.part);
     assert.deepEqual(l.library.map((b) => b.name), [l.from]);
   }
   // A custom assembly is made from the blocks that answer its balloons.
   const essay = m.lines.find((l) => l.source === 'make: new' && /uploads any standard text file/.test(l.part))!;
   assert.ok(essay.uses.some((f) => m.lines[f - 1]!.from === 'textfile'));
-  // What may answer part of a need is listed for a person, never added.
-  const listed = [...m.lines.flatMap((l) => l.candidates), ...m.trace.flatMap((t) => t.candidates)];
-  assert.ok(listed.length > 0);
-  for (const c of listed) assert.ok(!added.some((l) => l.from === c.block), `${c.block} is listed or added, not both`);
+  // What answers part of a need is decided by the factory, never left for a person: each is extended (a line of its
+  // own, or a reason on the line already carrying the block) or the part is made, with the measures that decided it.
+  const made = [...m.lines.flatMap((l) => l.weighed), ...m.trace.flatMap((t) => t.weighed)];
+  assert.ok(made.length > 0);
+  for (const c of made) {
+    assert.equal(c.take, false, `${c.block}: a block the factory extends is a line, not a note`);
+    assert.ok(c.earned < c.custom || c.earned === 0, `${c.block}: made only when what it brings earned is less than what is left to make`);
+    assert.match(c.reason, /^Made: .+ gives about \d+ lines .+ about \d+ lines are left to make/);
+    assert.ok(!added.some((l) => l.from === c.block && l.balloons.some((b) => m.trace.some((t) => t.weighed.includes(c) && t.balloon === b))), `${c.block} is made or extended for a balloon, not both`);
+  }
+  const extended = m.lines.flatMap((l) => l.why.filter((w) => w.text.startsWith('The library answers part of this: ')).map((w) => ({ l, w })));
+  for (const { l } of extended) assert.ok(l.library.length > 0 && (l.source === 'stock' || l.source === 'modify'), l.part);
+  const md = manifestFiles(m)['build-manifest.md']!;
+  assert.doesNotMatch(md, /a person decides/i);
+  assert.match(md, /## Partial answers, weighed/);
+  const json = JSON.parse(manifestFiles(m)['build-manifest.json']!) as { lines: { weighed: { decision: string; reason: string }[] }[] };
+  assert.ok(json.lines.flatMap((l) => l.weighed).every((w) => w.decision === 'make' && w.reason.startsWith('Made: ')));
 });
 
 test('the same datum gives the same manifest, library search and all', () => {
@@ -111,7 +124,14 @@ test('negative rule: an intent that says payment details are never kept gets no 
   const m = manifest(p);
   for (const part of ['Payments', 'Money and rounding', 'Independent second implementation']) assert.ok(!m.lines.some((l) => l.part === part), part);
   assert.ok(!m.lines.some((l) => l.library.some((b) => b.name === 'payments' || b.name === 'money')));
-  assert.deepEqual(m.denied.map((d) => d.id), ['payments-elsewhere']);
+  // Derived from the intent's own sentence ("payment details are never kept here … the university's separate payment
+  // system"), not from a hand list.
+  const elsewhere = m.denied.filter((d) => d.kind === 'elsewhere');
+  assert.deepEqual(elsewhere.map((d) => d.what), ['payment']);
+  assert.deepEqual(elsewhere[0]!.rules, ['money']);
+  for (const part of ['Payments', 'Money and rounding', 'Independent second implementation']) assert.ok(elsewhere[0]!.parts.includes(part), part);
+  assert.ok(!elsewhere[0]!.parts.includes('Receipts'), 'a part another rule still calls for is not ruled out with it');
+  assert.ok(m.lines.some((l) => l.part === 'Receipts'), 'Receipts stays: something cannot be undone');
   assert.match(manifestFiles(m)['build-manifest.md']!, /## Ruled out by the intent/);
 });
 
@@ -119,7 +139,7 @@ test('planted: take away the sentence that rules payments out, and the fee calls
   const p = cpl();
   const without = { ...p, model: { ...p.model, context: p.model.context.filter((t) => !/payment details are never kept/.test(t)) } };
   const m = manifest(without);
-  assert.deepEqual(m.denied, []);
+  assert.deepEqual(m.denied.filter((d) => d.kind === 'elsewhere'), []);
   assert.ok(m.lines.some((l) => l.part === 'Money and rounding'));
   // And a person who asks to pay online gets Payments, until the intent says payments are taken elsewhere.
   const pay = { ...without, statements: [...without.statements, { ...without.statements.find((s) => s.slot === 'constraints' && s.supplied.kind === 'person')!, balloon: 999, text: 'Students pay online for the assessment' }] };
@@ -150,4 +170,40 @@ test('planted: drop what the library search added, and the custom assemblies it 
   assert.ok(found.length > 5);
   assert.ok(found.some((f) => f.block === 'textfile'));
   for (const f of found) assert.equal(stripped.find((l) => l.find === f.find)!.source, 'make: new');
+});
+
+const rough = (body: string) => prepare({ files: [{ path: 'rough.md', text: `# Hives\n\n## The end in mind\n\nBeekeepers keep their bees alive through winter.\n\n${body}` }] });
+
+test('derived denial: whatever the intent puts outside the app, in its own words, takes the parts that would call for it', () => {
+  const base = '## What I want\n\n- Beekeepers pay online for a hive inspection\n';
+  assert.ok(manifest(rough(base)).lines.some((l) => l.part === 'Payments'));
+  for (const out of ['- Card numbers are never stored here\n', '- The app never takes payments; the club bursar does\n', '- Payments are handled elsewhere\n', '- Fees go through the club\'s separate payment system\n']) {
+    const m = manifest(rough(`${base}${out}`));
+    assert.ok(!m.lines.some((l) => l.part === 'Payments'), out);
+    assert.ok(m.denied.some((d) => d.kind === 'elsewhere' && d.parts.includes('Payments')), out);
+    assert.ok(!m.lines.some((l) => l.library.some((b) => b.name === 'payments')), out);
+  }
+  assert.deepEqual(elsewhere('payment details are never kept here, only that a fee was posted and paid'), ['payment details']);
+  assert.deepEqual(elsewhere('Hives are weighed every week'), []);
+});
+
+test('derived denial: a non-goal or an "It will not:" item never reaches a part by keyword; the same words asked for elsewhere still do', () => {
+  const asked = '## What I want\n\n- Beekeepers search their hive notes\n';
+  assert.ok(manifest(rough(asked)).lines.some((l) => l.part === 'Search'));
+  const reading = (family: string, nonGoals: string[], constraints: string[]) => ({ family, problem: 'bees die over winter', why: 'beekeepers keep their bees alive', outcomes: ['hives come through the winter'], people: [{ name: 'beekeeper', side: 'primary' }], measures: [{ text: 'hives alive in spring', tolerance: 'none lost' }], constraints, nonGoals });
+  const withReading = (nonGoals: string[], constraints: string[]) => prepare({ files: [{ path: 'rough.md', text: '# Hives\n\nBeekeepers keep their bees alive through winter.\n' }], readings: ['claude', 'gemini'].map((f) => reading(f, nonGoals, constraints)) });
+  const ng = manifest(withReading(["Search across other clubs' hives"], ['Hives are weighed every week']));
+  assert.ok(ng.denied.some((d) => d.kind === 'scope' && /Search across/.test(d.what)));
+  assert.ok(!ng.lines.some((l) => l.part === 'Search'), 'a non-goal\'s words call for no part');
+  const wn = manifest(rough('## What I want\n\n- Hives are weighed every week\n- It will not: search other clubs\' hives; send reminders\n'));
+  assert.deepEqual(willNot('It will not: search other clubs\' hives; send reminders'), ["search other clubs' hives", 'send reminders']);
+  assert.ok(!wn.lines.some((l) => l.part === 'Search' || l.part === 'Reminders that stop'), 'an "It will not:" item calls for no part');
+  const both = manifest(withReading(["Search across other clubs' hives"], ['Beekeepers search their hive notes']));
+  assert.ok(both.lines.some((l) => l.part === 'Search'), 'asked for in its own words, it still comes');
+});
+
+test('a "Never:" guard is not a ruling-out: it calls for the parts that prevent it', () => {
+  const m = manifest(cpl());
+  assert.ok(!m.denied.some((d) => /quiet hours|staff see anything/.test(d.what)));
+  assert.ok(m.lines.some((l) => l.part === 'Reminders that stop' || l.part === 'Notification preferences and digests'));
 });

@@ -1,0 +1,1659 @@
+{
+ "blocks": {
+  "access-policy": {
+   "lines": 375,
+   "tests": 51,
+   "mutation": 96.58
+  },
+  "accessibility-checks": {
+   "lines": 520,
+   "tests": 16,
+   "mutation": 91.66
+  },
+  "accounts": {
+   "lines": 343,
+   "tests": 46,
+   "mutation": 100
+  },
+  "activitypub": {
+   "lines": 588,
+   "tests": 18,
+   "mutation": 69.49
+  },
+  "adblock-rules": {
+   "lines": 293,
+   "tests": 14,
+   "mutation": 77.15
+  },
+  "agent-loop": {
+   "lines": 308,
+   "tests": 22,
+   "mutation": 75.88
+  },
+  "alert-rules": {
+   "lines": 365,
+   "tests": 20,
+   "mutation": 80.67
+  },
+  "analytics": {
+   "lines": 98,
+   "tests": 5,
+   "mutation": 76.7
+  },
+  "api-client": {
+   "lines": 617,
+   "tests": 19,
+   "mutation": 68.76
+  },
+  "apikeys": {
+   "lines": 88,
+   "tests": 12,
+   "mutation": 100
+  },
+  "apiver": {
+   "lines": 62,
+   "tests": 4,
+   "mutation": 87.39
+  },
+  "argon2id": {
+   "lines": 417,
+   "tests": 17,
+   "mutation": 88.51
+  },
+  "ask": {
+   "lines": 331,
+   "tests": 33,
+   "mutation": 98.23
+  },
+  "asn1-der": {
+   "lines": 677,
+   "tests": 53,
+   "mutation": 96.3
+  },
+  "assignment-rules": {
+   "lines": 230,
+   "tests": 14,
+   "mutation": 83.08
+  },
+  "audio-tags": {
+   "lines": 944,
+   "tests": 18,
+   "mutation": 94.74
+  },
+  "audit": {
+   "lines": 123,
+   "tests": 16,
+   "mutation": 100
+  },
+  "automation-engine": {
+   "lines": 1042,
+   "tests": 27,
+   "mutation": 64.17
+  },
+  "avatars": {
+   "lines": 243,
+   "tests": 16,
+   "mutation": 72.31
+  },
+  "backups": {
+   "lines": 97,
+   "tests": 4,
+   "mutation": 79.25
+  },
+  "block-markup": {
+   "lines": 390,
+   "tests": 15,
+   "mutation": 74.93
+  },
+  "blurhash": {
+   "lines": 330,
+   "tests": 16,
+   "mutation": 87.33
+  },
+  "booking": {
+   "lines": 117,
+   "tests": 9,
+   "mutation": 84.19
+  },
+  "bounce-classify": {
+   "lines": 282,
+   "tests": 17,
+   "mutation": 95.94
+  },
+  "cache": {
+   "lines": 86,
+   "tests": 4,
+   "mutation": 85.48
+  },
+  "caldav": {
+   "lines": 511,
+   "tests": 19,
+   "mutation": 90.26
+  },
+  "call-rooms": {
+   "lines": 287,
+   "tests": 18,
+   "mutation": 76.69
+  },
+  "campaigns": {
+   "lines": 426,
+   "tests": 17,
+   "mutation": 75.7
+  },
+  "carddav": {
+   "lines": 548,
+   "tests": 16,
+   "mutation": 71.13
+  },
+  "cart": {
+   "lines": 364,
+   "tests": 18,
+   "mutation": 74.14
+  },
+  "cert-store": {
+   "lines": 710,
+   "tests": 75,
+   "mutation": 96.44
+  },
+  "change-feed": {
+   "lines": 368,
+   "tests": 18,
+   "mutation": 95.86
+  },
+  "channels": {
+   "lines": 329,
+   "tests": 17,
+   "mutation": 82.23
+  },
+  "chart-spec": {
+   "lines": 689,
+   "tests": 17,
+   "mutation": null
+  },
+  "checkout": {
+   "lines": 380,
+   "tests": 15,
+   "mutation": 97.02
+  },
+  "chunker": {
+   "lines": 325,
+   "tests": 13,
+   "mutation": 88.58
+  },
+  "client-registry": {
+   "lines": 434,
+   "tests": 16,
+   "mutation": 71.98
+  },
+  "cmi5": {
+   "lines": 138,
+   "tests": 5,
+   "mutation": 98.72
+  },
+  "cohorts": {
+   "lines": 326,
+   "tests": 17,
+   "mutation": 85.24
+  },
+  "columnar-agg": {
+   "lines": 562,
+   "tests": 16,
+   "mutation": 81.49
+  },
+  "comments": {
+   "lines": 119,
+   "tests": 6,
+   "mutation": 74.52
+  },
+  "config": {
+   "lines": 120,
+   "tests": 7,
+   "mutation": 97.01
+  },
+  "conflicts": {
+   "lines": 32,
+   "tests": 5,
+   "mutation": 90.7
+  },
+  "consent": {
+   "lines": 64,
+   "tests": 3,
+   "mutation": 86.09
+  },
+  "console": {
+   "lines": 297,
+   "tests": 29,
+   "mutation": 98.26
+  },
+  "consume-inbox": {
+   "lines": 381,
+   "tests": 16,
+   "mutation": 74.01
+  },
+  "contact": {
+   "lines": 103,
+   "tests": 20,
+   "mutation": 97.54
+  },
+  "content-chunking": {
+   "lines": 307,
+   "tests": 15,
+   "mutation": null
+  },
+  "content-types": {
+   "lines": 536,
+   "tests": 24,
+   "mutation": 75.14
+  },
+  "content-versions": {
+   "lines": 414,
+   "tests": 25,
+   "mutation": 79.6
+  },
+  "cors-cookies": {
+   "lines": 360,
+   "tests": 24,
+   "mutation": 78.66
+  },
+  "costmeter": {
+   "lines": 134,
+   "tests": 6,
+   "mutation": 83.16
+  },
+  "crdt-awareness": {
+   "lines": 366,
+   "tests": 15,
+   "mutation": 85.82
+  },
+  "crdt-map": {
+   "lines": 276,
+   "tests": 15,
+   "mutation": 77.34
+  },
+  "crdt-text": {
+   "lines": 451,
+   "tests": 17,
+   "mutation": 79.88
+  },
+  "credential-vault": {
+   "lines": 412,
+   "tests": 44,
+   "mutation": 98.04
+  },
+  "crm-pipeline": {
+   "lines": 530,
+   "tests": 15,
+   "mutation": 96.57
+  },
+  "crud-from-schema": {
+   "lines": 572,
+   "tests": 14,
+   "mutation": 91.45
+  },
+  "crypto": {
+   "lines": 71,
+   "tests": 10,
+   "mutation": 97.67
+  },
+  "custom-fields": {
+   "lines": 358,
+   "tests": 15,
+   "mutation": 71.73
+  },
+  "dashboards": {
+   "lines": 409,
+   "tests": 18,
+   "mutation": 77.5
+  },
+  "datagate": {
+   "lines": 149,
+   "tests": 6,
+   "mutation": 80.47
+  },
+  "datasource-queries": {
+   "lines": 473,
+   "tests": 13,
+   "mutation": 90.7
+  },
+  "dav": {
+   "lines": 420,
+   "tests": 41,
+   "mutation": 100
+  },
+  "deidentify": {
+   "lines": 230,
+   "tests": 17,
+   "mutation": 100
+  },
+  "delta-sync": {
+   "lines": 362,
+   "tests": 20,
+   "mutation": 77.42
+  },
+  "devices": {
+   "lines": 149,
+   "tests": 18,
+   "mutation": 100
+  },
+  "dkim-sign": {
+   "lines": 307,
+   "tests": 20,
+   "mutation": 77.6
+  },
+  "dns-filter": {
+   "lines": 401,
+   "tests": 15,
+   "mutation": 71.96
+  },
+  "dns-wire": {
+   "lines": 819,
+   "tests": 19,
+   "mutation": 73.86
+  },
+  "doc-classify": {
+   "lines": 316,
+   "tests": 16,
+   "mutation": 72.31
+  },
+  "docparse": {
+   "lines": 256,
+   "tests": 41,
+   "mutation": 92.85
+  },
+  "document-seal": {
+   "lines": 212,
+   "tests": 16,
+   "mutation": 96.85
+  },
+  "document-templates": {
+   "lines": 447,
+   "tests": 18,
+   "mutation": 74.35
+  },
+  "docx-write": {
+   "lines": 173,
+   "tests": 10,
+   "mutation": 100
+  },
+  "drafts": {
+   "lines": 77,
+   "tests": 5,
+   "mutation": 82.14
+  },
+  "egress": {
+   "lines": 90,
+   "tests": 12,
+   "mutation": 80
+  },
+  "email-address": {
+   "lines": 443,
+   "tests": 15,
+   "mutation": 81.52
+  },
+  "email-html": {
+   "lines": 880,
+   "tests": 21,
+   "mutation": 83.33
+  },
+  "email-threading": {
+   "lines": 464,
+   "tests": 17,
+   "mutation": 75
+  },
+  "embed-protocol": {
+   "lines": 330,
+   "tests": 16,
+   "mutation": 74.36
+  },
+  "embeddings": {
+   "lines": 286,
+   "tests": 15,
+   "mutation": 85.76
+  },
+  "emoji": {
+   "lines": 365,
+   "tests": 22,
+   "mutation": 78.78
+  },
+  "entitlements": {
+   "lines": 361,
+   "tests": 19,
+   "mutation": 84.03
+  },
+  "entity-registry": {
+   "lines": 543,
+   "tests": 16,
+   "mutation": 95.88
+  },
+  "esign-envelope": {
+   "lines": 591,
+   "tests": 20,
+   "mutation": 73.53
+  },
+  "etl": {
+   "lines": 428,
+   "tests": 25,
+   "mutation": 98.18
+  },
+  "events": {
+   "lines": 120,
+   "tests": 6,
+   "mutation": 72.92
+  },
+  "evidence": {
+   "lines": 230,
+   "tests": 6,
+   "mutation": 61
+  },
+  "execution-log": {
+   "lines": 212,
+   "tests": 15,
+   "mutation": 84.64
+  },
+  "exif-full": {
+   "lines": 721,
+   "tests": 23,
+   "mutation": 96.36
+  },
+  "experiments": {
+   "lines": 425,
+   "tests": 17,
+   "mutation": 74.47
+  },
+  "expiry": {
+   "lines": 34,
+   "tests": 2,
+   "mutation": 72.31
+  },
+  "explore": {
+   "lines": 111,
+   "tests": 5,
+   "mutation": 62
+  },
+  "expression-engine": {
+   "lines": 625,
+   "tests": 24,
+   "mutation": 95.83
+  },
+  "face-cluster": {
+   "lines": 331,
+   "tests": 15,
+   "mutation": 73.34
+  },
+  "factory-intake": {
+   "lines": 257,
+   "tests": 17,
+   "mutation": 100
+  },
+  "factoryreports": {
+   "lines": 373,
+   "tests": 34,
+   "mutation": 99.3
+  },
+  "feed-write": {
+   "lines": 480,
+   "tests": 19,
+   "mutation": 98.42
+  },
+  "feedback": {
+   "lines": 98,
+   "tests": 28,
+   "mutation": 100
+  },
+  "flags": {
+   "lines": 61,
+   "tests": 4,
+   "mutation": 80
+  },
+  "form-builder": {
+   "lines": 460,
+   "tests": 15,
+   "mutation": 94.68
+  },
+  "formula-engine": {
+   "lines": 994,
+   "tests": 21,
+   "mutation": 71.61
+  },
+  "fractional-index": {
+   "lines": 199,
+   "tests": 13,
+   "mutation": 84.33
+  },
+  "fuzzy-match": {
+   "lines": 393,
+   "tests": 16,
+   "mutation": 64.2
+  },
+  "gates": {
+   "lines": 170,
+   "tests": 51,
+   "mutation": 68
+  },
+  "geo": {
+   "lines": 87,
+   "tests": 2,
+   "mutation": 78.85
+  },
+  "geoip": {
+   "lines": 461,
+   "tests": 18,
+   "mutation": 81.19
+  },
+  "grants": {
+   "lines": 239,
+   "tests": 35,
+   "mutation": 99.15
+  },
+  "graphql-schema": {
+   "lines": 1768,
+   "tests": 20,
+   "mutation": 86.48
+  },
+  "health": {
+   "lines": 106,
+   "tests": 5,
+   "mutation": 75.82
+  },
+  "history": {
+   "lines": 87,
+   "tests": 4,
+   "mutation": 81.63
+  },
+  "hls-dash": {
+   "lines": 717,
+   "tests": 24,
+   "mutation": 79.78
+  },
+  "hooks": {
+   "lines": 335,
+   "tests": 20,
+   "mutation": 83.4
+  },
+  "html-parse": {
+   "lines": 672,
+   "tests": 17,
+   "mutation": null
+  },
+  "html-sanitize": {
+   "lines": 401,
+   "tests": 15,
+   "mutation": 90.72
+  },
+  "http-cache": {
+   "lines": 494,
+   "tests": 23,
+   "mutation": 79.63
+  },
+  "http-signatures": {
+   "lines": 728,
+   "tests": 60,
+   "mutation": 97.73
+  },
+  "i18n": {
+   "lines": 108,
+   "tests": 21,
+   "mutation": 98.24
+  },
+  "i18n-content": {
+   "lines": 459,
+   "tests": 18,
+   "mutation": 78.67
+  },
+  "iam-policy": {
+   "lines": 390,
+   "tests": 40,
+   "mutation": 94.83
+  },
+  "icalendar": {
+   "lines": 485,
+   "tests": 25,
+   "mutation": 75.54
+  },
+  "idempotency": {
+   "lines": 71,
+   "tests": 4,
+   "mutation": 86.44
+  },
+  "identity-brokering": {
+   "lines": 241,
+   "tests": 16,
+   "mutation": 81.13
+  },
+  "image-plan": {
+   "lines": 227,
+   "tests": 18,
+   "mutation": 81.04
+  },
+  "imagemeta": {
+   "lines": 129,
+   "tests": 32,
+   "mutation": 95.71
+  },
+  "imap-protocol": {
+   "lines": 682,
+   "tests": 17,
+   "mutation": 73.97
+  },
+  "importer": {
+   "lines": 388,
+   "tests": 35,
+   "mutation": 98.14
+  },
+  "intent": {
+   "lines": 106,
+   "tests": 18,
+   "mutation": 79
+  },
+  "inventory": {
+   "lines": 458,
+   "tests": 13,
+   "mutation": 71.56
+  },
+  "invoices": {
+   "lines": 481,
+   "tests": 16,
+   "mutation": 68.2
+  },
+  "iso-bmff-probe": {
+   "lines": 572,
+   "tests": 20,
+   "mutation": 90.43
+  },
+  "jobs": {
+   "lines": 231,
+   "tests": 24,
+   "mutation": 99.42
+  },
+  "json-patch": {
+   "lines": 406,
+   "tests": 18,
+   "mutation": 95.02
+  },
+  "json-schema": {
+   "lines": 602,
+   "tests": 29,
+   "mutation": 87.23
+  },
+  "jsonld": {
+   "lines": 661,
+   "tests": 18,
+   "mutation": 94.22
+  },
+  "jsonpath": {
+   "lines": 838,
+   "tests": 17,
+   "mutation": 72.09
+  },
+  "jwt": {
+   "lines": 372,
+   "tests": 19,
+   "mutation": 78.77
+  },
+  "kanban": {
+   "lines": 435,
+   "tests": 16,
+   "mutation": 74.08
+  },
+  "ldap": {
+   "lines": 720,
+   "tests": 19,
+   "mutation": 71.7
+  },
+  "leases": {
+   "lines": 112,
+   "tests": 6,
+   "mutation": 83.72
+  },
+  "ledger": {
+   "lines": 397,
+   "tests": 13,
+   "mutation": null
+  },
+  "library-scan": {
+   "lines": 448,
+   "tests": 15,
+   "mutation": 73.82
+  },
+  "lifecycle-hooks": {
+   "lines": 410,
+   "tests": 24,
+   "mutation": 81.27
+  },
+  "link-preview": {
+   "lines": 492,
+   "tests": 15,
+   "mutation": 71.44
+  },
+  "llm-provider": {
+   "lines": 940,
+   "tests": 30,
+   "mutation": 90.62
+  },
+  "loadsoak": {
+   "lines": 117,
+   "tests": 7,
+   "mutation": 93.6
+  },
+  "log-shipping": {
+   "lines": 345,
+   "tests": 18,
+   "mutation": 74.29
+  },
+  "login-flows": {
+   "lines": 426,
+   "tests": 17,
+   "mutation": 77.66
+  },
+  "magic-links": {
+   "lines": 234,
+   "tests": 19,
+   "mutation": 86.47
+  },
+  "mail-queue": {
+   "lines": 419,
+   "tests": 17,
+   "mutation": 79.83
+  },
+  "mail-tracking": {
+   "lines": 326,
+   "tests": 14,
+   "mutation": 77.45
+  },
+  "markdown": {
+   "lines": 891,
+   "tests": 11,
+   "mutation": 69.84
+  },
+  "matroska-probe": {
+   "lines": 752,
+   "tests": 18,
+   "mutation": 95.77
+  },
+  "mcp": {
+   "lines": 162,
+   "tests": 22,
+   "mutation": 97.75
+  },
+  "mdns-ssdp": {
+   "lines": 664,
+   "tests": 28,
+   "mutation": 95.39
+  },
+  "media-assets": {
+   "lines": 517,
+   "tests": 25,
+   "mutation": 74.06
+  },
+  "media-name-parse": {
+   "lines": 497,
+   "tests": 18,
+   "mutation": 85.93
+  },
+  "menus": {
+   "lines": 351,
+   "tests": 13,
+   "mutation": 82.96
+  },
+  "message-search": {
+   "lines": 371,
+   "tests": 13,
+   "mutation": 71.15
+  },
+  "metadata-match": {
+   "lines": 348,
+   "tests": 14,
+   "mutation": 95.53
+  },
+  "microblog": {
+   "lines": 515,
+   "tests": 15,
+   "mutation": 96.45
+  },
+  "migrations": {
+   "lines": 108,
+   "tests": 7,
+   "mutation": 81.13
+  },
+  "mime": {
+   "lines": 626,
+   "tests": 23,
+   "mutation": 72.69
+  },
+  "model-panel": {
+   "lines": 274,
+   "tests": 19,
+   "mutation": 100
+  },
+  "models": {
+   "lines": 121,
+   "tests": 9,
+   "mutation": 80
+  },
+  "moderation-model": {
+   "lines": 332,
+   "tests": 15,
+   "mutation": 77.94
+  },
+  "money": {
+   "lines": 63,
+   "tests": 4,
+   "mutation": 76.11
+  },
+  "mqtt": {
+   "lines": 661,
+   "tests": 22,
+   "mutation": 78.2
+  },
+  "multipart-parse": {
+   "lines": 432,
+   "tests": 24,
+   "mutation": 72.27
+  },
+  "node-registry": {
+   "lines": 275,
+   "tests": 14,
+   "mutation": 80.41
+  },
+  "notifications-inbox": {
+   "lines": 283,
+   "tests": 14,
+   "mutation": 79.07
+  },
+  "notify": {
+   "lines": 217,
+   "tests": 11,
+   "mutation": 73.94
+  },
+  "oauth2-server": {
+   "lines": 632,
+   "tests": 62,
+   "mutation": 98.97
+  },
+  "object-versioning": {
+   "lines": 449,
+   "tests": 16,
+   "mutation": 77.09
+  },
+  "objects": {
+   "lines": 221,
+   "tests": 8,
+   "mutation": 71.95
+  },
+  "observe": {
+   "lines": 265,
+   "tests": 32,
+   "mutation": 95.55
+  },
+  "ocr-plan": {
+   "lines": 401,
+   "tests": 17,
+   "mutation": null
+  },
+  "ocs-share-api": {
+   "lines": 386,
+   "tests": 16,
+   "mutation": 75.03
+  },
+  "oidc": {
+   "lines": 120,
+   "tests": 17,
+   "mutation": 98.25
+  },
+  "oidc-provider": {
+   "lines": 692,
+   "tests": 27,
+   "mutation": 75.78
+  },
+  "opds-epub": {
+   "lines": 774,
+   "tests": 18,
+   "mutation": 96.92
+  },
+  "openapi": {
+   "lines": 1021,
+   "tests": 15,
+   "mutation": 97.68
+  },
+  "operator": {
+   "lines": 88,
+   "tests": 14,
+   "mutation": 90
+  },
+  "options-store": {
+   "lines": 339,
+   "tests": 14,
+   "mutation": 80.81
+  },
+  "oracle": {
+   "lines": 167,
+   "tests": 17,
+   "mutation": 96.18
+  },
+  "outbound": {
+   "lines": 281,
+   "tests": 48,
+   "mutation": 97.33
+  },
+  "paging": {
+   "lines": 92,
+   "tests": 6,
+   "mutation": 71.57
+  },
+  "palette": {
+   "lines": 104,
+   "tests": 6,
+   "mutation": 75.5
+  },
+  "password-generator": {
+   "lines": 270,
+   "tests": 16,
+   "mutation": 78.3
+  },
+  "password-hash": {
+   "lines": 245,
+   "tests": 16,
+   "mutation": 75.47
+  },
+  "password-policy": {
+   "lines": 292,
+   "tests": 16,
+   "mutation": 94.17
+  },
+  "payments": {
+   "lines": 296,
+   "tests": 11,
+   "mutation": 76.05
+  },
+  "pdf": {
+   "lines": 153,
+   "tests": 33,
+   "mutation": 96.84
+  },
+  "pdf-forms": {
+   "lines": 1344,
+   "tests": 30,
+   "mutation": 60.5
+  },
+  "pdf-parse": {
+   "lines": 1204,
+   "tests": 25,
+   "mutation": 62.36
+  },
+  "pdf-sign": {
+   "lines": 1123,
+   "tests": 38,
+   "mutation": 65.16
+  },
+  "people": {
+   "lines": 187,
+   "tests": 14,
+   "mutation": 100
+  },
+  "perceptual-hash": {
+   "lines": 201,
+   "tests": 15,
+   "mutation": 81.79
+  },
+  "permalinks": {
+   "lines": 252,
+   "tests": 14,
+   "mutation": 80.57
+  },
+  "photo-library": {
+   "lines": 454,
+   "tests": 18,
+   "mutation": 73.44
+  },
+  "pipeline": {
+   "lines": 80,
+   "tests": 3,
+   "mutation": 73.21
+  },
+  "plain-language": {
+   "lines": 29,
+   "tests": 11,
+   "mutation": 80
+  },
+  "playback-state": {
+   "lines": 264,
+   "tests": 15,
+   "mutation": 80.04
+  },
+  "playlists": {
+   "lines": 525,
+   "tests": 22,
+   "mutation": 97.42
+  },
+  "plugin-manifest": {
+   "lines": 566,
+   "tests": 24,
+   "mutation": 76.19
+  },
+  "png-codec": {
+   "lines": 766,
+   "tests": 19,
+   "mutation": null
+  },
+  "pricing": {
+   "lines": 285,
+   "tests": 15,
+   "mutation": 79.19
+  },
+  "privacy": {
+   "lines": 86,
+   "tests": 3,
+   "mutation": 78
+  },
+  "prometheus-text": {
+   "lines": 447,
+   "tests": 16,
+   "mutation": 81.44
+  },
+  "prompt-store": {
+   "lines": 446,
+   "tests": 12,
+   "mutation": 80.38
+  },
+  "promql-lite": {
+   "lines": 741,
+   "tests": 28,
+   "mutation": 78.77
+  },
+  "push-monitors": {
+   "lines": 211,
+   "tests": 15,
+   "mutation": 77.75
+  },
+  "pwa": {
+   "lines": 101,
+   "tests": 6,
+   "mutation": 73.85
+  },
+  "qr-barcode": {
+   "lines": 1044,
+   "tests": 20,
+   "mutation": 72.82
+  },
+  "query": {
+   "lines": 191,
+   "tests": 22,
+   "mutation": 99.43
+  },
+  "rag": {
+   "lines": 392,
+   "tests": 17,
+   "mutation": 92.59
+  },
+  "rate-plans": {
+   "lines": 289,
+   "tests": 14,
+   "mutation": 76.25
+  },
+  "ratelimit": {
+   "lines": 94,
+   "tests": 13,
+   "mutation": 97.78
+  },
+  "rbac": {
+   "lines": 99,
+   "tests": 15,
+   "mutation": 98.45
+  },
+  "reading-time": {
+   "lines": 179,
+   "tests": 13,
+   "mutation": 75.63
+  },
+  "realm-model": {
+   "lines": 323,
+   "tests": 16,
+   "mutation": 82.09
+  },
+  "recurring-billing": {
+   "lines": 377,
+   "tests": 17,
+   "mutation": 77.86
+  },
+  "redirects": {
+   "lines": 694,
+   "tests": 20,
+   "mutation": 92.36
+  },
+  "refdata": {
+   "lines": 85,
+   "tests": 3,
+   "mutation": 79.64
+  },
+  "relations": {
+   "lines": 575,
+   "tests": 18,
+   "mutation": 80.4
+  },
+  "reports": {
+   "lines": 158,
+   "tests": 8,
+   "mutation": 81.94
+  },
+  "resilience": {
+   "lines": 83,
+   "tests": 4,
+   "mutation": 78.65
+  },
+  "rest-filter-syntax": {
+   "lines": 486,
+   "tests": 18,
+   "mutation": 71.97
+  },
+  "retention": {
+   "lines": 79,
+   "tests": 3,
+   "mutation": 96.03
+  },
+  "review": {
+   "lines": 87,
+   "tests": 15,
+   "mutation": 80
+  },
+  "rich-text-collab": {
+   "lines": 318,
+   "tests": 15,
+   "mutation": 73.25
+  },
+  "rich-text-doc": {
+   "lines": 1656,
+   "tests": 21,
+   "mutation": 68.75
+  },
+  "router": {
+   "lines": 289,
+   "tests": 17,
+   "mutation": 88.32
+  },
+  "runtime": {
+   "lines": 360,
+   "tests": 73,
+   "mutation": 48
+  },
+  "s3-api": {
+   "lines": 622,
+   "tests": 18,
+   "mutation": 96.37
+  },
+  "saml": {
+   "lines": 479,
+   "tests": 54,
+   "mutation": 98.26
+  },
+  "sbom": {
+   "lines": 660,
+   "tests": 17,
+   "mutation": 89.13
+  },
+  "scim": {
+   "lines": 740,
+   "tests": 19,
+   "mutation": 91.88
+  },
+  "search": {
+   "lines": 157,
+   "tests": 33,
+   "mutation": 95.28
+  },
+  "secheaders": {
+   "lines": 79,
+   "tests": 12,
+   "mutation": 97.97
+  },
+  "secret-sharing": {
+   "lines": 166,
+   "tests": 15,
+   "mutation": 73.28
+  },
+  "segments": {
+   "lines": 281,
+   "tests": 16,
+   "mutation": null
+  },
+  "semver": {
+   "lines": 401,
+   "tests": 14,
+   "mutation": 96.25
+  },
+  "sequences": {
+   "lines": 401,
+   "tests": 19,
+   "mutation": 74.7
+  },
+  "session-replay-plan": {
+   "lines": 622,
+   "tests": 16,
+   "mutation": 93.32
+  },
+  "sessions": {
+   "lines": 191,
+   "tests": 22,
+   "mutation": 98.3
+  },
+  "shortcodes": {
+   "lines": 414,
+   "tests": 13,
+   "mutation": 77.4
+  },
+  "signature-capture": {
+   "lines": 292,
+   "tests": 16,
+   "mutation": 73.55
+  },
+  "signing-keys": {
+   "lines": 211,
+   "tests": 16,
+   "mutation": 80.56
+  },
+  "sigv4": {
+   "lines": 347,
+   "tests": 57,
+   "mutation": 97.69
+  },
+  "sis-connector": {
+   "lines": 425,
+   "tests": 29,
+   "mutation": 100
+  },
+  "sitemap": {
+   "lines": 80,
+   "tests": 15,
+   "mutation": 96.86
+  },
+  "sketches": {
+   "lines": 463,
+   "tests": 21,
+   "mutation": 73.42
+  },
+  "slash-commands": {
+   "lines": 511,
+   "tests": 16,
+   "mutation": 80.87
+  },
+  "slo": {
+   "lines": 93,
+   "tests": 5,
+   "mutation": 78.2
+  },
+  "slugs": {
+   "lines": 271,
+   "tests": 14,
+   "mutation": 97.27
+  },
+  "smtp-protocol": {
+   "lines": 840,
+   "tests": 27,
+   "mutation": 95.49
+  },
+  "snapshot-restore": {
+   "lines": 292,
+   "tests": 13,
+   "mutation": 72.12
+  },
+  "spam-heuristics": {
+   "lines": 403,
+   "tests": 19,
+   "mutation": 94.18
+  },
+  "speech": {
+   "lines": 449,
+   "tests": 43,
+   "mutation": 93.53
+  },
+  "sql-builder": {
+   "lines": 890,
+   "tests": 22,
+   "mutation": 95.96
+  },
+  "state-store": {
+   "lines": 278,
+   "tests": 22,
+   "mutation": 82.93
+  },
+  "stats-basic": {
+   "lines": 584,
+   "tests": 20,
+   "mutation": 78.03
+  },
+  "status-pages": {
+   "lines": 242,
+   "tests": 18,
+   "mutation": 79.05
+  },
+  "storage-policies": {
+   "lines": 266,
+   "tests": 15,
+   "mutation": 83.66
+  },
+  "store": {
+   "lines": 83,
+   "tests": 8,
+   "mutation": 85
+  },
+  "structured-query": {
+   "lines": 458,
+   "tests": 22,
+   "mutation": 73.98
+  },
+  "subscriber-lists": {
+   "lines": 560,
+   "tests": 22,
+   "mutation": 77.23
+  },
+  "subtitles": {
+   "lines": 755,
+   "tests": 22,
+   "mutation": 89.1
+  },
+  "sun-calc": {
+   "lines": 218,
+   "tests": 17,
+   "mutation": null
+  },
+  "surfaces": {
+   "lines": 111,
+   "tests": 6,
+   "mutation": 97.7
+  },
+  "svg-writer": {
+   "lines": 306,
+   "tests": 18,
+   "mutation": 82.52
+  },
+  "sync": {
+   "lines": 138,
+   "tests": 5,
+   "mutation": 73.94
+  },
+  "table-schema": {
+   "lines": 396,
+   "tests": 18,
+   "mutation": 98.38
+  },
+  "tabular": {
+   "lines": 267,
+   "tests": 34,
+   "mutation": 96.75
+  },
+  "tasks": {
+   "lines": 479,
+   "tests": 15,
+   "mutation": 96.4
+  },
+  "tax-engine": {
+   "lines": 604,
+   "tests": 17,
+   "mutation": 71.6
+  },
+  "template-engine": {
+   "lines": 894,
+   "tests": 18,
+   "mutation": 69.63
+  },
+  "tenant-model": {
+   "lines": 338,
+   "tests": 16,
+   "mutation": 84.83
+  },
+  "testdata": {
+   "lines": 71,
+   "tests": 15,
+   "mutation": 100
+  },
+  "text-diff": {
+   "lines": 520,
+   "tests": 16,
+   "mutation": 78.46
+  },
+  "textfile": {
+   "lines": 281,
+   "tests": 16,
+   "mutation": 100
+  },
+  "theme-resolver": {
+   "lines": 432,
+   "tests": 20,
+   "mutation": 74.48
+  },
+  "thumbnails": {
+   "lines": 583,
+   "tests": 18,
+   "mutation": 72.78
+  },
+  "time": {
+   "lines": 167,
+   "tests": 31,
+   "mutation": 97.46
+  },
+  "timeline-assembly": {
+   "lines": 299,
+   "tests": 14,
+   "mutation": 76.92
+  },
+  "timeseries": {
+   "lines": 400,
+   "tests": 15,
+   "mutation": 80.03
+  },
+  "toc-outline": {
+   "lines": 232,
+   "tests": 14,
+   "mutation": 80.31
+  },
+  "token-count": {
+   "lines": 373,
+   "tests": 14,
+   "mutation": 91.14
+  },
+  "token-service": {
+   "lines": 352,
+   "tests": 49,
+   "mutation": 97.61
+  },
+  "trace-store": {
+   "lines": 402,
+   "tests": 21,
+   "mutation": null
+  },
+  "transcode-plan": {
+   "lines": 466,
+   "tests": 18,
+   "mutation": 91.53
+  },
+  "tree": {
+   "lines": 388,
+   "tests": 50,
+   "mutation": 95.38
+  },
+  "trigger-polling": {
+   "lines": 249,
+   "tests": 17,
+   "mutation": 77.39
+  },
+  "trusted-timestamp": {
+   "lines": 480,
+   "tests": 18,
+   "mutation": 95.67
+  },
+  "twin-service": {
+   "lines": 93,
+   "tests": 10,
+   "mutation": 85
+  },
+  "twins": {
+   "lines": 69,
+   "tests": 8,
+   "mutation": 80
+  },
+  "ua-parse": {
+   "lines": 349,
+   "tests": 16,
+   "mutation": 98.09
+  },
+  "uat": {
+   "lines": 114,
+   "tests": 5,
+   "mutation": 75.64
+  },
+  "ui": {
+   "lines": 724,
+   "tests": 18,
+   "mutation": 12
+  },
+  "unicode-text": {
+   "lines": 143,
+   "tests": 14,
+   "mutation": 97.19
+  },
+  "upkeep": {
+   "lines": 126,
+   "tests": 26,
+   "mutation": 97.59
+  },
+  "uploads": {
+   "lines": 227,
+   "tests": 10,
+   "mutation": 97.67
+  },
+  "uploadsafe": {
+   "lines": 83,
+   "tests": 18,
+   "mutation": 99.02
+  },
+  "uptime-probes": {
+   "lines": 615,
+   "tests": 22,
+   "mutation": 72.48
+  },
+  "ux": {
+   "lines": 159,
+   "tests": 23,
+   "mutation": 99.22
+  },
+  "validate": {
+   "lines": 110,
+   "tests": 26,
+   "mutation": 97.89
+  },
+  "vault-model": {
+   "lines": 501,
+   "tests": 25,
+   "mutation": null
+  },
+  "vcard": {
+   "lines": 478,
+   "tests": 13,
+   "mutation": 71.88
+  },
+  "vector-index": {
+   "lines": 658,
+   "tests": 15,
+   "mutation": null
+  },
+  "view-engine": {
+   "lines": 275,
+   "tests": 15,
+   "mutation": 79.85
+  },
+  "walkthrough": {
+   "lines": 148,
+   "tests": 5,
+   "mutation": 93.91
+  },
+  "watchdog": {
+   "lines": 49,
+   "tests": 3,
+   "mutation": 75
+  },
+  "web-analytics": {
+   "lines": 300,
+   "tests": 15,
+   "mutation": 78.38
+  },
+  "webauthn": {
+   "lines": 540,
+   "tests": 56,
+   "mutation": 98.25
+  },
+  "webdav-props": {
+   "lines": 438,
+   "tests": 18,
+   "mutation": 79.6
+  },
+  "webhook-catalog": {
+   "lines": 319,
+   "tests": 17,
+   "mutation": 77.42
+  },
+  "webhooks": {
+   "lines": 222,
+   "tests": 32,
+   "mutation": 97.4
+  },
+  "webmention": {
+   "lines": 653,
+   "tests": 18,
+   "mutation": 95.15
+  },
+  "webpush": {
+   "lines": 402,
+   "tests": 18,
+   "mutation": 96.71
+  },
+  "webrtc-signaling": {
+   "lines": 422,
+   "tests": 25,
+   "mutation": 77.9
+  },
+  "websocket-frames": {
+   "lines": 426,
+   "tests": 24,
+   "mutation": 79.17
+  },
+  "wiki-links": {
+   "lines": 256,
+   "tests": 13,
+   "mutation": 84.39
+  },
+  "wiki-pages": {
+   "lines": 482,
+   "tests": 24,
+   "mutation": 71.59
+  },
+  "workflow": {
+   "lines": 115,
+   "tests": 3,
+   "mutation": 81.77
+  },
+  "workflow-graph": {
+   "lines": 563,
+   "tests": 19,
+   "mutation": 72.83
+  },
+  "ws-rpc": {
+   "lines": 421,
+   "tests": 16,
+   "mutation": 96.83
+  },
+  "xml-dsig": {
+   "lines": 525,
+   "tests": 50,
+   "mutation": 94.45
+  },
+  "xmltv-epg": {
+   "lines": 578,
+   "tests": 17,
+   "mutation": 96.93
+  },
+  "zip-write": {
+   "lines": 540,
+   "tests": 20,
+   "mutation": 92.94
+  }
+ }
+}

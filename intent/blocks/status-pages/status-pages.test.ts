@@ -121,8 +121,15 @@ test('subscribers are live only after the signed link is followed, and the link 
   assert.throws(() => subs.confirm(token, T + 3 * DAY), /expired/);
   assert.equal(subs.confirm(token, T + 1000).confirmed, true);
   assert.deepEqual(subs.count(), { confirmed: 1, pending: 0 });
-  assert.throws(() => subs.confirm(token.slice(0, -2) + 'AA', T), StatusPageError);
+  assert.throws(() => subs.confirm(tamper(token), T), StatusPageError);
+  assert.notDeepEqual(Buffer.from(tamper(token).split('.').at(-1)!, 'base64url'), Buffer.from(token.split('.').at(-1)!, 'base64url'), 'the tamper always changes the signature bytes');
 });
+
+/** A token with one signature character changed for a different one, so the decoded signature always differs. Changing the last characters can leave the decoded bytes the same, because base64url's last character carries padding bits. */
+const tamper = (token: string): string => {
+  const i = token.lastIndexOf('.') + 5;
+  return token.slice(0, i) + (token[i] === 'A' ? 'B' : 'A') + token.slice(i + 1);
+};
 
 test('notices go only to confirmed people who chose an affected component, once per update', () => {
   const subs = new Subscribers('test-signing-key-for-status', 'https://s.example');

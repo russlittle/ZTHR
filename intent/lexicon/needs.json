@@ -32,6 +32,7 @@
     ["down", "outage", "status page", "is it down"],
     ["flagged", "alert", "outside the agreed tolerance"],
     ["student information system", "banner", "sis", "registrar"],
-    ["catalog", "curricular map", "courses", "learning outcomes"]
+    ["catalog", "curricular map", "courses", "learning outcomes"],
+    ["payment", "payments", "card number", "card details", "checkout", "charge a card"]
   ]
 }

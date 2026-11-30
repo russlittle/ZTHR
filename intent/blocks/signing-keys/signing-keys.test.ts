@@ -61,7 +61,12 @@ test('a tampered payload or signature is refused', () => {
   const o = { jwks: reg.jwks(), now: 10_000_000 };
   const forged = Buffer.from(JSON.stringify({ iat: 10_000, sub: 'eve' })).toString('base64url');
   assert.throws(() => verifyJws(swap(t, 1, forged), o), /does not match its key/);
-  assert.throws(() => verifyJws(swap(t, 2, part(t, 2).slice(0, -2) + 'AA'), o), BadSignature);
+  // One signature character changed for a different one, well inside the signature, so the decoded bytes always
+  // differ; changing the last characters can leave them the same, because base64url's last character carries padding bits.
+  const sig = part(t, 2);
+  const bent = sig.slice(0, 4) + (sig[4] === 'A' ? 'B' : 'A') + sig.slice(5);
+  assert.notDeepEqual(Buffer.from(bent, 'base64url'), Buffer.from(sig, 'base64url'));
+  assert.throws(() => verifyJws(swap(t, 2, bent), o), BadSignature);
   assert.throws(() => verifyJws(swap(t, 2, 'AAAA'), o), /wrong signature length/);
   assert.throws(() => verifyJws('a.b', o), /not a compact signature/);
   assert.throws(() => verifyJws('!!.??.**', o), /not base64url/);

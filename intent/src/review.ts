@@ -139,7 +139,7 @@ export function review(p: Prepared): Review {
   const staff = st.some((s) => s.supplied.kind === 'derived' && s.supplied.rule === 'staff-view');
   const contacts = st.some((s) => s.supplied.kind === 'derived' && s.supplied.rule === 'contacts-people');
   // Money the intent says is taken somewhere else is not money this app calculates.
-  const money = st.some((s) => s.supplied.kind === 'derived' && s.supplied.rule === 'money') && !m.denied.some((d) => d.id === 'payments-elsewhere');
+  const money = st.some((s) => s.supplied.kind === 'derived' && s.supplied.rule === 'money') && !m.denied.some((d) => d.rules.includes('money'));
   const has = (part: string) => m.lines.some((l) => l.part === part);
   const q = (pred: (id: string) => boolean): Fix | undefined => {
     const x = p.questions.find((qq) => pred(qq.id));

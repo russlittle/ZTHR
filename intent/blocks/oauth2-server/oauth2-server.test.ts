@@ -62,6 +62,9 @@ test('RFC 7515 appendix A.1: the published HS256 example verifies, and one chang
   assert.equal(claims.iss, 'joe');
   assert.equal(claims['http://example.com/is_root'], true);
   assert.throws(() => verifyJwt(token.slice(0, -2) + 'AA', [{ alg: 'HS256', key }], { now: 1_300_819_000_000 }), /signature/);
+  // And a change well inside the signature, which always alters its decoded bytes (the last character carries padding bits).
+  const at = token.lastIndexOf('.') + 5;
+  assert.throws(() => verifyJwt(token.slice(0, at) + (token[at] === 'A' ? 'B' : 'A') + token.slice(at + 1), [{ alg: 'HS256', key }], { now: 1_300_819_000_000 }), /signature/);
   assert.throws(() => verifyJwt(token, [{ alg: 'HS256', key }], { now: 1_300_819_381_000 }), /expired/);
 });
 

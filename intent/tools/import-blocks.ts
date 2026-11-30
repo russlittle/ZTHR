@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { draft } from './answers.ts';
+import { draft, leadComment } from './answers.ts';
 
 /** Three-valued: a declared list, or unknown because the source says nothing. Unknown never counts as "none". */
 export type Declared<T> = { known: true; value: T } | { known: false };
@@ -146,8 +146,95 @@ export function buildOrder(manifests: readonly Manifest[]): string[] {
   return done;
 }
 
+/**
+ * A block built in this repository, catalogued from what it declares about itself. Its index.ts opens with a doc
+ * comment: the first sentence is its purpose unless an `@purpose` line says otherwise, `@answers` lines are the needs
+ * it answers (drafted from its own words when it declares none), `@asks` lines the words an intent may use for it, and
+ * an `@infrastructure` line says why no need calls for it. What it requires is read from its imports of other blocks,
+ * and its tests are counted from its test files, so nothing in the entry is written by hand.
+ */
+export interface HomeEntry {
+  name: string;
+  purpose: string;
+  requires: string[];
+  tests: number;
+  home: string;
+  answers: string[];
+  asks?: string[];
+  infrastructure?: string;
+}
+
+export function declared(blocksDir: string, name: string, homePrefix = 'intent/blocks'): HomeEntry | null {
+  const dir = join(blocksDir, name);
+  const entry = join(dir, 'index.ts');
+  if (!existsSync(entry)) return null;
+  const code = readFileSync(entry, 'utf8');
+  const raw = /^\s*\/\*\*([\s\S]*?)\*\//.exec(code)?.[1] ?? '';
+  const tags = new Map<string, string[]>();
+  for (const m of raw.matchAll(/^\s*\*?\s*@(purpose|answers|asks|infrastructure)\s+(.+)$/gm)) tags.set(m[1]!, [...(tags.get(m[1]!) ?? []), m[2]!.trim()]);
+  const prose = leadComment(code.replace(/^\s*\*?\s*@(purpose|answers|asks|infrastructure)\s+.+$/gm, ''));
+  const first = prose.match(/^(.+?[.!?])(\s|$)/)?.[1]?.replace(/[.!?]$/, '') ?? prose;
+  const purpose = tags.get('purpose')?.[0] ?? (first || name);
+  const src = files(dir).filter((f) => !f.endsWith('.test.ts'));
+  const requires = new Set<string>();
+  for (const f of src) for (const m of readFileSync(f, 'utf8').matchAll(/from\s+['"]\.\.\/([a-z0-9-]+)\/index\.ts['"]/g)) if (m[1] !== name) requires.add(m[1]!);
+  const tests = files(dir)
+    .filter((f) => f.endsWith('.test.ts'))
+    .reduce((n, f) => n + [...readFileSync(f, 'utf8').matchAll(/^\s*(?:it|test)(?:\.each\([^)]*\))?\s*\(/gm)].length, 0);
+  return {
+    name,
+    purpose,
+    requires: [...requires].sort(),
+    tests,
+    home: `${homePrefix}/${name}`,
+    answers: tags.get('answers') ?? draft(purpose, prose),
+    ...(tags.get('asks') ? { asks: tags.get('asks')! } : {}),
+    ...(tags.get('infrastructure') ? { infrastructure: tags.get('infrastructure')!.join(' ') } : {}),
+  };
+}
+
+/** Blocks built in this repository that the catalogue does not hold yet, each catalogued from its own declaration. */
+export function uncatalogued(blocksDir: string, catalogued: ReadonlySet<string>): HomeEntry[] {
+  if (!existsSync(blocksDir)) return [];
+  return readdirSync(blocksDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !catalogued.has(d.name))
+    .map((d) => declared(blocksDir, d.name))
+    .filter((e): e is HomeEntry => e !== null)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * What each block has already earned, for the factory to weigh reuse by: lines of code (tests excluded), tests, and
+ * the mutation score last measured (intent/eval/mutation), or null when it has never been measured.
+ */
+export interface Earned {
+  readonly lines: number;
+  readonly tests: number;
+  readonly mutation: number | null;
+}
+
+export function earned(blocksDir: string, libraryRoot: string, evalDir: string, entries: readonly { name: string; home?: string; tests: number; mutationFloor?: number | null }[]): Record<string, Earned> {
+  const count = (fs: string[]) => fs.reduce((n, f) => n + readFileSync(f, 'utf8').split('\n').filter((l) => l.trim() && !/^\s*(\/\/|\*|\/\*\*?)/.test(l)).length, 0);
+  const out: Record<string, Earned> = {};
+  for (const e of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
+    const dir = e.home ? join(blocksDir, e.name) : join(libraryRoot, 'packages', e.name, 'src');
+    const lines = count(files(dir).filter((f) => !f.endsWith('.test.ts')));
+    const measured = join(evalDir, `${e.name}.json`);
+    const score = existsSync(measured) ? (JSON.parse(readFileSync(measured, 'utf8')) as { score?: number }).score : undefined;
+    out[e.name] = { lines, tests: e.tests, mutation: typeof score === 'number' ? score : (e.mutationFloor ?? null) };
+  }
+  return out;
+}
+
 if (import.meta.main) {
-  const [root = 'library', out = 'catalog'] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const flag = (f: string) => {
+    const i = args.indexOf(f);
+    return i < 0 ? null : (args.splice(i, 2)[1] ?? null);
+  };
+  const blocksDir = flag('--blocks') ?? join(import.meta.dirname, '..', 'blocks');
+  const evalDir = flag('--eval') ?? join(import.meta.dirname, '..', 'eval', 'mutation');
+  const [root = 'library', out = 'catalog'] = args;
   const names = readdirSync(join(root, 'packages'))
     .filter((n) => existsSync(join(root, 'packages', n, 'package.json')))
     .sort();
@@ -161,6 +248,7 @@ if (import.meta.main) {
   type Entry = { name: string; home?: string; answers?: string[]; asks?: string[]; infrastructure?: string };
   const prior = existsSync(join(out, 'catalog.json')) ? (JSON.parse(readFileSync(join(out, 'catalog.json'), 'utf8')) as { blocks: Entry[] }).blocks : [];
   const kept = new Map(prior.filter((b) => !b.home).map((b) => [b.name, b]));
+  const fresh = uncatalogued(blocksDir, new Set([...prior.map((b) => b.name), ...manifests.map((m) => m.name)]));
   writeFileSync(
     join(out, 'catalog.json'),
     `${JSON.stringify(
@@ -183,12 +271,17 @@ if (import.meta.main) {
             };
           }),
           ...prior.filter((b) => b.home),
+          // A block built here that no entry holds yet is catalogued from its own declaration, never left out.
+          ...fresh,
         ],
       },
       null,
       2,
     )}\n`,
   );
+  const written = (JSON.parse(readFileSync(join(out, 'catalog.json'), 'utf8')) as { blocks: { name: string; home?: string; tests: number; mutationFloor?: number | null }[] }).blocks;
+  writeFileSync(join(out, 'earned.json'), `${JSON.stringify({ blocks: earned(blocksDir, root, evalDir, written) }, null, 1)}\n`);
+  for (const f of fresh) console.log(`catalogued from its own declaration: ${f.name} (${f.answers.length} answer${f.answers.length === 1 ? '' : 's'})`);
   console.log(`${manifests.length} blocks; build order: ${order.join(' -> ')}`);
   for (const m of manifests) console.log(`  ${m.name.padEnd(15)} ${String(m.tests).padStart(4)} tests  floor ${String(m.mutationFloor ?? '-').padStart(3)}  requires [${m.requires.join(', ')}]  provides ${m.provides.length}`);
 }
