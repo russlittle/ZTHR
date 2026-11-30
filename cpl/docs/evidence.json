@@ -1,0 +1,1317 @@
+{
+  "generated": "intent docs-product, from records; never edited by hand",
+  "product": "cpl",
+  "intent": {
+    "title": "Credit for Prior Learning at Empire State University (SUNY Empire)",
+    "end": "End in mind: a better way for students to tell their story, provide evidence of the knowledge they have earned, and be awarded transfer credit so they start a program already part of the way there.",
+    "package": "c6e2ccaf7e600072cf5895a315ed9d3cf4338f8fa3bf665f7e0b3b1d718811ce",
+    "revision": 0,
+    "balloons": 185,
+    "openQuestions": 0,
+    "ready": true
+  },
+  "state": {
+    "is": "pilot",
+    "why": "No revision has been issued: the package is worked out from the workspace, and nothing built from it ships."
+  },
+  "review": {
+    "overall": "A",
+    "raters": [
+      {
+        "name": "Product",
+        "grade": "A",
+        "holding": 7,
+        "checks": 7,
+        "open": []
+      },
+      {
+        "name": "Engineering",
+        "grade": "A",
+        "holding": 7,
+        "checks": 7,
+        "open": []
+      },
+      {
+        "name": "QA",
+        "grade": "A",
+        "holding": 6,
+        "checks": 6,
+        "open": []
+      },
+      {
+        "name": "Design and access",
+        "grade": "A",
+        "holding": 5,
+        "checks": 5,
+        "open": []
+      },
+      {
+        "name": "Security and privacy",
+        "grade": "A",
+        "holding": 8,
+        "checks": 8,
+        "open": []
+      }
+    ],
+    "people": [
+      {
+        "name": "staff who see this information",
+        "grade": "A"
+      },
+      {
+        "name": "the outside service and its owner",
+        "grade": "A"
+      },
+      {
+        "name": "students",
+        "grade": "A"
+      },
+      {
+        "name": "faculty evaluators and the faculty academic review committee",
+        "grade": "A"
+      },
+      {
+        "name": "students seeking credit for prior learning, including adult and continuing education students",
+        "grade": "A"
+      },
+      {
+        "name": "faculty mentors",
+        "grade": "A"
+      },
+      {
+        "name": "Office of Prior Learning staff",
+        "grade": "A"
+      },
+      {
+        "name": "continuing education program staff",
+        "grade": "A"
+      },
+      {
+        "name": "registrar and the student information system",
+        "grade": "A"
+      },
+      {
+        "name": "auditors and the provost's office",
+        "grade": "A"
+      },
+      {
+        "name": "information technology staff, retiring Lotus Notes",
+        "grade": "A"
+      },
+      {
+        "name": "Faculty staff, at the college",
+        "grade": "A"
+      }
+    ]
+  },
+  "floor": {
+    "orders": 226,
+    "byKind": {
+      "scaffold": 1,
+      "wire": 101,
+      "extend-block": 34,
+      "make-block": 6,
+      "make-part": 84
+    },
+    "accepted": [
+      "000-scaffold"
+    ],
+    "waiting": 225,
+    "attempts": [
+      {
+        "order": "000-scaffold",
+        "accepted": false,
+        "failed": "node --test \"src/app/**/*.test.ts\"",
+        "at": "2026-11-30T06:08:39.475Z"
+      },
+      {
+        "order": "000-scaffold",
+        "accepted": true,
+        "failed": null,
+        "at": "2026-11-30T06:09:07.595Z"
+      }
+    ]
+  },
+  "blocks": [
+    {
+      "name": "config",
+      "tests": 20,
+      "mutation": {
+        "score": 97.01,
+        "mutants": 167,
+        "killed": 162,
+        "survived": 5,
+        "ranAt": "2026-11-29T19:04:22.851Z"
+      }
+    }
+  ],
+  "journeys": {
+    "total": 163,
+    "implemented": 0,
+    "list": [
+      {
+        "id": "a-student-tells-their-story-in-their-own-words-a",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
+        "implemented": false
+      },
+      {
+        "id": "everything-faculty-mentors-the-office-of-prior-l",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
+        "implemented": false
+      },
+      {
+        "id": "a-student-enters-the-essay-as-typed-or-pasted-te",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "A student enters the essay as typed or pasted text, or uploads any standard text file (Word, PDF, rich text, Markdown, OpenDocument or plain text), and sees it shown back exactly as received",
+        "implemented": false
+      },
+      {
+        "id": "the-essay-is-shown-decomposed-passage-by-passage",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "The essay is shown decomposed, passage by passage, into learning (knowledge, skills, abilities) and experience (what was done, where, for how long), so everyone can see what can earn credit and what is context",
+        "implemented": false
+      },
+      {
+        "id": "a-mapping-layer-lines-up-the-learning-against-di",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "A mapping layer lines up the learning against different programs and courses side by side, showing the outcomes each piece of learning meets and the gaps it leaves",
+        "implemented": false
+      },
+      {
+        "id": "learning-can-be-put-together-as-one-holistic-pac",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Learning can be put together as one holistic package for credit across several courses as part of a continuing education program, moving through evaluation, award, forms and the student information system as one request with its parts kept separate",
+        "implemented": false
+      },
+      {
+        "id": "one-clear-rubric-tied-directly-to-the-program-an",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "One clear rubric, tied directly to the program and course curriculum, is used by everyone who judges a request",
+        "implemented": false
+      },
+      {
+        "id": "when-the-university-turns-on-the-ai-review-tier-",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "When the university turns on the AI review tier, the essay is stripped of identifying details by plain code, decomposed by three models from different families, aligned with program and course outcomes, and scored against the rubric",
+        "implemented": false
+      },
+      {
+        "id": "every-ai-claim-cites-the-exact-essay-passages-it",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Every AI claim cites the exact essay passages it rests on, and plain code rejects any answer whose citations or outcomes do not exist or whose scores fall outside the rubric",
+        "implemented": false
+      },
+      {
+        "id": "all-three-ai-scores-are-shown-side-by-side-if-th",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "All three AI scores are shown side by side; if they disagree by more than an agreed amount the review reruns, and a remaining split is shown as a split",
+        "implemented": false
+      },
+      {
+        "id": "the-evaluator-sees-the-essay-its-decomposition-t",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "The evaluator sees the essay, its decomposition, the mapping, evidence, degree plan and any AI review side by side, interviews the student in real time, and submits a recommendation report that starts pre-filled and cannot be sent without every required section",
+        "implemented": false
+      },
+      {
+        "id": "the-faculty-committee-approves-changes-or-declin",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "The faculty committee approves, changes or declines recommendations and packages, one or many at a time, sets level, liberal arts status, General Education status and placement in the degree, and the reasons are kept",
+        "implemented": false
+      },
+      {
+        "id": "anyone-entitled-to-see-a-decision-can-see-why-ev",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Anyone entitled to see a decision can see why every number is what it is",
+        "implemented": false
+      },
+      {
+        "id": "every-view-change-and-decision-is-recorded-with-",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Every view, change and decision is recorded with who, when and why in a log nobody can edit or delete",
+        "implemented": false
+      },
+      {
+        "id": "every-recommendation-ai-and-human-every-version-",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Every recommendation, AI and human, every version, is stored with the rubric and curriculum version it used",
+        "implemented": false
+      },
+      {
+        "id": "the-tool-produces-every-form-needed-to-process-a",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "The tool produces every form needed to process an award: the student request, the evaluator report, the committee decision, the award notice with the transfer notice, the fee notice, the appeal form and the registrar record",
+        "implemented": false
+      },
+      {
+        "id": "an-outbound-api-sends-awarded-credit-to-the-stud",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "An outbound API sends awarded credit to the student information system (Banner today): title, credits, level, liberal arts status, General Education category, placement, term and SUNY source and method, sent once, retried safely, confirmed back and logged",
+        "implemented": false
+      },
+      {
+        "id": "the-student-can-see-where-the-request-stands-at-",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "The student can see where the request stands at every step",
+        "implemented": false
+      },
+      {
+        "id": "every-open-request-past-report-and-committee-dec",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Every open request, past report and committee decision in Lotus Notes is carried over with its history before Notes is turned off",
+        "implemented": false
+      },
+      {
+        "id": "the-yearly-suny-credit-for-prior-learning-invent",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "The yearly SUNY credit for prior learning inventory is produced from the system",
+        "implemented": false
+      },
+      {
+        "id": "awarded-credit-is-in-place-when-the-student-star",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Awarded credit is in place when the student starts their program, so they begin already part of the way there",
+        "implemented": false
+      },
+      {
+        "id": "each-request-is-matched-to-a-faculty-reviewer-in",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Each request is matched to a faculty reviewer in the right discipline who receives only the knowledge to be assessed, never the student's identity, until the blind score is recorded",
+        "implemented": false
+      },
+      {
+        "id": "three-models-from-different-families-deconstruct",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Three models from different families deconstruct the essay and three review it, cheap by default and upgradeable seat by seat",
+        "implemented": false
+      },
+      {
+        "id": "models-thresholds-rubrics-curricula-matching-ste",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "Models, thresholds, rubrics, curricula, matching, steps, forms, sign-in, storage, email and the student information system connection are all configurable without code changes",
+        "implemented": false
+      },
+      {
+        "id": "the-same-code-runs-on-google-cloud-and-on-micros",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "The same code runs on Google Cloud and on Microsoft Azure, with Entra ID sign-in, Outlook and Teams notices, Word and PDF forms, Azure or Google model seats, and Banner as the student information system",
+        "implemented": false
+      },
+      {
+        "id": "a-fully-working-copy-with-sample-programs-studen",
+        "way": "as written in the intent",
+        "persona": "student",
+        "goal": "A fully working copy with sample programs, students and essays runs on our server for review, and a download sets it up in SUNY Empire's own Azure subscription to run and test",
+        "implemented": false
+      },
+      {
+        "id": "other-side-staff-who-see-this-information",
+        "way": "as this role, doing only their part",
+        "persona": "staff who see this information",
+        "goal": "As staff who see this information: Office of Prior Learning staff must be able to check a request, post the fee and assign a qualified evaluator from one screen.",
+        "implemented": false
+      },
+      {
+        "id": "other-side-the-outside-service-and-its-owner",
+        "way": "as this role, doing only their part",
+        "persona": "the outside service and its owner",
+        "goal": "As the outside service and its owner: An AI fairness view: the same essay with only its identifying details changed must score the same, checked by plain code on every request and shown; award rates and AI–evaluator agreement across groups of students, with small groups hidden; anything outside the agreed tolerance is flagged to the Office of Prior Learning.",
+        "implemented": false
+      },
+      {
+        "id": "other-side-office-of-prior-learning-staff",
+        "way": "as this role, doing only their part",
+        "persona": "Office of Prior Learning staff",
+        "goal": "As Office of Prior Learning staff: A FERPA view, for the auditor and the provost's office: every disclosure of a student's record (who saw it, when, why), every model call with proof that no identifying detail went out (the leak check's result for that call), and the model provider agreements on file.",
+        "implemented": false
+      },
+      {
+        "id": "other-side-continuing-education-program-staff",
+        "way": "as this role, doing only their part",
+        "persona": "continuing education program staff",
+        "goal": "As continuing education program staff: continuing education program staff must be able to see which learning in a package counts toward each course of their program.",
+        "implemented": false
+      },
+      {
+        "id": "other-side-registrar-and-the-student-information-system",
+        "way": "as this role, doing only their part",
+        "persona": "registrar and the student information system",
+        "goal": "As registrar and the student information system: evaluators must be able to produce the forms for the next step, including a signed form for the registrar's office when Banner is not connected.",
+        "implemented": false
+      },
+      {
+        "id": "other-side-auditors-and-the-provost-s-office",
+        "way": "as this role, doing only their part",
+        "persona": "auditors and the provost's office",
+        "goal": "As auditors and the provost's office: A FERPA view, for the auditor and the provost's office: every disclosure of a student's record (who saw it, when, why), every model call with proof that no identifying detail went out (the leak check's result for that call), and the model provider agreements on file.",
+        "implemented": false
+      },
+      {
+        "id": "other-side-information-technology-staff-retiring-lotus-n",
+        "way": "as this role, doing only their part",
+        "persona": "information technology staff, retiring Lotus Note",
+        "goal": "As information technology staff, retiring Lotus Notes: Everything is configurable without changing code: which models sit in each seat and from which provider, how far apart scores may be before a rerun, rubrics and curricula, programs and courses, matching rules, which steps are on (AI tier, interview, committee batch actions), forms and notices, sign-in, storage, email and the student information system connection.",
+        "implemented": false
+      },
+      {
+        "id": "other-side-faculty-staff-at-the-college",
+        "way": "as this role, doing only their part",
+        "persona": "Faculty staff, at the college",
+        "goal": "As Faculty staff, at the college: SUNY: Policy 2023-8 on Award of Academic Credit by Evaluation (faculty oversight, credit applying to General Education, Transfer Paths and majors, the yearly inventory, fees by service); Seamless Transfer and the General Education framework; and the SUNY Systemwide AI Policy, which puts ultimate accountability for anything AI touches on people, calls for bias reviews of higher-risk uses, asks that people affected understand how AI shaped a decision about them, and requires each campus to publish its AI policy by the end of 2026. The AI tier is built to pass SUNY Empire's review under that policy.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-the-ai-review-awards-credit-or-any-award-is-made",
+        "way": "trying what must never happen, and being refused",
+        "persona": "student",
+        "goal": "Try to make this happen, and be refused plainly: the AI review awards credit, or any award is made without a person deciding it.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-evaluators-pull-up-a-student-they-are-not-assign",
+        "way": "trying what must never happen, and being refused",
+        "persona": "student",
+        "goal": "Try to make this happen, and be refused plainly: evaluators pull up a student they are not assigned to.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-office-of-prior-learning-staff-change-an-evaluat",
+        "way": "trying what must never happen, and being refused",
+        "persona": "staff",
+        "goal": "Try to make this happen, and be refused plainly: Office of Prior Learning staff change an evaluator's scores or a committee decision.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-continuing-education-program-staff-see-an-essay-",
+        "way": "trying what must never happen, and being refused",
+        "persona": "staff",
+        "goal": "Try to make this happen, and be refused plainly: continuing education program staff see an essay outside their own program.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-the-registrar-records-credit-the-committee-has-n",
+        "way": "trying what must never happen, and being refused",
+        "persona": "student",
+        "goal": "Try to make this happen, and be refused plainly: the registrar records credit the committee has not awarded.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-auditors-change-any-record-they-review",
+        "way": "trying what must never happen, and being refused",
+        "persona": "student",
+        "goal": "Try to make this happen, and be refused plainly: auditors change any record they review.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-information-technology-staff-read-essays-or-evid",
+        "way": "trying what must never happen, and being refused",
+        "persona": "staff",
+        "goal": "Try to make this happen, and be refused plainly: information technology staff read essays or evidence while moving records.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-staff-who-see-this-information-see-a-request-the",
+        "way": "trying what must never happen, and being refused",
+        "persona": "staff",
+        "goal": "Try to make this happen, and be refused plainly: staff who see this information see a request they are not assigned to.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-faculty-staff-see-a-student-s-identity-before-th",
+        "way": "trying what must never happen, and being refused",
+        "persona": "staff",
+        "goal": "Try to make this happen, and be refused plainly: faculty staff see a student's identity before their blind score is recorded.",
+        "implemented": false
+      },
+      {
+        "id": "refusal-a-message-is-sent-during-quiet-hours",
+        "way": "trying what must never happen, and being refused",
+        "persona": "student",
+        "goal": "Try to make this happen, and be refused plainly: a message is sent during quiet hours",
+        "implemented": false
+      },
+      {
+        "id": "refusal-a-message-is-sent-to-someone-who-has-not-agreed-",
+        "way": "trying what must never happen, and being refused",
+        "persona": "student",
+        "goal": "Try to make this happen, and be refused plainly: a message is sent to someone who has not agreed to be contacted",
+        "implemented": false
+      },
+      {
+        "id": "refusal-financial-details-are-shown-to-anyone-the-person",
+        "way": "trying what must never happen, and being refused",
+        "persona": "student",
+        "goal": "Try to make this happen, and be refused plainly: financial details are shown to anyone the person has not allowed",
+        "implemented": false
+      },
+      {
+        "id": "refusal-staff-see-anything-the-person-has-not-chosen-to-",
+        "way": "trying what must never happen, and being refused",
+        "persona": "staff",
+        "goal": "Try to make this happen, and be refused plainly: staff see anything the person has not chosen to share",
+        "implemented": false
+      },
+      {
+        "id": "refusal-something-that-cannot-be-undone-happens-without-",
+        "way": "trying what must never happen, and being refused",
+        "persona": "student",
+        "goal": "Try to make this happen, and be refused plainly: something that cannot be undone happens without the person confirming it",
+        "implemented": false
+      },
+      {
+        "id": "refusal-a-recommendation-or-any-version-of-one-is-delete",
+        "way": "trying what must never happen, and being refused",
+        "persona": "student",
+        "goal": "Try to make this happen, and be refused plainly: a recommendation, or any version of one, is deleted",
+        "implemented": false
+      },
+      {
+        "id": "take-back-the-student-can-withdraw-permission-at-any-tim",
+        "way": "taking permission back",
+        "persona": "student",
+        "goal": "Take it back, and see the change hold at once: the student can withdraw permission at any time, and staff stop seeing it at once",
+        "implemented": false
+      },
+      {
+        "id": "first-time-a-student-tells-their-story-in-their-own-word",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
+        "implemented": false
+      },
+      {
+        "id": "returning-a-student-tells-their-story-in-their-own-words",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
+        "implemented": false
+      },
+      {
+        "id": "first-time-everything-faculty-mentors-the-office-of-prio",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
+        "implemented": false
+      },
+      {
+        "id": "returning-everything-faculty-mentors-the-office-of-prior",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
+        "implemented": false
+      },
+      {
+        "id": "first-time-a-student-enters-the-essay-as-typed-or-pasted",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: A student enters the essay as typed or pasted text, or uploads any standard text file (Word, PDF, rich text, Markdown, OpenDocument or plain text), and sees it shown back exactly as received",
+        "implemented": false
+      },
+      {
+        "id": "returning-a-student-enters-the-essay-as-typed-or-pasted-",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: A student enters the essay as typed or pasted text, or uploads any standard text file (Word, PDF, rich text, Markdown, OpenDocument or plain text), and sees it shown back exactly as received",
+        "implemented": false
+      },
+      {
+        "id": "first-time-the-essay-is-shown-decomposed-passage-by-pass",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: The essay is shown decomposed, passage by passage, into learning (knowledge, skills, abilities) and experience (what was done, where, for how long), so everyone can see what can earn credit and what is context",
+        "implemented": false
+      },
+      {
+        "id": "returning-the-essay-is-shown-decomposed-passage-by-passa",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: The essay is shown decomposed, passage by passage, into learning (knowledge, skills, abilities) and experience (what was done, where, for how long), so everyone can see what can earn credit and what is context",
+        "implemented": false
+      },
+      {
+        "id": "first-time-a-mapping-layer-lines-up-the-learning-against",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: A mapping layer lines up the learning against different programs and courses side by side, showing the outcomes each piece of learning meets and the gaps it leaves",
+        "implemented": false
+      },
+      {
+        "id": "returning-a-mapping-layer-lines-up-the-learning-against-",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: A mapping layer lines up the learning against different programs and courses side by side, showing the outcomes each piece of learning meets and the gaps it leaves",
+        "implemented": false
+      },
+      {
+        "id": "first-time-learning-can-be-put-together-as-one-holistic-",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Learning can be put together as one holistic package for credit across several courses as part of a continuing education program, moving through evaluation, award, forms and the student information system as one request with its parts kept separate",
+        "implemented": false
+      },
+      {
+        "id": "returning-learning-can-be-put-together-as-one-holistic-p",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Learning can be put together as one holistic package for credit across several courses as part of a continuing education program, moving through evaluation, award, forms and the student information system as one request with its parts kept separate",
+        "implemented": false
+      },
+      {
+        "id": "first-time-one-clear-rubric-tied-directly-to-the-program",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: One clear rubric, tied directly to the program and course curriculum, is used by everyone who judges a request",
+        "implemented": false
+      },
+      {
+        "id": "returning-one-clear-rubric-tied-directly-to-the-program-",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: One clear rubric, tied directly to the program and course curriculum, is used by everyone who judges a request",
+        "implemented": false
+      },
+      {
+        "id": "first-time-when-the-university-turns-on-the-ai-review-ti",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: When the university turns on the AI review tier, the essay is stripped of identifying details by plain code, decomposed by three models from different families, aligned with program and course outcomes, and scored against the rubric",
+        "implemented": false
+      },
+      {
+        "id": "returning-when-the-university-turns-on-the-ai-review-tie",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: When the university turns on the AI review tier, the essay is stripped of identifying details by plain code, decomposed by three models from different families, aligned with program and course outcomes, and scored against the rubric",
+        "implemented": false
+      },
+      {
+        "id": "first-time-every-ai-claim-cites-the-exact-essay-passages",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Every AI claim cites the exact essay passages it rests on, and plain code rejects any answer whose citations or outcomes do not exist or whose scores fall outside the rubric",
+        "implemented": false
+      },
+      {
+        "id": "returning-every-ai-claim-cites-the-exact-essay-passages-",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Every AI claim cites the exact essay passages it rests on, and plain code rejects any answer whose citations or outcomes do not exist or whose scores fall outside the rubric",
+        "implemented": false
+      },
+      {
+        "id": "first-time-all-three-ai-scores-are-shown-side-by-side-if",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: All three AI scores are shown side by side; if they disagree by more than an agreed amount the review reruns, and a remaining split is shown as a split",
+        "implemented": false
+      },
+      {
+        "id": "returning-all-three-ai-scores-are-shown-side-by-side-if-",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: All three AI scores are shown side by side; if they disagree by more than an agreed amount the review reruns, and a remaining split is shown as a split",
+        "implemented": false
+      },
+      {
+        "id": "first-time-the-evaluator-sees-the-essay-its-decompositio",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: The evaluator sees the essay, its decomposition, the mapping, evidence, degree plan and any AI review side by side, interviews the student in real time, and submits a recommendation report that starts pre-filled and cannot be sent without every required section",
+        "implemented": false
+      },
+      {
+        "id": "returning-the-evaluator-sees-the-essay-its-decomposition",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: The evaluator sees the essay, its decomposition, the mapping, evidence, degree plan and any AI review side by side, interviews the student in real time, and submits a recommendation report that starts pre-filled and cannot be sent without every required section",
+        "implemented": false
+      },
+      {
+        "id": "first-time-the-faculty-committee-approves-changes-or-dec",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: The faculty committee approves, changes or declines recommendations and packages, one or many at a time, sets level, liberal arts status, General Education status and placement in the degree, and the reasons are kept",
+        "implemented": false
+      },
+      {
+        "id": "returning-the-faculty-committee-approves-changes-or-decl",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: The faculty committee approves, changes or declines recommendations and packages, one or many at a time, sets level, liberal arts status, General Education status and placement in the degree, and the reasons are kept",
+        "implemented": false
+      },
+      {
+        "id": "first-time-anyone-entitled-to-see-a-decision-can-see-why",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Anyone entitled to see a decision can see why every number is what it is",
+        "implemented": false
+      },
+      {
+        "id": "returning-anyone-entitled-to-see-a-decision-can-see-why-",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Anyone entitled to see a decision can see why every number is what it is",
+        "implemented": false
+      },
+      {
+        "id": "first-time-every-view-change-and-decision-is-recorded-wi",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Every view, change and decision is recorded with who, when and why in a log nobody can edit or delete",
+        "implemented": false
+      },
+      {
+        "id": "returning-every-view-change-and-decision-is-recorded-wit",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Every view, change and decision is recorded with who, when and why in a log nobody can edit or delete",
+        "implemented": false
+      },
+      {
+        "id": "first-time-every-recommendation-ai-and-human-every-versi",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Every recommendation, AI and human, every version, is stored with the rubric and curriculum version it used",
+        "implemented": false
+      },
+      {
+        "id": "returning-every-recommendation-ai-and-human-every-versio",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Every recommendation, AI and human, every version, is stored with the rubric and curriculum version it used",
+        "implemented": false
+      },
+      {
+        "id": "first-time-the-tool-produces-every-form-needed-to-proces",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: The tool produces every form needed to process an award: the student request, the evaluator report, the committee decision, the award notice with the transfer notice, the fee notice, the appeal form and the registrar record",
+        "implemented": false
+      },
+      {
+        "id": "returning-the-tool-produces-every-form-needed-to-process",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: The tool produces every form needed to process an award: the student request, the evaluator report, the committee decision, the award notice with the transfer notice, the fee notice, the appeal form and the registrar record",
+        "implemented": false
+      },
+      {
+        "id": "first-time-an-outbound-api-sends-awarded-credit-to-the-s",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: An outbound API sends awarded credit to the student information system (Banner today): title, credits, level, liberal arts status, General Education category, placement, term and SUNY source and method, sent once, retried safely, confirmed back and logged",
+        "implemented": false
+      },
+      {
+        "id": "returning-an-outbound-api-sends-awarded-credit-to-the-st",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: An outbound API sends awarded credit to the student information system (Banner today): title, credits, level, liberal arts status, General Education category, placement, term and SUNY source and method, sent once, retried safely, confirmed back and logged",
+        "implemented": false
+      },
+      {
+        "id": "first-time-the-student-can-see-where-the-request-stands-",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: The student can see where the request stands at every step",
+        "implemented": false
+      },
+      {
+        "id": "returning-the-student-can-see-where-the-request-stands-a",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: The student can see where the request stands at every step",
+        "implemented": false
+      },
+      {
+        "id": "first-time-every-open-request-past-report-and-committee-",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Every open request, past report and committee decision in Lotus Notes is carried over with its history before Notes is turned off",
+        "implemented": false
+      },
+      {
+        "id": "returning-every-open-request-past-report-and-committee-d",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Every open request, past report and committee decision in Lotus Notes is carried over with its history before Notes is turned off",
+        "implemented": false
+      },
+      {
+        "id": "first-time-the-yearly-suny-credit-for-prior-learning-inv",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: The yearly SUNY credit for prior learning inventory is produced from the system",
+        "implemented": false
+      },
+      {
+        "id": "returning-the-yearly-suny-credit-for-prior-learning-inve",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: The yearly SUNY credit for prior learning inventory is produced from the system",
+        "implemented": false
+      },
+      {
+        "id": "first-time-awarded-credit-is-in-place-when-the-student-s",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Awarded credit is in place when the student starts their program, so they begin already part of the way there",
+        "implemented": false
+      },
+      {
+        "id": "returning-awarded-credit-is-in-place-when-the-student-st",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Awarded credit is in place when the student starts their program, so they begin already part of the way there",
+        "implemented": false
+      },
+      {
+        "id": "first-time-each-request-is-matched-to-a-faculty-reviewer",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Each request is matched to a faculty reviewer in the right discipline who receives only the knowledge to be assessed, never the student's identity, until the blind score is recorded",
+        "implemented": false
+      },
+      {
+        "id": "returning-each-request-is-matched-to-a-faculty-reviewer-",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Each request is matched to a faculty reviewer in the right discipline who receives only the knowledge to be assessed, never the student's identity, until the blind score is recorded",
+        "implemented": false
+      },
+      {
+        "id": "first-time-three-models-from-different-families-deconstr",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Three models from different families deconstruct the essay and three review it, cheap by default and upgradeable seat by seat",
+        "implemented": false
+      },
+      {
+        "id": "returning-three-models-from-different-families-deconstru",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Three models from different families deconstruct the essay and three review it, cheap by default and upgradeable seat by seat",
+        "implemented": false
+      },
+      {
+        "id": "first-time-models-thresholds-rubrics-curricula-matching-",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: Models, thresholds, rubrics, curricula, matching, steps, forms, sign-in, storage, email and the student information system connection are all configurable without code changes",
+        "implemented": false
+      },
+      {
+        "id": "returning-models-thresholds-rubrics-curricula-matching-s",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: Models, thresholds, rubrics, curricula, matching, steps, forms, sign-in, storage, email and the student information system connection are all configurable without code changes",
+        "implemented": false
+      },
+      {
+        "id": "first-time-the-same-code-runs-on-google-cloud-and-on-mic",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: The same code runs on Google Cloud and on Microsoft Azure, with Entra ID sign-in, Outlook and Teams notices, Word and PDF forms, Azure or Google model seats, and Banner as the student information system",
+        "implemented": false
+      },
+      {
+        "id": "returning-the-same-code-runs-on-google-cloud-and-on-micr",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: The same code runs on Google Cloud and on Microsoft Azure, with Entra ID sign-in, Outlook and Teams notices, Word and PDF forms, Azure or Google model seats, and Banner as the student information system",
+        "implemented": false
+      },
+      {
+        "id": "first-time-a-fully-working-copy-with-sample-programs-stu",
+        "way": "for the first time, with no help",
+        "persona": "student, first time",
+        "goal": "For the first time, with no help: A fully working copy with sample programs, students and essays runs on our server for review, and a download sets it up in SUNY Empire's own Azure subscription to run and test",
+        "implemented": false
+      },
+      {
+        "id": "returning-a-fully-working-copy-with-sample-programs-stud",
+        "way": "again, quickly, as someone who does it often",
+        "persona": "student, returning",
+        "goal": "As someone who does this often, quickly: A fully working copy with sample programs, students and essays runs on our server for review, and a download sets it up in SUNY Empire's own Azure subscription to run and test",
+        "implemented": false
+      },
+      {
+        "id": "by-text-a-student-tells-their-story-in-their-own-words-a",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
+        "implemented": false
+      },
+      {
+        "id": "by-text-everything-faculty-mentors-the-office-of-prior-l",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
+        "implemented": false
+      },
+      {
+        "id": "by-text-a-student-enters-the-essay-as-typed-or-pasted-te",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: A student enters the essay as typed or pasted text, or uploads any standard text file (Word, PDF, rich text, Markdown, OpenDocument or plain text), and sees it shown back exactly as received",
+        "implemented": false
+      },
+      {
+        "id": "by-text-the-essay-is-shown-decomposed-passage-by-passage",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: The essay is shown decomposed, passage by passage, into learning (knowledge, skills, abilities) and experience (what was done, where, for how long), so everyone can see what can earn credit and what is context",
+        "implemented": false
+      },
+      {
+        "id": "by-text-a-mapping-layer-lines-up-the-learning-against-di",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: A mapping layer lines up the learning against different programs and courses side by side, showing the outcomes each piece of learning meets and the gaps it leaves",
+        "implemented": false
+      },
+      {
+        "id": "by-text-learning-can-be-put-together-as-one-holistic-pac",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Learning can be put together as one holistic package for credit across several courses as part of a continuing education program, moving through evaluation, award, forms and the student information system as one request with its parts kept separate",
+        "implemented": false
+      },
+      {
+        "id": "by-text-one-clear-rubric-tied-directly-to-the-program-an",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: One clear rubric, tied directly to the program and course curriculum, is used by everyone who judges a request",
+        "implemented": false
+      },
+      {
+        "id": "by-text-when-the-university-turns-on-the-ai-review-tier",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: When the university turns on the AI review tier, the essay is stripped of identifying details by plain code, decomposed by three models from different families, aligned with program and course outcomes, and scored against the rubric",
+        "implemented": false
+      },
+      {
+        "id": "by-text-every-ai-claim-cites-the-exact-essay-passages-it",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Every AI claim cites the exact essay passages it rests on, and plain code rejects any answer whose citations or outcomes do not exist or whose scores fall outside the rubric",
+        "implemented": false
+      },
+      {
+        "id": "by-text-all-three-ai-scores-are-shown-side-by-side-if-th",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: All three AI scores are shown side by side; if they disagree by more than an agreed amount the review reruns, and a remaining split is shown as a split",
+        "implemented": false
+      },
+      {
+        "id": "by-text-the-evaluator-sees-the-essay-its-decomposition-t",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: The evaluator sees the essay, its decomposition, the mapping, evidence, degree plan and any AI review side by side, interviews the student in real time, and submits a recommendation report that starts pre-filled and cannot be sent without every required section",
+        "implemented": false
+      },
+      {
+        "id": "by-text-the-faculty-committee-approves-changes-or-declin",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: The faculty committee approves, changes or declines recommendations and packages, one or many at a time, sets level, liberal arts status, General Education status and placement in the degree, and the reasons are kept",
+        "implemented": false
+      },
+      {
+        "id": "by-text-anyone-entitled-to-see-a-decision-can-see-why-ev",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Anyone entitled to see a decision can see why every number is what it is",
+        "implemented": false
+      },
+      {
+        "id": "by-text-every-view-change-and-decision-is-recorded-with",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Every view, change and decision is recorded with who, when and why in a log nobody can edit or delete",
+        "implemented": false
+      },
+      {
+        "id": "by-text-every-recommendation-ai-and-human-every-version",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Every recommendation, AI and human, every version, is stored with the rubric and curriculum version it used",
+        "implemented": false
+      },
+      {
+        "id": "by-text-the-tool-produces-every-form-needed-to-process-a",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: The tool produces every form needed to process an award: the student request, the evaluator report, the committee decision, the award notice with the transfer notice, the fee notice, the appeal form and the registrar record",
+        "implemented": false
+      },
+      {
+        "id": "by-text-an-outbound-api-sends-awarded-credit-to-the-stud",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: An outbound API sends awarded credit to the student information system (Banner today): title, credits, level, liberal arts status, General Education category, placement, term and SUNY source and method, sent once, retried safely, confirmed back and logged",
+        "implemented": false
+      },
+      {
+        "id": "by-text-the-student-can-see-where-the-request-stands-at",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: The student can see where the request stands at every step",
+        "implemented": false
+      },
+      {
+        "id": "by-text-every-open-request-past-report-and-committee-dec",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Every open request, past report and committee decision in Lotus Notes is carried over with its history before Notes is turned off",
+        "implemented": false
+      },
+      {
+        "id": "by-text-the-yearly-suny-credit-for-prior-learning-invent",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: The yearly SUNY credit for prior learning inventory is produced from the system",
+        "implemented": false
+      },
+      {
+        "id": "by-text-awarded-credit-is-in-place-when-the-student-star",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Awarded credit is in place when the student starts their program, so they begin already part of the way there",
+        "implemented": false
+      },
+      {
+        "id": "by-text-each-request-is-matched-to-a-faculty-reviewer-in",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Each request is matched to a faculty reviewer in the right discipline who receives only the knowledge to be assessed, never the student's identity, until the blind score is recorded",
+        "implemented": false
+      },
+      {
+        "id": "by-text-three-models-from-different-families-deconstruct",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Three models from different families deconstruct the essay and three review it, cheap by default and upgradeable seat by seat",
+        "implemented": false
+      },
+      {
+        "id": "by-text-models-thresholds-rubrics-curricula-matching-ste",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: Models, thresholds, rubrics, curricula, matching, steps, forms, sign-in, storage, email and the student information system connection are all configurable without code changes",
+        "implemented": false
+      },
+      {
+        "id": "by-text-the-same-code-runs-on-google-cloud-and-on-micros",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: The same code runs on Google Cloud and on Microsoft Azure, with Entra ID sign-in, Outlook and Teams notices, Word and PDF forms, Azure or Google model seats, and Banner as the student information system",
+        "implemented": false
+      },
+      {
+        "id": "by-text-a-fully-working-copy-with-sample-programs-studen",
+        "way": "from the message alone",
+        "persona": "student",
+        "goal": "From the message alone: A fully working copy with sample programs, students and essays runs on our server for review, and a download sets it up in SUNY Empire's own Azure subscription to run and test",
+        "implemented": false
+      },
+      {
+        "id": "low-vision-a-student-tells-their-story-in-their-own-word",
+        "way": "with low vision mode and high contrast on",
+        "persona": "student with low vision",
+        "goal": "With low vision mode and high contrast on: A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
+        "implemented": false
+      },
+      {
+        "id": "another-language-a-student-tells-their-story-in-their-ow",
+        "way": "in another language",
+        "persona": "student who reads Spanish",
+        "goal": "With the app in Spanish: A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
+        "implemented": false
+      },
+      {
+        "id": "low-vision-everything-faculty-mentors-the-office-of-prio",
+        "way": "with low vision mode and high contrast on",
+        "persona": "student with low vision",
+        "goal": "With low vision mode and high contrast on: Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
+        "implemented": false
+      },
+      {
+        "id": "another-language-everything-faculty-mentors-the-office-o",
+        "way": "in another language",
+        "persona": "student who reads Spanish",
+        "goal": "With the app in Spanish: Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-a-student-tells-their-story-in-their-own-wor",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-everything-faculty-mentors-the-office-of-pri",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-a-student-enters-the-essay-as-typed-or-paste",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: A student enters the essay as typed or pasted text, or uploads any standard text file (Word, PDF, rich text, Markdown, OpenDocument or plain text), and sees it shown back exactly as received",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-the-essay-is-shown-decomposed-passage-by-pas",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: The essay is shown decomposed, passage by passage, into learning (knowledge, skills, abilities) and experience (what was done, where, for how long), so everyone can see what can earn credit and what is context",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-a-mapping-layer-lines-up-the-learning-agains",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: A mapping layer lines up the learning against different programs and courses side by side, showing the outcomes each piece of learning meets and the gaps it leaves",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-learning-can-be-put-together-as-one-holistic",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Learning can be put together as one holistic package for credit across several courses as part of a continuing education program, moving through evaluation, award, forms and the student information system as one request with its parts kept separate",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-one-clear-rubric-tied-directly-to-the-progra",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: One clear rubric, tied directly to the program and course curriculum, is used by everyone who judges a request",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-when-the-university-turns-on-the-ai-review-t",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: When the university turns on the AI review tier, the essay is stripped of identifying details by plain code, decomposed by three models from different families, aligned with program and course outcomes, and scored against the rubric",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-every-ai-claim-cites-the-exact-essay-passage",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Every AI claim cites the exact essay passages it rests on, and plain code rejects any answer whose citations or outcomes do not exist or whose scores fall outside the rubric",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-all-three-ai-scores-are-shown-side-by-side-i",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: All three AI scores are shown side by side; if they disagree by more than an agreed amount the review reruns, and a remaining split is shown as a split",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-the-evaluator-sees-the-essay-its-decompositi",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: The evaluator sees the essay, its decomposition, the mapping, evidence, degree plan and any AI review side by side, interviews the student in real time, and submits a recommendation report that starts pre-filled and cannot be sent without every required section",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-the-faculty-committee-approves-changes-or-de",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: The faculty committee approves, changes or declines recommendations and packages, one or many at a time, sets level, liberal arts status, General Education status and placement in the degree, and the reasons are kept",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-anyone-entitled-to-see-a-decision-can-see-wh",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Anyone entitled to see a decision can see why every number is what it is",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-every-view-change-and-decision-is-recorded-w",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Every view, change and decision is recorded with who, when and why in a log nobody can edit or delete",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-every-recommendation-ai-and-human-every-vers",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Every recommendation, AI and human, every version, is stored with the rubric and curriculum version it used",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-the-tool-produces-every-form-needed-to-proce",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: The tool produces every form needed to process an award: the student request, the evaluator report, the committee decision, the award notice with the transfer notice, the fee notice, the appeal form and the registrar record",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-an-outbound-api-sends-awarded-credit-to-the-",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: An outbound API sends awarded credit to the student information system (Banner today): title, credits, level, liberal arts status, General Education category, placement, term and SUNY source and method, sent once, retried safely, confirmed back and logged",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-the-student-can-see-where-the-request-stands",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: The student can see where the request stands at every step",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-every-open-request-past-report-and-committee",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Every open request, past report and committee decision in Lotus Notes is carried over with its history before Notes is turned off",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-the-yearly-suny-credit-for-prior-learning-in",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: The yearly SUNY credit for prior learning inventory is produced from the system",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-awarded-credit-is-in-place-when-the-student-",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Awarded credit is in place when the student starts their program, so they begin already part of the way there",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-each-request-is-matched-to-a-faculty-reviewe",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Each request is matched to a faculty reviewer in the right discipline who receives only the knowledge to be assessed, never the student's identity, until the blind score is recorded",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-three-models-from-different-families-deconst",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Three models from different families deconstruct the essay and three review it, cheap by default and upgradeable seat by seat",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-models-thresholds-rubrics-curricula-matching",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: Models, thresholds, rubrics, curricula, matching, steps, forms, sign-in, storage, email and the student information system connection are all configurable without code changes",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-the-same-code-runs-on-google-cloud-and-on-mi",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: The same code runs on Google Cloud and on Microsoft Azure, with Entra ID sign-in, Outlook and Teams notices, Word and PDF forms, Azure or Google model seats, and Banner as the student information system",
+        "implemented": false
+      },
+      {
+        "id": "small-phone-a-fully-working-copy-with-sample-programs-st",
+        "way": "on a small phone",
+        "persona": "student on a small phone",
+        "goal": "One-handed, on a small phone, on a slow connection: A fully working copy with sample programs, students and essays runs on our server for review, and a download sets it up in SUNY Empire's own Azure subscription to run and test",
+        "implemented": false
+      },
+      {
+        "id": "missing-input-a-way-to-reach-each-person-and-their-conse",
+        "way": "with an input missing",
+        "persona": "student",
+        "goal": "Without this, or with it out of date, be told plainly and come to no harm: a way to reach each person, and their consent to be contacted",
+        "implemented": false
+      },
+      {
+        "id": "missing-input-quiet-hours-and-each-person-s-time-zone",
+        "way": "with an input missing",
+        "persona": "student",
+        "goal": "Without this, or with it out of date, be told plainly and come to no harm: quiet hours and each person's time zone",
+        "implemented": false
+      },
+      {
+        "id": "missing-input-where-the-amounts-and-due-dates-come-from-",
+        "way": "with an input missing",
+        "persona": "student",
+        "goal": "Without this, or with it out of date, be told plainly and come to no harm: where the amounts and due dates come from, and how current they are",
+        "implemented": false
+      },
+      {
+        "id": "missing-input-which-staff-and-which-people-each-may-see",
+        "way": "with an input missing",
+        "persona": "student",
+        "goal": "Without this, or with it out of date, be told plainly and come to no harm: which staff, and which people each may see",
+        "implemented": false
+      },
+      {
+        "id": "missing-input-access-to-the-outside-service-under-its-ow",
+        "way": "with an input missing",
+        "persona": "student",
+        "goal": "Without this, or with it out of date, be told plainly and come to no harm: access to the outside service, under its own credentials, never in the app",
+        "implemented": false
+      }
+    ]
+  },
+  "compliance": [
+    {
+      "id": "ferpa",
+      "name": "FERPA",
+      "why": "Named in your words"
+    },
+    {
+      "id": "pci",
+      "name": "PCI DSS",
+      "why": "Named in your words"
+    },
+    {
+      "id": "glba",
+      "name": "GLBA Safeguards Rule",
+      "why": "Named in your words"
+    },
+    {
+      "id": "section-508",
+      "name": "Section 508 (WCAG 2.2 AA)",
+      "why": "Named in your words"
+    }
+  ]
+}

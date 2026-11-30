@@ -246,6 +246,7 @@ export function glossary(r: Records): Term[] {
   }
   // A word defined where it is used: "learning (what the student knows ...)", "Middle States (SUNY Empire's accreditor)".
   const CONNECT = new Set(['for', 'of', 'and', 'the', 'on', 'in', 'to', 'by']);
+  const DETERMINER = new Set(['the', 'a', 'an', 'any', 'their', 'its', 'our', 'each', 'every', 'this', 'that']);
   const FUNCTION = new Set(['the', 'and', 'for', 'with', 'are', 'its', 'their', 'our', 'this', 'that', 'any', 'every', 'each', 'one', 'from', 'into', 'onto', 'when', 'where', 'what', 'which', 'who', 'not', 'only', 'also', 'more', 'most', 'all', 'has', 'have', 'was', 'were', 'been', 'being', 'can', 'may', 'must', 'will', 'would', 'should', 'could']);
   for (const src of r.sources) {
     for (const m of src.text.matchAll(/([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*){0,7})\s+\(([^()]{2,200})\)/g)) {
@@ -262,9 +263,11 @@ export function glossary(r: Records): Term[] {
         while (i > 0 && (/^[A-Z]/.test(words[i - 1]!) || (CONNECT.has(words[i - 1]!) && i > 1 && /^[A-Z]/.test(words[i - 2]!)))) i--;
       } else {
         while (i > 0 && i > words.length - 3 && /^(?:[a-z]{3,}|[A-Z]{2,})$/.test(words[i - 1]!) && !FUNCTION.has(words[i - 1]!)) i--;
+        // A run of plain words is a name only when a determiner starts it ("the student information system").
+        if (i < words.length - 1 && !(i > 0 && DETERMINER.has(words[i - 1]!.toLowerCase()))) i = words.length - 1;
       }
       const term = words.slice(i).join(' ');
-      if (/^[a-z]/.test(term) && term.length < 4) continue;
+      if ((/^[a-z]/.test(term) && term.length < 4) || /\b(?:it|them|they|this|that)$/i.test(term)) continue;
       // A bracket that repeats the word is a restatement, not a definition.
       if (new RegExp(`\\b${words[words.length - 1]!.replace(/[^\w]/g, '')}\\b`, 'i').test(inner)) continue;
       if (inner.split(/\s+/).length >= 2) add(term, inner, src.path);

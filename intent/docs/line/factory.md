@@ -131,6 +131,50 @@ intent floor run --orders build/my-product/orders --into build/my-product --work
 
 Every attempt is logged in `floor.log.jsonl`. An accepted order is never run again, and an order waits until everything it uses is accepted.
 
+### Product docs from records
+
+Every product gets its documentation from the factory, made from records and never written by hand. `intent docs-product` reads the workspace, the product's floor log, its source and the block library, and writes the product's `docs/`:
+
+| File | Made from |
+| --- | --- |
+| `training/<role>.md` | one guide per person on the schematic: what they come to do, each task walked by its journeys, what must never happen to them, how it should feel, sign-in and connections, questions people ask, a quick reference card, and a 60-minute train-the-trainer plan with the package's synthetic records |
+| `glossary.md` | the design lexicon's words the intent uses, the words the intent defines where it uses them, and the records it keeps |
+| `overview.md` | who it serves, the outcomes from start to finish as a flowchart, and the information it keeps as an entity-relationship diagram |
+| `as-built.md`, `evidence.json` | the package hash, balloons and open questions; the review grades of the walk; every order attempt in the floor log; the blocks the source imports, with their tests and mutation scores; each journey, implemented or planned; the compliance in scope; and whether the factory's state is pilot, released or signed |
+| `about.md` | what it is for, who it serves and what it never does, from the intent; how it was built and proved, from the evidence; and the training library |
+| `code.md` | each module's doc comment, every export with its doc comment, signature, line and the tests that name it, and the import graph, read with the TypeScript compiler |
+| `index.json` | every doc's title, role and path, for the product's own training library |
+
+```mermaid
+flowchart LR
+  ws["Workspace"] --> pkg["Build package"]
+  ws --> walk["The walk"]
+  log["floor.log.jsonl"] --> ev["Evidence"]
+  src["Product source"] --> ev
+  src --> code["Code reference"]
+  lib["Blocks and mutation records"] --> ev
+  walk --> ev
+  pkg --> hb["Training, glossary, overview"]
+  pkg --> ev
+  ev --> about["About"]
+  hb --> about
+  hb --> docs["docs/"]
+  ev --> docs
+  about --> docs
+  code --> docs
+```
+
+A task is shown as done only when the product implements every journey that walks it; a journey skeleton is planned, never done. The About page says pilot until a revision is issued and a person has signed every gauge. Every Markdown file starts with a line saying it is generated, so a file a person wrote beside them is never touched, and one the records no longer make is removed.
+
+```sh
+# Write the product's docs
+intent docs-product --workspace my-workspace --product build/my-product
+# Exit 1 when anything in docs/ differs from what the records make, for CI
+intent docs-product --workspace my-workspace --product build/my-product --check
+# With the workspace, the floor makes the docs again after every accepted order
+intent floor run --orders build/my-product/orders --into build/my-product --worker "my-agent --task {order}" --workspace my-workspace
+```
+
 ### The maturity loop
 
 A design improves in rounds. `intent walk --workspace <dir>` runs one: it takes every default, as a person who presses next, next, next would, and reports what that leaves.

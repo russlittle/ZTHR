@@ -1,0 +1,91 @@
+{
+  "generated": "intent docs-product; never edited by hand",
+  "product": "Credit for Prior Learning at Empire State University (SUNY Empire)",
+  "docs": [
+    {
+      "title": "About Credit for Prior Learning at Empire State University (SUNY Empire)",
+      "role": "everyone",
+      "path": "docs/about.md"
+    },
+    {
+      "title": "Overview",
+      "role": "everyone",
+      "path": "docs/overview.md"
+    },
+    {
+      "title": "Training for staff who see this information",
+      "role": "staff who see this information",
+      "path": "docs/training/staff-who-see-this-information.md"
+    },
+    {
+      "title": "Training for the outside service and its owner",
+      "role": "the outside service and its owner",
+      "path": "docs/training/the-outside-service-and-its-owner.md"
+    },
+    {
+      "title": "Training for students",
+      "role": "students",
+      "path": "docs/training/students.md"
+    },
+    {
+      "title": "Training for faculty evaluators and the faculty academic review committee",
+      "role": "faculty evaluators and the faculty academic review committee",
+      "path": "docs/training/faculty-evaluators-and-the-faculty-academic-review-committee.md"
+    },
+    {
+      "title": "Training for students seeking credit for prior learning, including adult and continuing education students",
+      "role": "students seeking credit for prior learning, including adult and continuing education students",
+      "path": "docs/training/students-seeking-credit-for-prior-learning-including-adult-a.md"
+    },
+    {
+      "title": "Training for faculty mentors",
+      "role": "faculty mentors",
+      "path": "docs/training/faculty-mentors.md"
+    },
+    {
+      "title": "Training for Office of Prior Learning staff",
+      "role": "Office of Prior Learning staff",
+      "path": "docs/training/office-of-prior-learning-staff.md"
+    },
+    {
+      "title": "Training for continuing education program staff",
+      "role": "continuing education program staff",
+      "path": "docs/training/continuing-education-program-staff.md"
+    },
+    {
+      "title": "Training for registrar and the student information system",
+      "role": "registrar and the student information system",
+      "path": "docs/training/registrar-and-the-student-information-system.md"
+    },
+    {
+      "title": "Training for auditors and the provost's office",
+      "role": "auditors and the provost's office",
+      "path": "docs/training/auditors-and-the-provost-s-office.md"
+    },
+    {
+      "title": "Training for information technology staff, retiring Lotus Notes",
+      "role": "information technology staff, retiring Lotus Notes",
+      "path": "docs/training/information-technology-staff-retiring-lotus-notes.md"
+    },
+    {
+      "title": "Training for Faculty staff, at the college",
+      "role": "Faculty staff, at the college",
+      "path": "docs/training/faculty-staff-at-the-college.md"
+    },
+    {
+      "title": "Glossary",
+      "role": "everyone",
+      "path": "docs/glossary.md"
+    },
+    {
+      "title": "As built: the evidence",
+      "role": "auditors and reviewers",
+      "path": "docs/as-built.md"
+    },
+    {
+      "title": "Code reference",
+      "role": "engineers",
+      "path": "docs/code.md"
+    }
+  ]
+}

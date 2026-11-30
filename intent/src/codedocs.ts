@@ -99,10 +99,10 @@ const KIND: [(n: ts.Node) => boolean, string][] = [
 export function moduleOf(path: string, text: string, all: ReadonlySet<string>, tests: Readonly<Record<string, string>>): Module {
   const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const first = sf.statements[0];
-  // The module's doc is the file's first doc comment, unless it sits on an export as that export's own doc.
+  // The module's doc is a doc comment that opens the file, before anything else in it.
   const head = first ? jsdocs(text, first.getFullStart()) : [];
-  const firstIsExport = !!first && isExported(first);
-  const moduleDoc = head.length >= 2 || (head.length === 1 && !firstIsExport) ? docText(text.slice(head[0]!.pos, head[0]!.end)) : null;
+  const opening = head[0] && text.slice(0, head[0].pos).trim() === '' ? head[0] : null;
+  const moduleDoc = opening ? docText(text.slice(opening.pos, opening.end)) : null;
   const exports: Export[] = [];
   const imports = new Set<string>();
   const external = new Set<string>();
@@ -121,7 +121,7 @@ export function moduleOf(path: string, text: string, all: ReadonlySet<string>, t
     if (!kind) continue;
     const docs = jsdocs(text, node.getFullStart());
     const own = docs.length ? docs[docs.length - 1]! : null;
-    const doc = own && !(node === first && moduleDoc && docs.length === 1) ? docText(text.slice(own.pos, own.end)) : null;
+    const doc = own && own.pos !== opening?.pos ? docText(text.slice(own.pos, own.end)) : null;
     for (const name of nameOf(node)) {
       const re = new RegExp(`\\b${name.replace(/[$]/g, '\\$')}\\b`);
       exports.push({ name, kind, doc, signature: signatureOf(node, sf), line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1, tests: Object.entries(tests).filter(([, t]) => re.test(t)).map(([p]) => p).sort() });
