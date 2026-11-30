@@ -239,37 +239,29 @@ function isSigned(p: Prepared): boolean {
   return !!state.signed && !p.questions.length && !p.unread.length && state.signed.datum === datumHash(p);
 }
 
-let wordsOpenedByPerson = false;
 
 function render(fromAnswer = false) {
   prepared = compute();
   const has = !!state.words.trim();
   document.body.classList.toggle('has-words', has);
-  const box = document.getElementById('words-box') as HTMLDetailsElement | null;
-  if (box) {
-    if (!has) box.open = true;
-    else if (!wordsOpenedByPerson && box.open && document.activeElement?.id !== 'words') box.open = false;
-    const lines = state.words.split('\n').filter((l) => l.trim()).length;
-    $('words-meta').innerHTML = has ? `<span class="closed-only">${lines} line${lines === 1 ? '' : 's'} · Edit</span>` : '';
-  }
-  const rb = document.getElementById('readings-meta');
-  if (rb) {
-    const ok = state.readings.filter((r) => checkReading(r).ok).length;
-    rb.innerHTML = `<span class="closed-only">${ok ? `${ok} reading${ok === 1 ? '' : 's'}` : 'none yet: add one'}</span>`;
-  }
   lastGraph = graph(prepared);
   lastManifest = manifest(prepared);
   lastReview = review(prepared);
   lastRelease = currentRelease(prepared, state.releases.length ? 'preview' : undefined);
   lastFiles = lastRelease.files;
   if (!DEPT_VIEWS[DEPT].includes(state.view)) state.view = DEPT_VIEWS[DEPT][0]!;
-  renderSteps(prepared);
   renderReadings(prepared);
   renderRedlines(prepared, fromAnswer);
   renderSheet(prepared);
   renderRelease(prepared);
   renderChain(prepared);
   if (DEPT === 'engineering') renderEngineering(prepared);
+  renderSteps(prepared);
+  if (goSign) {
+    goSign = false;
+    showTab('sign');
+    document.getElementById('sign')?.focus();
+  }
   setFocus(state.product || productTitle(prepared));
   // The lamps need the whole flow worked out again, so they follow typing at a walk, not on every key.
   clearTimeout(paintTimer);
@@ -285,7 +277,7 @@ function renderHandoff(p: Prepared) {
   if (!el) return;
   if (DEPT === 'intent') {
     const signed = isSigned(p);
-    el.innerHTML = state.words.trim() ? handoff('intent', signed, signed ? 'The intent package is signed. Product engineering turns it into the product spec: outcomes, data, compliance, operations, measures and tests.' : `Product engineering can preview it now; it works from what you sign. ${p.questions.length ? `${p.questions.length} question${p.questions.length === 1 ? '' : 's'} still open.` : 'Sign it on the right when it says what you mean.'}`) : '';
+    el.innerHTML = state.words.trim() ? handoff('intent', signed, signed ? 'The intent package is signed. Product engineering turns it into the product spec: outcomes, data, compliance, operations, measures and tests.' : `Product engineering can preview it now; it works from what you sign. ${p.questions.length ? `${p.questions.length} question${p.questions.length === 1 ? '' : 's'} still open.` : 'Sign it in the Sign tab when it says what you mean.'}`) : '';
   } else {
     const last = state.releases.at(-1);
     el.innerHTML = handoff('design', !!last?.ready, last?.ready ? `Revision ${last.revision} is released. Manufacturing engineering builds the build package from it.` : 'Release the product spec when the checklist holds; manufacturing engineering works only from a released revision.');
@@ -341,49 +333,166 @@ function renderChain(p: Prepared) {
       ['Journeys that prove it', 'walked as a person would'],
     ]
       .map(([n, w]) => `<li><span class="link" role="presentation"><span class="n">${n}</span><span class="w">${w}</span></span></li>`)
-      .join('') + '<li><button type="button" class="link go" data-chain="example"><span class="n">See it on an example</span><span class="w">one click, nothing sent anywhere</span></button></li>';
+      .join('');
     return;
   }
   el.className = 'chain';
-  const lines = state.words.split('\n').filter((l) => l.trim()).length;
   const checks = lastGraph.nodes.filter((n) => n.lane === 'instruments').length;
   const m = lastManifest;
   const made = m.counts['make: catalogued'] + m.counts['make: new'];
   const journeys = lastGraph.nodes.filter((n) => n.kind === 'gauge').length;
   const q = p.questions.length;
   const suggested = suggestJourneys(p).filter((x) => !state.journeys.accepted.includes(x.id)).length;
-  const step = (n: string | number, w: string, go: string, cls = '') => `<li><button type="button" class="link ${cls}" data-chain="${go}"><span class="n">${n}</span><span class="w">${w}</span></button></li>`;
+  const step = (n: string | number, w: string, go: string, cls = '', more = '') => `<li><button type="button" class="link ${cls}" data-chain="${go}"${more ? ` title="${more}"` : ''}><span class="n">${n}</span><span class="w">${w}</span>${more ? `<span class="sr">, ${more}</span>` : ''}</button></li>`;
   el.innerHTML = [
-    step(lines, `line${lines === 1 ? '' : 's'} in your words`, 'words'),
-    step(p.statements.length, 'numbered statements on the schematic', 'map'),
+    step(p.statements.length, `numbered statement${p.statements.length === 1 ? '' : 's'}`, 'map'),
     (() => {
       const r = informationRollup(schemaOf(p));
-      return step(r.records, `records it keeps, ${r.yours} field${r.yours === 1 ? '' : 's'} in your words${r.unread ? `; ${r.unread} sentence${r.unread === 1 ? '' : 's'} not read` : ''}`, 'information', r.unread ? 'red' : '');
+      return step(r.records, `record${r.records === 1 ? '' : 's'} kept${r.unread ? `, ${r.unread} sentence${r.unread === 1 ? '' : 's'} not read` : ''}`, 'information', r.unread ? 'red' : '');
     })(),
     (() => {
       const info = schemaOf(p);
       const sc = scopeOf(p, info);
       const sensitive = info.entities.reduce((a, e) => a + e.fields.filter((f) => ['contact', 'financial', 'private', 'health'].includes(f.sensitivity)).length, 0);
       const open = sc.suggested.filter((x) => x.id !== 'soc2').length;
-      return step(sc.inScope.length, `framework${sc.inScope.length === 1 ? '' : 's'} in scope, ${sensitive} sensitive field${sensitive === 1 ? '' : 's'} governed${open ? `; ${open} more suggested` : ''}`, 'compliance', open ? 'red' : '');
+      return step(sc.inScope.length, `framework${sc.inScope.length === 1 ? '' : 's'} in scope${open ? `, ${open} suggested` : ''}`, 'compliance', open ? 'red' : '', `${sensitive} sensitive field${sensitive === 1 ? '' : 's'} governed`);
     })(),
-    q ? step(q, `question${q === 1 ? '' : 's'} only you can settle`, 'redlines', 'red') : step('0', 'questions left: ready to sign', 'release'),
-    step(checks, 'tests and checks that will hold it', 'plan'),
-    step(m.lines.length, `parts to build it: ${made} the library lacks today`, 'build'),
-    step(journeys, `${journeys === 1 ? 'journey proves' : 'journeys prove'} it works${suggested ? `; ${suggested} more suggested` : ''}`, 'plan'),
+    step(checks, 'tests and checks', 'plan'),
+    step(m.lines.length, `parts, ${made} to make`, 'build'),
+    step(journeys, `journey${journeys === 1 ? '' : 's'} to prove it`, 'plan', '', suggested ? `${suggested} more suggested` : ''),
   ].join('');
 }
 
 // ---------------------------------------------------------------- the stepper
+
+/** The work, as tabs: each step of it, with where it stands. The tab you are on owns the column beside the sheet. */
+type Tab = 'words' | 'readings' | 'redlines' | 'sheet' | 'sign' | 'checklist' | 'release';
+interface TabDef {
+  key: Tab;
+  panel: string;
+  n: number;
+  name: string;
+}
+const TABS: readonly TabDef[] =
+  DEPT === 'engineering'
+    ? [
+        { key: 'checklist', panel: 'eng-panel', n: 1, name: 'Checklist' },
+        { key: 'sheet', panel: 'sheet', n: 2, name: 'Specification' },
+        { key: 'release', panel: 'release', n: 3, name: 'Release' },
+      ]
+    : [
+        { key: 'words', panel: 'words-box', n: 1, name: 'Your words' },
+        { key: 'readings', panel: 'readings-box', n: 2, name: 'Readings' },
+        { key: 'redlines', panel: 'redlines-panel', n: 3, name: 'Redlines' },
+        { key: 'sheet', panel: 'sheet', n: 4, name: 'Schematic' },
+        { key: 'sign', panel: 'release', n: 5, name: 'Sign' },
+      ];
+const tabOfHash = (): Tab | null => {
+  const h = location.hash.slice(1);
+  return TABS.some((t) => t.key === h) ? (h as Tab) : null;
+};
+let tab: Tab | null = tabOfHash();
+/** The last tab beside the sheet, for the way back from the sheet on its own. */
+let workTab: Tab = DEPT === 'engineering' ? 'checklist' : 'words';
+let goSign = false;
+
+/** The tab where the work stands: what the next thing to do is. */
+function stageTab(p: Prepared, s: Stage = stage(p), signed = s === 'signed' || s === 'released'): Tab {
+  if (DEPT === 'engineering') return signed && !document.querySelector('#eng-panel .ck-open') ? 'release' : 'checklist';
+  if (!state.words.trim()) return 'words';
+  return s === 'read' ? 'readings' : s === 'questions' ? 'redlines' : s === 'rough' ? 'words' : 'sign';
+}
+
+function showTab(t: Tab, how: 'push' | 'replace' | 'none' = 'none') {
+  if (!TABS.some((x) => x.key === t)) return;
+  tab = t;
+  if (t !== 'sheet') workTab = t;
+  if (how !== 'none' && location.hash !== `#${t}`) history[how === 'push' ? 'pushState' : 'replaceState']?.(null, '', `${location.pathname}${location.search}#${t}`);
+  applyTab();
+}
+
+function applyTab() {
+  const t = tab ?? 'words';
+  document.body.dataset['tab'] = t;
+  for (const d of TABS) {
+    const b = document.getElementById(`wt-${d.key}`);
+    b?.setAttribute('aria-selected', String(d.key === t));
+    b?.setAttribute('tabindex', d.key === t ? '0' : '-1');
+    if (d.panel !== 'sheet') document.getElementById(d.panel)?.classList.toggle('off', d.key !== t);
+  }
+  // On a phone the tabs scroll sideways: keep the one you are on in sight.
+  const on = document.getElementById(`wt-${t}`);
+  const strip = on?.parentElement;
+  if (on && strip && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = Math.max(0, on.offsetLeft - strip.offsetLeft - 24);
+  // The column scrolls on its own: a new job starts at its top.
+  const col = document.getElementById('col-work');
+  if (col) col.scrollTop = 0;
+  const wide = document.querySelector<HTMLElement>('[data-wide]');
+  if (wide) {
+    wide.setAttribute('aria-pressed', String(t === 'sheet'));
+    wide.textContent = t === 'sheet' ? `Back to ${TABS.find((x) => x.key === workTab)!.name.toLowerCase()}` : 'Full width';
+  }
+}
 
 function renderSteps(p: Prepared) {
   const s = stage(p);
   const i = STAGES.findIndex((x) => x.key === s);
   document.body.dataset['step'] = String(i + 1);
   document.body.dataset['view'] = state.view;
-  $('steps').innerHTML = `<div class="track" aria-hidden="true"><div class="fill" style="--to:${Math.round((i / (STAGES.length - 1)) * 100)}%"></div></div><ol>${STAGES.map(
-    (x, k) => `<li class="${k < i ? 'done' : k === i ? 'now' : 'next'}"${k === i ? ' aria-current="step"' : ''}><button type="button" class="jump" data-jump="${k + 1}" aria-label="Step ${k + 1}, ${x.label}${k < i ? ', done' : k === i ? ', you are here' : ''}: go to it"><span class="dot" aria-hidden="true">${k < i ? '✓' : k + 1}</span><span class="name">${x.label}</span></button></li>`,
-  ).join('')}</ol><p class="doing">Step ${i + 1} of ${STAGES.length}: ${esc(state.words.trim() ? STAGES[i]!.doing : 'Start with a few rough lines, or try an example.')}</p>`;
+  const has = !!state.words.trim();
+  const signed = isSigned(p);
+  const released = s === 'released';
+  if (!tab || (!has && tab !== 'words' && DEPT === 'intent')) tab = stageTab(p, s, signed);
+  const lines = state.words.split('\n').filter((l) => l.trim()).length;
+  const readings = state.readings.filter((r) => checkReading(r).ok).length;
+  const q = p.questions.length;
+  const last = state.releases.at(-1);
+  const ready = !q && !p.unread.length;
+  const openChecks = document.querySelectorAll('#eng-panel .ck-open').length;
+  // What each tab says about itself: a count, or where it stands, so nothing in a closed tab is out of sight.
+  const meta = (k: Tab): { text: string; cls?: string; done?: boolean; off?: boolean } => {
+    if (DEPT === 'intent' && !has && k !== 'words') return { text: 'after your words', off: true };
+    switch (k) {
+      case 'words':
+        return has ? { text: `${lines} line${lines === 1 ? '' : 's'}`, done: true } : { text: 'start here' };
+      case 'readings':
+        return p.unread.length ? { text: `${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'} unread`, cls: 'red' } : { text: readings ? `${readings} reading${readings === 1 ? '' : 's'}` : 'read by rule', done: true };
+      case 'redlines':
+        return q ? { text: `${q} to settle`, cls: 'red' } : { text: 'all settled', cls: 'ok', done: true };
+      case 'sheet':
+        return { text: `${p.statements.length} statement${p.statements.length === 1 ? '' : 's'}`, done: signed || !!last?.ready };
+      case 'sign':
+        return released && last ? { text: `revision ${last.revision} released`, cls: 'ok', done: true } : signed ? { text: 'signed', cls: 'ok', done: true } : ready ? { text: 'ready to sign' } : { text: 'not ready yet' };
+      case 'checklist':
+        return openChecks ? { text: `${openChecks} open`, cls: 'red' } : { text: 'all hold', cls: 'ok', done: true };
+      case 'release':
+        return last?.ready ? { text: `revision ${last.revision} released`, cls: 'ok', done: true } : signed ? { text: `revision ${(last?.revision ?? 0) + 1} ready` } : { text: 'not signed yet' };
+    }
+  };
+  const now = released ? null : stageTab(p, s, signed);
+  const tabs = TABS.map((d) => {
+    const m = meta(d.key);
+    const cls = m.done && d.key !== now ? 'done' : d.key === now ? 'now' : '';
+    const mark = m.done && d.key !== now ? '✓' : String(d.n);
+    return `<a role="tab" class="wtab ${cls}" id="wt-${d.key}" href="#${d.key}" aria-controls="${d.panel}" aria-selected="${d.key === tab}" tabindex="${d.key === tab ? 0 : -1}"${m.off ? ' aria-disabled="true"' : ''}><span class="dot" aria-hidden="true">${mark}</span><span class="name">${d.name}</span><span class="meta${m.cls ? ` ${m.cls}` : ''}">${m.text}${d.key === now && has ? '<span class="sr">, the next step</span>' : ''}</span></a>`;
+  }).join('');
+  // The one thing to do next, named for what it does, and the step it is.
+  const next = ((): string => {
+    if (DEPT === 'engineering') {
+      if (!has) return '<a class="btn primary" href="/intent#words">Write it in the studio</a>';
+      if (!signed) return '<a class="btn" href="/intent#sign">Sign it in the studio</a>';
+      if (openChecks) return `<button type="button" class="btn primary" data-go="checklist">Clear ${openChecks} open item${openChecks === 1 ? '' : 's'}</button>`;
+      return released ? '<a class="btn primary" href="/process">Go on to manufacturing engineering</a>' : `<button type="button" class="btn primary" data-go="release" data-focus="issue">Release revision ${(last?.revision ?? 0) + 1}</button>`;
+    }
+    if (!has) return '<button type="button" class="btn primary" data-go="words" data-focus="example">Try an example</button>';
+    if (s === 'read') return `<button type="button" class="btn primary" data-go="readings" data-focus="read-claude">Read ${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'}</button>`;
+    if (s === 'questions') return `<button type="button" class="btn primary" data-go="redlines" data-focus="redlines">Answer ${q === 1 ? 'the last question' : `${q} questions`}</button>`;
+    if (s === 'readback') return '<button type="button" class="btn primary" data-go="sign" data-focus="sign">Check and sign</button>';
+    return '<a class="btn primary" href="/engineering">Go on to product engineering</a>';
+  })();
+  const doing = has ? STAGES[i]!.doing : DEPT === 'engineering' ? 'No intent yet: it is written and signed in the intent studio.' : 'Start with a few rough lines, or try an example.';
+  $('steps').innerHTML = `<div class="wtabs" role="tablist" aria-label="${DEPT === 'engineering' ? 'Product engineering' : 'The work, step by step'}">${tabs}</div><div class="doing-row"><p class="doing" id="doing"><span class="of">${has ? `${STAGES[i]!.label}.` : 'Not started.'}</span> ${esc(doing)}</p>${next}</div>`;
+  applyTab();
 }
 
 // ---------------------------------------------------------------- readings
@@ -401,6 +510,40 @@ function renderReadings(p: Prepared) {
 
 // ---------------------------------------------------------------- redlines
 
+/** The question open in the detail beside the list. */
+let selQ: string | null = null;
+/** For a pick-any question, the five shown now: humans choose well from about five, never a wall. */
+const GROUP = 5;
+const groupAt = new Map<string, number>();
+
+/** A question as one short line: the question itself, with whose reading it came from set apart. */
+function shortQ(q: Question): { title: string; src: string; about: string } {
+  const src = /\s*\(([^()]*reading[^()]*)\)\.?\s*$/.exec(q.text);
+  let t = src ? q.text.slice(0, src.index) : q.text;
+  t = t.replace(/\s*Pick any it got right\.?$/, '').trim();
+  // A long quotation is what the question is about, not the question: it goes under it, and the question stays one line.
+  let about = '';
+  const lead = /^For "([^"]{40,})":\s*(.)/.exec(t);
+  const inner = /"([^"]{40,})"/.exec(t);
+  if (lead) {
+    about = lead[1]!;
+    t = lead[2]!.toUpperCase() + t.slice(lead[0].length);
+  } else if (inner) {
+    about = inner[1]!;
+    t = t.replace(inner[0], 'this');
+  }
+  return { title: t, src: src ? src[1]!.replace(/^one reading so far, by (\w+)$/, 'from $1’s reading') : '', about };
+}
+/** Questions of one kind asked of many items (how close for each measure, what share for each outcome) are one family. */
+const familyOf = (q: Pick<Question, 'id'>): string => /^pair:(tolerance|achieved|confirm):/.exec(q.id)?.[0] ?? q.id;
+const kindOf = (q: Question): string => {
+  const a = q.answer;
+  if (!a || a.kind === 'text') return 'in your words';
+  if (a.kind === 'confirm') return 'yes, or say it better';
+  if (a.kind === 'multi') return `tick what is right of ${a.options.length}`;
+  return `one of ${a.options.length}`;
+};
+
 function renderRedlines(p: Prepared, fromAnswer: boolean) {
   const form = $('redlines');
   const panel = $('redlines-panel');
@@ -409,7 +552,8 @@ function renderRedlines(p: Prepared, fromAnswer: boolean) {
     return;
   }
   panel.hidden = false;
-  const budget = state.showAll ? 99 : 5;
+  // Every open question is in the list at once, most important first: the list is short lines, so all fit.
+  const budget = 99;
   const later = new Set(state.skipped);
   const now = ranked(p.questions.filter((q) => !later.has(q.id)), budget);
   const back = ranked(p.questions.filter((q) => later.has(q.id)), Math.max(0, budget - now.ask.length));
@@ -419,35 +563,155 @@ function renderRedlines(p: Prepared, fromAnswer: boolean) {
   const total = settled + p.questions.length;
   $('h-redlines').textContent = ask.length ? 'Redlines: questions to settle' : 'No redlines left';
   $('redlines-count').innerHTML = total ? `<span>${settled} settled, ${p.questions.length} to go</span><span class="meter" aria-hidden="true"><span style="width:${Math.round((settled / total) * 100)}%"></span></span>` : '';
-  $('redlines-lede').textContent = ask.length ? 'Each one changes what gets built. Tap an answer; "Other" is always there.' : 'Everything that would change what gets built is settled. Check the schematic, then release it.';
-  // In the studio nothing is pre-chosen: a recommended option is marked, and one tap takes it.
-  form.innerHTML =
-    ask
-      .map((q, i) => {
-        const rec = q.answer && 'recommended' in q.answer ? q.answer.recommended : undefined;
-        const unsure = rec
-          ? `<button class="btn quiet unsure" type="button" data-unsure="${esc(q.id)}" data-pick="${esc(rec)}">Not sure yet: use the recommended answer for now</button>`
-          : later.has(q.id) || ask.length < 2
-            ? ''
-            : `<button class="btn quiet unsure" type="button" data-skip="${esc(q.id)}">Skip for now</button>`;
-        return field(q, i + 1).replace(/ checked>/g, '>').replace(/<\/fieldset>(?![\s\S]*<\/fieldset>)/, `${unsure}</fieldset>`);
+  $('redlines-lede').textContent = 'Everything that would change what gets built is settled. Check the schematic, then sign it.';
+  $('redlines-lede').hidden = !!ask.length;
+  // The one open beside the list: the one chosen, or after an answer the next one down.
+  const before = selQ;
+  if (!selQ || !ask.some((q) => q.id === selQ)) {
+    const was = before ? lastAsk.indexOf(before) : -1;
+    selQ = ask[Math.max(0, Math.min(was, ask.length - 1))]?.id ?? null;
+  }
+  lastAsk = ask.map((q) => q.id);
+  // Questions of one kind asked of many items are one row, with how many: the list stays a glance, not a wall.
+  const fam = new Map<string, Question[]>();
+  for (const q of ask) fam.set(familyOf(q), [...(fam.get(familyOf(q)) ?? []), q]);
+  const selFam = selQ ? familyOf({ id: selQ }) : '';
+  $('qlist').innerHTML =
+    [...fam.values()]
+      .map((qs, i) => {
+        const q = qs[0]!;
+        const t = shortQ(q);
+        const k = qs.findIndex((x) => x.id === selQ);
+        const many = qs.length > 1 ? `${qs.length} like this; ` : '';
+        return `<li><button type="button" class="qrow" data-qsel="${esc(k >= 0 ? selQ! : q.id)}" aria-current="${familyOf(q) === selFam}"><span class="qn" aria-hidden="true">${i + 1}</span><span class="qt">${esc(t.title)}</span><span class="qc">${esc(many + kindOf(q))}</span></button></li>`;
       })
       .join('') +
-    (held ? `<p class="held">${held} smaller redline${held === 1 ? '' : 's'} can wait. <button class="btn quiet" type="button" id="show-all">Show all</button></p>` : '') +
-    (state.showAll && p.questions.length > 5 ? '<p class="held"><button class="btn quiet" type="button" id="show-fewer">Show the most important five</button></p>' : '');
+    (held ? `<li class="held">${held} smaller can wait. <button class="btn quiet" type="button" id="show-all">Show all</button></li>` : '') +
+    (state.showAll && p.questions.length > 5 ? '<li class="held"><button class="btn quiet" type="button" id="show-fewer">Show the most important five</button></li>' : '');
+  // In the studio nothing is pre-chosen: a recommended option is marked, and one tap takes it.
+  form.innerHTML = ask
+    .map((q) => {
+      const rec = q.answer && 'recommended' in q.answer ? q.answer.recommended : undefined;
+      const unsure = rec
+        ? `<button class="btn quiet unsure" type="button" data-unsure="${esc(q.id)}" data-pick="${esc(rec)}">Not sure yet: use the recommended answer</button>`
+        : later.has(q.id) || ask.length < 2
+          ? ''
+          : `<button class="btn quiet unsure" type="button" data-skip="${esc(q.id)}">Skip for now</button>`;
+      const multi = q.answer?.kind === 'multi';
+      const confirm = multi ? `<div class="confirm-row"><button class="btn primary" type="button" data-confirm="${esc(q.id)}">Confirm what you ticked</button>${unsure}</div>` : unsure;
+      const t = shortQ(q);
+      const sibs = fam.get(familyOf(q))!;
+      const n = [...fam.keys()].indexOf(familyOf(q)) + 1;
+      const pos = sibs.length > 1 ? `${n}.${sibs.indexOf(q) + 1}` : n;
+      const html = field({ ...q, text: t.title }, pos)
+        .replace(/ checked>/g, '>')
+        .replace(/(<legend[^>]*>[\s\S]*?)<\/legend>/, `$1${t.src ? `<span class="qsrc">${esc(t.src)}</span>` : ''}</legend>${t.about ? `<p class="about">${esc(t.about)}</p>` : ''}`)
+        .replace(/<\/fieldset>(?![\s\S]*<\/fieldset>)/, `${confirm}</fieldset>`);
+      return `<div class="qcard" data-qid="${esc(q.id)}"${q.id === selQ ? '' : ' hidden'}>${html}</div>`;
+    })
+    .join('');
+  for (const fs of form.querySelectorAll<HTMLFieldSetElement>('.qcard > fieldset')) {
+    const q = ask.find((x) => x.id === fs.closest<HTMLElement>('.qcard')!.dataset['qid']);
+    if (q) recommend(fs, q);
+    chunk(fs);
+  }
   syncBranches();
   renderAnswers();
   if (fromAnswer && !ask.length) {
-    const sign = document.getElementById('sign');
-    say('redlines-status', 'All settled. Check the schematic, then sign it below.');
-    sign?.focus();
+    say('redlines-status', 'All settled. Check the schematic, then sign it.');
+    goSign = DEPT === 'intent';
     return;
   }
   if (fromAnswer) {
     say('redlines-status', `Settled. ${p.questions.length} to go.`);
-    const next = form.querySelector<HTMLInputElement>('fieldset:not(.nested) input, fieldset:not(.nested) textarea');
-    next?.focus({ preventScroll: false });
+    focusQ();
   }
+}
+let lastAsk: string[] = [];
+/** The question as asked, without its number or whose reading it came from. */
+const askedText = (fs: Element | null): string => {
+  const l = fs?.querySelector('legend')?.cloneNode(true) as HTMLElement | undefined;
+  l?.querySelectorAll('.n, .qsrc').forEach((x) => x.remove());
+  return l?.textContent?.trim() ?? '';
+};
+
+/** Long lists of options come five at a time, with all or none of the five in one tap where several can be right. */
+function chunk(fs: HTMLFieldSetElement) {
+  const opts = [...fs.querySelectorAll<HTMLElement>(':scope > .opt:not(.other)')];
+  const id = fs.closest<HTMLElement>('.qcard')?.dataset['qid'] ?? '';
+  const multi = !!fs.querySelector(':scope > .opt input[type=checkbox]');
+  if (opts.length <= GROUP && !multi) return;
+  const groups = Math.ceil(opts.length / GROUP);
+  const g = Math.min(groupAt.get(id) ?? 0, groups - 1);
+  opts.forEach((o, k) => {
+    o.dataset['g'] = String(Math.floor(k / GROUP));
+    o.hidden = Math.floor(k / GROUP) !== g;
+  });
+  const from = g * GROUP + 1;
+  const to = Math.min(opts.length, from + GROUP - 1);
+  const bar = document.createElement('div');
+  bar.className = 'gbar';
+  bar.innerHTML = `<span class="gpos">${groups > 1 ? `${from} to ${to} of ${opts.length}` : `${opts.length} from the reading`}</span>${multi ? '<button class="btn quiet" type="button" data-gall="1">All of these</button><button class="btn quiet" type="button" data-gall="0">None of these</button>' : ''}${groups > 1 ? `<button class="btn" type="button" data-gmove="-1"${g === 0 ? ' disabled' : ''}>Previous five</button><button class="btn" type="button" data-gmove="1"${g === groups - 1 ? ' disabled' : ''}>Next five</button>` : ''}`;
+  opts[0]?.before(bar);
+  tally(fs);
+}
+
+/**
+ * What the studio would answer, shown as a recommendation with why and whose reading said it. A pick-any question
+ * comes with the reading's items ticked, to untick what it got wrong; nothing is the person's answer until confirmed.
+ */
+function recommend(fs: HTMLFieldSetElement, q: Question) {
+  const sg = q.suggest;
+  if (!sg) return;
+  const a = q.answer;
+  const multi = a?.kind === 'multi';
+  // Which reading said an option is shown only where more than one reading spoke: the split is the point.
+  const families = new Set(Object.values(sg.from ?? {}).flat()).size;
+  const valueOf = (i: HTMLInputElement) => (i.value === '__yes__' && a?.kind === 'confirm' ? a.proposal : i.value);
+  for (const opt of fs.querySelectorAll<HTMLElement>(':scope > .opt:not(.other)')) {
+    const input = opt.querySelector<HTMLInputElement>('input');
+    const label = opt.querySelector('label');
+    if (!input || !label) continue;
+    const v = valueOf(input);
+    const fam = sg.from?.[v];
+    if (fam?.length && a?.kind !== 'confirm' && families > 1) label.insertAdjacentHTML('beforeend', ` <span class="fam">${esc(fam.join(' and '))}</span>`);
+    if (sg.picks.includes(v)) {
+      opt.classList.add('recd');
+      if (multi) input.checked = true;
+      else if (!label.querySelector('.rec')) label.insertAdjacentHTML('beforeend', ' <span class="rec">recommended</span>');
+    }
+  }
+  const like = familyOf(q) === q.id ? 0 : lastAsk.filter((id) => id !== q.id && familyOf({ id }) === familyOf(q)).length;
+  const take = !multi && sg.picks.length ? ` <button class="btn quiet" type="button" data-take="${esc(sg.picks[0]!)}">Take it</button>${like ? `<button class="btn quiet" type="button" data-take-all="${esc(familyOf(q))}">Take it for all ${like + 1} like this</button>` : ''}` : '';
+  const hint = fs.querySelector(':scope > .hint');
+  (hint ?? fs.querySelector('legend'))?.insertAdjacentHTML('afterend', `<p class="sugg${sg.picks.length ? '' : ' split'}"><strong>${sg.picks.length ? 'Recommended.' : 'No recommendation.'}</strong> ${esc(sg.why)}.${take}</p>`);
+}
+
+/** A pick-any question waits for Confirm, so every right item can be ticked in one pass. */
+function tally(fs: Element) {
+  const b = fs.querySelector<HTMLButtonElement>('[data-confirm]');
+  if (!b) return;
+  const n = fs.querySelectorAll(':scope > .opt input[type=checkbox]:checked:not([value=__other__])').length;
+  const other = !!fs.querySelector<HTMLInputElement>(':scope > .opt .other-text')?.value.trim() && !!fs.querySelector<HTMLInputElement>(':scope > .opt input[value=__other__]:checked');
+  b.textContent = n || other ? `Confirm ${n} ticked${other ? ' and your own' : ''}` : 'Confirm: none of these is right';
+}
+
+function selectQ(id: string, focus = true) {
+  selQ = id;
+  for (const c of $('redlines').querySelectorAll<HTMLElement>('.qcard')) c.hidden = c.dataset['qid'] !== id;
+  for (const r of $('qlist').querySelectorAll<HTMLElement>('.qrow')) r.setAttribute('aria-current', String(r.dataset['qsel'] === id));
+  if (focus) focusQ();
+}
+function focusQ() {
+  const card = $('redlines').querySelector<HTMLElement>(`.qcard:not([hidden])`);
+  const first = card?.querySelector<HTMLElement>('fieldset:not(.nested) .opt:not([hidden]) input, fieldset:not(.nested) textarea');
+  first?.focus({ preventScroll: true });
+  if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView?.({ block: 'start' });
+}
+function moveQ(by: number) {
+  const i = lastAsk.indexOf(selQ ?? '');
+  const to = lastAsk[(i + by + lastAsk.length) % lastAsk.length];
+  if (to) selectQ(to);
 }
 
 function renderAnswers() {
@@ -455,9 +719,13 @@ function renderAnswers() {
   const box = $('answers');
   box.hidden = !ids.length;
   if (!ids.length) return;
-  const show = (g: Given) => [g.pick, ...(g.picks ?? []), g.yes ? 'Yes' : undefined, g.other].filter(Boolean).join(', ');
-  box.innerHTML = `<summary>Your answers (${ids.length})</summary><ul>${ids
-    .map((id) => `<li><span class="q">${esc(state.asked[id] ?? id)}</span> <strong>${esc(show(state.answers[id]!))}</strong>${state.unsure[id] ? ' <span class="state assumed">not sure yet</span>' : ''} <button class="btn quiet" type="button" data-undo="${esc(id)}">Change</button></li>`)
+  const show = (g: Given) => [g.pick, ...(g.picks ?? []), g.yes ? 'Yes' : undefined, g.other].filter(Boolean);
+  box.innerHTML = `<h3>Settled (${ids.length})</h3><ul>${ids
+    .map((id) => {
+      const v = show(state.answers[id]!);
+      const said = v.length > 1 ? `${v.length} ticked` : (v[0] ?? '');
+      return `<li><span class="q" title="${esc(`${state.asked[id] ?? id}: ${v.join('; ')}`)}">${esc((state.asked[id] ?? id).replace(/\s*Pick any it got right.*$/, '').replace(/\s*\([^()]*reading[^()]*\)\.?$/, ''))} <strong>${esc(said)}</strong>${state.unsure[id] ? ' <span class="state assumed">not sure yet</span>' : ''}</span><button class="btn quiet" type="button" data-undo="${esc(id)}">Change</button></li>`;
+    })
     .join('')}</ul>`;
 }
 
@@ -566,7 +834,6 @@ function renderSheet(p: Prepared) {
   const keep = canvas ? { left: canvas.scrollLeft, top: canvas.scrollTop } : null;
   const tabs = `<div class="tabs" role="tablist" aria-label="Views of the schematic">${VIEWS.map((v) => `<button type="button" role="tab" id="tab-${v.key}" aria-controls="view" aria-selected="${state.view === v.key}" tabindex="${state.view === v.key ? 0 : -1}" data-view="${v.key}">${icon(v.ico)}<span>${v.label}</span>${tabCount(p, v.key)}</button>`).join('')}</div>`;
   sheet.innerHTML = `${zones}${head}${tabs}<div class="view v-${state.view}" id="view" role="tabpanel" aria-labelledby="tab-${state.view}">${viewBody(p, parts)}</div>${titleBlock(p)}`;
-  document.body.classList.toggle('wide', state.wide);
   const svg = document.querySelector<SVGSVGElement>('#canvas svg');
   if (svg) {
     if (lastViewShown !== state.view) svg.classList.add('enter');
@@ -634,7 +901,7 @@ function people(p: Prepared): string[] {
 
 function viewBody(p: Prepared, parts: string): string {
   const g = lastGraph!;
-  const wide = `<button type="button" class="btn quiet wide-toggle" data-wide aria-pressed="${state.wide}">${state.wide ? 'Back to the desk' : 'Full width'}</button>`;
+  const wide = `<button type="button" class="btn quiet wide-toggle" data-wide aria-pressed="${tab === 'sheet'}">${tab === 'sheet' ? `Back to ${TABS.find((x) => x.key === workTab)!.name.toLowerCase()}` : 'Full width'}</button>`;
   const zoom = `${wide}<div class="zoom" role="group" aria-label="Zoom"><button type="button" class="btn quiet" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" class="btn quiet" data-zoom="0" aria-label="Fit to width, or full size">Fit</button><button type="button" class="btn quiet" data-zoom="1" aria-label="Zoom in">+</button></div>`;
   switch (state.view) {
     case 'map': {
@@ -1069,42 +1336,70 @@ function wire() {
       render();
     }, 300);
   });
+  // The work tabs: a click or Enter follows the link, and the address keeps the tab, so it can be shared and Back works.
   $('steps').addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-jump]');
-    if (!b) return;
-    const n = Number(b.dataset['jump']);
-    const target = n === 1 ? 'words-box' : n === 2 ? 'readings-box' : n === 3 ? 'redlines-panel' : n === 4 ? 'sheet' : 'release';
-    const el = $(target);
-    if (el instanceof HTMLDetailsElement) {
-      el.open = true;
-      wordsOpenedByPerson = true;
+    const t = (e.target as HTMLElement).closest<HTMLElement>('.wtab');
+    if (t) {
+      e.preventDefault();
+      if (t.getAttribute('aria-disabled') === 'true') {
+        say('words-status', 'Write a few lines first, or try an example: the other steps work from your words.');
+        showTab('words', 'push');
+        $('words').focus();
+        return;
+      }
+      showTab(t.id.slice(3) as Tab, 'push');
+      return;
     }
-    if (n === 4) setView('review', false);
-    $(target).scrollIntoView?.({ block: 'start' });
+    const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]');
+    if (!go) return;
+    showTab(go.dataset['go'] as Tab, 'push');
+    const f = go.dataset['focus'];
+    if (f === 'redlines') {
+      focusQ();
+      return;
+    }
+    const el = f ? document.getElementById(f) : null;
+    if (el && !el.hidden) {
+      el.focus({ preventScroll: true });
+      el.scrollIntoView?.({ block: 'center' });
+    } else document.getElementById(`wt-${go.dataset['go']}`)?.focus();
+  });
+  // Arrow keys move between tabs and open the one they land on, as a tab list does.
+  $('steps').addEventListener('keydown', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('.wtab');
+    if (!t) return;
+    const all = [...document.querySelectorAll<HTMLElement>('.wtab:not([aria-disabled=true])')];
+    const k = all.indexOf(t);
+    const to = e.key === 'ArrowRight' ? all[(k + 1) % all.length] : e.key === 'ArrowLeft' ? all[(k - 1 + all.length) % all.length] : e.key === 'Home' ? all[0] : e.key === 'End' ? all.at(-1) : e.key === ' ' ? t : null;
+    if (!to) return;
+    e.preventDefault();
+    showTab(to.id.slice(3) as Tab, 'replace');
+    document.getElementById(to.id)?.focus();
+  });
+  window.addEventListener('popstate', () => {
+    const t = tabOfHash();
+    if (t) showTab(t);
   });
   $('chain').addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-chain]');
     if (!t) return;
     const go = t.dataset['chain']!;
-    if (go === 'example') $('example').click();
-    else if (go === 'words') {
-      const b = $('words-box') as HTMLDetailsElement;
-      b.open = true;
-      wordsOpenedByPerson = true;
+    if (go === 'example') {
+      showTab('words', 'push');
+      $('example').click();
+    } else if (go === 'words') {
+      showTab('words', 'push');
       $('words').focus();
     } else if (go === 'redlines') {
-      $('redlines-panel').scrollIntoView?.({ block: 'start' });
-      $('redlines').querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
+      showTab('redlines', 'push');
+      focusQ();
     } else if (go === 'release') {
-      $('release').scrollIntoView?.({ block: 'start' });
+      showTab(DEPT === 'engineering' ? 'release' : 'sign', 'push');
     } else {
       setView(go as View, false);
       $('sheet').scrollIntoView?.({ block: 'start' });
       document.getElementById(`tab-${go}`)?.focus({ preventScroll: true });
     }
-  });
-  $('words-box').addEventListener('toggle', () => {
-    if (($('words-box') as HTMLDetailsElement).open && state.words.trim()) wordsOpenedByPerson = true;
   });
   $('glossary-open').addEventListener('click', () => openGlossary());
   $('example').addEventListener('click', () => togglePicker());
@@ -1160,20 +1455,100 @@ function wire() {
     syncBranches();
     const fs = t.closest('fieldset');
     if (!fs) return;
+    // A pick-any question waits for Confirm, so every right item is ticked in one pass.
+    if (fs.querySelector(':scope [data-confirm]')) {
+      tally(fs);
+      return;
+    }
     // A branch's own choice waits for its follow-ups; anything else is applied at once.
     const g = gather(fs);
     if (!g) return;
     if (g.given) {
       state.answers[g.id] = g.given;
-      state.asked[g.id] = fs.querySelector('legend')?.textContent?.replace(/^\d+\.\s*/, '') ?? g.id;
+      state.asked[g.id] = askedText(fs) || g.id;
       delete state.unsure[g.id];
     } else delete state.answers[g.id];
     scheduleSave();
     render(true);
   });
   $('redlines').addEventListener('submit', (e) => e.preventDefault());
+  $('redlines').addEventListener('input', (e) => {
+    const fs = (e.target as HTMLElement).closest('fieldset');
+    if (fs && (e.target as HTMLElement).classList.contains('other-text')) {
+      const radio = document.getElementById((e.target as HTMLInputElement).dataset['for'] ?? '') as HTMLInputElement | null;
+      if (radio && fs.querySelector(':scope [data-confirm]')) {
+        radio.checked = !!(e.target as HTMLInputElement).value.trim();
+        tally(fs);
+      }
+    }
+  });
+  const confirmQ = (fs: Element) => {
+    let g = gather(fs);
+    // Nothing ticked, confirmed: the person says none of these is right. That is their answer, and nothing goes on.
+    if (g && !g.given && fs.querySelector(':scope > .opt input[type=checkbox]')) g = { id: g.id, given: { picks: [] } };
+    if (!g?.given) return;
+    selQ = g.id;
+    state.answers[g.id] = g.given;
+    state.asked[g.id] = askedText(fs) || g.id;
+    delete state.unsure[g.id];
+    scheduleSave();
+    render(true);
+  };
+  $('qlist').addEventListener('click', (e) => {
+    const r = (e.target as HTMLElement).closest<HTMLElement>('[data-qsel]');
+    if (r) selectQ(r.dataset['qsel']!);
+  });
+  $('qlist').addEventListener('keydown', (e) => {
+    const r = (e.target as HTMLElement).closest<HTMLElement>('[data-qsel]');
+    if (!r) return;
+    const rows = [...$('qlist').querySelectorAll<HTMLElement>('[data-qsel]')];
+    const k = rows.indexOf(r);
+    const to = e.key === 'ArrowDown' || e.key === 'j' ? rows[k + 1] : e.key === 'ArrowUp' || e.key === 'k' ? rows[k - 1] : null;
+    if (!to) return;
+    e.preventDefault();
+    selectQ(to.dataset['qsel']!, false);
+    to.focus();
+  });
   $('redlines').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
+    const fsOf = t.closest('fieldset');
+    if (t.dataset['confirm'] && fsOf) {
+      confirmQ(fsOf);
+      return;
+    }
+    if (t.dataset['takeAll'] !== undefined && prepared) {
+      // One tap settles every open question of this kind on its own recommendation: each is still the person's act.
+      const kin = prepared.questions.filter((q) => familyOf(q) === t.dataset['takeAll'] && q.suggest?.picks.length);
+      for (const q of kin) {
+        state.answers[q.id] = { pick: q.suggest!.picks[0]! };
+        state.asked[q.id] = q.text;
+        delete state.unsure[q.id];
+      }
+      scheduleSave();
+      render(true);
+      say('redlines-status', `${kin.length} settled on the recommended answer. Change any of them under Settled.`);
+      return;
+    }
+    if (t.dataset['take'] !== undefined && fsOf) {
+      const want = t.dataset['take'];
+      const yes = fsOf.querySelector<HTMLInputElement>(':scope > .opt input[value="__yes__"]');
+      const pick = [...fsOf.querySelectorAll<HTMLInputElement>(':scope > .opt input[type=radio]')].find((i) => i.value === want) ?? yes;
+      pick?.click();
+      return;
+    }
+    if (t.dataset['gall'] !== undefined && fsOf) {
+      for (const i of fsOf.querySelectorAll<HTMLInputElement>(':scope > .opt:not([hidden]):not(.other) input[type=checkbox]')) i.checked = t.dataset['gall'] === '1';
+      tally(fsOf);
+      return;
+    }
+    if (t.dataset['gmove'] && fsOf) {
+      const id = t.closest<HTMLElement>('.qcard')?.dataset['qid'] ?? '';
+      groupAt.set(id, Math.max(0, (groupAt.get(id) ?? 0) + Number(t.dataset['gmove'])));
+      fsOf.querySelector(':scope > .gbar')?.remove();
+      chunk(fsOf as HTMLFieldSetElement);
+      fsOf.querySelector<HTMLElement>(':scope > .opt:not([hidden]) input')?.focus();
+      return;
+    }
     const sk = t.dataset['skip'];
     if (sk) {
       state.skipped = [...state.skipped.filter((x) => x !== sk), sk];
@@ -1186,7 +1561,7 @@ function wire() {
     if (u) {
       state.answers[u] = { pick: t.dataset['pick']! };
       state.unsure[u] = true;
-      state.asked[u] = t.closest('fieldset')?.querySelector('legend')?.textContent?.replace(/^\d+\.\s*/, '') ?? u;
+      state.asked[u] = askedText(t.closest('fieldset')) || u;
       scheduleSave();
       render(true);
       return;
@@ -1204,17 +1579,36 @@ function wire() {
     if (!id) return;
     delete state.answers[id];
     delete state.unsure[id];
+    selQ = id;
     scheduleSave();
     render();
-    const back = [...$('redlines').querySelectorAll<HTMLInputElement>('[name]')].find((x) => x.name === id);
-    back?.focus();
+    focusQ();
     say('redlines-status', 'Answer cleared. Choose again.');
   });
   $('redlines').addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
-    if (!/^[1-9]$/.test(e.key) || t.matches('textarea, input[type=text]') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (t.matches('textarea, input[type=text]') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'j' || e.key === 'k') {
+      e.preventDefault();
+      moveQ(e.key === 'j' ? 1 : -1);
+      return;
+    }
     const fs = t.closest('fieldset');
-    const opts = fs ? [...fs.querySelectorAll<HTMLInputElement>(':scope > .opt > input[type=radio], :scope > .opt > input[type=checkbox]')] : [];
+    if (e.key === 'Enter' && fs?.querySelector(':scope [data-confirm]') && !t.matches('button')) {
+      e.preventDefault();
+      confirmQ(fs);
+      return;
+    }
+    if (e.key === 'Enter' && fs && !t.matches('button')) {
+      const take = fs.querySelector<HTMLElement>(':scope > .sugg [data-take]');
+      if (take) {
+        e.preventDefault();
+        take.click();
+        return;
+      }
+    }
+    if (!/^[1-9]$/.test(e.key)) return;
+    const opts = fs ? [...fs.querySelectorAll<HTMLInputElement>(':scope > .opt:not([hidden]) > input[type=radio], :scope > .opt:not([hidden]) > input[type=checkbox]')] : [];
     const o = opts[Number(e.key) - 1];
     if (!o) return;
     e.preventDefault();
@@ -1250,9 +1644,8 @@ function wire() {
     }
     if (d['addWords'] !== undefined) {
       closeDrawerQuiet();
-      const box = $('words-box') as HTMLDetailsElement;
-      box.open = true;
-      wordsOpenedByPerson = true;
+      showTab('words', 'push');
+      const box = $('words-box');
       const w = $('words') as HTMLTextAreaElement;
       w.value = `${w.value.replace(/\s*$/, '')}\n${d['addWords']}`;
       w.focus();
@@ -1279,9 +1672,7 @@ function wire() {
       return;
     }
     if (d['wide'] !== undefined) {
-      state.wide = !state.wide;
-      scheduleSave();
-      render();
+      showTab(tab === 'sheet' ? workTab : 'sheet', 'push');
       document.querySelector<HTMLElement>('[data-wide]')?.focus();
       return;
     }
@@ -1408,13 +1799,71 @@ function wire() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && drawerFor) closeDrawer();
   });
-  for (const starter of document.querySelectorAll<HTMLButtonElement>('[data-starter]'))
+  // The hiring questions take as many answers as there are: Enter adds one, as its own labelled line, and opens the next.
+  let manyFor: HTMLButtonElement | null = null;
+  const manyLines = () => {
+    const pre = manyFor?.dataset['starter'] ?? '';
+    return state.words.split('\n').map((l, i) => ({ l, i })).filter((x) => pre && x.l.startsWith(`${pre} `) && x.l.slice(pre.length).trim());
+  };
+  const paintMany = () => {
+    const pre = manyFor?.dataset['starter'] ?? '';
+    $('many-list').innerHTML = manyLines()
+      .map((x) => `<li><span>${esc(x.l.slice(pre.length).trim())}</span><button class="btn quiet" type="button" data-many-remove="${x.i}" aria-label="Remove ${esc(x.l.slice(pre.length).trim())}">Remove</button></li>`)
+      .join('');
+  };
+  const setWordsNow = (v: string) => {
+    ($('words') as HTMLTextAreaElement).value = v;
+    state.words = v;
+    scheduleSave();
+    render();
+  };
+  const addMany = () => {
+    const input = $('many-in') as HTMLInputElement;
+    const v = input.value.trim().replace(/\s+/g, ' ');
+    if (!v || !manyFor) return;
+    setWordsNow(`${state.words}${state.words && !state.words.endsWith('\n') ? '\n' : ''}${manyFor.dataset['starter']} ${v}\n`);
+    input.value = '';
+    paintMany();
+    say('words-status', `Added. ${manyLines().length} so far; type the next, or Done.`);
+    input.focus();
+  };
+  const closeMany = () => {
+    manyFor?.setAttribute('aria-expanded', 'false');
+    const back = manyFor;
+    manyFor = null;
+    $('many').hidden = true;
+    back?.focus();
+  };
+  for (const starter of document.querySelectorAll<HTMLButtonElement>('[data-starter]')) {
+    starter.setAttribute('aria-expanded', 'false');
+    starter.setAttribute('aria-controls', 'many');
     starter.addEventListener('click', () => {
-      const w = $('words') as HTMLTextAreaElement;
-      w.value = `${w.value}${w.value && !w.value.endsWith('\n') ? '\n' : ''}${starter.dataset['starter']} `;
-      w.focus();
-      w.setSelectionRange(w.value.length, w.value.length);
+      if (manyFor === starter) return closeMany();
+      manyFor?.setAttribute('aria-expanded', 'false');
+      manyFor = starter;
+      starter.setAttribute('aria-expanded', 'true');
+      $('many-q').textContent = starter.textContent ?? '';
+      $('many').hidden = false;
+      paintMany();
+      ($('many-in') as HTMLInputElement).focus();
     });
+  }
+  $('many-in').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (($('many-in') as HTMLInputElement).value.trim()) addMany();
+      else closeMany();
+    } else if (e.key === 'Escape') closeMany();
+  });
+  $('many-add').addEventListener('click', addMany);
+  $('many-done').addEventListener('click', closeMany);
+  $('many-list').addEventListener('click', (e) => {
+    const i = (e.target as HTMLElement).dataset['manyRemove'];
+    if (i === undefined) return;
+    setWordsNow(state.words.split('\n').filter((_, k) => k !== Number(i)).join('\n'));
+    paintMany();
+    ($('many-in') as HTMLInputElement).focus();
+  });
   $('readings').addEventListener('click', (e) => {
     const i = (e.target as HTMLElement).dataset['removeReading'];
     if (i === undefined) return;
@@ -1531,7 +1980,7 @@ function openExample(slug: string): boolean {
   packages.clear();
   togglePicker(false);
   setWords(copy.words, copy.path);
-  wordsOpenedByPerson = false;
+  tab = null;
   say('words-status', `${openedMessage(ex)}${kept ? ' Your own work is kept in Product lines.' : ''}`);
   return true;
 }
@@ -1620,12 +2069,19 @@ window.addEventListener('resize', () => {
 
 function start() {
   if (DEPT === 'engineering') {
-    const rail = document.getElementById('col-rail');
+    const rail = document.getElementById('col-work');
     const eng = document.createElement('section');
     eng.className = 'panel eng';
     eng.id = 'eng-panel';
     eng.setAttribute('aria-labelledby', 'h-eng');
+    eng.setAttribute('role', 'tabpanel');
     rail?.prepend(eng);
+    // The words, readings and questions stay in the studio: here they are not tabs, and not on the page.
+    for (const id of ['words-box', 'readings-box', 'redlines-panel']) {
+      const el = document.getElementById(id);
+      el?.removeAttribute('role');
+      if (el) el.hidden = true;
+    }
   }
   const params = new URLSearchParams(location.search);
   const want = params.get('product');
@@ -1647,11 +2103,10 @@ function start() {
   }
   // A product just started in a line arrives as a template with an empty first line to fill: open the words there.
   const blank = state.words.indexOf('\n- \n');
-  if (blank >= 0) wordsOpenedByPerson = true;
+  if (blank >= 0) tab = 'words';
   render();
   if (blank >= 0) {
     const w = $('words') as HTMLTextAreaElement;
-    ($('words-box') as HTMLDetailsElement).open = true;
     w.focus();
     w.setSelectionRange(blank + 3, blank + 3);
     say('words-status', `Started ${state.product || 'this product'} from its line: the end in mind and the spec-sheet choices are filled in. Say what it should do, one line each.`);

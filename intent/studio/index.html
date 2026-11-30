@@ -13,7 +13,7 @@ VOICE: a calm, exact engineering office. Plain words, nothing shouted.
 IDEA: a schematic on a drafting table. Your words go in; a released schematic comes out.
 PICTURE: the schematic sheet itself: border zones, balloons, revision block, title block.
 COLOUR and TYPE: sage drafting board, white sheet, ink, blueprint blue for actions, red pencil only for redlines.
-LAYOUT: intake rail beside the sheet on wide screens; one column, sheet after the redlines, on a phone.
+LAYOUT: the steps of the work as tabs; the one you are on beside the sheet on wide screens, above it on a phone.
 */
 :root {
   color-scheme: light dark;
@@ -43,56 +43,73 @@ button, input, textarea, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-header.top { padding: 20px max(4vw, 16px) 6px; }
-.hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; }
-.hero .promise { flex: 1 1 520px; }
-.hero-links { display: flex; gap: 4px; flex-wrap: wrap; }
-.hero-links .btn { min-height: 40px; }
+header.top { padding: 14px max(4vw, 16px) 4px; }
+.hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 4px 24px; }
+.hero .promise { font-size: 15.5px; line-height: 1.45; max-width: 86ch; padding-top: 3px; }
+.hero-links { display: grid; justify-items: end; gap: 0; }
+.hero-links .btn { min-height: 34px; padding-block: 4px; font-size: 15px; }
+@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } .hero-links { display: flex; flex-wrap: wrap; justify-items: start; } }
 header.top h1 { font: 600 30px/1.1 var(--letter); margin: 0; letter-spacing: .01em; }
 header.top p { margin: 0; color: var(--muted); max-width: 78ch; }
 
-/* The stepper */
-.steps { padding: 4px max(4vw, 16px) 16px; }
-.steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: relative; }
-.steps { position: relative; }
-.steps .track { position: absolute; left: calc(100% / 12); right: calc(100% / 12); top: 15px; height: 2px; background: var(--rule); }
-.steps .fill { position: absolute; inset: 0 auto 0 0; width: var(--to, 0%); background: var(--blue); transition: width .6s ease-out; }
-.steps li { position: relative; display: grid; justify-items: center; gap: 4px; text-align: center; font-size: 14px; color: var(--muted); }
-.steps .dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 600 15px var(--letter); background: var(--sheet); border: 2px solid var(--field); color: var(--muted); }
-.steps li.done .dot { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
-.steps li.now .dot { border-color: var(--blue); color: var(--blue); box-shadow: 0 0 0 5px color-mix(in srgb, var(--blue) 18%, transparent); }
-.steps li.now .name { color: var(--ink); font-weight: 700; }
-.steps .doing { margin: 12px 0 0; font-weight: 600; text-align: center; }
 
-main.desk { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); grid-template-areas: "words sheet" "rail sheet"; grid-template-rows: auto 1fr; gap: 0 24px; padding: 8px max(4vw, 16px) 48px; align-items: start; }
-.col-words { grid-area: words; } .sheet { grid-area: sheet; } .col-rail { grid-area: rail; }
-/* Once there are words, the schematic leads: it takes the wide column, and your words, the questions and the release sit beside it. */
-body.has-words main.desk { grid-template-columns: minmax(0, 1fr) minmax(0, 390px); grid-template-areas: "sheet words" "sheet rail"; }
-@media (max-width: 960px) { main.desk, body.has-words main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "words" "sheet" "rail"; } .sheet { margin-bottom: 18px; } }
-.words-box > summary, #readings-box > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; }
-.words-box > summary::-webkit-details-marker, #readings-box > summary::-webkit-details-marker { display: none; }
-.words-box > summary h2, #readings-box > summary h2 { margin: 0; }
-.words-box:not([open]), #readings-box:not([open]) { padding-top: 12px; padding-bottom: 12px; }
+/* The work tabs: the steps of the work, each a tab with where it stands. The tab you are on owns the column beside the
+   schematic; nothing else stacks there, so the column is never longer than the one job in it. */
+.steps { padding: 6px max(4vw, 16px) 0; }
+.wtabs { display: flex; gap: 4px; align-items: flex-end; border-bottom: 2px solid var(--ink); margin: 0; padding: 0; overflow-x: auto; scrollbar-width: thin; }
+.wtab { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 9px; align-items: center; text-align: left; min-height: 52px; padding: 7px 16px 7px 10px; margin-bottom: -2px; border: 1.5px solid var(--rule); border-bottom: 2px solid var(--ink); border-radius: 6px 6px 0 0; background: var(--board-2); color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.wtab:hover { background: color-mix(in srgb, var(--sheet) 60%, var(--board-2)); }
+.wtab[aria-selected=true] { background: var(--sheet); border: 2px solid var(--ink); border-bottom-color: var(--sheet); }
+.wtab[aria-disabled=true] { cursor: default; color: var(--muted); background: transparent; border-style: dashed; }
+.wtab .dot { grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 14px var(--letter); border: 2px solid var(--field); color: var(--muted); background: var(--sheet); }
+.wtab.done .dot { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.wtab.now .dot { border-color: var(--blue); color: var(--blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 18%, transparent); }
+.wtab .name { font: 600 17px/1.1 var(--letter); }
+.wtab .meta { font-size: 13.5px; line-height: 1.25; color: var(--muted); }
+.wtab .meta.red { color: var(--red); font-weight: 700; }
+.wtab .meta.ok { color: light-dark(#17543a, #8fd8b0); font-weight: 600; }
+.wtab:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.doing-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 0 0; }
+.doing-row .doing { margin: 0; font-weight: 600; flex: 1 1 360px; }
+.doing-row .doing .of { color: var(--blue); }
+.doing-row .btn { flex: none; }
+
+main.desk { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); grid-template-areas: "work sheet"; gap: 0 24px; padding: 14px max(4vw, 16px) 40px; align-items: start; }
+.col-work { grid-area: work; } .sheet { grid-area: sheet; }
+.col-work > .panel { margin-bottom: 0; }
+.col-work > .panel.off { display: none; }
+/* On a laptop the column stays beside the schematic as you read it; a long job scrolls inside it, never the page. */
+@media (min-width: 961px) and (min-height: 600px) { .col-work { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 10px; } }
+/* The schematic tab gives the sheet the whole desk. */
+body[data-tab=sheet] main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sheet"; }
+body[data-tab=sheet] .col-work { display: none; }
+@media (max-width: 960px) { main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "work" "sheet"; } .col-work { margin-bottom: 18px; } }
+.panel-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.panel-h h2 { margin: 0; }
 .words-meta { color: var(--blue); font-size: 14.5px; font-weight: 600; }
-.words-box[open] .words-meta .closed-only, #readings-box[open] .words-meta .closed-only { display: none; }
 .starters-h { flex-basis: 100%; margin: 4px 0 2px; font-size: 14px; color: var(--muted); }
-/* The chain: what your words become, step by step, each a way in. */
-.chain { list-style: none; display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; margin: 14px 0 0; padding: 0; }
-.chain li { flex: 1 1 0; min-width: 0; }
-.chain li .link { flex: 1; }
-.chain li { display: flex; align-items: stretch; }
-.chain li + li::before { align-self: center; }
-.chain li + li::before { content: ""; flex: none; width: 14px; height: 2px; background: var(--ink); }
-.chain li + li::after { content: ""; position: absolute; }
-.chain .link { display: grid; gap: 0; align-content: start; text-align: left; min-height: 56px; padding: 8px 12px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--sheet); color: var(--ink); font: inherit; cursor: pointer; text-decoration: none; }
-.chain .link:hover { border-color: var(--blue); box-shadow: inset 0 -3px 0 var(--blue); }
-.chain .n { font: 700 24px/1.05 var(--letter); }
-.chain .w { font-size: 13.5px; color: var(--muted); }
-.chain .link.red { border-color: var(--red); } .chain .link.red .n { color: var(--red); }
-.chain .link.go { background: var(--blue); border-color: var(--blue); color: var(--on-blue); } .chain .link.go .w { color: var(--on-blue); }
-.chain.promise .n { font-size: 17px; }
-@media (max-width: 1100px) { .chain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .chain li + li::before { display: none; } }
-@media (max-width: 700px) { .chain { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .chain li + li::before { display: none; } .chain .link { width: 100%; } }
+.starters .btn[aria-expanded=true] { background: var(--red-wash); color: var(--ink); }
+.many { margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--blue); border-radius: 8px; }
+.many-q { font-weight: 700; display: block; }
+.many .note { margin: 2px 0 6px; }
+.many-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.many-list li { display: flex; align-items: center; gap: 6px; padding: 2px 0 2px 10px; border-left: 3px solid var(--blue); font-size: 15px; }
+.many-list li span { flex: 1; }
+.many-list .btn { min-height: 32px; padding: 2px 8px; font-size: 14px; }
+.many-in { flex: 1 1 12rem; min-height: 44px; border: 1px solid var(--field); border-radius: 6px; padding: 8px 10px; background: var(--sheet); }
+/* The chain: what your words have become, in one line, each figure a way into the view that shows it. */
+.chain { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0; padding: 8px max(4vw, 16px) 0; font-size: 14.5px; }
+.chain li { display: flex; align-items: center; }
+.chain li + li::before { content: ""; flex: none; width: 10px; height: 1.5px; margin: 0 2px; background: var(--field); }
+.chain .link { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 3px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; text-decoration: none; }
+button.link:hover { background: color-mix(in srgb, var(--sheet) 70%, transparent); box-shadow: inset 0 -2px 0 var(--blue); }
+.chain .n { font: 700 17px/1 var(--letter); }
+.chain .w { color: var(--muted); }
+.chain .link.red .n, .chain .link.red .w { color: var(--red); }
+.chain .link.go { background: var(--blue); color: var(--on-blue); padding-inline: 12px; } .chain .link.go .w { color: var(--on-blue); }
+.chain.promise .n { font-weight: 600; font-size: 15.5px; }
+.chain.promise .w { display: none; }
+@media (max-width: 700px) { .chain { display: none; } .wtab { flex: none; padding: 6px 10px 6px 8px; min-height: 48px; } .wtab .name { font-size: 15.5px; } .wtab .meta { font-size: 12.5px; } }
 .open-source { margin: 0 max(4vw, 16px) 30px; padding: 20px 22px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; }
 .open-source h2 { margin: 0 0 8px; font: 600 22px var(--letter); }
 .os-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 22px; }
@@ -143,11 +160,62 @@ details textarea:not(.words) { width: 100%; min-height: 120px; border: 1px solid
 .why summary { cursor: pointer; color: var(--blue); width: fit-content; }
 .why p { margin: 4px 0 0; color: var(--muted); }
 .unsure { margin-top: 6px; font-size: 15px; }
-.answers { margin-top: 16px; border-top: 1px solid var(--field); padding-top: 10px; }
-.answers summary { cursor: pointer; font-weight: 700; }
-.answers ul { list-style: none; padding: 0; margin: 8px 0 0; }
-.answers li { padding: 6px 0; border-bottom: 1px dashed color-mix(in srgb, var(--ink) 18%, transparent); }
-.answers .q { color: var(--muted); }
+/* The questions, master and detail: every open question in one short list, the one you are on beside it. */
+body[data-tab=redlines] main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "work" "sheet"; }
+body[data-tab=redlines] .col-work { position: static; max-height: none; overflow: visible; margin-bottom: 18px; }
+.rl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.rl-head h2 { margin: 0; }
+.rl-head .count { margin: 0; }
+.rl-head .kbd { margin: 0 0 0 auto; }
+.redlines .lede { margin: 6px 0 4px; }
+.qwrap { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: 18px 24px; align-items: start; margin-top: 6px; }
+.qnav { position: sticky; top: 10px; }
+.qlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: q; }
+.qrow { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 8px; width: 100%; text-align: left; padding: 7px 8px; border: 1.5px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.qrow:hover { background: var(--red-wash); }
+.qrow[aria-current=true] { background: var(--red-wash); border-color: var(--red); }
+.qrow .qn { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--red); color: var(--red); font: 700 13px var(--letter); }
+.qrow .qt { font-weight: 600; font-size: 15.5px; line-height: 1.3; }
+.qrow .qc { font-size: 13.5px; color: var(--muted); line-height: 1.3; }
+.qrow:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.qlist .held { padding: 6px 8px; margin: 0; }
+.answers { margin-top: 14px; border-top: 1px solid var(--field); padding-top: 8px; }
+.answers h3 { margin: 0 0 4px; font: 600 15px var(--letter); color: var(--done); }
+.answers ul { list-style: none; padding: 0; margin: 0; }
+.answers li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 0; font-size: 14px; border-bottom: 1px dashed color-mix(in srgb, var(--ink) 18%, transparent); }
+.answers li::before { content: "✓"; color: var(--done); font-weight: 700; text-align: center; }
+.answers .q { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.answers .q strong { color: var(--ink); }
+.answers .btn { min-height: 32px; padding: 2px 6px; font-size: 14px; }
+#redlines .qcard[hidden] { display: none; }
+#redlines fieldset:not(.nested) { margin: 0; }
+#redlines legend { font: 600 20px/1.25 var(--letter); }
+.qsrc { display: inline-block; margin-left: 6px; font: 500 13px var(--body); color: var(--muted); }
+/* A long reading comes five at a time: humans choose well from about five. */
+.gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 2px 0 4px; font-size: 14.5px; }
+.gbar .gpos { font-weight: 700; margin-right: auto; }
+.gbar .btn { min-height: 34px; padding: 2px 10px; font-size: 14.5px; }
+.redlines .opt label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.redlines .opt:focus-within label, .redlines .opt:hover label { -webkit-line-clamp: unset; line-clamp: none; }
+.redlines .opt[data-g][hidden] { display: none; }
+.about { margin: 0 0 8px; padding: 4px 10px; border-left: 3px solid var(--field); color: var(--ink); font-size: 15.5px; }
+.sugg { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--blue); background: color-mix(in srgb, var(--blue) 7%, var(--sheet)); font-size: 15px; }
+.sugg.split { border-left-color: var(--red); background: var(--sheet); }
+.sugg .btn { min-height: 34px; padding: 2px 10px; }
+.opt.recd:not(:has(input[type=checkbox])) { box-shadow: inset 3px 0 0 var(--blue); padding-left: 8px; border-radius: 4px; }
+.fam { display: inline-block; margin-left: 6px; padding: 0 7px; border: 1px solid var(--field); border-radius: 9px; font: 600 12.5px/1.6 var(--body); color: var(--muted); white-space: nowrap; }
+.confirm-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; position: sticky; bottom: 0; z-index: 2; padding: 8px 0; background: var(--red-wash); box-shadow: 0 -8px 12px -10px rgba(0,0,0,.25); }
+@media (max-width: 760px) {
+  .qwrap { grid-template-columns: minmax(0, 1fr); }
+  .qnav { position: static; }
+  .qlist { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .qlist li { flex: none; }
+  .qrow { display: block; padding: 4px; }
+  .qrow .qt, .qrow .qc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .qrow .qn { width: 36px; height: 36px; }
+  .qlist .held { white-space: nowrap; }
+  .rl-head .kbd { display: none; }
+}
 .hire { margin: 0 0 10px; padding: 12px 16px; font-size: 15.5px; border: 2px solid var(--ink); border-radius: 4px; }
 .hire h3 { margin: 0 0 8px; }
 .hire-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
@@ -207,7 +275,7 @@ details textarea:not(.words) { width: 100%; min-height: 120px; border: 1px solid
 .empty { color: var(--muted); padding: 24px 0; }
 .stamp { animation: stamp .45s ease-out both; }
 @keyframes stamp { from { transform: scale(1.35); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } .steps .fill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }
 
 .release ol { padding-left: 20px; margin: 6px 0; }
 .release .ok { color: var(--done); }
@@ -219,9 +287,8 @@ details textarea:not(.words) { width: 100%; min-height: 120px; border: 1px solid
 .history li { margin: 4px 0; font-size: 15px; }
 code, .hash { font: 13px ui-monospace, monospace; overflow-wrap: anywhere; }
 footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; max-width: 80ch; }
-@media (max-width: 600px) { .sheet { padding: 26px 18px 22px; } .steps .name { font-size: 12px; } header.top h1 { font-size: 26px; } }
-@media (max-width: 420px) { .steps li:not([aria-current]) .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .steps li[aria-current] .name { white-space: nowrap; } }
-@media print { body { background: #fff; } header.top, .steps, .col-words, .col-rail, .open-source, footer { display: none; } main.desk { display: block; padding: 0; } .sheet { box-shadow: none; } }
+@media (max-width: 600px) { .sheet { padding: 26px 18px 22px; } header.top h1 { font-size: 26px; } .hero .promise { font-size: 15px; } }
+@media print { body { background: #fff; } header.top, .steps, .chain, .col-work, .open-source, footer { display: none; } main.desk { display: block; padding: 0; } .sheet { box-shadow: none; } }
 
 /* ---------- views of the schematic ---------- */
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 18px 0 0; border-bottom: 2px solid var(--ink); }
@@ -486,11 +553,7 @@ footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; m
 /* Which process is which: each section carries its step, and the one you are on is lit. */
 .proc { display: inline-grid; place-items: center; min-width: 26px; height: 26px; margin-right: 8px; border: 1.5px solid currentColor; border-radius: 13px; font: 700 13px var(--letter); vertical-align: 3px; color: var(--muted); }
 body[data-step="1"] .proc[data-step="1"], body[data-step="2"] .proc[data-step="2"], body[data-step="3"] .proc[data-step="3"], body[data-step="4"] .proc[data-step="4"], body[data-step="5"] .proc[data-step="5"], body[data-step="6"] .proc[data-step="6"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
-body[data-step="1"] #words-box, body[data-step="2"] #readings-box, body[data-step="3"] #redlines-panel, body[data-step="5"] #release, body[data-step="6"] #release { box-shadow: 0 0 0 3px var(--blue); }
-body[data-step="4"] .sheet { box-shadow: 0 0 0 3px var(--blue), 0 18px 40px -24px rgba(0,0,0,.45); }
 .here { font: 600 12.5px var(--letter); color: var(--blue); margin-left: 6px; }
-.steps button.jump { all: unset; cursor: pointer; display: contents; }
-.steps li:has(button.jump:focus-visible) .dot { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* the review */
 .grade { display: inline-grid; place-items: center; min-width: 46px; height: 46px; padding: 0 6px; border-radius: 4px; font: 700 22px var(--letter); color: var(--on-blue); flex: none; }
 .grade.ga { background: var(--done); } .grade.gb { background: var(--blue); } .grade.gc { background: #8a5a00; } .grade.gd { background: var(--red); }
@@ -536,10 +599,7 @@ body[data-step="4"] .sheet { box-shadow: 0 0 0 3px var(--blue), 0 18px 40px -24p
 @media (max-width: 640px) { .drawer { top: auto; height: 78vh; width: 100vw; border-left: 0; border-top: 2px solid var(--ink); border-radius: 10px 10px 0 0; } }
 /* full width */
 /* Engineering: the same schematic, its specification views and the checklist; the words and questions stay in the studio. */
-body[data-dept=engineering] #col-words, body[data-dept=engineering] #redlines-panel, body[data-dept=engineering] .chain, body[data-dept=engineering] .hero-links { display: none; }
-body[data-dept=engineering] main.desk, body[data-dept=engineering].has-words main.desk { grid-template-columns: minmax(0, 1fr) minmax(0, 390px); grid-template-areas: "sheet rail"; }
-@media (max-width: 960px) { body[data-dept=engineering] main.desk, body[data-dept=engineering].has-words main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rail" "sheet"; } }
-body.wide main.desk, body.wide.has-words main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sheet" "words" "rail"; }
+body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-box, body[data-dept=engineering] #redlines-panel, body[data-dept=engineering] .chain, body[data-dept=engineering] .hero-links { display: none; }
 
 .wide-toggle { margin-left: auto; }
 @media (max-width: 700px) { .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } .tabs [role=tab] { flex: none; } .view-bar { align-items: stretch; } .ins-row { grid-template-columns: 20px minmax(0, 1fr) 40px; } .ins-bar { display: none; } .sug { flex-direction: column; } .sug-btn { align-self: stretch; } }
@@ -554,13 +614,13 @@ body.wide main.desk, body.wide.has-words main.desk { grid-template-columns: minm
     <p class="promise">Say what you want in your own words. The studio turns it into a numbered schematic, asks only the few questions that change what gets built, and releases a package a software factory builds to, with the journeys that will prove it works.</p>
     <p class="hero-links"><button class="btn quiet" type="button" id="glossary-open">The words we use</button><a class="btn quiet" href="#open-source">How it works, and the source</a></p>
   </div>
-  <ol class="chain" id="chain" aria-label="What your words become"></ol>
 </header>
-<nav class="steps" id="steps" aria-label="Where this intent is"></nav>
+<div class="steps" id="steps"></div>
+<ol class="chain" id="chain" aria-label="What your words become"></ol>
 <main class="desk" id="desk">
-  <section class="col-words" id="col-words" aria-label="Your words and readings">
-    <details class="panel words-box" id="words-box" open>
-      <summary><h2 id="h-words"><span class="proc" data-step="1">1</span>Your words</h2><span class="words-meta" id="words-meta"></span></summary>
+  <div class="col-work" id="col-work">
+    <section class="panel words-box" id="words-box" role="tabpanel" aria-labelledby="h-words">
+      <div class="panel-h"><h2 id="h-words"><span class="proc" data-step="1">1</span>Your words</h2><span class="words-meta" id="words-meta"></span></div>
       <p class="lede">Rough is fine: a few lines, a pasted spec, or a page. Metaphors are welcome.</p>
       <label class="sr" for="words">Describe what you want</label>
       <textarea id="words" class="words" spellcheck="true" placeholder="For example: I want students to stop getting their power shut off. Make it feel calm, not scary."></textarea>
@@ -573,17 +633,23 @@ body.wide main.desk, body.wide.has-words main.desk { grid-template-columns: minm
       </div>
       <div class="ex-picker" id="example-picker" hidden></div>
       <div class="starters" role="group" aria-labelledby="starters-h">
-        <p class="starters-h" id="starters-h">No model needed: answer these four, and each answer goes straight onto the schematic as yours.</p>
+        <p class="starters-h" id="starters-h">No model needed: answer these four, as many answers to each as you have. Each goes straight onto the schematic as yours.</p>
         <button class="btn quiet" type="button" data-starter="The job I am hiring this for:">What job are you hiring it for?</button>
         <button class="btn quiet" type="button" data-starter="I would know it is doing a good job when:">How would you know it is doing a good job?</button>
         <button class="btn quiet" type="button" data-starter="At the end of the year it was a good hire if:">At year end, what makes it a good hire?</button>
         <button class="btn quiet" type="button" data-starter="It is for:">Who is it for?</button>
       </div>
+      <div class="many" id="many" hidden>
+        <label class="many-q" for="many-in" id="many-q"></label>
+        <p class="note" id="many-hint">One at a time: Enter adds it and opens the next. Each is its own line in your words.</p>
+        <ul class="many-list" id="many-list" aria-label="Your answers so far"></ul>
+        <div class="row"><input type="text" id="many-in" class="many-in" autocomplete="off" aria-describedby="many-hint"><button class="btn" type="button" id="many-add">Add</button><button class="btn quiet" type="button" id="many-done">Done</button></div>
+      </div>
       <div class="drop" id="drop">Or drop a file: Markdown, Spec Kit, Kiro, OpenSpec, Gherkin or an HTML page, a Claude artifact included.</div>
       <p class="status" id="words-status" role="status"></p>
-    </details>
-    <details class="panel" id="readings-box">
-      <summary><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings</h2><span class="words-meta" id="readings-meta"></span></summary>
+    </section>
+    <section class="panel" id="readings-box" role="tabpanel" aria-labelledby="h-read">
+      <div class="panel-h"><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings</h2><span class="words-meta" id="readings-meta"></span></div>
       <p class="lede">Two model families read your words independently. Where they agree, it goes on the schematic for you to confirm; where they differ, you get a redline, not a guess.</p>
       <ul class="readings" id="readings"></ul>
       <div class="row">
@@ -598,21 +664,26 @@ body.wide main.desk, body.wide.has-words main.desk { grid-template-columns: minm
         <div class="row"><button class="btn" id="add-reading" type="button">Add this reading</button></div>
       </details>
       <p class="status" id="read-status" role="status"></p>
-    </details>
-  </section>
-  <article class="sheet" id="sheet" aria-labelledby="sheet-title"></article>
-  <section class="col-rail" id="col-rail" aria-label="Questions and release">
-    <section class="panel redlines" id="redlines-panel" aria-labelledby="h-redlines">
-      <h2 id="h-redlines"><span class="proc" data-step="3">3</span>Redlines: questions to settle</h2>
-      <p class="count" id="redlines-count"></p>
-      <p class="lede" id="redlines-lede">Each one changes what gets built. Tap an answer; "Other" is always there.</p>
-      <p class="note kbd">Keys 1 to 9 choose an option in the question you are on.</p>
-      <p class="status" id="redlines-status" role="status"></p>
-      <form id="redlines"></form>
-      <details class="answers" id="answers" hidden></details>
     </section>
-    <section class="panel release" id="release" aria-labelledby="h-release"></section>
-  </section>
+    <section class="panel redlines" id="redlines-panel" role="tabpanel" aria-labelledby="h-redlines">
+      <div class="rl-head">
+        <h2 id="h-redlines"><span class="proc" data-step="3">3</span>Redlines: questions to settle</h2>
+        <p class="count" id="redlines-count"></p>
+        <p class="note kbd">J and K move between questions, 1 to 5 choose, Enter confirms.</p>
+      </div>
+      <p class="lede" id="redlines-lede">Each one changes what gets built. Tap an answer; "Other" is always there.</p>
+      <p class="status" id="redlines-status" role="status"></p>
+      <div class="qwrap">
+        <nav class="qnav" aria-label="Questions to settle">
+          <ol class="qlist" id="qlist"></ol>
+          <div class="answers" id="answers" hidden></div>
+        </nav>
+        <form id="redlines"></form>
+      </div>
+    </section>
+    <section class="panel release" id="release" role="tabpanel" aria-labelledby="h-release"></section>
+  </div>
+  <article class="sheet" id="sheet" aria-labelledby="sheet-title"></article>
 </main>
 <div id="handoff-slot"></div>
 <section class="open-source" id="open-source" aria-labelledby="h-open">
