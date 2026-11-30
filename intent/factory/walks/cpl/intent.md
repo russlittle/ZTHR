@@ -24,6 +24,10 @@ More ways we would know it worked: the AI review and the evaluator agree most of
 
 It must also be: easy to use for students, faculty and staff with no training beyond a short guide; highly transparent, so a student, evaluator, committee member or auditor can see why every number is what it is; built to remove bias wherever it can and to show the checks that prove it. Audit controls: every view, change and decision is recorded with who, when and why, in a log nobody can edit or delete. Every recommendation is stored and kept, the AI's and the evaluator's, every version, with the rubric and curriculum version it used, so any award can be explained years later. All the documentation and forms needed to process an award are produced by the tool: the student's request, the evaluator's recommendation report, the committee decision, the award notice to the student with the notice that credit may not transfer, the fee notice, the appeal form, and the record for the registrar. An outbound API sends awarded credit to the student information system (Banner at SUNY Empire today, others later): title, credits, level, liberal arts status, General Education category, where it sits in the degree, term, and the SUNY credit for prior learning source and method, sent once, retried safely, confirmed back, and logged.
 
+The interview and the final call: once the blind score is recorded, the evaluator doing the interview opens a small workspace for that student. It pulls up the student they are assigned to, and only that student, with the essay, the rubric scores, the evidence, and the AI's and their own recommendations together on one screen, and a place to record the interview as it happens. A person always makes the final call: the evaluator recommends after the interview, the committee awards, and no score or recommendation, the AI's or anyone's, ever becomes an award without a person deciding it. From the same workspace the evaluator produces whatever the next step needs: the recommendation report for the committee, and, after the award, the record for Banner. Where the Banner connection is not turned on, that record is a form, filled in and signed, that can be taken or sent to the registrar's office, with every field the registrar keys in.
+
+Audit tools and reports: auditors and the Office of Prior Learning can search every request, award and decision, open its full history and the audit log behind it, and check that the log is unbroken. Standard reports come with it and export to Excel and PDF: requests by stage and how long each has waited, evaluator load and turnaround, award rates by program and across groups of students for fairness, how often the AI review and the evaluator agree, sends to Banner and any that failed, and the yearly SUNY credit for prior learning inventory.
+
 How the essay moves through it, in layers: first the essay comes in, typed or pasted as text, or uploaded as any standard text file (Word, PDF, rich text, Markdown, OpenDocument or plain text), and is shown back exactly as received. Second, the essay is shown decomposed: each passage separated into learning (what the student knows and can do: knowledge, skills, abilities) and experience (what they did, where and for how long), so everyone can see what can earn credit and what is only context. Third, a mapping layer lines up that learning against different programs and courses side by side, so the student, mentor and evaluator can see how the same learning fits one course, another course, or several programs, with the outcomes each piece of learning meets and the gaps it leaves. Fourth, the learning can be put together as one holistic package for credit across several courses at once, as part of a continuing education program, without crediting the same learning twice, and that package moves through evaluation, committee award, forms and the student information system as one request with its parts kept separate.
 
 Standards it must sit in natural alignment with, and what each asks of it:
@@ -47,6 +51,9 @@ How it is put together:
 
 ## What each person comes to do
 
+- evaluators must be able to pull up the student they are assigned to after the blind score is recorded, and interview them with the essay, scores, evidence and recommendations on one screen.
+- evaluators must be able to produce the forms for the next step, including a signed form for the registrar's office when Banner is not connected.
+- the provost's office must be able to run the standard reports and export them.
 - Office of Prior Learning staff must be able to check a request, post the fee and assign a qualified evaluator from one screen.
 - continuing education program staff must be able to see which learning in a package counts toward each course of their program.
 - the registrar must receive each award once, with every field Banner needs, and confirms it back.
@@ -57,6 +64,8 @@ How it is put together:
 
 ## What each person may never do
 
+- Never: the AI review awards credit, or any award is made without a person deciding it.
+- Never: evaluators pull up a student they are not assigned to.
 - Never: Office of Prior Learning staff change an evaluator's scores or a committee decision.
 - Never: continuing education program staff see an essay outside their own program.
 - Never: the registrar records credit the committee has not awarded.
