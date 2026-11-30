@@ -4,7 +4,7 @@ Known-good code for the parts almost every app needs and most apps get wrong, so
 the AI designs only what is different. Each block is plain TypeScript with no dependencies, takes its clock and its
 randomness as arguments so every behaviour is testable, and ships with its tests.
 
-<!-- fact:blocks.count -->312<!-- /fact --> blocks, <!-- fact:blocks.tests -->8536<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->311<!-- /fact --> blocks, <!-- fact:blocks.tests -->8500<!-- /fact --> tests between them:
 
 <!-- gen:blocks-here -->
 | Block | What it holds | Tests |
@@ -32,7 +32,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [observe](observe/index.ts) | Structured logs redacted where written, errors grouped by kind and place, metrics with percentiles, and traces carried through async work | 32 |
 | [health](health/index.ts) | Readiness with deadlines, the running version, graceful drain on shutdown, maintenance windows, the environment badge and the status model | 5 |
 | [jobs](jobs/index.ts) | A queue with jittered retries, dead letters and replay, keyed jobs, long tasks with progress and cancel, checkpointed backfills with a dry run, and cron | 24 |
-| [audit](audit/index.ts) | A hash-chained audit log of changes and sensitive reads, verifiable end to end and against a published head, with a conditional append so instances sharing a store cannot fork the chain | 16 |
+| [audit](audit/index.ts) | A hash-chained audit log of changes and sensitive reads, verifiable end to end and against a published head | 11 |
 | [crypto](crypto/index.ts) | Envelope encryption bound to its record with a rotating key ring, purpose-bound expiring signed tokens, constant-time comparison and random ids | 10 |
 | [rbac](rbac/index.ts) | Roles and grants declared once, narrowed by record rules, refusals that win, and the same evaluator explaining every decision and filtering lists | 15 |
 | [secheaders](secheaders/index.ts) | Strict browser headers with script nonces and features off by default, session cookie attributes, and cross-site request checks | 12 |
@@ -319,8 +319,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [xmltv-epg](xmltv-epg/index.ts) | TV guides in XMLTV read and written, channels mapped with time shifts, several sources merged, and recordings planned for the tuners | 17 |
 | [media-name-parse](media-name-parse/index.ts) | Movie, episode, track and extra identities read from file and folder names, with quality, ids and subtitle languages, safe on hostile names | 18 |
 | [matroska-probe](matroska-probe/index.ts) | Matroska and WebM headers read: tracks, HDR, profiles and levels, chapters, tags, attachments, duration, and what a partial read is missing | 18 |
-| [model-panel](model-panel/index.ts) | A panel of model seats from different families between plain-code checks: strict reply schema, citations and quotes checked against numbered passages, allowed targets, score ranges and rules, agreement measured, reruns on disagreement and a split that keeps every answer, each recorded with model, prompt hash and rubric version | 19 |
-| [sis-connector](sis-connector/index.ts) | Credit awards sent to a student information system exactly once per idempotency key: a canonical award record, a mapped Ethos-style JSON adapter, a signed webhook, a CSV file and a printable registrar form, safe retries, signed confirm-back, a log of every send, and a mock receiver | 29 |
+| [deidentify](deidentify/index.ts) | Free text cleared of a person's known identifiers in every variant (case, accents, spacing, possessives, initials, digit groupings) and of patterns nobody listed, counted by category without the values, split into numbered passages, and proved clean by an independent leak check | 17 |
 <!-- /gen -->
 
 ```mermaid
