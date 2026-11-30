@@ -10,6 +10,7 @@
  *
  * The page, the receiver and this command share one definition, so a reply is checked the same way three times.
  */
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkSubmission, toSources, type Ask, type IntakeDef, type Merged, type Person, type Submission } from '../blocks/factory-intake/index.ts';
@@ -92,7 +93,8 @@ function readReplies(from: string, def: IntakeDef): { kept: (Kept & { readonly f
  * Every reply the receiver kept that the definition accepts, merged in the order received. A later answer to an item
  * overrides the earlier one; a later reply that leaves the item at the recommendation keeps it; a later reply that
  * passes an answered item on keeps the answer and shows the ask beside it. A file belongs to the reply that first
- * listed it: a later reply from another sender listing the same key is refused for that file. Each answer, note and
+ * listed it: a later reply from another sender listing the same key is refused for that file, and a file whose bytes do not match the checksum its reply recorded
+ * is left out and named. Each answer, note and
  * file names the sender it came from: the name and email they typed, not an authenticated identity. A reply that
  * cannot be read or that the page would not make is left out and named in `refused`, never half-read.
  *
@@ -110,6 +112,7 @@ export function applyReply(dir: string, from: string, def: IntakeDef): { source:
   const asks: Record<string, (Ask & { by: Person })[]> = {};
   const fileFrom: Record<string, Person> = {};
   const fileRefs = new Map<string, Submission['files'][number]>();
+  const fileReply: Record<string, string> = {};
   const same = (a: Person, b: Person) => a.email.trim().toLowerCase() === b.email.trim().toLowerCase();
   for (const k of read) {
     const sender = k.submission.from;
@@ -130,7 +133,18 @@ export function applyReply(dir: string, from: string, def: IntakeDef): { source:
       if (!owner) {
         fileRefs.set(f.key, f);
         fileFrom[f.key] = sender;
+        fileReply[f.key] = k.file;
       } else if (!same(owner, sender)) refused.push({ reply: k.file, why: `it lists the file ${f.key}, which an earlier reply from another sender sent; the file stays with that reply` });
+    }
+  }
+  // The receiver's copy of the bytes is the record: a file is kept only if its bytes are the ones its reply recorded.
+  for (const f of [...fileRefs.values()]) {
+    const bytes = join(from, 'files', f.key);
+    if (!existsSync(bytes)) throw new Error(`the file "${f.name}" (${f.key}) is listed but was not copied from the receiver`);
+    if (createHash('sha256').update(readFileSync(bytes)).digest('hex') !== f.sha256) {
+      fileRefs.delete(f.key);
+      delete fileFrom[f.key];
+      refused.push({ reply: fileReply[f.key]!, why: `the bytes kept for the file ${f.key} do not match the checksum its reply recorded; the file is left out` });
     }
   }
   const merged: Merged = { who, files: fileFrom, asks, senders: all.map((k) => ({ from: k.submission.from, receivedAt: k.receivedAt, ...(k.submission.note?.trim() ? { note: k.submission.note } : {}) })) };
@@ -146,7 +160,6 @@ export function applyReply(dir: string, from: string, def: IntakeDef): { source:
   let files = 0;
   for (const f of sub.files) {
     const bytes = join(from, 'files', f.key);
-    if (!existsSync(bytes)) throw new Error(`the file "${f.name}" (${f.key}) is listed but was not copied from the receiver`);
     // Keys are the receiver's; the name is only a label after it, made safe for any file system.
     copyFileSync(bytes, join(out, 'files', `${f.key}-${f.name.replace(/[^\w.-]+/g, '_').slice(0, 120)}`));
     files++;
