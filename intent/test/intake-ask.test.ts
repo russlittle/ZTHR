@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -52,7 +53,7 @@ test('a reply the receiver kept is written into the workspace as a source the wa
     mkdirSync(join(from, 'files'));
     const key = '00000000-0000-4000-8000-000000000001';
     writeFileSync(join(from, 'files', key), 'field,meaning\n');
-    const sub = { form: 'cpl', version: committed.version, from: { name: 'Cheryl', email: 'cheryl@example.edu' }, replies: { 'fee-when': { state: 'given', value: committed.sections[0]!.items.find((i) => i.id === 'fee-when')!.options![1] } }, files: [{ key, item: 'banner-fields', name: 'Banner fields.csv', size: 14, sha256: 'b'.repeat(64), type: 'text/plain' }] };
+    const sub = { form: 'cpl', version: committed.version, from: { name: 'Cheryl', email: 'cheryl@example.edu' }, replies: { 'fee-when': { state: 'given', value: committed.sections[0]!.items.find((i) => i.id === 'fee-when')!.options![1] } }, files: [{ key, item: 'banner-fields', name: 'Banner fields.csv', size: 14, sha256: createHash('sha256').update('field,meaning\n').digest('hex'), type: 'text/plain' }] };
     writeFileSync(join(from, 'replies', 'r1'), JSON.stringify({ submission: sub, receivedAt: '2026-12-01T10:00:00Z' }));
     writeFileSync(join(from, 'replies', 'r0'), JSON.stringify({ submission: { ...sub, from: { name: '', email: '' } }, receivedAt: '2026-12-02T10:00:00Z' }));
     const r = applyReply(ws, from, committed);

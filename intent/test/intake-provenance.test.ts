@@ -5,6 +5,7 @@
  * every note and file names the sender who sent it.
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -19,7 +20,9 @@ const CHERYL = { name: 'Cheryl', email: 'cheryl@example.edu' };
 const PAT = { name: 'Pat', email: 'pat@example.edu' };
 const fee = item('fee-when');
 const key = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const fileRef = (n: number, on: string, name: string) => ({ key: key(n), item: on, name, size: 6, sha256: String(n).repeat(64).slice(0, 64), type: 'text/plain' });
+/** Every file in these replies holds BYTES, and records their real checksum. */
+const BYTES = 'a,b,c\n';
+const fileRef = (n: number, on: string, name: string) => ({ key: key(n), item: on, name, size: 6, sha256: createHash('sha256').update(BYTES).digest('hex'), type: 'text/plain' });
 
 interface Reply {
   readonly file: string;
@@ -41,7 +44,7 @@ function withReplies(replies: readonly Reply[], body: (ws: string, from: string,
     mkdirSync(join(from, 'files'));
     const written: unknown[] = [];
     for (const r of replies) {
-      for (const f of r.files ?? []) writeFileSync(join(from, 'files', f.key), 'a,b,c\n');
+      for (const f of r.files ?? []) writeFileSync(join(from, 'files', f.key), BYTES);
       const kept = { submission: { form: committed.id, version: committed.version, from: r.from, replies: r.replies ?? {}, files: r.files ?? [], ...(r.note ? { note: r.note } : {}) }, receivedAt: r.receivedAt };
       written.push(kept);
       writeFileSync(join(from, 'replies', r.file), JSON.stringify(kept));
@@ -369,5 +372,20 @@ test('a sender’s text cannot put words in another sender’s mouth, through th
       assert.ok(!s.text.includes('<cheryl@example.edu>'), s.text);
       if (s.text.startsWith(`${fee.label}:`) || s.text.startsWith(`${item('levels').label}:`)) assert.equal(s.state, 'assumed', s.text);
     }
+  });
+});
+
+test('a file whose bytes do not match the checksum its reply recorded is refused, named, and never copied or listed', () => {
+  const k1 = fileRef(1, 'banner-fields', 'good.csv');
+  const k2 = fileRef(2, 'banner-fields', 'swapped.csv');
+  withReplies([{ file: 'a', from: CHERYL, receivedAt: '2026-12-01T10:00:00Z', files: [k1, k2] }], (ws, from) => {
+    writeFileSync(join(from, 'files', k2.key), 'x,y,z\n');
+    const out = applyReply(ws, from, committed);
+    assert.equal(out.files, 1);
+    assert.deepEqual(readdirSync(join(ws, 'intake', committed.id, 'files')), [`${k1.key}-good.csv`]);
+    assert.ok(out.refused.some((x) => x.reply === 'a' && x.why.includes(k2.key) && /checksum/.test(x.why)), JSON.stringify(out.refused));
+    const md = written(ws, before);
+    assert.ok(!md.includes(k2.key) && !md.includes('swapped.csv'), md);
+    assert.ok(lineOf(md, `${item('banner-fields').label}:`).includes('1 file sent'), md);
   });
 });
