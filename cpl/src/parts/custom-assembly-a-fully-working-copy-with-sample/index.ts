@@ -730,7 +730,8 @@ const DAY = 86_400_000;
 /** A fresh copy with sample requests at every stage, each one walked through the real steps. */
 export async function seed(storage: KeyValueStorage, save?: (db: Db) => void, size = 34): Promise<Cpl> {
   storage.setItem('cpl-uat-audit', '[]');
-  let t = Date.UTC(2026, 8, 1, 14);
+  const base = Date.UTC(2026, 8, 14, 14);
+  let t = base;
   const cpl = new Cpl({ db: emptyDb(), storage, now: () => new Date(t), ...(save ? { save } : {}) });
   const stops: Status[] = ['draft', 'with the mentor', 'with the Office of Prior Learning', 'with an evaluator', 'with the committee', 'awarded', 'awarded', 'awarded', 'declined', 'awarded'];
   for (let i = 0; i < size; i++) {
@@ -738,7 +739,8 @@ export async function seed(storage: KeyValueStorage, save?: (db: Db) => void, si
     const theme = i === 0 ? 'it' : THEME_KEYS[i % THEME_KEYS.length]!;
     const e = sampleEssay(theme, s);
     const me: Actor = { role: 'student', id: s.id, name: s.name };
-    t += DAY * 1.5;
+    // Each sample request starts a day or so after the one before; its own steps follow over the next weeks.
+    t = base + i * DAY * 1.3;
     const r = await cpl.createDraft(me, e.program);
     await cpl.setEssayText(me, r.id, e.text);
     await cpl.addEvidence(me, r.id, 'Certificate or work sample', 'certificate', 'Sample evidence');
