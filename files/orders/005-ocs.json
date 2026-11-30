@@ -1,0 +1,25 @@
+{
+  "id": "005-ocs",
+  "seq": 5,
+  "kind": "make-part",
+  "part": "OCS API: capabilities, users, shares and quota",
+  "balloons": [],
+  "blocks": [],
+  "after": [
+    "000-scaffold",
+    "003-http"
+  ],
+  "mayEdit": [
+    "src/ocs.ts"
+  ],
+  "journeys": [],
+  "acceptance": [
+    "npx --prefix ../intent tsc --noEmit -p .",
+    "node --test test/protocol.test.ts"
+  ],
+  "exercises": [
+    "src/ocs.ts"
+  ],
+  "pilot": true,
+  "prompt": "RETROACTIVE ORDER: files/ was written outside the floor. This order states what the floor would have issued, and the code as it stands is checked against it; nothing here is accepted on say-so.\n\nOrder 005-ocs: OCS API: capabilities, users, shares and quota.\n\nYou may change only: src/ocs.ts.\n\nIt is done when every acceptance command exits 0, run from the build directory, at least one test runs, and the code in src/ocs.ts is called:\n  npx --prefix ../intent tsc --noEmit -p .\n  node --test test/protocol.test.ts"
+}

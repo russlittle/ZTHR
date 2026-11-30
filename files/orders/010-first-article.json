@@ -1,0 +1,27 @@
+{
+  "id": "010-first-article",
+  "seq": 10,
+  "kind": "make-part",
+  "part": "First article: the journeys measured against a real Nextcloud",
+  "balloons": [],
+  "blocks": [],
+  "after": [
+    "000-scaffold",
+    "008-server"
+  ],
+  "mayEdit": [
+    "oracle/**",
+    "tools/**",
+    "test/oracle.test.ts"
+  ],
+  "journeys": [],
+  "acceptance": [
+    "npx --prefix ../intent tsc --noEmit -p .",
+    "node --test test/oracle.test.ts"
+  ],
+  "exercises": [
+    "oracle"
+  ],
+  "pilot": true,
+  "prompt": "RETROACTIVE ORDER: files/ was written outside the floor. This order states what the floor would have issued, and the code as it stands is checked against it; nothing here is accepted on say-so.\n\nOrder 010-first-article: First article: the journeys measured against a real Nextcloud.\n\nYou may change only: oracle/**, tools/**, test/oracle.test.ts.\n\nIt is done when every acceptance command exits 0, run from the build directory, at least one test runs, and the code in oracle is called:\n  npx --prefix ../intent tsc --noEmit -p .\n  node --test test/oracle.test.ts"
+}

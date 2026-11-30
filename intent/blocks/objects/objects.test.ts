@@ -115,3 +115,39 @@ test('on disk, a stored object and the folders it was made in are forced to disk
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('a range header is read whole: padding, a bare dash, a zero suffix, a reversed range and a prefix are all handled', () => {
+  assert.deepEqual(parseRange('  bytes=0-9  ', 100), { start: 0, end: 9 }, 'surrounding space is not part of the header');
+  assert.equal(parseRange('bytes=-', 100), null, 'no start and no end asks for nothing in particular');
+  assert.equal(parseRange('bytes=-0', 100), 'unsatisfiable', 'the last zero bytes');
+  assert.deepEqual(parseRange('bytes=-500', 100), { start: 0, end: 99 }, 'a suffix longer than the object is the whole object');
+  assert.equal(parseRange('bytes=10-5', 100), 'unsatisfiable', 'an end before its start');
+  assert.deepEqual(parseRange('bytes=5-5', 100), { start: 5, end: 5 }, 'one byte');
+  assert.deepEqual(parseRange('bytes=99-', 100), { start: 99, end: 99 }, 'the last byte');
+  assert.equal(parseRange('xbytes=0-9', 100), null, 'not a bytes range');
+  assert.equal(parseRange('bytes=0-9x', 100), null, 'trailing junk');
+});
+
+test('a checksum header keeps every known algorithm, split on spaces and commas, and drops what is not a checksum', () => {
+  assert.deepEqual(parseChecksums('SHA256:AA,  ADLER32:0B  SHA3-256:cc'), ['SHA256:aa', 'ADLER32:0b', 'SHA3-256:cc']);
+  assert.deepEqual(parseChecksums('xSHA1:abc'), [], 'a prefix is not an algorithm');
+  assert.deepEqual(parseChecksums('SHA1:abcz'), [], 'a hash is hex, all of it');
+  assert.deepEqual(parseChecksums(''), []);
+  assert.deepEqual(parseChecksums(null), []);
+});
+
+test('the default checksums are MD5, SHA1, SHA256 and Adler-32, each the real digest of the bytes', async () => {
+  const w = await memoryObjects().put(bytes('Wikipedia'));
+  const h = (a: string) => createHash(a).update('Wikipedia').digest('hex');
+  assert.deepEqual(w.checksums, [`MD5:${h('md5')}`, `SHA1:${h('sha1')}`, `SHA256:${h('sha256')}`, 'ADLER32:11e60398']);
+  const only = await memoryObjects().put(bytes('Wikipedia'), { algos: ['SHA256'] });
+  assert.deepEqual(only.checksums, [`SHA256:${h('sha256')}`]);
+});
+
+test('an object exactly at the size limit is kept; one byte over is refused, with the limit named', async () => {
+  const s = memoryObjects();
+  assert.equal((await s.put(bytes('abcd'), { maxBytes: 4 })).size, 4);
+  await assert.rejects(s.put(bytes('abcde'), { maxBytes: 4 }), (e: unknown) => e instanceof TooLarge && e.limit === 4 && e.message === 'more than 4 bytes');
+  assert.equal(s.count(), 1, 'the refused object is not kept');
+  await assert.rejects(s.get('nope'), (e: unknown) => e instanceof Missing && e.key === 'nope' && e.message === 'no object nope');
+});

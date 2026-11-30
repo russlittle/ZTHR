@@ -1,0 +1,29 @@
+name: Intake
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ['intake/**', 'intent/blocks/**', 'intent/src/floor.ts', 'files/src/gcs.ts']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Intake
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Types (the receiver's TypeScript, checked with the factory's compiler)
+        working-directory: intent
+        run: npm ci && npx tsc --noEmit -p ../intake
+      - name: The receiver, the blocks under it, and its stores
+        working-directory: intake
+        run: node --test "test/**/*.test.ts"
+      - name: Every order rechecked by the floor runner, acceptance recomputed and never read from a log
+        working-directory: intake
+        run: node ../intent/src/cli.ts floor check --orders orders --into . --committed --log "$RUNNER_TEMP/intake.log.jsonl"

@@ -1,0 +1,30 @@
+{
+  "id": "003-http",
+  "seq": 3,
+  "kind": "make-part",
+  "part": "HTTP plumbing: requests, replies, sign-in and error mapping",
+  "balloons": [],
+  "blocks": [
+    "dav",
+    "ratelimit"
+  ],
+  "after": [
+    "000-scaffold",
+    "002-file-service"
+  ],
+  "mayEdit": [
+    "src/http.ts",
+    "test/helpers.ts",
+    "test/protocol.test.ts"
+  ],
+  "journeys": [],
+  "acceptance": [
+    "npx --prefix ../intent tsc --noEmit -p .",
+    "node --test test/protocol.test.ts"
+  ],
+  "exercises": [
+    "src/http.ts"
+  ],
+  "pilot": true,
+  "prompt": "RETROACTIVE ORDER: files/ was written outside the floor. This order states what the floor would have issued, and the code as it stands is checked against it; nothing here is accepted on say-so.\n\nOrder 003-http: HTTP plumbing: requests, replies, sign-in and error mapping.\n\nBuild from the library blocks: dav, ratelimit.\n\nYou may change only: src/http.ts, test/helpers.ts, test/protocol.test.ts.\n\nIt is done when every acceptance command exits 0, run from the build directory, at least one test runs, and the code in src/http.ts is called:\n  npx --prefix ../intent tsc --noEmit -p .\n  node --test test/protocol.test.ts"
+}

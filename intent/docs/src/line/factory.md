@@ -57,12 +57,12 @@ flowchart LR
 | Kind | From the bill of materials | May change | Accepted when |
 | --- | --- | --- | --- |
 | scaffold | Always first | the product's skeleton: package, app entry, journeys index | it typechecks and its own tests pass |
-| wire | Standard assembly, as is | the product's wiring | it typechecks and its journeys are implemented |
+| wire | Standard assembly, as is | the product's wiring | a wiring file imports the block, and a wiring test calls the block through it |
 | extend-block | Standard assembly, extended | that block in the library | the block's tests pass and its mutation run is recorded |
 | make-block | Catalogued part, to make | the new block in the library | the same, for the new block |
-| make-part | Custom assembly, new | that part in the product | its tests pass and its journeys are implemented |
+| make-part | Custom assembly, new | that part in the product | at least one of its tests runs and calls it, and its journeys walk it; once accepted it is offered back to the library as a candidate block, its mutation run queued |
 
-The journeys and gauges come from the package, and no order may change them. A journey skeleton exports nothing, so it is reported as not implemented, never as passed. QA runs the journeys themselves.
+The journeys and gauges come from the package, and no order may change them. The floor runs each journey an order names: it must export a function, take a step, check every outcome the package forbids without any happening, and call the part while it does. A skeleton, or a file that only exports a constant, is refused.
 
 ```sh
 # A build package, issued as a revision once signed
@@ -73,7 +73,12 @@ intent floor plan --workspace my-workspace --into build/my-product
 intent floor run --orders build/my-product/orders --into build/my-product --worker "my-agent --task {order}"
 ```
 
-Every attempt is logged in `floor.log.jsonl`. An accepted order is never run again, and an order waits until everything it uses is accepted.
+The runner decides, never the worker. It snapshots the tree before and after the worker and refuses any change outside the order's allowed files, refuses a worker that exits non-zero, runs the acceptance commands itself from the order the planner sealed, refuses an order under which no test ran or whose part was never called, and writes the log itself, outside the build directory (`intent/factory/floor/<product>.log.jsonl`). Each record carries the order's digest, the tree before and after, the paths changed, every command's exit status and a digest of its output, and a seal made with a key the worker is never given; acceptance is read back only from records whose seal verifies. An accepted order is never run again, and an order waits until everything it uses is accepted.
+
+```sh
+# Code that is already there, checked order by order with no worker; what fails is reported
+intent floor check --orders my-product/orders --into my-product
+```
 
 ### The maturity loop
 

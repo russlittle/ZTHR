@@ -1,0 +1,29 @@
+{
+  "id": "000-scaffold",
+  "seq": 0,
+  "kind": "scaffold",
+  "part": "Product skeleton: the receiver’s entry, settings and deploy",
+  "balloons": [],
+  "blocks": [],
+  "after": [],
+  "mayEdit": [
+    "package.json",
+    "tsconfig.json",
+    "README.md",
+    "LICENSE",
+    "Dockerfile",
+    "deploy/**",
+    "src/main.ts",
+    "orders/**"
+  ],
+  "journeys": [],
+  "acceptance": [
+    "npx --prefix ../intent tsc --noEmit -p .",
+    "node --test \"test/**/*.test.ts\""
+  ],
+  "exercises": [
+    "src/main.ts"
+  ],
+  "pilot": true,
+  "prompt": "RETROACTIVE ORDER: intake/ was written outside the floor. This order states what the floor would have issued, and the code as it stands is checked against it; nothing here is accepted on say-so.\n\nOrder 000-scaffold: Product skeleton: the receiver’s entry, settings and deploy.\n\nYou may change only: package.json, tsconfig.json, README.md, LICENSE, Dockerfile, deploy/**, src/main.ts, orders/**.\n\nIt is done when every acceptance command exits 0, run from the build directory, at least one test runs, and the code in src/main.ts is called:\n  npx --prefix ../intent tsc --noEmit -p .\n  node --test \"test/**/*.test.ts\""
+}

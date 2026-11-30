@@ -29,6 +29,9 @@ export const GATES: readonly Gate[] = [
   { id: 'ledger', what: 'The ledger is keyed, and checked against its published anchors', proof: { file: 'test/ledger-anchors.test.ts', pattern: '^planted', min: 3 } },
   { id: 'goalposts', what: 'Locked intent, people and floors change only in a commit a person signed; fails closed', proof: { file: 'test/goalposts.test.ts', pattern: '^planted', min: 5 } },
   { id: 'live-rules', what: 'GitHub’s live branch rules match the committed expectation', proof: { file: 'test/live-rules.test.ts', pattern: '^planted', min: 3 } },
+  { id: 'floor-refuses', what: 'The floor refuses: changes outside the order, a non-zero worker, a forged or unsealed log, zero tests, a part never called, a journey that walks nothing, a wiring that imports no block; a passing custom part goes back to the library', proof: { file: 'test/floor-refuses.test.ts', pattern: '^planted', min: 11 } },
+  { id: 'catalog-certified', what: 'Every catalogued block has a mutation result on its current code at or above its floor', check: ['node', 'tools/catalog-certified.ts'], proof: { file: 'test/catalog-certified.test.ts', pattern: '^planted', min: 5 } },
+  { id: 'products-from-floor', what: 'Every product has orders, the runner’s record of each, an accepted order behind every source file, no import from another product, and CI', check: ['node', 'tools/products.ts'], proof: { file: 'test/products.test.ts', pattern: '^planted', min: 4 } },
   { id: 'stop-the-line', what: 'A red required check stops new work on its branch until the fix names it', proof: { file: 'test/stop-line.test.ts', pattern: '^planted', min: 1 } },
 ];
 

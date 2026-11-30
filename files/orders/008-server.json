@@ -1,0 +1,28 @@
+{
+  "id": "008-server",
+  "seq": 8,
+  "kind": "make-part",
+  "part": "Server: routes every request to WebDAV, OCS, pages or the web interface",
+  "balloons": [],
+  "blocks": [],
+  "after": [
+    "000-scaffold",
+    "004-webdav",
+    "005-ocs",
+    "006-pages",
+    "007-web"
+  ],
+  "mayEdit": [
+    "src/server.ts"
+  ],
+  "journeys": [],
+  "acceptance": [
+    "npx --prefix ../intent tsc --noEmit -p .",
+    "node --test test/protocol.test.ts"
+  ],
+  "exercises": [
+    "src/server.ts"
+  ],
+  "pilot": true,
+  "prompt": "RETROACTIVE ORDER: files/ was written outside the floor. This order states what the floor would have issued, and the code as it stands is checked against it; nothing here is accepted on say-so.\n\nOrder 008-server: Server: routes every request to WebDAV, OCS, pages or the web interface.\n\nYou may change only: src/server.ts.\n\nIt is done when every acceptance command exits 0, run from the build directory, at least one test runs, and the code in src/server.ts is called:\n  npx --prefix ../intent tsc --noEmit -p .\n  node --test test/protocol.test.ts"
+}

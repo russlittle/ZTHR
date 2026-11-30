@@ -1,0 +1,40 @@
+{
+  "id": "002-file-service",
+  "seq": 2,
+  "kind": "make-part",
+  "part": "File service: folders, files, versions, trash, shares and quotas on the library blocks",
+  "balloons": [],
+  "blocks": [
+    "devices",
+    "grants",
+    "leases",
+    "retention",
+    "tree",
+    "uploadsafe",
+    "uploads",
+    "objects"
+  ],
+  "after": [
+    "000-scaffold",
+    "001-state"
+  ],
+  "mayEdit": [
+    "src/app.ts",
+    "src/mime.ts",
+    "test/maintenance.test.ts"
+  ],
+  "journeys": [],
+  "acceptance": [
+    "npx --prefix ../intent tsc --noEmit -p .",
+    "node --test test/maintenance.test.ts"
+  ],
+  "exercises": [
+    "src/app.ts",
+    "src/mime.ts",
+    "../intent/blocks/tree",
+    "../intent/blocks/grants",
+    "../intent/blocks/retention"
+  ],
+  "pilot": true,
+  "prompt": "RETROACTIVE ORDER: files/ was written outside the floor. This order states what the floor would have issued, and the code as it stands is checked against it; nothing here is accepted on say-so.\n\nOrder 002-file-service: File service: folders, files, versions, trash, shares and quotas on the library blocks.\n\nBuild from the library blocks: devices, grants, leases, retention, tree, uploadsafe, uploads, objects.\n\nYou may change only: src/app.ts, src/mime.ts, test/maintenance.test.ts.\n\nIt is done when every acceptance command exits 0, run from the build directory, at least one test runs, and the code in src/app.ts, src/mime.ts, ../intent/blocks/tree, ../intent/blocks/grants, ../intent/blocks/retention is called:\n  npx --prefix ../intent tsc --noEmit -p .\n  node --test test/maintenance.test.ts"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "004-webdav",
+  "seq": 4,
+  "kind": "make-part",
+  "part": "WebDAV: the Nextcloud desktop and mobile clients’ protocol",
+  "balloons": [],
+  "blocks": [
+    "dav",
+    "objects"
+  ],
+  "after": [
+    "000-scaffold",
+    "003-http"
+  ],
+  "mayEdit": [
+    "src/webdav.ts",
+    "test/fidelity.test.ts"
+  ],
+  "journeys": [],
+  "acceptance": [
+    "npx --prefix ../intent tsc --noEmit -p .",
+    "node --test test/fidelity.test.ts"
+  ],
+  "exercises": [
+    "src/webdav.ts",
+    "../intent/blocks/dav"
+  ],
+  "pilot": true,
+  "prompt": "RETROACTIVE ORDER: files/ was written outside the floor. This order states what the floor would have issued, and the code as it stands is checked against it; nothing here is accepted on say-so.\n\nOrder 004-webdav: WebDAV: the Nextcloud desktop and mobile clients’ protocol.\n\nBuild from the library blocks: dav, objects.\n\nYou may change only: src/webdav.ts, test/fidelity.test.ts.\n\nIt is done when every acceptance command exits 0, run from the build directory, at least one test runs, and the code in src/webdav.ts, ../intent/blocks/dav is called:\n  npx --prefix ../intent tsc --noEmit -p .\n  node --test test/fidelity.test.ts"
+}

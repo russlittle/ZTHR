@@ -54,19 +54,30 @@ if (cmd === 'floor') {
     process.exit(0);
   }
   if (rest[0] === 'journey' && rest[1]) {
-    const { implemented } = await import('./floor.ts');
-    const { readFileSync: rf } = await import('node:fs');
-    const ok = implemented(rf(rest[1], 'utf8'));
-    process.stdout.write(`${ok ? 'implemented' : 'not implemented: a skeleton is reported unknown, never passed'}  ${rest[1]}\n`);
-    process.exit(ok ? 0 : 1);
+    // Run, not read: the journey is called with the app, and must call the part it is judged for.
+    const { journeyCheck } = await import('./floor.ts');
+    const { delimiter } = await import('node:path');
+    const parts = [...rest.flatMap((a, i) => (rest[i - 1] === '--part' ? [a] : [])), ...(process.env['FLOOR_PARTS'] ?? '').split(delimiter).filter(Boolean)];
+    const r = journeyCheck(rest[1], process.cwd(), parts);
+    process.stdout.write(`${r.ok ? 'walked' : `not walked: ${r.why.join('; ')}`}  ${rest[1]}\n`);
+    process.exit(r.ok ? 0 : 1);
   }
+  const opts = { ...(arg('--log') ? { log: arg('--log')! } : {}), ...(arg('--family') ? { family: arg('--family')! } : {}), ...(rest[0] === 'check' && rest.includes('--committed') ? { committed: true } : {}) };
   if (rest[0] === 'run' && arg('--orders') && into) {
     const only = (arg('--only') ?? '').split(',').filter(Boolean);
-    const results = run(arg('--orders')!, into, arg('--worker') ?? process.env['FLOOR_WORKER'] ?? null, () => new Date(), only);
-    for (const r of results) process.stdout.write(`${r.accepted ? 'accepted' : 'not accepted'}  ${r.order}${r.failed ? `  (${r.failed})` : ''}\n`);
+    const results = run(arg('--orders')!, into, arg('--worker') ?? process.env['FLOOR_WORKER'] ?? null, () => new Date(), only, opts);
+    for (const r of results) process.stdout.write(`${r.accepted ? 'accepted' : 'not accepted'}  ${r.order}${r.refused?.length ? `  (${r.refused.join('; ')})` : r.failed ? `  (${r.failed})` : ''}\n`);
     process.exit(results.some((r) => !r.accepted) ? 1 : 0);
   }
-  process.stderr.write('usage: intent floor plan --package <release dir> --into <build dir> [--pilot]\n       intent floor plan --workspace <dir> --into <build dir>   (a pilot: nothing is issued)\n       intent floor run --orders <dir> --into <build dir> [--worker "<cmd>"] [--only <order,order>]\n');
+  if (rest[0] === 'check' && arg('--orders') && into) {
+    // Code already there, checked order by order by the runner; what fails is reported, never waved through.
+    const { check } = await import('./floor.ts');
+    const only = (arg('--only') ?? '').split(',').filter(Boolean);
+    const results = check(arg('--orders')!, into, () => new Date(), only, opts);
+    for (const r of results) process.stdout.write(`${r.accepted ? 'accepted' : 'refused '}  ${r.order}${r.refused?.length ? `  (${r.refused.join('; ')})` : ''}\n`);
+    process.exit(results.some((r) => !r.accepted) ? 1 : 0);
+  }
+  process.stderr.write('usage: intent floor plan --package <release dir> --into <build dir> [--pilot]\n       intent floor plan --workspace <dir> --into <build dir>   (a pilot: nothing is issued)\n       intent floor run --orders <dir> --into <build dir> [--worker "<cmd>"] [--only <order,order>] [--log <file>] [--family <model family>]\n       intent floor check --orders <dir> --into <build dir> [--only <order,order>] [--log <file>] [--committed]   (existing code, order by order)\n       intent floor journey <tests/journeys/x.ts> [--part <dir>]...\n');
   process.exit(2);
 }
 if (cmd === 'walk') {
