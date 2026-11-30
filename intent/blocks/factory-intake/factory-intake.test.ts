@@ -147,7 +147,8 @@ test('an answer that differs is a correction, one that matches is the recommenda
 test('a complete reply from an untouched page is accepted', () => {
   assert.deepEqual(checkSubmission(def, sub()), []);
   assert.deepEqual(checkSubmission(def, sub({ files: [file()], note: 'Thanks' })), []);
-  assert.deepEqual(checkSubmission(def, { ...sub(), replies: undefined as never, files: undefined as never }), []);
+  // The page always sends its answers and its list of files, even when both are empty: a reply without them is not one it makes.
+  assert.deepEqual(checkSubmission(def, { ...sub(), replies: undefined as never, files: undefined as never }).map((p) => p.path), ['replies', 'files']);
 });
 
 test('who it is from, and which form and version, are checked', () => {
