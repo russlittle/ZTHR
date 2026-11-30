@@ -88,7 +88,7 @@ How it is put together:
 - Never: staff who see this information see a request they are not assigned to.
 - Never: faculty staff see a student's identity before their blind score is recorded.
 
-The fees it records are covered by the university's GLBA Safeguards Rule program, as a Title IV institution; payment details are never kept here, only that a fee was posted and paid, so PCI DSS applies only to the university's separate payment system. Students must be able to do all of it on a phone. Screens and forms meet Section 508 and WCAG 2.1 AA.
+NIST SP 800-171 and CMMC do not apply: the tool holds no controlled unclassified information and no federal contract data. The fees it records are covered by the university's GLBA Safeguards Rule program, as a Title IV institution; payment details are never kept here, only that a fee was posted and paid, so PCI DSS applies only to the university's separate payment system. Students must be able to do all of it on a phone. Screens and forms meet Section 508 and WCAG 2.1 AA.
 
 ## The information
 

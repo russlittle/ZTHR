@@ -1,0 +1,1 @@
+- compliance scope (factory: intent/src/compliance.ts): the word "contract" in an AI-provider sentence suggested NIST SP 800-171/CMMC for a product with no controlled unclassified information; the trigger should need CUI or federal-contract context, not the word alone.
