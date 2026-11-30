@@ -16,8 +16,14 @@ jobs:
     defaults:
       run:
         working-directory: intent
+    env:
+      # The change judged by measure-separation: a pull request from its base, a push from where the branch stood.
+      ZTHR_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The locked-intent and measure-separation gates read history; a shallow clone is NOT RUN, which fails.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22

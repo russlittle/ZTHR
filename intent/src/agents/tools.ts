@@ -24,6 +24,7 @@ import { readingPrompt } from '../prompt.ts';
 import { STAGES as INTENT_STAGES, stageOf } from '../progress.ts';
 import { ranked, readBack } from '../readback.ts';
 import { review } from '../review.ts';
+import { workspaceHash } from '../fixtures/intent-lock.ts';
 import { history, issue, load } from '../workspace.ts';
 import { REQUIRED_CHECKS, REVIEW_FAMILIES, TIERS, tierOf, UNWRITABLE, type Role, type Tier } from './duties.ts';
 import { caseOf, cases, classify, closeFixed, delegation, event, failure, type Cause, type DatumLike } from './correct.ts';
@@ -388,7 +389,8 @@ export const TOOLS: readonly Tool[] = [
     input: NONE,
     handle: (c) => {
       const r = review(prepared(c));
-      return { overall: r.overall, people: r.people.map((x) => ({ name: x.name, grade: x.grade, failing: x.checks.filter((k) => !k.holds).map((k) => k.text) })), raters: r.panel.map((x) => ({ name: x.name, grade: x.grade, failing: x.checks.filter((k) => !k.holds).map((k) => k.text) })), mismatches: r.mismatches.map((m) => m.text) };
+      // A grade cites the intent it was judged against (Pattern 18): without the hash, a grade says nothing.
+      return { intent: workspaceHash(c.workspace), overall: r.overall, people: r.people.map((x) => ({ name: x.name, grade: x.grade, failing: x.checks.filter((k) => !k.holds).map((k) => k.text) })), raters: r.panel.map((x) => ({ name: x.name, grade: x.grade, failing: x.checks.filter((k) => !k.holds).map((k) => k.text) })), mismatches: r.mismatches.map((m) => m.text) };
     },
   },
   {

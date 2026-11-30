@@ -30,6 +30,11 @@ export const GATES: readonly Gate[] = [
   { id: 'goalposts', what: 'Locked intent, people and floors change only in a commit a person signed; fails closed', proof: { file: 'test/goalposts.test.ts', pattern: '^planted', min: 5 } },
   { id: 'live-rules', what: 'GitHub’s live branch rules match the committed expectation', proof: { file: 'test/live-rules.test.ts', pattern: '^planted', min: 3 } },
   { id: 'stop-the-line', what: 'A red required check stops new work on its branch until the fix names it', proof: { file: 'test/stop-line.test.ts', pattern: '^planted', min: 1 } },
+  { id: 'intent-lock', what: 'Every product’s intent is hash-locked in a chained, anchored record; a revision is appended in its own commit, with its reason, by an author other than the intent’s writer; grades and orders cite the hash', check: ['node', 'tools/intent-lock.ts'], proof: { file: 'test/intent-lock.test.ts', pattern: '^planted', min: 11 } },
+  { id: 'measure-separation', what: 'A measure never changes with the product it measures, no change weakens a measure, and a measure change holds under the prior policy’s planted defects', check: ['node', 'tools/measure-separation.ts'], proof: { file: 'test/measure-separation.test.ts', pattern: '^planted', min: 11 } },
+  { id: 'floor', what: 'The floor, not the worker, accepts an order: allowed files, more than zero tests, journeys and wiring proved by running the part, a chained log with output digests outside the worker’s reach', proof: { file: 'test/floor.test.ts', pattern: '^planted', min: 9 } },
+  { id: 'unknown-state', what: 'A review, seat, emulator, deploy or mutation run that did not run reports NOT RUN, never success, and cannot release', check: ['node', 'tools/unknown-state.ts', '--only', 'NOT RUN'], proof: { file: 'test/unknown-state.test.ts', pattern: '^planted', min: 5 } },
+  { id: 'mutation-ratchet', what: 'A failing mutation ratchet cannot be committed: certificates are committed only after the ratchet passes on them', check: ['node', 'tools/unknown-state.ts', '--only', 'RATCHET'], proof: { file: 'test/mutation-ratchet.test.ts', pattern: '^planted', min: 3 } },
 ];
 
 export interface GateResult {

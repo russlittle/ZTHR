@@ -7,6 +7,13 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { RESULTS, ROOT, compareResults, floorsProposal, git, loadResult, loadRulings, rel, remaining, rulingsPath, type BlockResult } from './lib.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { ratchetVerdict } from '../../intent/src/fixtures/verdict.ts';
+
+/** Blocks with a certificate in the last commit. */
+export function committedBlocks(): string[] {
+  const r = git(['ls-tree', '--name-only', 'HEAD', 'intent/eval/mutation/']);
+  return r.ok ? r.out.split('\n').filter((f) => f.endsWith('.json')).map((f) => f.split('/').pop()!.replace(/\.json$/, '')) : [];
+}
 
 export function committed(block: string): BlockResult | undefined {
   const r = git(['show', `HEAD:intent/eval/mutation/${block}.json`]);
@@ -15,11 +22,11 @@ export function committed(block: string): BlockResult | undefined {
 
 if (import.meta.main) {
   let blocks = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-  if (!blocks.length) blocks = readdirSync(RESULTS).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
-  const regressions = blocks.flatMap((b) => {
-    const cur = loadResult(b);
-    return cur ? compareResults(committed(b), cur) : [];
-  });
+  // Every block measured now, and every block with a committed certificate: a certificate that is gone was not
+  // measured, which is not the same as not having fallen.
+  if (!blocks.length) blocks = [...new Set([...readdirSync(RESULTS).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')), ...committedBlocks()])].sort();
+  const verdict = ratchetVerdict(blocks, committed, loadResult, compareResults);
+  const regressions = verdict.regressions;
   const rows = blocks.flatMap((b) => {
     const cur = loadResult(b);
     if (!cur) return [];
@@ -31,7 +38,8 @@ if (import.meta.main) {
   mkdirSync(dir, { recursive: true });
   const path = join(dir, `mutation-floors-${date}.md`);
   writeFileSync(path, floorsProposal(date, rows));
-  console.log(JSON.stringify({ ok: regressions.length === 0, checked: blocks.length, regressions, proposal: rel(path), note: 'control/ is person-only; a person moves and signs the proposal' }, null, 2));
+  console.log(JSON.stringify({ ok: verdict.state === 'pass', state: verdict.state, checked: blocks.length, regressions, notRun: verdict.notRun, proposal: rel(path), note: 'control/ is person-only; a person moves and signs the proposal' }, null, 2));
   // exitCode, not exit(): exit() ends the process before a piped stdout drains, cutting the report at 64 KiB.
-  process.exitCode = regressions.length ? 1 : 0;
+  // A block with no current measurement is NOT RUN, and fails like a fall: it has not been shown to hold.
+  process.exitCode = verdict.state === 'pass' ? 0 : 1;
 }

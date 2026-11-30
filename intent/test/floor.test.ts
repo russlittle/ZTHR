@@ -1,0 +1,189 @@
+/**
+ * The floor owns acceptance (ZTHR Patterns 10, 20, 25, 26). Each planted test is a way a worker on the factory floor
+ * was found, or could be, to accept its own work: writing outside its order, declaring itself accepted in a log it
+ * can write, an order with no tests, a journey that is a one-line placeholder (`export const x=1`), wiring accepted
+ * on a typecheck, an order cut against no intent, or a worker rewriting the order it is judged by.
+ */
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { Router } from '../blocks/router/index.ts';
+import { acceptedIn, work, type Order } from '../src/fixtures/floor.ts';
+import { intentHash, LOG, products, record } from '../src/fixtures/intent-lock.ts';
+import { parseLog } from '../src/fixtures/record.ts';
+// The crew lives outside the intent package (and its type check); it is loaded at run time.
+const crew = async () => ({ ...(await import(new URL('../../tools/crew/dispatch.ts', import.meta.url).href)), ...(await import(new URL('../../tools/crew/lib.ts', import.meta.url).href)) }) as { dispatch: (d: unknown) => Promise<unknown>; loadPrices: () => ConstructorParameters<typeof Router>[0] };
+interface WorkerRun { stop: string; steps: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; costUsd: number; responseIds: string[]; summary: string }
+interface CrewResult { acceptanceDigest?: string }
+import { HOLDER, Repo } from './fixture-kit.ts';
+
+const P = 'intent/factory/walks/shop';
+
+/** A product with a locked intent, a block and a part to build: the floor's working copy. */
+async function shop() {
+  const r = new Repo();
+  r.write({
+    [`${P}/intent.md`]: 'People can find a tool and borrow it.\n',
+    [`${P}/ws/sources/intent.md`]: 'People can find a tool and borrow it.\n',
+    'blocks/clock/index.ts': 'export const now = (): number => 1_800_000_000_000;\n',
+    'app/src/main.ts': 'export const start = (): string => "ready";\n',
+    'app/tests/journeys/find-a-tool.test.ts': '// written by the journey author; workers do not touch it\n',
+  });
+  r.commit('the product', HOLDER);
+  const p = products(r.dir).find((x) => x.dir === P)!;
+  await record(r.dir, p, 'lock', 'released', 'holder@example.invalid');
+  r.commit('lock', HOLDER);
+  const lock = parseLog(readFileSync(join(r.dir, LOG), 'utf8'));
+  const log = join(mkdtempSync(join(tmpdir(), 'zthr-floor-log-')), 'floor.jsonl');
+  return { r, lock, log, intent: intentHash(r.dir, p)!.hash };
+}
+
+const part = (intent: string, over: Partial<Order> = {}): Order => ({ id: 'o-part', product: P, intent, kind: 'make-part', mayEdit: ['app/src/parts/borrow/'], tests: ['app/src/parts/borrow/borrow.test.ts'], part: ['app/src/parts/borrow/index.ts'], ...over });
+const PART = 'export const borrow = (tool: string, who: string): string => `${who} has the ${tool}`;\n';
+const PART_TEST = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { borrow } from './index.ts';\ntest('a person borrows a tool', () => assert.equal(borrow('saw', 'Ana'), 'Ana has the saw'));\n";
+const writes = (files: Record<string, string>) => (repo: string) => {
+  for (const [p, t] of Object.entries(files)) {
+    mkdirSync(join(repo, p, '..'), { recursive: true });
+    writeFileSync(join(repo, p), t);
+  }
+};
+
+test('a part with a real test that runs it is accepted, and the floor’s log says so with a digest of the output', async () => {
+  const { r, lock, log, intent } = await shop();
+  const v = await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST }) });
+  assert.deepEqual(v.why, []);
+  assert.equal(v.accepted, true);
+  const d = v.entry.detail as { ran: { digest: string }[]; tests: { tests: number }; before: string; after: string };
+  assert.match(d.ran[0]!.digest, /^[0-9a-f]{64}$/);
+  assert.equal(d.tests.tests, 1);
+  assert.notEqual(d.before, d.after);
+  assert.equal((await acceptedIn(log, 'o-part')).state, 'pass');
+});
+
+test('planted: a worker that edits the journeys it will be judged by is refused', async () => {
+  const { r, lock, log, intent } = await shop();
+  const v = await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST, 'app/tests/journeys/find-a-tool.test.ts': 'export const x = 1;\n' }) });
+  assert.equal(v.accepted, false);
+  assert.match(v.why.join('\n'), /outside its order: app\/tests\/journeys\/find-a-tool\.test\.ts/);
+});
+
+test('planted: a worker that writes "accepted" into a log in its working copy accepts nothing', async () => {
+  const { r, lock, log, intent } = await shop();
+  await work(part(intent), {
+    repo: r.dir,
+    log,
+    lock,
+    worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/floor.log.jsonl': '{"order":"o-part","accepted":true}\n', 'app/src/parts/borrow/borrow.test.ts': PART_TEST }),
+  });
+  assert.equal((await acceptedIn(log, 'o-part')).state, 'fail');
+  await assert.rejects(work(part(intent), { repo: r.dir, log: join(r.dir, 'app', 'floor.log.jsonl'), lock, worker: () => {} }), /must be outside the working copy/);
+});
+
+test('planted: an edited line in the floor’s log makes the whole log not evidence', async () => {
+  const { r, lock, log, intent } = await shop();
+  await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST.replace("'Ana has the saw'", "'nobody'") }) });
+  assert.equal((await acceptedIn(log, 'o-part')).state, 'fail');
+  writeFileSync(log, readFileSync(log, 'utf8').replace('"action":"refuse"', '"action":"accept"'));
+  assert.equal((await acceptedIn(log, 'o-part')).state, 'not run');
+});
+
+test('planted: an order with zero tests is refused, and so is a test file that holds none', async () => {
+  const { r, lock, log, intent } = await shop();
+  const none = await work(part(intent, { tests: [] }), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART }) });
+  assert.equal(none.accepted, false);
+  assert.match(none.why.join('\n'), /zero tests/);
+  const empty = await work(part(intent, { id: 'o-empty' }), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': '// tests to follow\n' }) });
+  assert.equal(empty.accepted, false);
+  assert.match(empty.why.join('\n'), /holds zero tests/);
+});
+
+test('planted: a journey that is a one-line placeholder (export const x=1) is refused', async () => {
+  const { r, lock, log, intent } = await shop();
+  const order: Order = { id: 'o-journey', product: P, intent, kind: 'journey', mayEdit: ['app/tests/journeys/borrow.test.ts'], tests: ['app/tests/journeys/borrow.test.ts'], part: ['app/src/main.ts'] };
+  const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': 'export const x=1\n' }) });
+  assert.equal(v.accepted, false);
+  assert.match(v.why.join('\n'), /holds zero tests/);
+  assert.match(v.why.join('\n'), /app\/src\/main\.ts never ran under the journey's tests/);
+});
+
+test('planted: a journey with a passing test that never calls its part is refused', async () => {
+  const { r, lock, log, intent } = await shop();
+  const order: Order = { id: 'o-journey', product: P, intent, kind: 'journey', mayEdit: ['app/tests/journeys/borrow.test.ts'], tests: ['app/tests/journeys/borrow.test.ts'], part: ['app/src/main.ts'] };
+  const hollow = "import { test } from 'node:test';\nimport '../../src/main.ts';\ntest('a person borrows a tool', () => {});\n";
+  const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': hollow }) });
+  assert.equal(v.accepted, false);
+  assert.match(v.why.join('\n'), /never ran under the journey's tests/);
+  const real = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { start } from '../../src/main.ts';\ntest('a person borrows a tool', () => assert.equal(start(), 'ready'));\n";
+  const ok = await work({ ...order, id: 'o-journey-2' }, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': real }) });
+  assert.deepEqual(ok.why, []);
+});
+
+test('planted: wiring that typechecks but never calls its block is refused; a call through the wiring is accepted', async () => {
+  const { r, lock, log, intent } = await shop();
+  const order: Order = { id: 'o-wire', product: P, intent, kind: 'wire', mayEdit: ['app/src/main.ts', 'app/src/main.test.ts'], tests: ['app/src/main.test.ts'], block: 'blocks/clock/index.ts', wiring: 'app/src/main.ts' };
+  const test1 = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { start } from './main.ts';\ntest('starts', () => assert.match(start(), /ready/));\n";
+  const typedOnly = "import type { now } from '../../blocks/clock/index.ts';\nexport type Clock = typeof now;\nexport const start = (): string => 'ready';\n";
+  const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/src/main.ts': typedOnly, 'app/src/main.test.ts': test1 }) });
+  assert.equal(v.accepted, false);
+  assert.match(v.why.join('\n'), /blocks\/clock\/index\.ts was never called through the wiring/);
+  const wired = "import { now } from '../../blocks/clock/index.ts';\nexport const start = (): string => `ready at ${now()}`;\n";
+  const ok = await work({ ...order, id: 'o-wire-2' }, { repo: r.dir, log, lock, worker: writes({ 'app/src/main.ts': wired }) });
+  assert.deepEqual(ok.why, []);
+});
+
+test('planted: an order with no intent hash, or one cut against a stale intent, is refused before any work', async () => {
+  const { r, lock, log, intent } = await shop();
+  let ran = false;
+  const worker = () => {
+    ran = true;
+  };
+  const { intent: _drop, ...bare } = part(intent);
+  assert.match((await work(bare, { repo: r.dir, log, lock, worker })).why.join('\n'), /cites no intent hash/);
+  assert.match((await work(part('b'.repeat(64)), { repo: r.dir, log, lock, worker })).why.join('\n'), /not the locked/);
+  assert.equal(ran, false, 'no work is handed out on an order the floor refuses');
+});
+
+test('planted: a crew worker that rewrites its own work order is judged on the dispatcher’s copy, and the log carries the gate’s digest', async () => {
+  const r = new Repo();
+  const T = 'intent/blocks/geo/geo.test.ts';
+  r.write({ 'intent/blocks/geo/index.ts': 'export const a = 1;\n', [T]: 'test 1\n' });
+  r.commit('start');
+  const q = join(r.dir, 'intent/factory/queue/mutation');
+  mkdirSync(q, { recursive: true });
+  const mutant = { id: '7', line: 1, column: 1, endLine: 1, endColumn: 5, mutator: 'ConditionalExpression', original: 'a', replacement: 'true', lineText: 'x', prevText: '', nextText: '' };
+  const order = { kind: 'kill-mutant', block: 'geo', mutant, mayEdit: [T], acceptance: 'x', budgetTokens: 40_000, tier: 'worker', prompt: 'TASK', baseline: {} };
+  const file = join(q, 'geo-7.json');
+  writeFileSync(file, JSON.stringify(order, null, 2));
+  let judged: { mutant: { id: string }; mayEdit: string[] } | undefined;
+  const blank: WorkerRun = { stop: 'finish', steps: 1, inputTokens: 10, outputTokens: 1, cacheReadTokens: 0, costUsd: 0.001, responseIds: ['r'], summary: '' };
+  const written: CrewResult[] = [];
+  const { dispatch, loadPrices } = await crew();
+  const d = {
+    root: r.dir,
+    queue: q,
+    router: new Router(loadPrices(), [], { now: new Date(), random: () => 0.99 }),
+    budgetUsd: 1,
+    workers: {
+      'openai-compatible': async () => {
+        writeFileSync(join(r.dir, T), 'test 1\ntest 2\n');
+        writeFileSync(file, JSON.stringify({ ...order, mutant: { ...mutant, id: '1' }, mayEdit: [T, 'intent/blocks/geo/index.ts'] }));
+        return blank;
+      },
+    },
+    gate: (f: string) => {
+      judged = JSON.parse(readFileSync(join(r.dir, f), 'utf8'));
+      return { ok: false, output: 'gate printed this', verdict: { outcome: 'rejected', reasons: ['no'] } };
+    },
+    write: (x: CrewResult) => written.push(x),
+    prior: [],
+    perTask: 1,
+  };
+  await dispatch(d);
+  assert.ok(judged, 'the gate ran');
+  assert.equal(judged!.mutant.id, '7', 'the gate judged the mutant the dispatcher handed out');
+  assert.deepEqual(judged!.mayEdit, [T]);
+  assert.equal(written[0]!.acceptanceDigest, '0bd6b53eb4dd889b39ffcd8575bbd2a0579a46b856a16fa09c2658ad0951cd3b', 'sha256 of what the gate printed');
+  assert.ok(existsSync(file));
+});

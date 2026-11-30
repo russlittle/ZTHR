@@ -34,6 +34,8 @@ export interface CrewResult extends Result {
   readonly reasons?: readonly string[];
   readonly why?: string;
   readonly dryRun?: boolean;
+  /** sha256 of everything the acceptance gate printed, written by the dispatcher (never the worker). */
+  readonly acceptanceDigest?: string;
 }
 
 /** The identity of a work order across runs: mutant ids and task file names change, the mutant's content does not. */

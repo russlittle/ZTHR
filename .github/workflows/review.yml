@@ -41,9 +41,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      # A review that did not run approved nothing: it is NOT RUN, and NOT RUN is never a green check (Pattern 9).
       - run: |
-          echo '### Review is not live yet' >> "$GITHUB_STEP_SUMMARY"
+          echo '### Review: NOT RUN' >> "$GITHUB_STEP_SUMMARY"
           echo 'Google Cloud is not set up for this repository (GCP_WIF_PROVIDER is unset), so no reviewer ran and no verdict was recorded. See tools/crew/README.md.' >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::NOT RUN: no reviewer ran (GCP_WIF_PROVIDER is unset), so this change has no review verdict."
+          exit 1
   review:
     if: vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest

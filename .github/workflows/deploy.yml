@@ -116,3 +116,10 @@ jobs:
           fi
           grep -iE "Hosting URL|Deploy complete" "$RUNNER_TEMP/deploy.log" | while IFS= read -r line; do echo "::notice::$line"; done
           rm -f "$RUNNER_TEMP/sa.json"
+
+      # A deploy that did not happen is NOT RUN, never a green run (Pattern 9; Pattern 23: done means serving).
+      - name: Not deployed is not a success
+        if: steps.ref.outputs.same != 'true' && steps.creds.outputs.present != 'true'
+        run: |
+          echo "::error::NOT RUN: FIREBASE_SERVICE_ACCOUNT is not set, so nothing was deployed."
+          exit 1

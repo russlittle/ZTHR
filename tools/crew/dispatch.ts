@@ -216,6 +216,9 @@ async function attemptOnce(d: Deps, task: Task, file: string, rel: string, key: 
   }
   const keep = (p: string) => p.startsWith('intent/factory/queue/mutation/');
   const restored = restoreOutside(d.root, before, task.mayEdit, keep);
+  // The order the gate judges is the dispatcher's copy, never the worker's: a worker that rewrote its own task file
+  // (its mutant, its mayEdit, its baseline) has no say in how it is judged (ZTHR Patterns 20, 26).
+  writeFileSync(file, JSON.stringify(task, null, 2) + '\n');
   const extra: CrewResult[] = [];
   const base = { level: c.level, why: c.why, durationMs: Date.now() - started, file: rel };
   const restoreMayEdit = () => {
@@ -255,7 +258,9 @@ async function attemptOnce(d: Deps, task: Task, file: string, rel: string, key: 
   const followUp = typeof g.verdict?.followUp === 'string' ? g.verdict.followUp : undefined;
   if (!g.ok && outcome !== 'bug-found') restoreMayEdit();
   const pass = g.ok && outcome === 'pass' ? true : outcome === 'bug-found' ? null : false;
-  return { result: { ...record(task, rel, m, run, { outcome: g.ok ? 'pass' : outcome, pass, reasons }), task: key, ...base, ...(run.cacheWriteTokens ? { cacheWriteTokens: run.cacheWriteTokens } : {}) }, extra, ...(followUp ? { followUp } : {}) };
+  // The log carries a digest of what the gate printed, so the verdict can be tied to the run that produced it.
+  const acceptanceDigest = createHash('sha256').update(g.output).digest('hex');
+  return { result: { ...record(task, rel, m, run, { outcome: g.ok ? 'pass' : outcome, pass, reasons }), task: key, ...base, acceptanceDigest, ...(run.cacheWriteTokens ? { cacheWriteTokens: run.cacheWriteTokens } : {}) }, extra, ...(followUp ? { followUp } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
