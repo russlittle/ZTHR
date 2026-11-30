@@ -13,6 +13,9 @@
  *   intent readback|questions --workspace dir   as above, from the workspace
  *   intent release --workspace dir [--reason t] issue the next revision, with its zip
  *
+ * A product's documentation, made from records and never written by hand:
+ *   intent docs-product --workspace dir --product dir [--check]   write <product>/docs/, or exit 1 when it is stale
+ *
  * For the agents that run the factory, see src/agents/cli.ts:
  *   intent agents serve|guide|tools|proposals|sign|decline|verify ...
  */
@@ -57,12 +60,34 @@ if (cmd === 'floor') {
   }
   if (rest[0] === 'run' && arg('--orders') && into) {
     const only = (arg('--only') ?? '').split(',').filter(Boolean);
-    const results = run(arg('--orders')!, into, arg('--worker') ?? process.env['FLOOR_WORKER'] ?? null, () => new Date(), only);
+    // With the workspace, the product's docs are made again after every accepted order.
+    const ws = arg('--workspace');
+    const regenerate = ws ? (await import('./productdocs.ts')).regenerator(ws) : null;
+    const results = run(arg('--orders')!, into, arg('--worker') ?? process.env['FLOOR_WORKER'] ?? null, () => new Date(), only, regenerate);
     for (const r of results) process.stdout.write(`${r.accepted ? 'accepted' : 'not accepted'}  ${r.order}${r.failed ? `  (${r.failed})` : ''}\n`);
     process.exit(results.some((r) => !r.accepted) ? 1 : 0);
   }
-  process.stderr.write('usage: intent floor plan --package <release dir> --into <build dir> [--pilot]\n       intent floor plan --workspace <dir> --into <build dir>   (a pilot: nothing is issued)\n       intent floor run --orders <dir> --into <build dir> [--worker "<cmd>"] [--only <order,order>]\n');
+  process.stderr.write('usage: intent floor plan --package <release dir> --into <build dir> [--pilot]\n       intent floor plan --workspace <dir> --into <build dir>   (a pilot: nothing is issued)\n       intent floor run --orders <dir> --into <build dir> [--worker "<cmd>"] [--only <order,order>] [--workspace <dir>]\n');
   process.exit(2);
+}
+if (cmd === 'docs-product') {
+  const arg = (k: string) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : undefined; };
+  const ws = arg('--workspace');
+  const product = arg('--product');
+  if (!ws || !product) {
+    process.stderr.write('usage: intent docs-product --workspace <dir> --product <dir> [--check]\n');
+    process.exit(2);
+  }
+  const { gather, productDocs, stale, writeDocs } = await import('./productdocs.ts');
+  const want = productDocs(gather(ws, product));
+  if (rest.includes('--check')) {
+    const s = stale(product, want);
+    process.stdout.write(s.length ? `stale: ${s.join(', ')}\nrun: intent docs-product --workspace ${ws} --product ${product}\n` : `fresh: ${Object.keys(want).length} files\n`);
+    process.exit(s.length ? 1 : 0);
+  }
+  const changed = writeDocs(product, want);
+  process.stdout.write(`${Object.keys(want).length} files in ${product}/docs, ${changed.length} changed\n`);
+  process.exit(0);
 }
 if (cmd === 'walk') {
   // One round of the maturity loop on a workspace: take every default, then report stops, pedantic questions and friction edges.

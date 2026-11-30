@@ -190,8 +190,12 @@ export interface Result {
   readonly at: string;
 }
 
-/** Run each order not yet accepted whose prerequisites are, through the worker, then its acceptance. Never commits. */
-export function run(ordersDir: string, buildDir: string, worker: string | null, now: () => Date = () => new Date(), only: readonly string[] = []): Result[] {
+/**
+ * Run each order not yet accepted whose prerequisites are, through the worker, then its acceptance. Never commits.
+ * After every accepted order the product's generated docs are made again from the records, so they never trail
+ * the product: the generator is passed in, and none is run when there is none.
+ */
+export function run(ordersDir: string, buildDir: string, worker: string | null, now: () => Date = () => new Date(), only: readonly string[] = [], regenerate: ((buildDir: string) => void) | null = null): Result[] {
   const log = join(buildDir, 'floor.log.jsonl');
   const accepted = new Set(
     existsSync(log)
@@ -219,7 +223,10 @@ export function run(ordersDir: string, buildDir: string, worker: string | null, 
     const r = { order: o.id, accepted: failed === null, failed, at: now().toISOString() };
     writeFileSync(log, `${JSON.stringify(r)}\n`, { flag: 'a' });
     out.push(r);
-    if (failed === null) accepted.add(o.id);
+    if (failed === null) {
+      accepted.add(o.id);
+      regenerate?.(buildDir);
+    }
   }
   return out;
 }
@@ -250,14 +257,22 @@ export function withIntent(command: string, cli = CLI): string {
  * from src/journeys/index.ts. Either the package file itself or that implementation counts; a skeleton never does.
  */
 export function journeyImplemented(buildDir: string, journey: string): boolean {
-  const own = join(buildDir, journey);
-  if (existsSync(own) && implemented(readFileSync(own, 'utf8'))) return true;
+  return journeyImplementedIn((rel) => {
+    const f = join(buildDir, rel);
+    return existsSync(f) ? readFileSync(f, 'utf8') : null;
+  }, journey);
+}
+
+/** The same judgement over any reader of the product's files, by path from the product directory; null is a missing file. */
+export function journeyImplementedIn(read: (path: string) => string | null, journey: string): boolean {
+  const own = read(journey);
+  if (own !== null && implemented(own)) return true;
   const name = basename(journey);
-  const impl = join(buildDir, 'src', 'journeys', name);
-  const index = join(buildDir, 'src', 'journeys', 'index.ts');
-  if (!existsSync(impl) || !existsSync(index) || !implemented(readFileSync(impl, 'utf8'))) return false;
+  const impl = read(join('src', 'journeys', name));
+  const index = read(join('src', 'journeys', 'index.ts'));
+  if (impl === null || index === null || !implemented(impl)) return false;
   const stem = name.replace(/\.ts$/, '');
-  const code = readFileSync(index, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  const code = index.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   return new RegExp(`from\\s+['"]\\./${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.ts['"]`).test(code);
 }
 
