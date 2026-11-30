@@ -3,7 +3,7 @@
  * the plant's wall (dials, gauges, a seat rack, levers in their slots) with its words and its source beside it.
  * Pure: markup from the computed overview.
  */
-import { ageOf, hrefOf, type Bottleneck, type Detail, type Holds, type Lever, type Mission, type Src } from './mission-data.ts';
+import { ageOf, hrefOf, type BlockUse, type Bottleneck, type Detail, type Holds, type Lever, type Mission, type Src } from './mission-data.ts';
 import { LAMP, stationWords } from './missionPlant.ts';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -200,4 +200,75 @@ ${o.kinds.some((k) => k.orders.some((x) => x.state !== 'waiting')) ? `<div class
 <section class="pcard wide" aria-labelledby="h-p-gaps"><h3 id="h-p-gaps">Floor gaps</h3>${gaps}</section>
 <section class="pcard wide" aria-labelledby="h-p-blocks"><h3 id="h-p-blocks">Blocks used</h3>${blocks}</section>
 </div></section>`;
+}
+
+// ---------------------------------------------------------------- block use: the headline
+
+/** A ring: share of a whole, with the figure in the middle. */
+function ring(value: number, total: number, big: string, small: string, cls: string): string {
+  const R = 52;
+  const c = 2 * Math.PI * R;
+  const a = total ? Math.max(0, Math.min(1, value / total)) : 0;
+  return `<svg class="ring ${cls}" viewBox="0 0 132 132" aria-hidden="true"><circle class="rt" cx="66" cy="66" r="${R}"/><circle class="rf" cx="66" cy="66" r="${R}" stroke-dasharray="${(c * a).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 66 66)"/><text x="66" y="66" text-anchor="middle" class="rb">${esc(big)}</text><text x="66" y="88" text-anchor="middle" class="rs">${esc(small)}</text></svg>`;
+}
+
+/** The mutation trend, a day a point: the median score and the blocks certified. */
+function trendChart(t: BlockUse['trend']): string {
+  if (t.length < 2) return `<p class="muted small">${t.length ? `One day of certificates (${esc(t[0]!.day)}): a trend needs two.` : 'No certificates in the last fortnight.'}</p>`;
+  const W = 260;
+  const H = 90;
+  const x = (i: number) => 14 + (i * (W - 28)) / (t.length - 1);
+  const yM = (v: number) => H - 14 - ((v - 50) / 50) * (H - 28);
+  const maxC = Math.max(1, ...t.map((d) => d.certified));
+  const yC = (v: number) => H - 14 - (v / maxC) * (H - 28);
+  const path = (f: (d: BlockUse['trend'][number]) => number) => t.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${f(d).toFixed(1)}`).join(' ');
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="tm" d="${path((d) => yM(d.median ?? 50))}"/><path class="tc" d="${path((d) => yC(d.certified))}"/>${t.map((d, i) => `<circle class="tmd" cx="${x(i).toFixed(1)}" cy="${yM(d.median ?? 50).toFixed(1)}" r="3"/><circle class="tcd" cx="${x(i).toFixed(1)}" cy="${yC(d.certified).toFixed(1)}" r="3"/>`).join('')}<text x="14" y="${H - 1}" class="tx">${esc(t[0]!.day.slice(5))}</text><text x="${W - 14}" y="${H - 1}" text-anchor="end" class="tx">${esc(t.at(-1)!.day.slice(5))}</text></svg>
+<table class="sr"><caption>Mutation trend by day</caption><thead><tr><th>Day</th><th>Blocks measured</th><th>Certified</th><th>Median score</th></tr></thead><tbody>${t.map((d) => `<tr><td>${esc(d.day)}</td><td>${n(d.measured)}</td><td>${n(d.certified)}</td><td>${d.median === null ? 'none' : `${d.median.toFixed(1)}%`}</td></tr>`).join('')}</tbody></table>`;
+}
+
+const SEG = [
+  ['stock', 'Library block, as is'],
+  ['modify', 'Library block, extended'],
+  ['catalogued', 'Catalogued, to make once'],
+  ['made', 'Made by hand'],
+] as const;
+
+/** One product's bill as a bar: how much comes from blocks and how much is made by hand. */
+function bomBar(c: BlockUse['lines'], label: string): string {
+  const total = c.stock + c.modify + c.catalogued + c.made;
+  if (!total) return '';
+  return `<span class="bom" role="img" aria-label="${esc(`${label}: ${SEG.map(([k, w]) => `${c[k]} ${w.toLowerCase()}`).join(', ')}`)}">${SEG.map(([k, w]) => (c[k] ? `<i class="sg ${k}" style="flex:${c[k]}" title="${esc(`${w}: ${c[k]}`)}"><b>${n(c[k])}</b></i>` : '')).join('')}</span>`;
+}
+
+/** Block use, the headline: the first lever anyone sees, for the fleet or for one product. */
+export function blockPanel(m: Mission): string {
+  const b = m.blockUse;
+  const lines = b.lines.stock + b.lines.modify + b.lines.catalogued + b.lines.made;
+  const fromBlocks = b.lines.stock + b.lines.modify;
+  const bad = b.covered.length > 0;
+  const trendLast = b.trend.at(-1);
+  const trendFirst = b.trend[0];
+  const delta = trendLast && trendFirst && b.trend.length > 1 && trendLast.median !== null && trendFirst.median !== null ? trendLast.median - trendFirst.median : null;
+  const tiles = [
+    `<li class="bt ${bad ? 'stop' : 'go'}"><span class="btv">${n(b.covered.length)}</span><span class="btl">Hand-made parts a block already covers</span><span class="btn2">${bad ? 'should be zero: use the block' : 'zero, as it should be'}</span></li>`,
+    `<li class="bt"><span class="btv">${n(b.lines.made)}</span><span class="btl">Parts made by hand</span><span class="btn2">${lines ? `${Math.round((b.lines.made / lines) * 100)}% of ${plural(lines, 'part')} on the bill` : 'no bill worked out'}</span></li>`,
+    `<li class="bt"><span class="btv">${n(b.extended.length)}</span><span class="btl">Blocks extended this week</span><span class="btn2">${n(b.added.length)} made new this week</span></li>`,
+    `<li class="bt ${b.certified === b.measured && b.measured ? 'go' : 'part'}"><span class="btv">${n(b.certified)}<span class="of">/${n(b.measured)}</span></span><span class="btl">Blocks certified by mutation</span><span class="btn2">median ${b.median === null ? 'not measured' : `${b.median.toFixed(1)}%`}${delta === null ? '' : `, ${delta >= 0 ? 'up' : 'down'} ${Math.abs(delta).toFixed(1)} points in ${plural(b.trend.length, 'day')}`}</span></li>`,
+  ];
+  const rows = m.focus
+    ? ''
+    : `<ul class="boms">${b.products.map((p) => `<li class="${p.covered ? 'red' : ''}"><button type="button" class="linklike" data-product="${esc(p.slug)}">${esc(p.name)}</button>${bomBar(p.counts, p.name)}<span class="small">${n(p.used)} blocks${p.covered ? ` <strong class="flag">${n(p.covered)} covered by a block</strong>` : ''}</span></li>`).join('')}</ul>`;
+  const covered = bad ? `<div class="covered" role="alert"><h3>Made by hand, though a block covers it</h3><ul>${b.covered.map((c) => `<li><strong>${esc(c.product)}</strong>: ${esc(c.part)}: the <code>${esc(c.block)}</code> block answers “${esc(c.answer)}”.</li>`).join('')}</ul></div>` : '';
+  const made = b.made.length
+    ? `<details class="words made"><summary>The ${plural(b.made.length, 'part')} made by hand, and why each exists</summary><ol>${b.made.map((x) => `<li>${m.focus ? '' : `<strong>${esc(x.product)}</strong>: `}${esc(x.part)}<span class="why">${x.why.map(esc).join('; ')}</span></li>`).join('')}</ol></details>`
+    : '';
+  return `<div class="bv-head"><h2 id="h-blocks">Block use${m.focus ? `, ${esc(m.products[0]?.name ?? '')}` : ', the whole fleet'}</h2><p class="muted">The core of the factory: every part a library block, built, tested and held to a mutation floor, instead of made by hand.</p></div>
+<div class="bvgrid">
+<div class="rings">${ring(b.used, b.catalogued, n(b.used), `of ${n(b.catalogued)}`, 'used')}<p class="rl">Blocks used, of catalogued<span class="sr">: ${n(b.used)} of ${n(b.catalogued)} catalogued</span></p>${ring(fromBlocks, lines, lines ? `${Math.round((fromBlocks / lines) * 100)}%` : '—', 'from blocks', 'share')}<p class="rl">Parts from blocks<span class="sr">: ${n(fromBlocks)} of ${n(lines)}</span></p></div>
+<ul class="btiles">${tiles.join('')}</ul>
+<figure class="trendbox"><figcaption><span class="il">Mutation, by day</span> <span class="key"><i class="km"></i>median score <i class="kc"></i>blocks certified</span></figcaption>${trendChart(b.trend)}</figure>
+</div>
+${m.focus && lines ? `<div class="onebom">${bomBar(b.lines, m.products[0]?.name ?? '')}</div>` : ''}
+<p class="bomkey" aria-hidden="true">${SEG.map(([k, w]) => `<span><i class="sg ${k}"></i>${esc(w)}</span>`).join('')}</p>
+${rows}${covered}${made}${from(b.srcs)}`;
 }

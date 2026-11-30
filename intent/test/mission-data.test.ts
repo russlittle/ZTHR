@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { ageOf, bottlenecksOf, detailOf, floorOf, liveSeats, missionOf, movesOf, parseRecords, reachOf, waitsOf, type ProductIn, type Records } from '../src/console/mission-data.ts';
 import { DEFAULT_LEVERS, READERS, parseLevers, rank } from '../src/levers.ts';
 import { levers } from '../src/levers-file.ts';
-import { gapsOf } from '../tools/mission-records.ts';
+import { gapsOf, libraryRecords } from '../tools/mission-records.ts';
 
 const STATIONS = ['intent', 'design', 'process', 'factory', 'qa', 'shipping', 'fleet'].map((k) => ({ key: k, label: k, page: k }));
 const S = (path: string) => ({ label: path, path });
@@ -275,4 +275,39 @@ test('floor gaps are read from tables or from a list, and a list item counts as 
 test('the repository’s own CPL gaps are read, open and fixed', () => {
   const g = gapsOf(readFileSync(new URL('../../cpl/FLOOR-GAPS.md', import.meta.url), 'utf8'));
   assert.ok(g.open.length > 0 && g.fixed.length > 0);
+});
+
+test('block use: blocks used against catalogued, hand-made parts and why, and a part a block covers turns the product red', () => {
+  const lib = (covered: number) => ({ counts: { stock: 6, modify: 2, catalogued: 1, made: 3 }, used: ['a', 'b', 'c'], made: [{ part: 'Mine', why: ['asked for it'] }], covered: Array.from({ length: covered }, (_, i) => ({ part: `p${i}`, block: 'b', answer: 'does it' })), src: S('ws') });
+  const library = { catalogued: 10, built: 8, extended: ['a'], added: ['c'], trend: [{ day: '2026-11-29', measured: 5, certified: 1, median: 80 }], src: S('catalog.json'), trendSrc: S('intent/eval/mutation') };
+  const clean = missionOf(records({ products: [{ ...cpl, library: lib(0) }, { ...files, library: { ...lib(0), used: ['c', 'd'] } }], library }));
+  assert.equal(clean.blockUse.used, 4, 'distinct blocks across the fleet');
+  assert.equal(clean.blockUse.catalogued, 10);
+  assert.deepEqual(clean.blockUse.lines, { stock: 12, modify: 4, catalogued: 2, made: 6 });
+  assert.equal(clean.blockUse.made.length, 2);
+  assert.deepEqual(clean.blockUse.made[0]!.why, ['asked for it']);
+  assert.equal(clean.blockUse.covered.length, 0);
+  assert.deepEqual(clean.blockUse.extended, ['a']);
+  assert.equal(clean.blockUse.trend.length, 1);
+  assert.ok(!clean.bottlenecks.some((b) => b.cause === 'covered'));
+  const red = missionOf(records({ products: [{ ...files, library: lib(2) }], library }));
+  const f = red.products.find((p) => p.slug === 'files')!;
+  assert.equal(f.state, 'blocked', 'a hand-made part a block covers stops the product');
+  assert.equal(f.waits[0]!.cause, 'covered');
+  assert.equal(red.blockUse.covered.length, 2);
+  assert.equal(red.blockUse.products[0]!.covered, 2);
+  assert.ok(red.bottlenecks.some((b) => b.cause === 'covered' && /block already covers/.test(b.title)));
+  const none = missionOf(records());
+  assert.equal(none.blockUse.used, 0);
+  assert.equal(none.blockUse.catalogued, 0);
+  assert.deepEqual(none.blockUse.trend, []);
+  const focus = missionOf(records({ products: [{ ...cpl, library: lib(0) }, { ...files, library: lib(1) }], library }), 'cpl');
+  assert.equal(focus.blockUse.covered.length, 0, 'one product shows its own block use');
+});
+
+test('the repository’s own library records: catalogue and built blocks counted, the trend by day in order', () => {
+  const l = libraryRecords(new Date('2026-11-30T12:00:00Z'));
+  assert.ok(l.catalogued > 0 && l.built > 0);
+  assert.deepEqual([...l.trend].map((d) => d.day), [...l.trend].map((d) => d.day).sort());
+  for (const d of l.trend) assert.ok(d.certified <= d.measured);
 });

@@ -68,6 +68,14 @@ export interface ProductIn {
   readonly gaps: null | { readonly open: readonly Gap[]; readonly fixed: number; readonly fixedItems?: readonly Gap[]; readonly src: Src };
   /** The floor orders, each with the library blocks it builds from. */
   readonly orders?: null | { readonly list: readonly OrderIn[]; readonly src: Src };
+  /** The bill of materials, from the manifest: blocks used, parts made by hand and why, and hand-made parts a block already answers. */
+  readonly library?: null | {
+    readonly counts: { readonly stock: number; readonly modify: number; readonly catalogued: number; readonly made: number };
+    readonly used: readonly string[];
+    readonly made: readonly { readonly part: string; readonly why: readonly string[] }[];
+    readonly covered: readonly { readonly part: string; readonly block: string; readonly answer: string }[];
+    readonly src: Src;
+  };
   /** The intake put to the institution, by section, and the reply applied to the workspace. */
   readonly intake?: null | {
     readonly title: string;
@@ -107,6 +115,16 @@ export interface Records {
   readonly stopLine: { readonly branches: readonly { readonly branch: string; readonly stopOn: readonly string[]; readonly required: readonly string[] }[]; readonly src: Src };
   readonly levers: { readonly levers: Levers; readonly problems: readonly string[]; readonly found: boolean };
   readonly readers: Readonly<Record<string, readonly string[]>>;
+  /** The block library: catalogued, built, changed this week, and the mutation trend by day. */
+  readonly library?: {
+    readonly catalogued: number;
+    readonly built: number;
+    readonly extended: readonly string[];
+    readonly added: readonly string[];
+    readonly trend: readonly { readonly day: string; readonly measured: number; readonly certified: number; readonly median: number | null }[];
+    readonly src: Src;
+    readonly trendSrc: Src;
+  };
 }
 
 // ---------------------------------------------------------------- what is computed
@@ -227,6 +245,48 @@ export interface Lever {
   readonly readBy: readonly string[];
 }
 
+export interface BlockUse {
+  readonly catalogued: number;
+  readonly built: number;
+  /** Distinct library blocks the products in view build from. */
+  readonly used: number;
+  readonly lines: { readonly stock: number; readonly modify: number; readonly catalogued: number; readonly made: number };
+  readonly products: readonly { readonly slug: string; readonly name: string; readonly counts: { readonly stock: number; readonly modify: number; readonly catalogued: number; readonly made: number }; readonly used: number; readonly covered: number }[];
+  readonly made: readonly { readonly product: string; readonly part: string; readonly why: readonly string[] }[];
+  readonly covered: readonly { readonly product: string; readonly part: string; readonly block: string; readonly answer: string }[];
+  readonly extended: readonly string[];
+  readonly added: readonly string[];
+  readonly measured: number;
+  readonly certified: number;
+  readonly median: number | null;
+  readonly trend: NonNullable<Records['library']>['trend'];
+  readonly srcs: readonly Src[];
+}
+
+/** Block use: the core of the factory. Blocks used against catalogued, parts made by hand and why, parts a block already covers. */
+export function blockUseOf(r: Records, ps: readonly ProductView[], q: Quality): BlockUse {
+  const ins = ps.filter((p) => !p.example).map((v) => r.products.find((x) => x.slug === v.slug)!).filter((p) => p.library);
+  const zero = { stock: 0, modify: 0, catalogued: 0, made: 0 };
+  const lines = ins.reduce((a, p) => ({ stock: a.stock + p.library!.counts.stock, modify: a.modify + p.library!.counts.modify, catalogued: a.catalogued + p.library!.counts.catalogued, made: a.made + p.library!.counts.made }), zero);
+  const lib = r.library;
+  return {
+    catalogued: lib?.catalogued ?? 0,
+    built: lib?.built ?? 0,
+    used: new Set(ins.flatMap((p) => p.library!.used)).size,
+    lines,
+    products: ins.map((p) => ({ slug: p.slug, name: p.name, counts: p.library!.counts, used: p.library!.used.length, covered: p.library!.covered.length })),
+    made: ins.flatMap((p) => p.library!.made.map((m) => ({ product: p.name, ...m }))),
+    covered: ins.flatMap((p) => p.library!.covered.map((c) => ({ product: p.name, ...c }))),
+    extended: lib?.extended ?? [],
+    added: lib?.added ?? [],
+    measured: r.blocks.filter((b) => b.score !== null).length,
+    certified: q.blocks.certified,
+    median: q.blocks.median,
+    trend: lib?.trend ?? [],
+    srcs: [...(lib ? [lib.src] : []), ...ins.map((p) => p.library!.src), ...(lib ? [lib.trendSrc] : [])],
+  };
+}
+
 export interface Mission {
   readonly builtAt: string;
   readonly revision: string | null;
@@ -238,6 +298,7 @@ export interface Mission {
   readonly cost: Cost;
   readonly levers: readonly Lever[];
   readonly crew: Records['crew'] & { readonly blocked: boolean };
+  readonly blockUse: BlockUse;
 }
 
 const NONE: Holds = { products: 0, orders: 0, workOrders: 0, journeys: 0 };
@@ -309,6 +370,8 @@ export function waitsOf(p: ProductIn, live: Set<string>): Wait[] {
     const firstAt = [...p.floor.log].map((e) => e.at).sort()[0] ?? null;
     if (pending) w.push({ on: 'seat', cause: seatLive('builder') ? 'builder' : 'cloud', blocked: !seatLive('builder'), what: `${p.name}: ${plural(pending, 'floor order')} waiting for a builder`, holds: h({ orders: pending }), since: firstAt, src: p.floor.src });
   }
+  if (p.library?.covered.length)
+    w.push({ on: 'check', cause: 'covered', blocked: true, what: `${p.name}: ${plural(p.library.covered.length, 'hand-made part')} a library block already answers (${[...new Set(p.library.covered.map((c) => c.block))].join(', ')})`, holds: h({ products: 1 }), since: null, src: p.library.src });
   if (p.journeys && p.journeys.implemented < p.journeys.total)
     w.push({ on: 'check', cause: 'journeys', blocked: false, what: `${p.name}: ${p.journeys.implemented} of ${p.journeys.total} journeys implemented; QA runs only what is implemented`, holds: h({ journeys: p.journeys.total - p.journeys.implemented }), since: null, src: p.journeys.src });
   if (p.gaps && p.gaps.open.length) w.push({ on: 'gap', cause: 'gaps', blocked: false, what: `${p.name}: ${plural(p.gaps.open.length, 'open floor gap')}, where an order alone was not enough`, holds: h({ orders: 0 }), since: null, src: p.gaps.src });
@@ -377,6 +440,7 @@ const CAUSE: Record<string, (n: number) => { title: string; why: string; action:
   builder: (n) => ({ title: 'Floor orders waiting for a builder', why: `${plural(n, 'product')} with floor orders ready and no builder working them.`, action: 'Run the floor: intent floor run --orders <dir> --into <build dir> --worker "<agent>"', href: `${GH}intent/src/floor.ts` }),
   questions: (n) => ({ title: 'Questions only the holder can answer', why: `${plural(n, 'product')} held on answers.`, action: 'Answer them in the Intent studio', href: '/intent' }),
   sign: (n) => ({ title: 'Intent ready to sign', why: `${plural(n, 'product')} wait for the holder’s signature.`, action: 'Review and sign in the Intent studio', href: '/intent' }),
+  covered: (n) => ({ title: 'Parts made by hand that a block already covers', why: `${plural(n, 'product')} whose manifest makes a part by hand where a library block, built, tested and held to a mutation floor, already answers it.`, action: 'Use the block: take the part off the custom list in the next revision, or say in the intent why the block does not fit', href: `${GH}intent/src/manifest.ts` }),
   journeys: (n) => ({ title: 'Journeys not yet implemented', why: `${plural(n, 'product')} whose journeys are still skeletons: QA has nothing to walk until each is built.`, action: 'Work the floor orders that carry the journeys', href: '/qa' }),
   gaps: (n) => ({ title: 'Open floor gaps', why: `${plural(n, 'product')} where an order alone was not enough to build.`, action: 'Close each gap in the factory, or in the next revision of the intent', href: '/factory' }),
   'first-article': (n) => ({ title: 'First article not recorded as passed', why: `${plural(n, 'product')} at QA against a reference system, with no recorded pass in the repository.`, action: 'Run the first article and record its result where the plant reads it', href: '/qa' }),
@@ -501,7 +565,8 @@ export function missionOf(r: Records, focus: string | null = null, now = Date.pa
   const bottlenecks = bottlenecksOf(ps, crew, known);
   const ins = known ? r.products.filter((p) => p.slug === known) : r.products;
   const cost = costOf(r, ins, now, live);
-  return { builtAt: r.builtAt, revision: r.revision, focus: known, stations: stationsOf(r, ps, bottlenecks[0]), products: ps, bottlenecks, quality: qualityOf(r, ps), cost, levers: leversOf(r, cost), crew };
+  const quality = qualityOf(r, ps);
+  return { builtAt: r.builtAt, revision: r.revision, focus: known, stations: stationsOf(r, ps, bottlenecks[0]), products: ps, bottlenecks, quality, cost, levers: leversOf(r, cost), crew, blockUse: blockUseOf(r, ps, quality) };
 }
 
 export function parseRecords(raw: unknown): Records | null {

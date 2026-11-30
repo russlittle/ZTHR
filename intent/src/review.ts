@@ -14,12 +14,12 @@ import { FRAMEWORKS, forbiddenFields, scopeOf } from './compliance.ts';
 import type { Ballooned } from './frame.ts';
 import { draftHire, hireLines } from './hire.ts';
 import { chosenJourneys, neededKinds, suggestJourneys } from './journeys.ts';
-import { manifest } from './manifest.ts';
+import { manifest, unanswered } from './manifest.ts';
 import type { Prepared } from './pipeline.ts';
 import { outcomeGauges, type Gauge } from './release.ts';
 
 /** Where a finding is fixed: a balloon, a question, a view, or your words. */
-export type Fix = { kind: 'balloon'; balloon: number } | { kind: 'question'; id: string } | { kind: 'view'; view: 'plan' | 'build' | 'map' | 'outcomes' | 'information' | 'compliance' } | { kind: 'words'; add: string };
+export type Fix = { kind: 'balloon'; balloon: number } | { kind: 'question'; id: string } | { kind: 'line'; find: number } | { kind: 'view'; view: 'plan' | 'build' | 'map' | 'outcomes' | 'information' | 'compliance' } | { kind: 'words'; add: string };
 
 export interface Check {
   readonly id: string;
@@ -138,12 +138,14 @@ export function review(p: Prepared): Review {
   const marked = st.filter((s) => s.mark);
   const staff = st.some((s) => s.supplied.kind === 'derived' && s.supplied.rule === 'staff-view');
   const contacts = st.some((s) => s.supplied.kind === 'derived' && s.supplied.rule === 'contacts-people');
-  const money = st.some((s) => s.supplied.kind === 'derived' && s.supplied.rule === 'money');
+  // Money the intent says is taken somewhere else is not money this app calculates.
+  const money = st.some((s) => s.supplied.kind === 'derived' && s.supplied.rule === 'money') && !m.denied.some((d) => d.id === 'payments-elsewhere');
   const has = (part: string) => m.lines.some((l) => l.part === part);
   const q = (pred: (id: string) => boolean): Fix | undefined => {
     const x = p.questions.find((qq) => pred(qq.id));
     return x ? { kind: 'question', id: x.id } : undefined;
   };
+  const handmade = unanswered(m);
   const fw = framework(p, m);
   const info = schemaOf(p);
   const yours = info.entities.reduce((a, e) => a + e.fields.filter((f) => f.from === 'your words' || f.from === 'provided').length, 0);
@@ -178,6 +180,7 @@ export function review(p: Prepared): Review {
       checks: [
         c('built', !m.gaps.length, 'Every balloon is built by a line on the manifest', `${m.gaps.length} balloon${m.gaps.length === 1 ? '' : 's'} nothing builds`, 'A balloon nothing builds is intent the factory will silently drop.', m.gaps[0] ? { kind: 'balloon', balloon: m.gaps[0].balloon } : undefined),
         c('proved', custom.every((l) => l.journeys.length > 0), 'Every custom assembly is proved by a journey', `${custom.filter((l) => !l.journeys.length).length} custom assembl${custom.filter((l) => !l.journeys.length).length === 1 ? 'y has' : 'ies have'} no journey`, 'Custom code is the riskiest code; only a journey proves it.', { kind: 'view', view: 'build' }),
+        c('answered', !handmade.length, 'No custom part where the library already answers it', `${handmade.length} custom assembl${handmade.length === 1 ? 'y would be made' : 'ies would be made'} where the library already answers it: ${handmade[0]?.block ?? ''} answers "${handmade[0]?.answer ?? ''}"`, 'A block the library holds is built, tested and held to a mutation floor; made again by hand it is new code to prove and maintain.', handmade[0] ? { kind: 'line', find: handmade[0].find } : undefined),
         c('reuse', library >= custom.length, `${library} standard assemblies carry ${custom.length} custom ones`, `More custom assemblies (${custom.length}) than standard ones from the library (${library})`, 'The more that comes from the library, the more the fleet maintains for you.', { kind: 'view', view: 'build' }),
         c('inputs', !st.some((s) => s.slot === 'prerequisites') || has('Ingest connectors') || has('Is it me or is it down?'), 'Every input it depends on has a part to bring it in', 'An input it depends on has no part to bring it in', 'A missing input is the commonest failure in production.', { kind: 'view', view: 'build' }),
         c('information', !info.unread.length, `The information it keeps is read: ${info.entities.length} records, ${info.rules.length} integrity rules`, `${info.unread.length} sentence${info.unread.length === 1 ? '' : 's'} about the information to read or settle`, 'The records are the one part that cannot be rebuilt; nothing about them is guessed.', { kind: 'view', view: 'information' }),

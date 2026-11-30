@@ -12,6 +12,8 @@
  *   docs/advocate.html, docs/reference/      the reference product, served
  *   intent/examples/<slug>/meta.json         the studio's built-in examples
  *   intent/factory/queue/, eval/mutation/    the night crew's work orders and the blocks' calibration (tools/night.ts)
+ *   intent/catalog/catalog.json, intent/blocks/   the block catalogue and the built library; src/manifest.ts each product's bill
+ *   intent/eval/mutation/ (and its git history)    each block's mutation score, and the trend
  *   intent/catalog/models.json               the seats and the models that sit in them
  *   agents/spend.jsonl, agents/log.jsonl, intent/factory/results.jsonl   every recorded model call, and its cost
  *   control/live-rules.json                  stop-the-line and the required checks: a person's
@@ -34,6 +36,7 @@ import { levers } from '../src/levers-file.ts';
 import { READERS } from '../src/levers.ts';
 import { walkWorkspace } from '../src/walk.ts';
 import { load } from '../src/workspace.ts';
+import { manifest, unanswered } from '../src/manifest.ts';
 import type { Night } from '../src/console/night.ts';
 import { readNight } from './night.ts';
 
@@ -176,6 +179,26 @@ function ordersIn(build: string | null, ws: string): NonNullable<ProductIn['orde
   }
 }
 
+/**
+ * A product's bill of materials, as the manifest works it out from the workspace: the library blocks it uses, the
+ * parts made by hand and the reason each exists, and any hand-made part a block already answers (src/manifest.ts unanswered).
+ */
+function libraryIn(ws: string): NonNullable<ProductIn['library']> | null {
+  try {
+    const m = manifest(load({ dir: at(ws) }) as never);
+    const used = [...new Set(m.lines.flatMap((l) => l.library.map((b) => b.name)))].sort();
+    return {
+      counts: { stock: m.counts.stock, modify: m.counts.modify, catalogued: m.counts['make: catalogued'], made: m.counts['make: new'] },
+      used,
+      made: m.lines.filter((l) => l.source === 'make: new').map((l) => ({ part: l.part.replace(/^Custom assembly:\s*/, ''), why: l.why.map((r) => r.text) })),
+      covered: unanswered(m).map((x) => ({ part: x.part.replace(/^Custom assembly:\s*/, ''), block: x.block, answer: x.answer })),
+      src: src('the manifest (src/manifest.ts), from the workspace', ws),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** The intake form put to the institution, and the reply applied to the workspace, if one is. */
 function intakeIn(slug: string, ws: string): NonNullable<ProductIn['intake']> | null {
   const dir = `intent/factory/walks/${slug}/intake`;
@@ -243,6 +266,7 @@ function workspaceProduct(slug: string, rounds: number | null): ProductIn {
     inService: has('intent/factory/fleet/in-service', `${slug}.json`),
     gaps: build ? gapsIn(build) : null,
     orders: ordersIn(build, ws),
+    library: libraryIn(ws),
     intake: intakeIn(slug, ws),
     spend: spendIn(ws),
     lastActivity: latest([lastAt(ws), build ? lastAt(build) : null, ...log.map((e) => e.at)]),
@@ -279,6 +303,72 @@ function exampleProducts(): ProductIn[] {
       const m = json<{ product?: string; state?: string }>('intent/examples', d, 'meta.json') ?? {};
       return { ...empty(`example-${d}`, m.product ?? d, m.product ?? d), example: true, intent: { readings: 0, families: [], questions: 0, signed: m.state === 'signed', revisions: 0, since: null, src: src('example', `intent/examples/${d}`) } };
     });
+}
+
+const DAY_MS = 86_400_000;
+
+/** Each block's mutation results at a commit, read in one pass through git. */
+function scoresAt(commits: readonly string[]): Map<string, { score: number; survived: number }[]> {
+  const out = new Map<string, { score: number; survived: number }[]>();
+  const want: { commit: string; sha: string }[] = [];
+  for (const c of commits)
+    for (const l of (git('ls-tree', '-r', c, '--', 'intent/eval/mutation') ?? '').split('\n')) {
+      const m = /^\d+ blob ([0-9a-f]+)\t.+\.json$/.exec(l);
+      if (m) want.push({ commit: c, sha: m[1]! });
+    }
+  if (!want.length) return out;
+  let raw: Buffer;
+  try {
+    raw = execFileSync('git', ['cat-file', '--batch'], { cwd: ROOT, input: want.map((w) => w.sha).join('\n') + '\n', maxBuffer: 1 << 30, stdio: ['pipe', 'pipe', 'ignore'] });
+  } catch {
+    return out;
+  }
+  let at = 0;
+  for (const w of want) {
+    const nl = raw.indexOf(10, at);
+    const size = Number(raw.subarray(at, nl).toString('utf8').split(' ')[2]);
+    const body = raw.subarray(nl + 1, nl + 1 + size).toString('utf8');
+    at = nl + 1 + size + 1;
+    try {
+      const j = JSON.parse(body) as { score?: number | null; survived?: number };
+      if (typeof j.score === 'number') out.set(w.commit, [...(out.get(w.commit) ?? []), { score: j.score, survived: j.survived ?? 0 }]);
+    } catch {
+      /* a certificate that does not parse is not counted */
+    }
+  }
+  return out;
+}
+
+/** The library: what the catalogue lists, what is built, what changed this week, and the mutation trend by day. */
+export function libraryRecords(now: Date): NonNullable<Records['library']> {
+  const cat = json<{ blocks?: { name: string }[] }>('intent/catalog/catalog.json')?.blocks ?? [];
+  const built = ls('intent/blocks').filter((d) => has('intent/blocks', d, 'index.ts'));
+  const since = new Date(now.getTime() - 7 * DAY_MS).toISOString();
+  const week = new Set<string>();
+  const fresh = new Set<string>();
+  for (const l of (git('log', `--since=${since}`, '--format=', '--name-status', '--', 'intent/blocks') ?? '').split('\n')) {
+    const m = /^([AMDR])\d*\t(?:\S+\t)?intent\/blocks\/([^/]+)\//.exec(l);
+    if (!m || !built.includes(m[2]!)) continue;
+    if (m[1] === 'A' && /\/index\.ts$/.test(l)) fresh.add(m[2]!);
+    else if (m[1] === 'M' || m[1] === 'R') week.add(m[2]!);
+  }
+  // The trend: the last commit of each day that wrote a certificate, over the last fortnight.
+  const days = new Map<string, string>();
+  for (const l of (git('log', `--since=${new Date(now.getTime() - 14 * DAY_MS).toISOString()}`, '--format=%H %cI', '--', 'intent/eval/mutation') ?? '').split('\n')) {
+    const [h, t] = l.split(' ');
+    if (h && t && !days.has(t.slice(0, 10))) days.set(t.slice(0, 10), h);
+  }
+  const at = scoresAt([...days.values()]);
+  const trend = [...days]
+    .map(([day, c]) => {
+      const xs = at.get(c) ?? [];
+      const sorted = xs.map((x) => x.score).sort((a, b) => a - b);
+      const median = sorted.length ? (sorted.length % 2 ? sorted[sorted.length >> 1]! : (sorted[(sorted.length >> 1) - 1]! + sorted[sorted.length >> 1]!) / 2) : null;
+      return { day, measured: xs.length, certified: xs.filter((x) => x.score === 100 && x.survived === 0).length, median };
+    })
+    .filter((x) => x.measured)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  return { catalogued: cat.length, built: built.length, extended: [...week].sort(), added: [...fresh].sort(), trend, src: src('block catalogue', 'intent/catalog/catalog.json'), trendSrc: src('mutation certificates, and their history', 'intent/eval/mutation') };
 }
 
 export function missionRecords(now = new Date(), night: Night = readNight()): Records {
@@ -326,6 +416,7 @@ export function missionRecords(now = new Date(), night: Night = readNight()): Re
     stopLine: { branches: Object.entries(rules?.branches ?? {}).map(([branch, r]) => ({ branch, stopOn: r.stop_on ?? [], required: (r.required_checks ?? []).map((c) => c.replace(/ \(app \d+\)$/, '')) })), src: src('branch rules', 'control/live-rules.json') },
     levers: lv,
     readers: READERS,
+    library: libraryRecords(now),
   };
 }
 

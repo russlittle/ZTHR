@@ -11,7 +11,7 @@ import { flowInFocus, paintLine } from './line.ts';
 import { lines } from './products.ts';
 import { ageOf, detailOf, missionOf, movesOf, parseRecords, type Mission, type ProductIn, type Records } from './mission-data.ts';
 import { LAMP, plantSvg, stationWords, type Layout } from './missionPlant.ts';
-import { board, costPanel, flowPanel, holdsWords, leversPanel, productPanel, pullPanel, qualityPanel, strip } from './missionPanels.ts';
+import { blockPanel, board, costPanel, flowPanel, holdsWords, leversPanel, productPanel, pullPanel, qualityPanel, strip } from './missionPanels.ts';
 import { drawer, $ } from './shell.ts';
 
 export const RECORDS_URL = '/mission/mission.json';
@@ -104,6 +104,7 @@ function render(animateFrom: Mission | null) {
   const m = focus ? missionOf(r, focus, now) : all;
   if (focus && !m.focus) focus = null;
   $('scope').innerHTML = scopeBar(m, all);
+  $('block-view').innerHTML = blockPanel(m);
   $('plant-view').innerHTML = plantView(m, now);
   const d = m.focus ? detailOf(r, m.focus) : null;
   $('body').innerHTML = [...(d ? [productPanel(d, now)] : []), pullPanel(m), flowPanel(m, now), qualityPanel(m), costPanel(m), leversPanel(m)].join('');
