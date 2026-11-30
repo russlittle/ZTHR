@@ -1,0 +1,30 @@
+{
+  "name": "suny-empire-cpl",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Credit for Prior Learning: guided essays, blind faculty evaluation, an optional AI review tier, committee decisions, forms and the student information system feed.",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "demo": "CPL_CONFIG=config/local-demo.yaml node src/main.ts",
+    "test": "node --test --test-concurrency=2 \"test/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "journey": "node tools/journey.ts",
+    "bias": "node tools/bias-run.ts",
+    "package": "bash tools/package.sh"
+  },
+  "dependencies": {
+    "nodemailer": "^7.0.0",
+    "pdfjs-dist": "^5.4.0",
+    "pg": "^8.16.0",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.0",
+    "@types/pg": "^8.15.0",
+    "@types/nodemailer": "^7.0.0",
+    "typescript": "^5.9.3"
+  }
+}
