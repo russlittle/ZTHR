@@ -23,8 +23,9 @@ import { release } from '../release.ts';
 import { readingPrompt } from '../prompt.ts';
 import { STAGES as INTENT_STAGES, stageOf } from '../progress.ts';
 import { ranked, readBack } from '../readback.ts';
-import { review } from '../review.ts';
-import { history, issue, load } from '../workspace.ts';
+import { letterOf, researchRater, review } from '../review.ts';
+import { checkBrief, findingsOf, SECTIONS } from '../research.ts';
+import { history, issue, load, RESEARCH } from '../workspace.ts';
 import { REQUIRED_CHECKS, REVIEW_FAMILIES, TIERS, tierOf, UNWRITABLE, type Role, type Tier } from './duties.ts';
 import { caseOf, cases, classify, closeFixed, delegation, event, failure, type Cause, type DatumLike } from './correct.ts';
 import { budgetState } from './cost.ts';
@@ -107,6 +108,7 @@ const NONE = obj({});
 // ------------------------------------------------------------------ helpers over the work
 
 const prepared = (c: Context) => load({ dir: c.workspace });
+const letterOfChecks = (cs: readonly { holds: boolean }[]) => letterOf(cs.length ? cs.filter((k) => k.holds).length / cs.length : 0);
 const released = (c: Context) => history({ dir: c.workspace }).at(-1);
 const releaseDir = (c: Context, rev: number) => join(c.workspace, 'releases', `rev-${rev}`);
 const readJson = <T>(p: string): T => JSON.parse(readFileSync(p, 'utf8')) as T;
@@ -327,6 +329,48 @@ export const TOOLS: readonly Tool[] = [
       if (existsSync(path)) return refuse(`${c.session.family} has already read this intent`, 'A second family reads it, not a second reading from the same one.');
       writeFileSync(path, `${JSON.stringify(r.reading, null, 2)}\n`);
       return { recorded: c.session.family, families: readdirSync(join(c.workspace, 'readings')).filter((f) => f.endsWith('.json')).length };
+    },
+  },
+
+  // ---------------------------------------------------------------- R&D: researcher
+  {
+    name: 'research_context',
+    kind: 'read',
+    roles: ['researcher'],
+    phase: 'intent',
+    description: 'The read intent as the holder will see it, the sections a research brief must cover, the brief kept so far if there is one, and how R&D grades it now. Research starts once the readings agree what the intent means.',
+    next: 'Find and read the sources, then call research_submit with the whole brief.',
+    input: NONE,
+    handle: (c) => {
+      const p = prepared(c);
+      if (p.unread.length) return refuse(`the intent is not read yet: ${p.unread[0]}`, 'Wait for the readers; R&D researches what the readings agree the intent means.');
+      const r = researchRater(p.research, p.statements);
+      return {
+        intent: readBack(p),
+        sections: SECTIONS.map((x) => ({ key: x.key, title: x.title, asks: x.asks })),
+        shape: 'product, intent, date (YYYY-MM-DD), by (your family), then lists: standards, governing, stakeholders, resources, peers of {id, name, source: {url, title, read, publisher?}, says, requires: [{id, slot: constraints|measures, text, tolerance?, mark?}]} (peers also well: [], short: []); fit of {id, choice, why, adopted: [{from, what, why}], different: [{from, what, why}], traces: [requirement id, finding id, or the holder’s words]}; questions of {id, text, why, from: [finding ids]}',
+        brief: p.research?.brief ?? null,
+        problems: p.research?.problems ?? [],
+        grade: { grade: letterOfChecks(r.checks), failing: r.checks.filter((k) => !k.holds).map((k) => k.text) },
+      };
+    },
+  },
+  {
+    name: 'research_submit',
+    kind: 'act',
+    roles: ['researcher'],
+    phase: 'intent',
+    description: 'Submit the research brief, whole. It must match the schema, name your family in by, and cite every finding: a web address, a title and the day it was read. It replaces the brief kept before. Its requirements go on the schematic as research, for the holder to confirm or change.',
+    next: 'R&D grades it by rule; close what the grade names and submit again. The holder answers the open questions, not you.',
+    input: obj({ brief: { type: 'object', description: 'The brief, in the shape research_context gives.' } }, ['brief']),
+    handle: (c, i) => {
+      const b = checkBrief(i['brief']);
+      if (!b.ok) return refuse(`not a research brief: ${b.problems.slice(0, 6).join('; ')}${b.problems.length > 6 ? '…' : ''}`, 'Fix the fields named and submit the whole brief again.');
+      if (!b.brief.by.toLowerCase().includes(c.session.family.toLowerCase())) return refuse(`this session researches for ${c.session.family}, and the brief says it is by ${b.brief.by}`, `Say in by that it is by ${c.session.family}.`);
+      writeFileSync(join(c.workspace, RESEARCH), `${JSON.stringify(b.brief, null, 2)}\n`);
+      const p = prepared(c);
+      const r = researchRater(p.research, p.statements);
+      return { recorded: RESEARCH, findings: findingsOf(b.brief).length, onSchematic: p.statements.filter((s) => s.supplied.kind === 'research').length, grade: letterOfChecks(r.checks), failing: r.checks.filter((k) => !k.holds).map((k) => k.text) };
     },
   },
 
@@ -949,6 +993,14 @@ function agendaFor(c: Context) {
     const mine = existsSync(join(c.workspace, 'readings', `${c.session.family}.json`));
     const n = readdirSync(join(c.workspace, 'readings')).filter((f) => f.endsWith('.json')).length;
     if (!mine && n < 2) add({ do: 'read the intent', tool: 'reading_context' });
+  }
+  if (role === 'researcher') {
+    const p = prepared(c);
+    if (!p.unread.length) {
+      const failing = researchRater(p.research, p.statements).checks.filter((k) => !k.holds);
+      if (!p.research?.brief) add({ do: 'research the intent', tool: 'research_context' });
+      else if (failing.length) add({ do: `close what R&D finds missing: ${failing[0]!.text}`, tool: 'research_submit' });
+    }
   }
   if (role === 'steward') {
     for (const k of ks.filter((x) => x.waiting === 'steward: clarify')) add({ do: `clarify for ${k.opened.summary ?? k.id}`, tool: 'clarify', ref: k.id });

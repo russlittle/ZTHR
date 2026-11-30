@@ -12,6 +12,8 @@ import { setGuide, toolsFor, TOOLS, type Tool } from './tools.ts';
 export const LOOP = `\`\`\`mermaid
 flowchart LR
   P([A person's rough intent]) --> R[Readers<br>two families, apart]
+  R --> RS[Researcher<br>standards, peers, sources]
+  RS -->|requirements, cited| S
   R --> S[Steward<br>questions, drafts, revisions]
   S -->|proposals| H{{A person signs}}
   H --> S
@@ -48,6 +50,14 @@ These hold for every role, in every session.
 
 const PLAYBOOK: Record<Role, string[]> = {
   reader: ['Call reading_context.', 'Read the description as the person means it: generously, metaphors included, and without adding features.', 'Call reading_submit with one object in the schema, family set to yours. You read once.'],
+  researcher: [
+    'Call research_context once the readings agree. Read the intent for the job it is hired for, the people it serves and where it will run.',
+    'Find what applies: standards, law and regulation; the bodies that accredit or govern the organisation; the people and organisations with a stake, such as unions, senates and regulators; the resources and systems it should build on; and two or more peers, the best you can find.',
+    'Read each source yourself, today. Cite it with its address, its title and the day you read it, say in plain words what it says, and write what it requires of the product as statements the schematic can carry: constraints, and measures with their tolerance.',
+    'Make the fit-for-purpose case: for each choice in the design, why it fits these people and this context, what is adopted from a peer and why, and what is deliberately different and why. Trace each choice to a requirement, a finding or the holder’s own words.',
+    'Put what you could not settle as open questions for the holder, with what the answer changes. Never answer them yourself.',
+    'Call research_submit with the whole brief. Close what R&D’s grade names, and submit again.',
+  ],
   steward: [
     'Call agenda. Cases waiting on a clarification come first: call clarify with examples (given, when, then) and notes that settle what the case turns on, and nothing more.',
     'Call status, then questions.',

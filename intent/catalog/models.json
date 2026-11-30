@@ -59,6 +59,7 @@
       "ollama-llama",
       "hydrogen"
     ],
+    "researcher": [],
     "builder": [
       "ollama-qwen",
       "deepseek-flash"

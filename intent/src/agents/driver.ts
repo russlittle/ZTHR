@@ -100,7 +100,7 @@ export async function wake(c: Context, key: string, f: Fetch, env: Env): Promise
 }
 
 /** Seats in the order work flows. The pipeline is the build service itself, never a model. */
-const ORDER: readonly Role[] = ['reader', 'steward', 'reviewer', 'operator', 'triager'];
+const ORDER: readonly Role[] = ['reader', 'researcher', 'steward', 'reviewer', 'operator', 'triager'];
 
 /** Rounds of wakes until no seat has work, the budget is reached, or the rounds run out. */
 export async function supervise(opts: { workspace: string; factory?: string; rounds?: number; fetch?: Fetch; env?: Env; log?: (s: string) => void }): Promise<{ rounds: number; usd: number; why: string }> {
