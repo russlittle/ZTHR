@@ -34,6 +34,10 @@ if (cmd === 'agents') {
   if (code < 0) await new Promise<void>((done) => process.stdin.on('end', done));
   process.exit(Math.max(code, 0));
 }
+if (cmd === 'intake') {
+  const { intakeCli } = await import('./intake-cli.ts');
+  process.exit(intakeCli(rest));
+}
 if (cmd === 'floor') {
   // The factory floor: work orders from a build package, then each order through a worker and its acceptance.
   const { planPackage, planWorkspace, run } = await import('./floor.ts');

@@ -1,0 +1,14 @@
+{
+  "name": "zthr-intake",
+  "version": "0.1.0",
+  "private": true,
+  "license": "FSL-1.1-ALv2",
+  "description": "The receiving end of a factory intake page: upload-only, checked against the page's own definition, kept for the factory.",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --test \"test/**/*.test.ts\""
+  }
+}
