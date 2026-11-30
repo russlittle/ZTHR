@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "sun-calc",
+  "mutant": {
+    "id": "220",
+    "line": 167,
+    "column": 19,
+    "endLine": 167,
+    "endColumn": 24,
+    "mutator": "EqualityOperator",
+    "original": "i < 4",
+    "replacement": "i <= 4",
+    "lineText": "for (let i = 0; i < 4; i++) transit = day + 12 * 3_600_000 - Math.round(lon * 240_000) - Math.round(sunCoordinates(transit).equationOfTimeMin * 60_000);",
+    "prevText": "let transit = day + 12 * 3_600_000 - Math.round(lon * 240_000);",
+    "nextText": "// With a civil offset the day is that civil date: keep the transit inside it."
+  },
+  "mayEdit": [
+    "intent/blocks/sun-calc/sun-calc.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/sun-calc-220.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"sun-calc\". Mutant: line 167:19-167:24, mutator EqualityOperator: \"i < 4\" becomes \"i <= 4\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/sun-calc/index.ts (> marks the mutated line):\n   161    checkTime(ms);\n   162    const offsetMs = o.utcOffsetMinutes !== undefined ? o.utcOffsetMinutes * 60_000 : Math.round(lon * 240_000);\n   163    const local = new Date(ms + offsetMs);\n   164    const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());\n   165    // The transit near local mean noon, refined with the equation of time; the sun's own noon, not the clock's.\n   166    let transit = day + 12 * 3_600_000 - Math.round(lon * 240_000);\n>  167    for (let i = 0; i < 4; i++) transit = day + 12 * 3_600_000 - Math.round(lon * 240_000) - Math.round(sunCoordinates(transit).equationOfTimeMin * 60_000);\n   168    // With a civil offset the day is that civil date: keep the transit inside it.\n   169    if (o.utcOffsetMinutes !== undefined) {\n   170      const dayStart = day - offsetMs;\n   171      while (transit < dayStart) transit += DAY;\n   172      while (transit >= dayStart + DAY) transit -= DAY;\n   173    }\n\nTest file style (intent/blocks/sun-calc/sun-calc.test.ts):\n17 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { SunCalcError, julianDay, moonCoordinates, moonPhase, moonPosition, nextPhase, refraction, solarPosition, sunCoordinates, sunTimes } from './index.ts';\n\nconst near = (actual: number, expected: number, tol: number, what: string) => assert.ok(Math.abs(actual - expected) <= tol, `${what}: ${actual} is not within ${tol} of ${expected}`);\nconst utc = (y: number, mo: number, d: number, h = 0, mi = 0, s = 0) => Date.UTC(y, mo - 1, d, h, mi, s);\n\ntest('julian day: the epoch and J2000', () => {\n  assert.equal(julianDay(0), 2440587.5);\n  assert.equal(julianDay(utc(2000, 1, 1, 12)), 2451545);\n});\n\ntest('Meeus example 25.a: the sun on 1992 October 13 at 0h', () => {\n  const c = sunCoordinates(utc(1992, 10, 13));\n  near(c.longitude, 199.90895, 0.001, 'apparent longitude');\n  near(c.rightAscension, 198.38083, 0.001, 'right ascension');\n  near(c.declination, -7.78507, 0.001, 'declination');\n  near(c.distanceAu, 0.99766, 0.00001, 'distance');\n});\n\ntest('Meeus example 28.b: the equation of time on 1992 October 13 is about 13 min 42.6 s', () => {\n  near(sunCoordinates(utc(1992, 10, 13)).equationOfTimeMin, 13.71, 0.02, 'equation of time');\n});\n\ntest('declination at the 2024 equinox is zero and at the June solstice is the obliquity', () => {\n  near(sunCoordinates(utc(2024, 3, 20, 3, 6)).declination, 0, 0.02, 'March equinox');\n  near(sunCoordinates(utc(2024, 6, 20, 20, 51)).declination, 23.436, 0.01, 'June solstice');\n  near(sunCoordinates(utc(2024, 12, 21, 9, 21)).declination, -23.436, 0.01, 'December solstice');\n});\n\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/sun-calc-220.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-11-30.md": "b61bf6050caef76868858073b5b0021778f7eeb7"
+  },
+  "createdAt": "2026-11-30T18:13:56.258Z"
+}

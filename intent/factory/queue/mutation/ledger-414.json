@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "ledger",
+  "mutant": {
+    "id": "414",
+    "line": 305,
+    "column": 35,
+    "endLine": 305,
+    "endColumn": 50,
+    "mutator": "EqualityOperator",
+    "original": "e.date < o.from",
+    "replacement": "e.date <= o.from",
+    "lineText": "if (o.from !== undefined && e.date < o.from) continue;",
+    "prevText": "if (o.to !== undefined && e.date > o.to) continue;",
+    "nextText": "if (o.closing === false && e.kind === 'closing') continue;"
+  },
+  "mayEdit": [
+    "intent/blocks/ledger/ledger.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/ledger-414.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"ledger\". Mutant: line 305:35-305:50, mutator EqualityOperator: \"e.date < o.from\" becomes \"e.date <= o.from\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/ledger/index.ts (> marks the mutated line):\n   299  \n   300    private totals(code: string, o: { from?: string; to?: string; closing?: boolean }): { debit: bigint; credit: bigint } {\n   301      let debit = 0n;\n   302      let credit = 0n;\n   303      for (const e of this.list) {\n   304        if (o.to !== undefined && e.date > o.to) continue;\n>  305        if (o.from !== undefined && e.date < o.from) continue;\n   306        if (o.closing === false && e.kind === 'closing') continue;\n   307        for (const l of e.lines) if (l.account === code) l.side === 'debit' ? (debit += l.amount.minor) : (credit += l.amount.minor);\n   308      }\n   309      return { debit, credit };\n   310    }\n   311  \n\nTest file style (intent/blocks/ledger/ledger.test.ts):\n13 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { Audit, memoryAudit } from '../audit/index.ts';\nimport { money } from '../money/index.ts';\nimport { checkDate, Ledger, LedgerError, type Entry, type NewEntry } from './index.ts';\n\nconst usd = (n: number) => money(n, 'USD');\nconst NOW = new Date('2026-03-15T09:00:00Z');\n\nfunction book(audit?: Audit) {\n  const l = new Ledger({ now: () => NOW, ...(audit ? { audit } : {}) });\n  l.openAccount({ code: '1000', name: 'Assets', type: 'asset', currency: 'USD' });\n  l.openAccount({ code: '1010', name: 'Cash', type: 'asset', currency: 'USD', parent: '1000' });\n  l.openAccount({ code: '1020', name: 'Receivables', type: 'asset', currency: 'USD', parent: '1000' });\n  l.openAccount({ code: '2000', name: 'Payables', type: 'liability', currency: 'USD' });\n  l.openAccount({ code: '3000', name: 'Equity', type: 'equity', currency: 'USD' });\n  l.openAccount({ code: '3900', name: 'Retained earnings', type: 'equity', currency: 'USD' });\n  l.openAccount({ code: '4000', name: 'Sales', type: 'income', currency: 'USD' });\n  l.openAccount({ code: '5000', name: 'Rent', type: 'expense', currency: 'USD' });\n  l.openAccount({ code: '1090', name: 'Euro cash', type: 'asset', currency: 'EUR' });\n  l.openAccount({ code: '4090', name: 'Euro sales', type: 'income', currency: 'EUR' });\n  return l;\n}\nconst sale = (date: string, cents: number, extra: Partial<NewEntry> = {}): NewEntry => ({ date, memo: 'Sale', lines: [{ account: '1010', side: 'debit', amount: usd(cents) }, { account: '4000', side: 'credit', amount: usd(cents) }], ...extra });\nconst code = async (p: Promise<unknown>) => {\n  try {\n    await p;\n    return 'no error';\n  } catch (e) {\n    return e instanceof LedgerError ? e.code : `other: ${(e as Error).message}`;\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/ledger-414.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-11-30.md": "b61bf6050caef76868858073b5b0021778f7eeb7"
+  },
+  "createdAt": "2026-11-30T18:13:40.841Z"
+}

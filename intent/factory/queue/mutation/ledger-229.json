@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "ledger",
+  "mutant": {
+    "id": "229",
+    "line": 210,
+    "column": 64,
+    "endLine": 210,
+    "endColumn": 112,
+    "mutator": "StringLiteral",
+    "original": "`account ${l.account} is closed to new postings`",
+    "replacement": "``",
+    "lineText": "if (!a.active) throw new LedgerError('inactive-account', `account ${l.account} is closed to new postings`);",
+    "prevText": "const a = this.need(l.account);",
+    "nextText": "if (this.children(l.account).length) throw new LedgerError('group-account', `${l.account} is a group; post to one of its accounts`);"
+  },
+  "mayEdit": [
+    "intent/blocks/ledger/ledger.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/ledger-229.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"ledger\". Mutant: line 210:64-210:112, mutator StringLiteral: \"`account ${l.account} is closed to new postings`\" becomes \"``\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/ledger/index.ts (> marks the mutated line):\n   204      checkDate(e.date);\n   205      if (!e.memo.trim()) throw new LedgerError('memo-required', 'an entry needs a memo');\n   206      if (e.lines.length < 2) throw new LedgerError('too-few-lines', 'an entry has at least two lines');\n   207      const sums = new Map<string, bigint>();\n   208      for (const l of e.lines) {\n   209        const a = this.need(l.account);\n>  210        if (!a.active) throw new LedgerError('inactive-account', `account ${l.account} is closed to new postings`);\n   211        if (this.children(l.account).length) throw new LedgerError('group-account', `${l.account} is a group; post to one of its accounts`);\n   212        if (l.amount.currency !== a.currency) throw new LedgerError('currency-mismatch', `${l.account} is in ${a.currency}, the line is in ${l.amount.currency}`);\n   213        if (typeof l.amount.minor !== 'bigint' || l.amount.minor <= 0n) throw new LedgerError('bad-amount', 'every line is a positive amount; the side says debit or credit');\n   214        sums.set(l.amount.currency, (sums.get(l.amount.currency) ?? 0n) + (l.side === 'debit' ? l.amount.minor : -l.amount.minor));\n   215      }\n   216      for (const [c, v] of sums) if (v !== 0n) throw new LedgerError('unbalanced', `${c} debits and credits differ by ${v < 0n ? -v : v}`);\n\nTest file style (intent/blocks/ledger/ledger.test.ts):\n13 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { Audit, memoryAudit } from '../audit/index.ts';\nimport { money } from '../money/index.ts';\nimport { checkDate, Ledger, LedgerError, type Entry, type NewEntry } from './index.ts';\n\nconst usd = (n: number) => money(n, 'USD');\nconst NOW = new Date('2026-03-15T09:00:00Z');\n\nfunction book(audit?: Audit) {\n  const l = new Ledger({ now: () => NOW, ...(audit ? { audit } : {}) });\n  l.openAccount({ code: '1000', name: 'Assets', type: 'asset', currency: 'USD' });\n  l.openAccount({ code: '1010', name: 'Cash', type: 'asset', currency: 'USD', parent: '1000' });\n  l.openAccount({ code: '1020', name: 'Receivables', type: 'asset', currency: 'USD', parent: '1000' });\n  l.openAccount({ code: '2000', name: 'Payables', type: 'liability', currency: 'USD' });\n  l.openAccount({ code: '3000', name: 'Equity', type: 'equity', currency: 'USD' });\n  l.openAccount({ code: '3900', name: 'Retained earnings', type: 'equity', currency: 'USD' });\n  l.openAccount({ code: '4000', name: 'Sales', type: 'income', currency: 'USD' });\n  l.openAccount({ code: '5000', name: 'Rent', type: 'expense', currency: 'USD' });\n  l.openAccount({ code: '1090', name: 'Euro cash', type: 'asset', currency: 'EUR' });\n  l.openAccount({ code: '4090', name: 'Euro sales', type: 'income', currency: 'EUR' });\n  return l;\n}\nconst sale = (date: string, cents: number, extra: Partial<NewEntry> = {}): NewEntry => ({ date, memo: 'Sale', lines: [{ account: '1010', side: 'debit', amount: usd(cents) }, { account: '4000', side: 'credit', amount: usd(cents) }], ...extra });\nconst code = async (p: Promise<unknown>) => {\n  try {\n    await p;\n    return 'no error';\n  } catch (e) {\n    return e instanceof LedgerError ? e.code : `other: ${(e as Error).message}`;\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/ledger-229.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-11-30.md": "b61bf6050caef76868858073b5b0021778f7eeb7"
+  },
+  "createdAt": "2026-11-30T18:13:40.833Z"
+}

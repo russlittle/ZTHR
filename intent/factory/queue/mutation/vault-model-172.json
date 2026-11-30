@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "vault-model",
+  "mutant": {
+    "id": "172",
+    "line": 129,
+    "column": 13,
+    "endLine": 129,
+    "endColumn": 37,
+    "mutator": "Regex",
+    "original": "/^[A-Za-z0-9+/]+={0,2}$/",
+    "replacement": "/^[A-Za-z0-9+/]+={0,2}/",
+    "lineText": "const B64 = /^[A-Za-z0-9+/]+={0,2}$/;",
+    "prevText": "",
+    "nextText": "const bad = () => new VaultError('that is not a cipher string this key opens');"
+  },
+  "mayEdit": [
+    "intent/blocks/vault-model/vault-model.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/vault-model-172.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"vault-model\". Mutant: line 129:13-129:37, mutator Regex: \"/^[A-Za-z0-9+/]+={0,2}$/\" becomes \"/^[A-Za-z0-9+/]+={0,2}/\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/vault-model/index.ts (> marks the mutated line):\n   123    readonly type: 2;\n   124    readonly iv: Buffer;\n   125    readonly ct: Buffer;\n   126    readonly mac: Buffer;\n   127  }\n   128  \n>  129  const B64 = /^[A-Za-z0-9+/]+={0,2}$/;\n   130  const bad = () => new VaultError('that is not a cipher string this key opens');\n   131  \n   132  export function parseEncString(s: string): Parsed {\n   133    if (typeof s !== 'string' || s.length > 10_000_000) throw bad();\n   134    const m = /^2\\.([^|.]+)\\|([^|.]+)\\|([^|.]+)$/.exec(s);\n   135    if (!m || !B64.test(m[1]!) || !B64.test(m[2]!) || !B64.test(m[3]!)) throw bad();\n\nTest file style (intent/blocks/vault-model/vault-model.test.ts):\n25 test() blocks. Imports and the first tests, verbatim:\nimport { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { pbkdf2Sync } from 'node:crypto';\nimport {\n  VaultError, checkKdf, deriveMasterKey, authHash, storeAuth, verifyAuth, hkdfExpand, symKey, keyBytes, stretch,\n  parseEncString, encString, decString, decBytes, generateRsa, rsaWrap, rsaUnwrap, fingerprint,\n  createAccount, login, changeMasterPassword, encryptItem, decryptItem, rekeyItem, encryptFolder, decryptFolder,\n  Organization, createSend, accessSend, openSend, inviteEmergency, acceptEmergency, confirmEmergency, initiateEmergency,\n  decideEmergency, emergencyAt, emergencyDaysLeft, emergencyKey, emergencyTakeover,\n} from './index.ts';\nimport type { Kdf } from './index.ts';\n\nconst WEAK: Kdf = { type: 'pbkdf2', iterations: 1000 };\nconst DAY = 86_400_000;\nlet counter = 0;\nconst det = (n: number) => Buffer.alloc(n, (counter = (counter + 7) % 251));\nconst alice = generateRsa();\nconst bob = generateRsa();\nconst mk = (id: string, email: string, password: string, rsa = alice) => createAccount({ id, email, password, kdf: WEAK, allowWeakKdf: true, rsa });\n\ntest('PBKDF2-HMAC-SHA256 matches the RFC 7914 vector through the master key path', () => {\n  const k = pbkdf2Sync('passwd', 'salt', 1, 64, 'sha256').toString('hex');\n  assert.equal(k, '55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783');\n  const m = deriveMasterKey('passwd', 'salt', { type: 'pbkdf2', iterations: 1 }, true);\n  assert.equal(m.toString('hex'), k.slice(0, 64));\n});\n\ntest('HKDF-Expand matches RFC 5869 test case 1', () => {\n  const prk = Buffer.from('077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5', 'hex');\n  const info = Buffer.from('f0f1f2f3f4f5f6f7f8f9', 'hex');\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/vault-model-172.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-11-30.md": "b61bf6050caef76868858073b5b0021778f7eeb7"
+  },
+  "createdAt": "2026-11-30T18:14:00.278Z"
+}
