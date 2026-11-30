@@ -66,7 +66,11 @@ const WHAT: Record<OrderKind, string> = {
 };
 
 /** The work orders for one build manifest, in build order. */
-export function plan(lines: readonly BomLine[], opts: { pilot: boolean }): Order[] {
+/** Where the block library is, from the build directory: a product built beside the factory reaches it at ../intent/blocks. */
+export const LIBRARY = '../intent/blocks';
+
+export function plan(lines: readonly BomLine[], opts: { pilot: boolean; library?: string }): Order[] {
+  const lib = opts.library ?? LIBRARY;
   const byPart = new Map(lines.map((l) => [l.part, l]));
   const idOf = (l: BomLine) => `${String(l.find).padStart(3, '0')}-${slug(l.part)}`;
   // Build order: find order, with every part a line uses placed before it. Cycles fall back to find order.
@@ -106,11 +110,11 @@ export function plan(lines: readonly BomLine[], opts: { pilot: boolean }): Order
     const kind = KIND[l.source];
     const blocks = [...(l.library ?? [])];
     const block = blocks[0] ?? slug(l.part);
-    const mayEdit = kind === 'wire' ? ['src/wiring/**'] : kind === 'make-part' ? [`src/parts/${slug(l.part)}/**`] : [`blocks/${block}/**`];
+    const mayEdit = kind === 'wire' ? ['src/wiring/**'] : kind === 'make-part' ? [`src/parts/${slug(l.part)}/**`] : [`${lib}/${block}/**`];
     const journeys = l.journeys.map((j) => `tests/journeys/${j}.ts`);
     const acceptance = [
       'npx tsc --noEmit -p .',
-      ...(kind === 'extend-block' || kind === 'make-block' ? [`node --test blocks/${block}/${block}.test.ts`, `node tools/mutation/run.ts ${block}`] : []),
+      ...(kind === 'extend-block' || kind === 'make-block' ? [`node --test ${lib}/${block}/${block}.test.ts`, `(cd ${lib}/../.. && node tools/mutation/run.ts ${block})`] : []),
       ...(kind === 'make-part' ? [`node --test src/parts/${slug(l.part)}`] : []),
       // A journey skeleton exports nothing and would pass any test run; the floor checks it is implemented, QA runs it.
       ...journeys.map((j) => `intent floor journey ${j}`),

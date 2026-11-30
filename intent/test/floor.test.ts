@@ -11,8 +11,8 @@ test('routing follows make or buy: wire the standard, build extended and catalog
   const all = plan([line(1, 'Audit log', 'stock', { library: ['audit'] }), line(2, 'Essay intake', 'modify', { library: ['docparse'] }), line(3, 'Model panel', 'make: catalogued'), line(4, 'Blind matching', 'make: new', { balloons: [41], journeys: ['each-request-is-matched'] })], { pilot: false });
   assert.deepEqual(all.map((x) => x.kind), ['scaffold', 'wire', 'extend-block', 'make-block', 'make-part']);
   const o = all.slice(1);
-  assert.deepEqual(o[1]!.mayEdit, ['blocks/docparse/**'], 'an extension goes back to the library');
-  assert.ok(o[1]!.acceptance.includes('node tools/mutation/run.ts docparse'), 'and is held to its mutation floor');
+  assert.deepEqual(o[1]!.mayEdit, ['../intent/blocks/docparse/**'], 'an extension goes back to the library');
+  assert.ok(o[1]!.acceptance.includes('(cd ../intent/blocks/../.. && node tools/mutation/run.ts docparse)'), 'and is held to its mutation floor, run from the repository root');
   assert.deepEqual(o[3]!.mayEdit, ['src/parts/blind-matching/**']);
   assert.ok(o[3]!.acceptance.includes('intent floor journey tests/journeys/each-request-is-matched.ts'), 'the package journeys decide');
   assert.match(o[3]!.prompt, /balloons 41/);
