@@ -116,3 +116,16 @@ test('the hire has one section: setting it again replaces it, and the end in min
   const bare = withHire('# T\n', hireLines(draftHire('', '')));
   assert.match(bare, /help the people it serves do what they came to do/, 'with nothing said, the draft still stands');
 });
+
+test("every starter in the studio's words box is a label the intake knows: no model is needed for any of them", async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../studio/index.html', import.meta.url), 'utf8');
+  const starters = [...html.matchAll(/data-starter="([^"]+)"/g)].map((m) => m[1]!);
+  assert.ok(starters.length >= 3);
+  for (const s of starters) {
+    const m = intake([{ path: 's.md', text: `# T\n\n${s} an answer\n` }]);
+    assert.equal(m.labelled.length, 1, `"${s}" is read as a label`);
+    assert.deepEqual(m.context, [], `"${s}" needs no reading`);
+  }
+  assert.ok(!starters.some((s) => /hiring|good hire/.test(s)), 'the hire is asked of the product line, not of each intent');
+});

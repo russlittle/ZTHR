@@ -27,10 +27,10 @@ flowchart LR
 | Intent studio: rule reading | Weak | Schematic drawn before any model reading | — | The rule reading put a personal-finance template on a credit-for-prior-learning intent ("financial details are shown only to…", "where the amounts and due dates come from"); the defaults it draws on are not chosen by the subject of the intent |
 | Intent studio: readings | Partial | Accepted a reading as JSON and turned it into redlines; the plant's reader seats (DeepSeek and Gemini on Vertex) read the same intent through the Plant workflow | The first reading was written by one family and pasted into the studio | The studio on zthr.ai cannot call the reader seats itself ("Read with Claude" is hidden outside an artifact), and the studio's workspace in the browser and the plant's workspace in the repository are two copies with no sync |
 | Intent studio: redlines, sign | Waiting on the holder | Nine redlines generated | — | — |
-| Product engineering | Not started | — | — | Today the page shows the reference product's spec; there is no path from a signed package of a new product to its product spec |
+| Product engineering | Working in the studio | The engineering studio works out the build manifest for any product: each part standard as is, standard extended, catalogued or new, with its balloons and journeys | — | No product spec beyond the manifest: roles, states and settings are read from the package by the builder |
 | Manufacturing engineering | Not started | — | — | Same: shows the reference build's gates and ratchets, not a build package for a new product |
 | Plant on GitHub | Blocked on the holder | The Plant workflow starts, checks the workspace and asks for Google credentials | — | Google Cloud has never been connected to this repository: `GCP_WIF_PROVIDER` and the other variables are unset, so no seat, crew work order or three-family review has ever reached a model on GitHub. The reviewer workflow says so in its summary and passes; nothing failed loudly. The owner's setup in `tools/crew/README.md` is the fix. The first run also showed the plant did not install its own dependencies (fixed) |
-| Factory floor | Not started | The maintenance crew exists for block mutations only | — | No station builds a new product from a build package. The crew failed on every GitHub run because its own preflight test counted the `GITHUB_ACTIONS` flag as a leaked credential (fixed, 214ed0b) |
+| Factory floor | Planned, as a pilot | `intent floor plan --workspace` worked the package out without issuing it and wrote 215 work orders in build order: 97 to wire, 34 block extensions, 6 catalogued blocks, 78 custom parts. `intent floor run` hands each ready order to any coding agent and accepts it only on its commands | — | Journeys in the package are skeletons, so QA has nothing to run until each is implemented; no app harness runs a journey against a built product yet. Builder seats need model access (the Plant on GitHub row) |
 | QA, Shipping, Fleet | Not started | — | — | The reference product's evidence is shown; a new product has no path into them |
 
 ## The design loop: C to A
@@ -121,3 +121,10 @@ flowchart TB
   build --> pkg["Build package"]
   fix --> pkg
 ```
+
+## What the floor found
+
+- A journey file in the package is a skeleton in comments. A test run of it passes on nothing, so the floor's acceptance checks that it is implemented, and QA runs it.
+- Every journey listed every constraint that mentioned "never" as a forbidden outcome, policy paragraphs included: 30 per journey for this product. Forbidden outcomes are now only rules that are themselves a never: 15.
+- The rule that brings in staff who see information assumes the person chooses what to share. In this process, submitting a request is the choice; the rule's never still applies, and the holder may want to reword it.
+- Pressing on through the staff office question added "Faculty staff, at the college", a second name for the faculty evaluators the intent already names.

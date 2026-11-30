@@ -113,7 +113,7 @@ flowchart LR
   r -.->|next round, until no survivors but recorded equivalents| m
 ```
 
-Scores per block, from metrology's certificates (299 blocks scored, 7 with no survivors but recorded equivalents):
+Scores per block, from metrology's certificates (301 blocks scored, 9 with no survivors but recorded equivalents):
 
 | Block | Score | Floor | Survived | Recorded equivalent |
 | --- | --- | --- | --- | --- |
@@ -269,6 +269,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `microblog` | 96.5% | none | 43 | 0 |
 | `migrations` | 81.1% | none | 30 | 0 |
 | `mime` | 72.7% | none | 379 | 0 |
+| `model-panel` | 100.0% | none | 0 | 0 |
 | `moderation-model` | 77.9% | none | 137 | 0 |
 | `money` | 76.1% | none | 43 | 0 |
 | `mqtt` | 78.2% | none | 271 | 0 |
@@ -346,6 +347,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `signature-capture` | 73.5% | none | 160 | 0 |
 | `signing-keys` | 80.6% | none | 69 | 0 |
 | `sigv4` | 97.7% | none | 17 | 0 |
+| `sis-connector` | 100.0% | none | 0 | 0 |
 | `sitemap` | 96.9% | none | 7 | 0 |
 | `sketches` | 73.4% | none | 235 | 0 |
 | `slash-commands` | 80.9% | none | 184 | 0 |

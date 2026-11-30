@@ -7,6 +7,7 @@
  *
  * A grade is the share of a rater's checks that hold, as a letter; every check says why and where to fix it.
  */
+import { nameHead } from './names.ts';
 import { framework } from './outcomes.ts';
 import { schemaOf } from './schema.ts';
 import { FRAMEWORKS, forbiddenFields, scopeOf } from './compliance.ts';
@@ -71,10 +72,9 @@ export const letterOf = (share: number) => LETTERS.find(([min]) => share >= min)
 const gradeOf = (cs: readonly Check[]) => letterOf(cs.length ? cs.filter((c) => c.holds).length / cs.length : 0);
 
 const nameOf = (s: Ballooned) => s.text.replace(/\s*\(.*\)$/, '').trim();
-const stem = (w: string) => w.toLowerCase().replace(/(ies)$/, 'y').replace(/(?<!s)s$/, '');
 const mentions = (text: string, who: string) => {
   const t = text.toLowerCase();
-  const head = stem(who.split(/[ ,]/)[0]!);
+  const head = nameHead(who);
   return head.length > 2 && new RegExp(`\\b${head.replace(/[^a-z]/g, '')}`).test(t);
 };
 
@@ -96,7 +96,10 @@ export function review(p: Prepared): Review {
     const name = nameOf(pe);
     const primary = /who it is for/.test(pe.text) || (!/other side/.test(pe.text) && i === 0);
     const theirs = all.filter((g) => mentions(g.persona, name) || (primary && !people.some((x) => x !== pe && mentions(g.persona, nameOf(x)))));
-    const goals = primary ? outcomes.map((o) => o.text) : st.filter((s) => s.slot === 'constraints' && !/^never/i.test(s.text) && mentions(s.text, name)).map((s) => s.text);
+    // What a person comes to do: for the people it is for, every outcome and every line of their own that names them;
+    // for anyone else, what the schematic says they do.
+    const theirLines = st.filter((s) => s.slot === 'constraints' && !/^never/i.test(s.text) && mentions(s.text, name));
+    const goals = primary ? [...outcomes.map((o) => o.text), ...theirLines.filter((s) => s.supplied.kind === 'person').map((s) => s.text)] : theirLines.map((s) => s.text);
     const guards = nevers.filter((n) => primary ? /\b(person|student|patient|client|they|someone)\b/i.test(n.text) || mentions(n.text, name) : mentions(n.text, name));
     const variant = (k: string) => kinds.has(k as never);
     const checks: Check[] = [

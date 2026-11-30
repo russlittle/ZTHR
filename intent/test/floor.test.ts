@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { plan, routing, run, type BomLine, type Order } from '../src/floor.ts';
+
+const line = (find: number, part: string, source: BomLine['source'], extra: Partial<BomLine> = {}): BomLine => ({ find, part, source, balloons: [], journeys: [], ...extra });
+
+test('routing follows make or buy: wire the standard, build extended and catalogued parts as library blocks, make the custom in the product', () => {
+  const o = plan([line(1, 'Audit log', 'stock', { library: ['audit'] }), line(2, 'Essay intake', 'modify', { library: ['docparse'] }), line(3, 'Model panel', 'make: catalogued'), line(4, 'Blind matching', 'make: new', { balloons: [41], journeys: ['each-request-is-matched'] })], { pilot: false });
+  assert.deepEqual(o.map((x) => x.kind), ['wire', 'extend-block', 'make-block', 'make-part']);
+  assert.deepEqual(o[1]!.mayEdit, ['blocks/docparse/**'], 'an extension goes back to the library');
+  assert.ok(o[1]!.acceptance.includes('node tools/mutation/run.ts docparse'), 'and is held to its mutation floor');
+  assert.deepEqual(o[3]!.mayEdit, ['src/parts/blind-matching/**']);
+  assert.ok(o[3]!.acceptance.includes('intent floor journey tests/journeys/each-request-is-matched.ts'), 'the package journeys decide');
+  assert.match(o[3]!.prompt, /balloons 41/);
+  assert.ok(o.every((x) => !x.mayEdit.some((m) => m.startsWith('tests/'))), 'no order may change the journeys it is judged by');
+});
+
+test('everything a part uses is built before it, and a cycle cannot stall the plan', () => {
+  const o = plan([line(1, 'Review', 'make: new', { uses: ['Panel'] }), line(2, 'Panel', 'make: new', { uses: ['Review'] }), line(3, 'Award', 'make: new', { uses: ['Review'] })], { pilot: false });
+  assert.equal(o.length, 3);
+  const at = (p: string) => o.findIndex((x) => x.part === p);
+  assert.ok(at('Review') < at('Award'));
+  assert.deepEqual(o.find((x) => x.part === 'Award')!.after, [o.find((x) => x.part === 'Review')!.id]);
+});
+
+test('a package not signed and released plans as a pilot, and every order says nothing from it ships', () => {
+  const o = plan([line(1, 'X', 'make: new')], { pilot: true });
+  assert.equal(o[0]!.pilot, true);
+  assert.match(o[0]!.prompt, /^PILOT BUILD/);
+  assert.match(routing(o), /flowchart LR/);
+});
+
+test('the floor runs only orders whose prerequisites are accepted, judges by the acceptance command, and never takes a worker at its word', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floor-'));
+  const orders = join(dir, 'orders');
+  mkdirSync(orders);
+  const base = plan([line(1, 'A', 'make: new'), line(2, 'B', 'make: new', { uses: ['A'] })], { pilot: true });
+  const a: Order = { ...base[0]!, acceptance: ['test -f built-a'] };
+  const b: Order = { ...base[1]!, acceptance: ['true'] };
+  for (const o of [a, b]) writeFileSync(join(orders, `${o.id}.json`), JSON.stringify(o));
+  assert.deepEqual(run(orders, dir, null).map((r) => r.failed), ['no worker: dry run'], 'a dry run hands out only what is ready');
+  const liar = run(orders, dir, 'echo done');
+  assert.deepEqual(liar.map((r) => [r.order, r.accepted]), [[a.id, false]], 'saying it is done is not done, and B waits on A');
+  const honest = run(orders, dir, 'touch built-a');
+  assert.deepEqual(honest.map((r) => [r.order, r.accepted]), [[a.id, true], [b.id, true]]);
+  assert.equal(readFileSync(join(dir, 'floor.log.jsonl'), 'utf8').trim().split('\n').length, 3, 'every attempt is logged');
+  assert.deepEqual(run(orders, dir, 'touch built-a'), [], 'accepted orders are not run again');
+});
+
+test('planted: a journey skeleton is not implemented, however much it says in comments; an export outside comments is', async () => {
+  const { implemented } = await import('../src/floor.ts');
+  assert.equal(implemented('// export async function walk(app, ctx) {\n//   ctx.forbid("x");\n// }\n'), false);
+  assert.equal(implemented('/* export const walk = 1 */\n'), false);
+  assert.equal(implemented('import x from "y";\nexport async function walk(app: unknown) {}\n'), true);
+  const o = plan([line(1, 'Blind matching', 'make: new', { journeys: ['each-request-is-matched'] })], { pilot: false });
+  assert.ok(o[0]!.acceptance.includes('intent floor journey tests/journeys/each-request-is-matched.ts'));
+  assert.ok(!o[0]!.acceptance.some((a) => a.startsWith('node --test tests/journeys')), 'a test run of a skeleton passes on nothing, so it is never the gate');
+});

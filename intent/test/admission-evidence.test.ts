@@ -122,7 +122,7 @@ test('planted: a block counts even without evidence: refusing is always safe', (
   const x = checked();
   assert.ok(x.pass(x.reviewer('google', 'google/gemini-4-hydrogen')).ok);
   assert.ok(x.pass(x.reviewer('deepseek', 'deepseek-ai/deepseek-v4.1-flash-maas')).ok);
-  assert.ok(call(x.as('reviewer', 'llama', 'l'), 'review_submit', { change: x.change, verdict: 'block', checked: ['x'], findings: [{ what: 'drops a payment', severity: 'blocking' }] }).ok);
+  assert.ok(call(x.as('reviewer', 'llama', 'l'), 'review_submit', { change: x.change, verdict: 'block', checked: ['x'], findings: [{ what: 'drops a payment', severity: 'blocking', rule: 'every payment is recorded once', harm: 'a customer who paid is shown as owing and gets chased for money they already sent' }] }).ok);
   assert.equal(admission(x.ledger, x.change).admitted, false);
 });
 

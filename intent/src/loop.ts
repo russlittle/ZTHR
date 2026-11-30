@@ -9,6 +9,7 @@
  * grade drops and it either removes something or raises someone. Kept proposals go to the holder as recommended
  * redlines; nothing changes their words without them.
  */
+import { nameHead } from './names.ts';
 import type { Ballooned } from './frame.ts';
 import { manifest } from './manifest.ts';
 import type { Prepared } from './pipeline.ts';
@@ -35,9 +36,12 @@ const ASK: Record<EdgeKind, string> = {
   behind: 'This person is served less well than the others. Argue what would bring them up without taking from anyone else.',
 };
 
+/** The most reach edges one round takes on. */
+export const MAX_REACH = 5;
+
 const ORDER = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F'];
 const rank = (g: string) => (ORDER.includes(g) ? ORDER.indexOf(g) : ORDER.length);
-const head = (n: string) => n.split(/[ ,]/)[0]!.toLowerCase().replace(/(ies)$/, 'y').replace(/(?<!s)s$/, '').replace(/[^a-z]/g, '');
+const head = nameHead;
 const mentions = (text: string, who: string) => head(who).length > 2 && new RegExp(`\\b${head(who)}`).test(text.toLowerCase());
 const overlap = (a: string, b: string) => {
   const x = words(a);
@@ -57,19 +61,25 @@ export function edges(p: Prepared, r: Review): Edge[] {
   // a generic one ("staff", "people") names no one in particular, so it is not matched at all. One edge per pair.
   const GENERIC = new Set(['staff', 'people', 'user', 'person', 'team', 'member', 'other', 'anyone']);
   const named = (who: string) => !GENERIC.has(head(who)) && head(who).length > 2;
-  const reach = new Map<string, { a: string; b: string; balloons: Set<number> }>();
+  const reach = new Map<string, { a: string; b: string; balloons: Set<number>; score: number }>();
   for (const a of people.filter((x) => named(x.name)))
     for (const d of does.filter((s) => mentions(s.text, a.name)))
       for (const b of people.filter((x) => x !== a && head(x.name) !== head(a.name))) {
         const protects = (n: Ballooned) => (named(b.name) && mentions(n.text, b.name)) || (b === primary && !people.some((x) => x !== b && named(x.name) && mentions(n.text, x.name)));
-        for (const g of nevers.filter((n) => protects(n) && overlap(d.text, n.text.replace(/^never:?\s*/i, '')) >= 2)) {
+        for (const g of nevers.filter((n) => protects(n))) {
+          // How much of the protecting rule the other person's work touches: half its meaning words, at least two.
+          const rule = words(g.text.replace(/^never:?\s*/i, ''));
+          const hit = overlap(d.text, g.text.replace(/^never:?\s*/i, ''));
+          if (hit < 2 || hit / Math.max(1, rule.size) < 0.5) continue;
           const k = [a.name, b.name].sort().join('|');
-          const e = reach.get(k) ?? { a: a.name, b: b.name, balloons: new Set<number>() };
+          const e = reach.get(k) ?? { a: a.name, b: b.name, balloons: new Set<number>(), score: 0 };
           e.balloons.add(d.balloon).add(g.balloon);
+          e.score = Math.max(e.score, hit / rule.size);
           reach.set(k, e);
         }
       }
-  for (const [k, e] of reach) out.push({ id: `reach:${k}`, kind: 'reach', sides: [e.a, e.b], balloons: [...e.balloons].sort((x, y) => x - y), ask: ASK.reach });
+  // A round argues the sharpest edges, not every brush: a debate per pair is noise, and people stop listening.
+  for (const [k, e] of [...reach].sort((x, y) => y[1].score - x[1].score).slice(0, MAX_REACH)) out.push({ id: `reach:${k}`, kind: 'reach', sides: [e.a, e.b], balloons: [...e.balloons].sort((x, y) => x - y), ask: ASK.reach });
 
   // Unneeded: a part made new for this product that no journey walks.
   for (const l of manifest(p).lines.filter((x) => x.source === 'make: new' && !x.journeys.length))
@@ -94,6 +104,12 @@ export function keep(before: { p: Prepared; r: Review }, after: { p: Prepared; r
   const a = grades(after.r);
   const dropped = [...b].filter(([n, g]) => a.has(n) && rank(a.get(n)!) > rank(g)).map(([n]) => n);
   if (dropped.length) return { keep: false, why: `worse for ${dropped.join(', ')}` };
+  // Losing something a person comes to do is worse off, whatever it saves: a cut never takes the point of the product.
+  const goals = new Map(after.r.people.map((x) => [x.name, new Set(x.comesTo)]));
+  const lost = before.r.people.flatMap((x) => (goals.has(x.name) ? x.comesTo.filter((g) => !goals.get(x.name)!.has(g)).map((g) => `${x.name}: ${g}`) : []));
+  if (lost.length) return { keep: false, why: `takes away what people come to do (${lost.slice(0, 3).join('; ')}${lost.length > 3 ? '; …' : ''})` };
+  const gone = before.r.people.filter((x) => !after.r.people.some((y) => y.name === x.name) && x.comesTo.length).map((x) => x.name);
+  if (gone.length) return { keep: false, why: `leaves out ${gone.join(', ')}, who came to do something` };
   if (rank(after.r.overall) > rank(before.r.overall)) return { keep: false, why: `the review fell from ${before.r.overall} to ${after.r.overall}` };
   const raised = [...b].filter(([n, g]) => a.has(n) && rank(a.get(n)!) < rank(g)).map(([n]) => n);
   // Scope is what has to be built and proven: parts made new for it, and outcomes each walked by journeys.
