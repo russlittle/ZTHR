@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tell your story</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FBFBF9}
+a{color:#1D4E89}a:hover{color:#123A68}
+textarea:focus,input:focus,button:focus,a:focus{outline:3px solid #1D4E89;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family:'Public Sans',system-ui,sans-serif;color:#17202E;min-height:100%;background:#FBFBF9">
+<header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 32px;background:#17202E;color:#FFFFFF">
+<div style="display:flex;align-items:center;gap:14px"><span style="font-weight:700;font-size:16px">SUNY Empire</span><span style="font-size:15px;color:#C9D3E3">Credit for prior learning</span></div>
+<nav aria-label="Your requests" style="display:flex;gap:18px;font-size:14px"><a href="#" style="color:#FFFFFF;font-weight:600">My story</a><a href="Phone.dc.html" style="color:#C9D3E3">Where it stands</a><a href="#" style="color:#C9D3E3">Help</a><span style="color:#C9D3E3">Maria Lopez (sample)</span></nav>
+</header>
+
+<main style="max-width:1280px;margin:0 auto;padding:28px 32px 40px">
+<ol aria-label="Steps" style="list-style:none;margin:0 0 22px;padding:0;display:flex;flex-wrap:wrap;gap:8px;font-size:14px">
+<li style="padding:8px 14px;border-radius:999px;background:#1D4E89;color:#FFFFFF;font-weight:600">1 Tell your story</li>
+<li style="padding:8px 14px;border-radius:999px;background:#E8ECF2;color:#3A4658">2 Mentor reviews</li>
+<li style="padding:8px 14px;border-radius:999px;background:#E8ECF2;color:#3A4658">3 Faculty evaluate</li>
+<li style="padding:8px 14px;border-radius:999px;background:#E8ECF2;color:#3A4658">4 Committee decides</li>
+<li style="padding:8px 14px;border-radius:999px;background:#E8ECF2;color:#3A4658">5 Credit on your record</li>
+</ol>
+
+<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+<section aria-labelledby="h-story" style="flex:999 1 560px;min-width:0;background:#FFFFFF;border:1px solid #D9DEE6;border-radius:12px;padding:24px">
+<h1 id="h-story" style="margin:0 0 6px;font-size:28px;font-weight:700">What do you know how to do?</h1>
+<p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#3A4658;max-width:68ch">Tell it in your own words. Say what you learned and how you know it, not only what you did. Your name and details are removed before any faculty member reads it.</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+<button type="button" style="font:inherit;font-size:14px;padding:10px 14px;border-radius:8px;border:1px solid #C3CBD8;background:#F3F5F8;color:#17202E;cursor:pointer">What problems did you learn to solve?</button>
+<button type="button" style="font:inherit;font-size:14px;padding:10px 14px;border-radius:8px;border:1px solid #C3CBD8;background:#F3F5F8;color:#17202E;cursor:pointer">What would you teach someone new?</button>
+<button type="button" style="font:inherit;font-size:14px;padding:10px 14px;border-radius:8px;border:1px solid #C3CBD8;background:#F3F5F8;color:#17202E;cursor:pointer">How do you know it worked?</button>
+</div>
+<label for="essay" style="display:block;font-size:14px;font-weight:600;margin-bottom:6px">Your learning description</label>
+<textarea id="essay" rows="12" style="box-sizing:border-box;width:100%;font:inherit;font-size:16px;line-height:1.6;padding:14px;border:1px solid #9AA6B8;border-radius:8px;resize:vertical;color:#17202E">For six years I have run the help desk for a 400-person county agency. I learned to diagnose network and account problems by isolating one layer at a time, and I wrote the triage guide our new technicians now follow. When we moved email to the cloud, I planned the cutover, tested it with a pilot group, and trained 30 staff...</textarea>
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:10px;font-size:14px;color:#3A4658">
+<span>Saved a moment ago. Nothing is lost if your connection drops.</span>
+<span>612 words</span>
+</div>
+<div style="margin-top:18px;padding:16px;border:2px dashed #C3CBD8;border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+<span style="font-size:15px">Or bring it in: Word, PDF, rich text, Markdown, OpenDocument or plain text.</span>
+<button type="button" style="font:inherit;font-size:15px;font-weight:600;padding:12px 18px;min-height:44px;border-radius:8px;border:1px solid #1D4E89;background:#FFFFFF;color:#1D4E89;cursor:pointer">Upload a file</button>
+</div>
+</section>
+
+<aside aria-label="Where it will count" style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:16px">
+<section aria-labelledby="h-prog" style="background:#FFFFFF;border:1px solid #D9DEE6;border-radius:12px;padding:20px">
+<h2 id="h-prog" style="margin:0 0 10px;font-size:18px">Where you want it to count</h2>
+<label for="prog" style="display:block;font-size:14px;font-weight:600;margin-bottom:6px">Program you are starting</label>
+<select id="prog" style="box-sizing:border-box;width:100%;font:inherit;font-size:15px;padding:10px;min-height:44px;border:1px solid #9AA6B8;border-radius:8px;background:#FFFFFF;color:#17202E"><option>BS, Business, Management and Economics</option></select>
+<p style="margin:14px 0 8px;font-size:14px;font-weight:600">Courses it might fit</p>
+<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:15px">
+<li style="display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:8px;background:#EEF4FA"><span>Information Systems Management</span><span style="color:#3A4658">4 credits</span></li>
+<li style="display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:8px;background:#EEF4FA"><span>Project Management</span><span style="color:#3A4658">4 credits</span></li>
+<li style="display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:8px;background:#F3F5F8"><span>Training and Development</span><span style="color:#3A4658">3 credits</span></li>
+</ul>
+<p style="margin:12px 0 0;font-size:13px;line-height:1.5;color:#3A4658">A framework, not a requirement: learning that matches no course can still earn credit.</p>
+</section>
+<section aria-labelledby="h-ev" style="background:#FFFFFF;border:1px solid #D9DEE6;border-radius:12px;padding:20px">
+<h2 id="h-ev" style="margin:0 0 10px;font-size:18px">Evidence</h2>
+<ul style="list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px;font-size:15px">
+<li>Triage guide I wrote (PDF)</li>
+<li>CompTIA Network+ certificate</li>
+<li>Letter from my supervisor</li>
+</ul>
+<button type="button" style="font:inherit;font-size:15px;padding:10px 14px;min-height:44px;border-radius:8px;border:1px solid #9AA6B8;background:#FFFFFF;color:#17202E;cursor:pointer">Add evidence</button>
+</section>
+<a href="Layers.dc.html" style="display:block;text-align:center;font-size:16px;font-weight:600;padding:14px 18px;border-radius:10px;background:#1D4E89;color:#FFFFFF;text-decoration:none">See what counts as learning</a>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1020}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

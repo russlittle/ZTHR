@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Interview and recommendation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FBFBF9}
+a{color:#1D4E89}a:hover{color:#123A68}
+button:focus,a:focus,input:focus{outline:3px solid #1D4E89;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family:'Public Sans',system-ui,sans-serif;color:#17202E;background:#FBFBF9;min-height:100%">
+<header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 32px;background:#17202E;color:#FFFFFF">
+<div style="display:flex;align-items:center;gap:14px"><span style="font-weight:700;font-size:16px">SUNY Empire</span><span style="font-size:15px;color:#C9D3E3">Evaluator</span></div>
+<span style="font-size:14px;color:#C9D3E3">Dr. A. Kim (sample)</span>
+</header>
+<main style="max-width:1280px;margin:0 auto;padding:24px 32px 40px">
+<p style="font-size:13px;color:#3A4658;margin:0 0 4px">CPL-2026-0418 · Information Systems Management · your blind score was recorded on 24 Nov</p>
+<h1 style="margin:0 0 6px;font-size:26px">Interview with Maria Ortiz <span style="font-weight:500;color:#3A4658">(sample)</span></h1>
+<p style="margin:0 0 18px;font-size:15px;color:#3A4658">Her name shows because your blind score is in. Only requests assigned to you can be opened here.</p>
+<div style="display:grid;grid-template-columns:1.3fr 1fr;gap:18px">
+<section style="background:#FFFFFF;border:1px solid #D9DEE6;border-radius:12px;padding:18px 20px" aria-labelledby="ev"><h2 id="ev" style="margin:0 0 10px;font-size:18px">Essay, evidence and scores</h2>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">
+<div style="background:#F3F5F8;border-radius:8px;padding:10px"><p style="font-size:13px;color:#3A4658;margin:0 0 4px">Your blind score</p><p style="margin:0;font-size:20px;font-weight:700">4 credits</p><p style="margin:0;font-size:14px">Introductory, not liberal arts</p></div>
+<div style="background:#F3F5F8;border-radius:8px;padding:10px"><p style="font-size:13px;color:#3A4658;margin:0 0 4px">AI review, three models</p><p style="margin:0;font-size:20px;font-weight:700">4, 4 and 3</p><p style="margin:0;font-size:14px">Within the agreed spread</p></div>
+<div style="background:#F3F5F8;border-radius:8px;padding:10px"><p style="font-size:13px;color:#3A4658;margin:0 0 4px">Evidence</p><p style="margin:0;font-size:20px;font-weight:700">3 items</p><p style="margin:0;font-size:14px">A certificate and two work samples</p></div></div>
+<ol style="margin:0;padding-left:20px;font-size:15px;line-height:1.55">
+<li style="margin-bottom:8px"><span style="color:#0F6B5B;font-weight:600">Learning</span>, passage 4: designed a ticketing workflow that cut first-response time by a third. <a href="#">Rubric 2.1, systems analysis</a></li>
+<li style="margin-bottom:8px"><span style="color:#0F6B5B;font-weight:600">Learning</span>, passage 7: chose between two database designs and explained the trade-off. <a href="#">Rubric 3.2, data management</a></li>
+<li><span style="color:#8A5A12;font-weight:600">Experience</span>, passage 2: six years at a regional hospital help desk. Context, not credit.</li></ol></section>
+<section style="background:#FFFFFF;border:1px solid #D9DEE6;border-radius:12px;padding:18px 20px" aria-labelledby="iv"><h2 id="iv" style="margin:0 0 10px;font-size:18px">The interview</h2>
+<p style="margin:0 0 4px;font-size:14px;font-weight:600">Suggested questions, from the gaps in the mapping</p>
+<ul style="margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.5"><li>Walk me through how you chose between the two database designs.</li><li>How would the ticketing workflow change for a team twice the size?</li></ul>
+<label for="notes" style="display:block;font-size:14px;font-weight:600;margin-bottom:4px">Your notes, saved as you type</label>
+<textarea id="notes" rows="5" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px;border:1px solid #9AA6B8;border-radius:8px">Explained normalisation clearly; could not yet describe indexing costs.</textarea></section></div>
+<section style="background:#FFFFFF;border:1px solid #D9DEE6;border-radius:12px;padding:18px 20px;margin-top:18px" aria-labelledby="call"><h2 id="call" style="margin:0 0 6px;font-size:18px">Your recommendation</h2>
+<p style="margin:0 0 12px;font-size:15px;color:#3A4658">You make the call. The AI's numbers are a starting point, and the committee awards.</p>
+<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+<label style="font-size:14px;font-weight:600">Credits<br><input value="4" style="font:inherit;padding:8px;border:1px solid #9AA6B8;border-radius:8px;min-height:44px;box-sizing:border-box;width:80px"></label>
+<label style="font-size:14px;font-weight:600">Level<br><select style="font:inherit;padding:8px;border:1px solid #9AA6B8;border-radius:8px;min-height:44px;box-sizing:border-box"><option>Introductory</option><option>Advanced</option></select></label>
+<label style="font-size:14px;font-weight:600">Liberal arts<br><select style="font:inherit;padding:8px;border:1px solid #9AA6B8;border-radius:8px;min-height:44px;box-sizing:border-box"><option>No</option><option>Yes</option></select></label>
+<button type="button" style="font:inherit;font-size:15px;font-weight:600;padding:10px 16px;min-height:44px;border-radius:8px;border:0;background:#1D4E89;color:#FFFFFF;cursor:pointer">Send the report to the committee</button><button type="button" style="font:inherit;font-size:15px;padding:10px 16px;min-height:44px;border-radius:8px;border:1px solid #9AA6B8;background:#FFFFFF;color:#17202E;cursor:pointer">Preview the report</button></div></section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

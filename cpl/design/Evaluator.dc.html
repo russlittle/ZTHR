@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blind scoring</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FBFBF9}
+a{color:#1D4E89}a:hover{color:#123A68}
+button:focus,a:focus,input:focus,textarea:focus{outline:3px solid #1D4E89;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family:'Public Sans',system-ui,sans-serif;color:#17202E;background:#FBFBF9;min-height:100%">
+<header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 32px;background:#17202E;color:#FFFFFF">
+<div style="display:flex;align-items:center;gap:14px"><span style="font-weight:700;font-size:16px">SUNY Empire</span><span style="font-size:15px;color:#C9D3E3">Evaluations</span></div>
+<span style="font-size:14px;color:#C9D3E3">Dr. Alan Reyes (sample) · 3 waiting</span>
+</header>
+<main style="max-width:1280px;margin:0 auto;padding:24px 32px 40px">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px">
+<h1 style="margin:0;font-size:26px">Request CPL-2026-0418 · Information Systems Management</h1>
+<span style="font-size:14px;padding:6px 12px;border-radius:999px;background:#FFF4E5;color:#6B4510;font-weight:600">Blind: score first</span>
+</div>
+<p style="margin:0 0 18px;font-size:15px;color:#3A4658;max-width:90ch">You see the learning, not the person. The student's name, employer and details are removed. Their identity is shown only for the interview, after your score is recorded.</p>
+
+<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+<section aria-labelledby="h-pass" style="flex:999 1 520px;min-width:0;background:#FFFFFF;border:1px solid #D9DEE6;border-radius:12px;padding:20px">
+<h2 id="h-pass" style="margin:0 0 12px;font-size:18px">The learning, passage by passage</h2>
+<ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:1.55">
+<li style="display:flex;gap:12px"><span style="flex:none;font-weight:700;width:28px">3</span><span>I learned to diagnose network and account problems by isolating one layer at a time, and I wrote the triage guide <span style="background:#E8ECF2;padding:0 4px;border-radius:4px">[employer]</span> technicians now follow.</span></li>
+<li style="display:flex;gap:12px"><span style="flex:none;font-weight:700;width:28px">5</span><span>I chose between keeping the old mail server and moving to a hosted service by comparing cost, risk and staff time over three years.</span></li>
+<li style="display:flex;gap:12px"><span style="flex:none;font-weight:700;width:28px">7</span><span>I planned the cutover, tested it with a pilot group, and trained 30 staff.</span></li>
+<li style="display:flex;gap:12px"><span style="flex:none;font-weight:700;width:28px">9</span><span>I keep a record of every outage and what caused it, and use it to decide what to fix first.</span></li>
+</ol>
+<p style="margin:14px 0 0;font-size:14px;color:#3A4658">Evidence: triage guide (PDF), certificate, supervisor letter, details removed. <a href="#">Open evidence</a></p>
+</section>
+
+<section aria-labelledby="h-rub" style="flex:1 1 420px;min-width:0;background:#FFFFFF;border:1px solid #D9DEE6;border-radius:12px;padding:20px">
+<h2 id="h-rub" style="margin:0 0 4px;font-size:18px">Rubric · Information Systems Management</h2>
+<p style="margin:0 0 14px;font-size:13px;color:#3A4658">Faculty-approved, version 3. Same rubric the AI review uses.</p>
+<fieldset style="border:0;margin:0 0 14px;padding:0">
+<legend style="font-size:15px;font-weight:600;margin-bottom:8px">Analyses systems problems with a method</legend>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+<label style="display:flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;box-sizing:border-box;border:1px solid #9AA6B8;border-radius:8px;font-size:14px"><input type="radio" name="c1"> Not shown</label>
+<label style="display:flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;box-sizing:border-box;border:1px solid #9AA6B8;border-radius:8px;font-size:14px"><input type="radio" name="c1"> Partly</label>
+<label style="display:flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;box-sizing:border-box;border:2px solid #1D4E89;border-radius:8px;font-size:14px;background:#EEF4FA"><input type="radio" name="c1" checked> Shown</label>
+<label style="display:flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;box-sizing:border-box;border:1px solid #9AA6B8;border-radius:8px;font-size:14px"><input type="radio" name="c1"> Advanced</label>
+</div>
+<p style="margin:6px 0 0;font-size:13px;color:#3A4658">Cites passages 3, 9</p>
+</fieldset>
+<fieldset style="border:0;margin:0 0 14px;padding:0">
+<legend style="font-size:15px;font-weight:600;margin-bottom:8px">Weighs options on cost, risk and value</legend>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+<label style="display:flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;box-sizing:border-box;border:1px solid #9AA6B8;border-radius:8px;font-size:14px"><input type="radio" name="c2"> Not shown</label>
+<label style="display:flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;box-sizing:border-box;border:2px solid #1D4E89;border-radius:8px;font-size:14px;background:#EEF4FA"><input type="radio" name="c2" checked> Partly</label>
+<label style="display:flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;box-sizing:border-box;border:1px solid #9AA6B8;border-radius:8px;font-size:14px"><input type="radio" name="c2"> Shown</label>
+<label style="display:flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;box-sizing:border-box;border:1px solid #9AA6B8;border-radius:8px;font-size:14px"><input type="radio" name="c2"> Advanced</label>
+</div>
+<p style="margin:6px 0 0;font-size:13px;color:#3A4658">Cites passage 5</p>
+</fieldset>
+<p style="margin:0 0 14px;font-size:14px;color:#3A4658">3 more criteria · <a href="#">Show all 5</a></p>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<label for="cr" style="font-size:15px;font-weight:600">Credits</label>
+<input id="cr" type="number" value="4" style="width:72px;font:inherit;font-size:15px;padding:8px;min-height:44px;box-sizing:border-box;border:1px solid #9AA6B8;border-radius:8px">
+<span style="font-size:15px">Introductory · Liberal arts: no</span>
+</div>
+<a href="AIReview.dc.html" style="display:block;text-align:center;margin-top:18px;font-size:16px;font-weight:600;padding:14px;border-radius:10px;background:#1D4E89;color:#FFFFFF;text-decoration:none">Record my blind score</a>
+<p style="margin:10px 0 0;font-size:13px;color:#3A4658;text-align:center">The AI review opens after this, if your college uses it.</p>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
