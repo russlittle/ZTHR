@@ -12,7 +12,7 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkSubmission, toSources, type IntakeDef, type Merged, type Person, type Submission } from '../blocks/factory-intake/index.ts';
+import { checkSubmission, toSources, type Ask, type IntakeDef, type Merged, type Person, type Submission } from '../blocks/factory-intake/index.ts';
 import { nextNextNext, type Walked } from './defaults.ts';
 import { askFromWalk, type Overlay } from './intake-ask.ts';
 
@@ -47,40 +47,93 @@ export interface Kept {
   readonly receivedAt: string;
 }
 
+/** A kept reply left out, and why: unreadable, not one the page makes, or a part of it that cannot be taken. */
+export interface Refused {
+  /** The reply's file name in the receiver's replies folder. */
+  readonly reply: string;
+  readonly why: string;
+}
+
+/** Each kept reply read and checked: the readable, valid ones in the order received, and every other one named with why. */
+function readReplies(from: string, def: IntakeDef): { kept: (Kept & { readonly file: string })[]; refused: Refused[] } {
+  const refused: Refused[] = [];
+  const kept: (Kept & { readonly file: string })[] = [];
+  const names = existsSync(join(from, 'replies')) ? readdirSync(join(from, 'replies')).filter((f) => !f.startsWith('.')).sort() : [];
+  for (const file of names) {
+    let k: unknown;
+    try {
+      k = JSON.parse(readFileSync(join(from, 'replies', file), 'utf8'));
+    } catch {
+      refused.push({ reply: file, why: 'it could not be read as a reply' });
+      continue;
+    }
+    const o = (typeof k === 'object' && k !== null ? k : {}) as Record<string, unknown>;
+    const sub = o['submission'];
+    if (typeof sub !== 'object' || sub === null || Array.isArray(sub)) {
+      refused.push({ reply: file, why: 'it holds no reply' });
+      continue;
+    }
+    if (typeof o['receivedAt'] !== 'string' || !o['receivedAt']) {
+      refused.push({ reply: file, why: 'it does not say when it was received' });
+      continue;
+    }
+    const problems = checkSubmission(def, sub as Submission);
+    if (problems.length) {
+      refused.push({ reply: file, why: problems.map((p) => `${p.path}: ${p.message}`).join('; ') });
+      continue;
+    }
+    kept.push({ file, submission: sub as Submission, receivedAt: o['receivedAt'] });
+  }
+  kept.sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+  return { kept, refused };
+}
+
 /**
- * Every reply the receiver kept that the definition accepts, merged in the order received. A later reply overrides only
- * the items it answers (given or passed on); an item it leaves at the recommendation keeps any earlier answer. Each
- * answer, note and file names the sender it came from: the name and email they typed, not an authenticated identity.
+ * Every reply the receiver kept that the definition accepts, merged in the order received. A later answer to an item
+ * overrides the earlier one; a later reply that leaves the item at the recommendation keeps it; a later reply that
+ * passes an answered item on keeps the answer and shows the ask beside it. A file belongs to the reply that first
+ * listed it: a later reply from another sender listing the same key is refused for that file. Each answer, note and
+ * file names the sender it came from: the name and email they typed, not an authenticated identity. A reply that
+ * cannot be read or that the page would not make is left out and named in `refused`, never half-read.
  *
  * Writes what the senders said to sources/intake-<form>.md, which the walk reads as theirs, and every recommendation
  * nobody chose to sources/assumed-intake-<form>.md, which the walk reads as the factory's assumptions; the files of
  * every kept reply under intake/<form>/files/, and every kept reply to intake/<form>/submissions.json.
  */
-export function applyReply(dir: string, from: string, def: IntakeDef): { source: string; assumed: string | null; files: number; kept: Kept; all: Kept[] } {
-  const subs = existsSync(join(from, 'replies')) ? readdirSync(join(from, 'replies')).filter((f) => !f.startsWith('.')) : [];
-  const all = subs
-    .map((f) => json<Kept>(join(from, 'replies', f)))
-    .filter((k) => k.submission?.form === def.id && typeof k.receivedAt === 'string' && checkSubmission(def, k.submission).length === 0)
-    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+export function applyReply(dir: string, from: string, def: IntakeDef): { source: string; assumed: string | null; files: number; kept: Kept; all: Kept[]; refused: Refused[] } {
+  const { kept: read, refused } = readReplies(from, def);
+  const all: Kept[] = read.map((k) => ({ submission: k.submission, receivedAt: k.receivedAt }));
   const kept = all.at(-1);
-  if (!kept) throw new Error(`no accepted reply for "${def.id}" in ${from}`);
+  if (!kept) throw new Error(`no accepted reply for "${def.id}" in ${from}${refused.length ? ` (left out: ${refused.map((r) => `${r.reply}: ${r.why}`).join('; ')})` : ''}`);
   const replies: Record<string, Submission['replies'][string]> = {};
   const who: Record<string, Person> = {};
+  const asks: Record<string, (Ask & { by: Person })[]> = {};
   const fileFrom: Record<string, Person> = {};
   const fileRefs = new Map<string, Submission['files'][number]>();
-  for (const k of all) {
+  const same = (a: Person, b: Person) => a.email.trim().toLowerCase() === b.email.trim().toLowerCase();
+  for (const k of read) {
+    const sender = k.submission.from;
     for (const [id, r] of Object.entries(k.submission.replies)) {
       // "default" is no answer: it leaves whatever an earlier reply said.
       if (r.state === 'default') continue;
+      if (r.state === 'ask' && replies[id]?.state === 'given') {
+        // Passing on an answered item does not erase the answer: both stand until the person asked answers.
+        (asks[id] ??= []).push({ name: r.name, email: r.email, ...(r.note ? { note: r.note } : {}), by: sender });
+        continue;
+      }
       replies[id] = r;
-      who[id] = k.submission.from;
+      who[id] = sender;
+      delete asks[id];
     }
     for (const f of k.submission.files) {
-      fileRefs.set(f.key, f);
-      fileFrom[f.key] = k.submission.from;
+      const owner = fileFrom[f.key];
+      if (!owner) {
+        fileRefs.set(f.key, f);
+        fileFrom[f.key] = sender;
+      } else if (!same(owner, sender)) refused.push({ reply: k.file, why: `it lists the file ${f.key}, which an earlier reply from another sender sent; the file stays with that reply` });
     }
   }
-  const merged: Merged = { who, files: fileFrom, senders: all.map((k) => ({ from: k.submission.from, receivedAt: k.receivedAt, ...(k.submission.note?.trim() ? { note: k.submission.note } : {}) })) };
+  const merged: Merged = { who, files: fileFrom, asks, senders: all.map((k) => ({ from: k.submission.from, receivedAt: k.receivedAt, ...(k.submission.note?.trim() ? { note: k.submission.note } : {}) })) };
   const sub: Submission = { ...kept.submission, replies, files: [...fileRefs.values()] };
   const { said, assumed } = toSources(def, sub, kept.receivedAt, merged);
   const source = join(dir, 'sources', `intake-${def.id}.md`);
@@ -100,7 +153,7 @@ export function applyReply(dir: string, from: string, def: IntakeDef): { source:
   }
   writeFileSync(join(out, 'submissions.json'), `${JSON.stringify(all, null, 1)}\n`);
   writeFileSync(join(out, 'submission.json'), `${JSON.stringify(kept, null, 1)}\n`);
-  return { source, assumed: assumed ? assumedPath : null, files, kept, all };
+  return { source, assumed: assumed ? assumedPath : null, files, kept, all, refused };
 }
 
 export function intakeCli(args: readonly string[]): number {
@@ -118,6 +171,7 @@ export function intakeCli(args: readonly string[]): number {
   }
   if (args[0] === 'apply' && ws && arg('--from') && arg('--form')) {
     const r = applyReply(ws, arg('--from')!, json<IntakeDef>(arg('--form')!));
+    for (const x of r.refused) process.stderr.write(`left out ${x.reply}: ${x.why}\n`);
     process.stdout.write(`wrote ${r.source} and ${r.files} file(s), from ${r.all.length} repl${r.all.length === 1 ? 'y' : 'ies'}, the latest from ${r.kept.submission.from.name} received ${r.kept.receivedAt}${r.assumed ? `; what nobody chose is in ${r.assumed}` : ''}\n`);
     return 0;
   }

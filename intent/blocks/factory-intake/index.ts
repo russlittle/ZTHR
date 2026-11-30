@@ -226,10 +226,14 @@ export function progress(def: IntakeDef, replies: Readonly<Record<string, Reply>
   return { total: s.length, taken: n('taken'), changed: n('changed'), asked: n('ask') };
 }
 
+/** Line breaks and other control characters: never part of a name, a file's name or its type. */
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+
 const personProblems = (path: string, p: unknown): Problem[] => {
   const o = (p ?? {}) as Record<string, unknown>;
   const out: Problem[] = [];
   if (!textSchema({ max: 200 }).check(o['name'], path).ok) out.push({ path: `${path}.name`, message: 'a name is needed' });
+  else if (CONTROL.test(o['name'] as string)) out.push({ path: `${path}.name`, message: 'a name is one line, without control characters' });
   if (!emailSchema().check(o['email'], path).ok) out.push({ path: `${path}.email`, message: 'that does not look like an email address' });
   return out;
 };
@@ -242,7 +246,9 @@ export function checkSubmission(def: IntakeDef, sub: Submission): Problem[] {
   out.push(...personProblems('from', sub.from));
   if (sub.note !== undefined && (typeof sub.note !== 'string' || [...sub.note].length > def.limits.text)) out.push({ path: 'note', message: `a note can have at most ${def.limits.text} characters` });
   const byId = new Map(items(def).map((x) => [x.item.id, x.item]));
-  for (const [id, r] of Object.entries(sub.replies ?? {})) {
+  const record = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+  if (!record(sub.replies)) out.push({ path: 'replies', message: 'the answers could not be read; reload the page and send again' });
+  for (const [id, r] of Object.entries(record(sub.replies) ? sub.replies : {})) {
     const item = byId.get(id);
     const path = `replies.${id}`;
     if (!item) out.push({ path, message: 'there is no such question' });
@@ -254,11 +260,14 @@ export function checkSubmission(def: IntakeDef, sub: Submission): Problem[] {
     const note = (r as { note?: unknown } | null)?.note;
     if (note !== undefined && (typeof note !== 'string' || [...note].length > 2000)) out.push({ path: `${path}.note`, message: 'a note can have at most 2000 characters' });
   }
-  const files = sub.files ?? [];
+  if (!Array.isArray(sub.files)) out.push({ path: 'files', message: 'the list of files could not be read; reload the page and send again' });
+  const files: readonly FileRef[] = Array.isArray(sub.files) ? sub.files : [];
   if (files.length > def.limits.files) out.push({ path: 'files', message: `at most ${def.limits.files} files can be sent at once` });
   const keys = new Set<string>();
   files.forEach((f, n) => {
     const path = `files[${n}]`;
+    if (!record(f) || typeof f.name !== 'string' || typeof f.type !== 'string' || typeof f.key !== 'string') return void out.push({ path, message: 'this file could not be read; add it again' });
+    if (CONTROL.test(f.name) || CONTROL.test(f.type)) out.push({ path, message: 'a file’s name and type are one line, without control characters' });
     const item = byId.get(f.item);
     if (!item || item.kind !== 'files') out.push({ path, message: 'this file does not answer a request for files' });
     else {
@@ -319,15 +328,37 @@ export function loadDraft(def: IntakeDef, raw: string | null, now: number, maxAg
 
 const show = (v: Value | null): string => (v === null ? '' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : Array.isArray(v) ? v.join('; ') : String(v));
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
-const oneLine = (s: string) => s.replace(/\s*\n\s*/g, ' / ').trim();
+/**
+ * Any text written into a source, made one line and safe: every kind of line break becomes " / ", other control
+ * characters a space, and angle brackets look-alikes, so no one's text can start a line of its own or spell a
+ * "Name <email>" attribution; only the factory writes those.
+ */
+const oneLine = (s: string) =>
+  String(s)
+    .replace(/\s*(?:\r\n|[\r\n\v\f\u2028\u2029\u0085])\s*/g, ' / ')
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+    .replace(/</g, '‹')
+    .replace(/>/g, '›')
+    .trim();
+
+/** Who a sender or a person asked said they are: the name and email typed on the page, never authenticated. */
+const IDENTITY = 'A sender is only the name and email they typed on the page, not authenticated: every “from”, “by” and “sent by” below names who a reply said it came from, and is marked unverified.';
+
+export interface Ask {
+  readonly name: string;
+  readonly email: string;
+  readonly note?: string;
+}
 
 /** Replies from several people merged into one: who answered each item, who sent each file, and every sender with their own note. */
 export interface Merged {
   /** The sender of each item's answer, by item id. */
   readonly who: Readonly<Record<string, Person>>;
-  /** The sender of each file, by the receiver's key. */
+  /** The sender of each file, by the receiver's key: the reply that first listed it. */
   readonly files: Readonly<Record<string, Person>>;
   readonly senders: readonly { readonly from: Person; readonly receivedAt: string; readonly note?: string }[];
+  /** Items passed on to someone after they were answered, by item id: the answer stands, and the ask is shown beside it. */
+  readonly asks?: Readonly<Record<string, readonly (Ask & { readonly by: Person })[]>>;
 }
 
 interface Drawn {
@@ -340,21 +371,25 @@ interface Drawn {
 /**
  * The reply, line by line, each line marked as said (a sender chose it, corrected it, passed it on or sent files) or
  * not (a recommendation nobody touched, a request nobody answered). An untouched recommendation is written as an
- * assumption, never as anyone's answer. With `merged`, every answer, note and file names the sender it came from.
+ * assumption, never as anyone's answer. With `merged`, every answer, note and file names the sender it came from, as
+ * the last thing on its line, marked unverified. Everything a sender typed is made one line by oneLine.
  */
 function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged): Drawn {
   const s = settle(def, sub.replies);
-  const person = (p: Person) => `${p.name} <${p.email}>`;
+  const person = (p: Person) => `${oneLine(p.name)} <${oneLine(p.email)}>`;
   const who = merged?.who;
   const all = merged?.senders ?? [{ from: sub.from, receivedAt, ...(sub.note ? { note: sub.note } : {}) }];
-  const nobody = all.map((x) => x.from.name).filter((n, i, a) => a.indexOf(n) === i).join(' or ');
-  const by = (id: string) => (who?.[id] ? ` (from ${person(who[id]!)})` : '');
-  const name = (id: string) => who?.[id]?.name ?? sub.from.name;
-  const head = [`# What ${def.for} told the factory`, ''];
-  if (merged) head.push(`Replies to "${def.title}" (form ${def.id}, version ${def.version}): ${merged.senders.map((x) => `${person(x.from)}, received ${x.receivedAt}`).join('; ')}.`, '');
-  else head.push(`Reply to "${def.title}" (form ${def.id}, version ${def.version}) from ${person(sub.from)}, received ${receivedAt}.`, '');
-  const notes = all.filter((x) => x.note?.trim()).map((x) => `Note from ${x.from.name}: ${oneLine(x.note!)}`);
+  const nobody = all.map((x) => oneLine(x.from.name)).filter((n, i, a) => a.indexOf(n) === i).join(' or ');
+  const from = (p: Person | undefined) => (p ? ` (from ${person(p)}, unverified)` : '');
+  const by = (id: string) => from(who?.[id]);
+  const name = (id: string) => oneLine(who?.[id]?.name ?? sub.from.name);
+  const asked = (a: Ask) => `${oneLine(a.name)} <${oneLine(a.email)}>${a.note ? ` (${oneLine(a.note)})` : ''}`;
+  const head = [`# What ${oneLine(def.for)} told the factory`, ''];
+  if (merged) head.push(`Replies to "${oneLine(def.title)}" (form ${def.id}, version ${def.version}): ${merged.senders.map((x) => `${person(x.from)}, received ${oneLine(x.receivedAt)}`).join('; ')}.`, '', IDENTITY, '');
+  else head.push(`Reply to "${oneLine(def.title)}" (form ${def.id}, version ${def.version}) from ${person(sub.from)}, received ${oneLine(receivedAt)}.`, '');
+  const notes = all.filter((x) => x.note?.trim()).map((x) => `Note from ${oneLine(x.from.name)}: ${oneLine(x.note!)}`);
   if (notes.length) head.push(...notes, '');
+  const later = (x: Settled) => (merged?.asks?.[x.item.id] ?? []).map((a) => ({ text: `- ${oneLine(x.item.label)}: answered above; also to be asked of ${asked(a)}.${from(a.by)}`, said: true }));
   const sections = def.sections.map((sec) => {
     const lines: { text: string; said: boolean }[] = [];
     const here = s.filter((x) => x.section.id === sec.id);
@@ -363,20 +398,20 @@ function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merg
     const proposed = here.filter((x) => x.item.from !== undefined && x.state === 'taken' && !x.note);
     const confirmed = proposed.filter((x) => x.touched);
     const assumed = proposed.filter((x) => !x.touched);
-    if (confirmed.length) lines.push({ text: `- Confirmed as the factory proposed: ${confirmed.map((x) => `${x.item.id} (by ${name(x.item.id)})`).join(', ')}.`, said: true });
+    if (confirmed.length) lines.push({ text: `- Confirmed as the factory proposed: ${confirmed.map((x) => `${x.item.id} (by ${who?.[x.item.id] ? `${person(who[x.item.id]!)}, unverified` : name(x.item.id)})`).join(', ')}.`, said: true });
     if (assumed.length) lines.push({ text: `- Not confirmed by ${nobody}; the factory's proposals stand as assumptions: ${assumed.map((x) => x.item.id).join(', ')}.`, said: false });
+    for (const x of proposed) lines.push(...later(x));
     for (const x of here.filter((x) => !proposed.includes(x))) {
+      const label = oneLine(x.item.label);
       if (x.item.kind === 'files') {
         const fs = sub.files.filter((f) => f.item === x.item.id);
-        const asked = x.state === 'ask' ? ` To be sent by ${x.ask!.name} <${x.ask!.email}>${x.ask!.note ? ` (${oneLine(x.ask!.note)})` : ''}.${by(x.item.id)}` : '';
-        lines.push({ text: `- ${x.item.label}: ${fs.length ? `${fs.length} file${fs.length === 1 ? '' : 's'} sent.` : 'none sent.'}${asked}`, said: fs.length > 0 || x.state === 'ask' });
+        const ask = x.state === 'ask' ? ` To be sent by ${asked(x.ask!)}.${by(x.item.id)}` : '';
+        lines.push({ text: `- ${label}: ${fs.length ? `${fs.length} file${fs.length === 1 ? '' : 's'} sent.` : 'none sent.'}${ask}`, said: fs.length > 0 || x.state === 'ask' });
         for (const f of fs) {
-          const from = merged?.files[f.key];
-          lines.push({ text: `  - ${f.name} (${f.type}, ${kb(f.size)}, sha256 ${f.sha256.slice(0, 16)}, key ${f.key})${f.confirmed ? ', checked by the sender for student details' : ''}${from ? `, sent by ${person(from)}` : ''}`, said: true });
+          const sender = merged?.files[f.key];
+          lines.push({ text: `  - ${oneLine(f.name)} (${oneLine(f.type)}, ${kb(f.size)}, sha256 ${oneLine(String(f.sha256).slice(0, 16))}, key ${oneLine(f.key)})${f.confirmed ? ', checked by the sender for student details' : ''}${sender ? `, sent by ${person(sender)}, unverified` : ''}`, said: true });
         }
-        continue;
-      }
-      if (x.state === 'ask') lines.push({ text: `- ${x.item.label}: not answered yet; to be asked of ${x.ask!.name} <${x.ask!.email}>${x.ask!.note ? ` (${oneLine(x.ask!.note)})` : ''}.${by(x.item.id)}`, said: true });
+      } else if (x.state === 'ask') lines.push({ text: `- ${label}: not answered yet; to be asked of ${asked(x.ask!)}.${by(x.item.id)}`, said: true });
       else {
         const how =
           x.state === 'changed'
@@ -384,10 +419,11 @@ function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merg
             : x.touched
               ? `the factory’s recommendation, confirmed by ${name(x.item.id)}`
               : `the factory’s recommendation; not confirmed by ${nobody}: an assumption`;
-        lines.push({ text: `- ${x.item.label}: ${oneLine(show(x.value)) || '(left blank)'} (${how}).${x.note ? ` Note: ${oneLine(x.note)}` : ''}${by(x.item.id)}`, said: x.touched });
+        lines.push({ text: `- ${label}: ${oneLine(show(x.value)) || '(left blank)'} (${how}).${x.note ? ` Note: ${oneLine(x.note)}` : ''}${by(x.item.id)}`, said: x.touched });
       }
+      lines.push(...later(x));
     }
-    return { title: sec.title, lines };
+    return { title: oneLine(sec.title), lines };
   });
   return { head, nobody, sections };
 }
@@ -411,15 +447,16 @@ export function toSource(def: IntakeDef, sub: Submission, receivedAt: string, me
 /**
  * The reply as the factory reads it, in two sources: `said`, only what a sender chose, corrected, passed on or sent,
  * which the walk reads as theirs; and `assumed`, every recommendation nobody touched and every request nobody
- * answered, which the walk reads as the factory's own assumptions (empty when there are none). A sender is who they
- * said they are: the name and email they typed, checked for form, not authenticated.
+ * answered, which the walk reads as the factory's own assumptions (empty when there are none). Both say that a
+ * sender is who they said they are: the name and email they typed, not authenticated.
  */
 export function toSources(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged): { readonly said: string; readonly assumed: string } {
   const d = draw(def, sub, receivedAt, merged);
-  const said = `${[...d.head, ...body(d.sections, (x) => x)].join('\n').trimEnd()}\n`;
+  const head = merged ? d.head : [...d.head.slice(0, 4), IDENTITY, '', ...d.head.slice(4)];
+  const said = `${[...head, ...body(d.sections, (x) => x)].join('\n').trimEnd()}\n`;
   const rest = body(d.sections, (x) => !x);
   const assumed = rest.length
-    ? `${[`# What the factory assumes for ${def.for}`, '', `These were not chosen by ${d.nobody} in reply to "${def.title}" (form ${def.id}, version ${def.version}): each is the factory's recommendation or request, standing as its assumption until a person answers it.`, '', ...rest].join('\n').trimEnd()}\n`
+    ? `${[`# What the factory assumes for ${oneLine(def.for)}`, '', `These were not chosen by ${d.nobody} in reply to "${oneLine(def.title)}" (form ${def.id}, version ${def.version}): each is the factory's recommendation or request, standing as its assumption until a person answers it.`, '', IDENTITY, '', ...rest].join('\n').trimEnd()}\n`
     : '';
   return { said, assumed };
 }
