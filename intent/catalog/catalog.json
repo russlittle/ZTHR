@@ -2706,6 +2706,16 @@
       ],
       "tests": 16,
       "home": "intent/blocks/textfile"
+    },
+    {
+      "name": "docx-write",
+      "purpose": "Word documents written directly: built-in heading styles, real bulleted and numbered lists, tables with repeating header rows and captions, form fields, images that must have alt text, and the language and document properties set",
+      "requires": [
+        "imagemeta",
+        "tabular"
+      ],
+      "tests": 10,
+      "home": "intent/blocks/docx-write"
     }
   ]
 }
