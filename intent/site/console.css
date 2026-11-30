@@ -320,3 +320,27 @@ footer.foot { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14
 .hire-q .chk input { margin-top: 3px; }
 .hire-q .src-tag { flex-basis: 100%; margin-left: 24px; font-size: .85em; }
 .hire-sum ul { margin: 6px 0 0; }
+/* People: the admin surface */
+.adm { display: grid; gap: 22px; margin: 12px max(4vw, 16px) 40px; }
+.adm-sheet h2 { margin: 0 0 12px; font-size: 22px; }
+.adm-status:empty { display: none; }
+.adm-status { margin: 0; padding: 10px 14px; border-left: 4px solid var(--done); background: var(--sheet); font-weight: 600; }
+.adm-row { display: grid; gap: 4px; margin: 0 0 14px; max-width: 34rem; border: 0; padding: 0; }
+.adm-row legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+.adm-row label:not(.adm-check) { font-weight: 600; }
+.adm-row input:not([type]), .adm-row input[type=email] { min-height: 44px; padding: 6px 10px; font: 400 16px var(--body); color: var(--ink); background: var(--sheet); border: 1.5px solid var(--field); border-radius: 6px; }
+.adm-row input:focus-visible, .adm-check input:focus-visible, .adm .btn:focus-visible, .adm-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.adm-check { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.adm-check input { width: 20px; height: 20px; accent-color: var(--blue); }
+.adm-areas { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 0 28px; }
+.adm-error { margin: 0 0 10px; color: var(--red); font-weight: 600; }
+.adm-error:empty { display: none; }
+.adm-scroll { overflow-x: auto; }
+.adm-table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.adm-table caption { text-align: left; padding: 0 0 8px; }
+.adm-table th, .adm-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+.adm-table thead th { border-bottom: 2px solid var(--ink); font-size: 14px; }
+.adm-table tbody th { font-weight: 600; }
+.adm-actions { white-space: nowrap; }
+.adm-actions .btn { min-height: 36px; padding: 4px 10px; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.adm-log { margin: 8px 0 0; padding-left: 1.6em; display: grid; gap: 4px; }
