@@ -57,11 +57,12 @@ if (cmd === 'floor') {
     process.exit(ok ? 0 : 1);
   }
   if (rest[0] === 'run' && arg('--orders') && into) {
-    const results = run(arg('--orders')!, into, arg('--worker') ?? process.env['FLOOR_WORKER'] ?? null);
+    const only = (arg('--only') ?? '').split(',').filter(Boolean);
+    const results = run(arg('--orders')!, into, arg('--worker') ?? process.env['FLOOR_WORKER'] ?? null, () => new Date(), only);
     for (const r of results) process.stdout.write(`${r.accepted ? 'accepted' : 'not accepted'}  ${r.order}${r.failed ? `  (${r.failed})` : ''}\n`);
     process.exit(results.some((r) => !r.accepted) ? 1 : 0);
   }
-  process.stderr.write('usage: intent floor plan --package <release dir> --into <build dir> [--pilot]\n       intent floor plan --workspace <dir> --into <build dir>   (a pilot: nothing is issued)\n       intent floor run --orders <dir> --into <build dir> [--worker "<cmd>"]\n');
+  process.stderr.write('usage: intent floor plan --package <release dir> --into <build dir> [--pilot]\n       intent floor plan --workspace <dir> --into <build dir>   (a pilot: nothing is issued)\n       intent floor run --orders <dir> --into <build dir> [--worker "<cmd>"] [--only <order,order>]\n');
   process.exit(2);
 }
 if (cmd === 'walk') {

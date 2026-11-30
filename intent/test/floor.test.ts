@@ -49,6 +49,7 @@ test('the floor runs only orders whose prerequisites are accepted, judges by the
   assert.deepEqual(honest.map((r) => [r.order, r.accepted]), [[a.id, true], [b.id, true]]);
   assert.equal(readFileSync(join(dir, 'floor.log.jsonl'), 'utf8').trim().split('\n').length, 3, 'every attempt is logged');
   assert.deepEqual(run(orders, dir, 'touch built-a'), [], 'accepted orders are not run again');
+  assert.deepEqual(run(orders, mkdtempSync(join(tmpdir(), 'floor-only-')), 'true', () => new Date(), [b.id]), [], 'with --only, an order runs only when named and ready');
 });
 
 test('planted: a journey skeleton is not implemented, however much it says in comments; an export outside comments is', async () => {

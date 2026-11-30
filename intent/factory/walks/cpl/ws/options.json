@@ -1,0 +1,13 @@
+{
+  "connect": {
+    "identity": "entra-id",
+    "chat": "teams"
+  },
+  "compliance": [
+    "ferpa",
+    "glba",
+    "section-508"
+  ],
+  "usage": "counts",
+  "feedback": "everywhere"
+}

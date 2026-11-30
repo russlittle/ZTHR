@@ -6,6 +6,9 @@
  *   sources/            the person's own files, as given
  *   readings/           readings from model families, one file each
  *   answers.json        every answer so far; a later answer to the same question replaces the earlier one
+ *   options.json        (optional) the spec sheet's choices: sign-in, connections, compliance, where it runs
+ *   journeys.json       (optional) the journeys chosen: suggestions by id, and the holder's own
+ *   people.json         (optional) who holds it, and how each person it serves is tuned
  *   releases/rev-N/     each issued revision, and rev-N.zip beside it
  *   history.jsonl       one line per revision: its number, package hash, reason, readiness, and the agents'
  *                       ledger head at that moment (an anchor for the log)
@@ -63,7 +66,12 @@ export function load(ws: Workspace): Prepared {
   const answers = JSON.parse(readFileSync(join(ws.dir, 'answers.json'), 'utf8')) as Record<string, Given>;
   const last = history(ws).at(-1);
   const prior = last ? (JSON.parse(readFileSync(join(ws.dir, 'releases', `rev-${last.revision}`, 'balloons.json'), 'utf8')) as Record<string, number>) : undefined;
-  return prepare({ files, readings, answers, ...(prior ? { prior } : {}) });
+  // What the studio keeps beside the words is kept here too, so a package built from a workspace is the one the holder chose.
+  const optional = <T>(f: string): T | undefined => (existsSync(join(ws.dir, f)) ? (JSON.parse(readFileSync(join(ws.dir, f), 'utf8')) as T) : undefined);
+  const options = optional<NonNullable<Parameters<typeof prepare>[0]['options']>>('options.json');
+  const journeys = optional<NonNullable<Parameters<typeof prepare>[0]['journeys']>>('journeys.json');
+  const people = optional<NonNullable<Parameters<typeof prepare>[0]['people']>>('people.json');
+  return prepare({ files, readings, answers, ...(prior ? { prior } : {}), ...(options ? { options } : {}), ...(journeys ? { journeys } : {}), ...(people ? { people } : {}) });
 }
 
 /** Issue the next revision. After the first, a reason is required; the release is refused without one. */

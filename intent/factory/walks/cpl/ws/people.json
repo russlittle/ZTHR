@@ -1,0 +1,26 @@
+{
+  "holder": {
+    "name": "Russ Little",
+    "role": "Holder"
+  },
+  "tune": {
+    "students": {
+      "device": "phone",
+      "language": "Spanish",
+      "assistive": "low vision",
+      "often": "once"
+    },
+    "faculty evaluators and the faculty academic review committee": {
+      "device": "laptop",
+      "language": "English",
+      "assistive": "screen reader",
+      "often": "weekly"
+    },
+    "faculty mentors": {
+      "device": "either",
+      "language": "English",
+      "assistive": "none",
+      "often": "daily"
+    }
+  }
+}

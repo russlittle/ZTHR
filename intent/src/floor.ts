@@ -68,6 +68,10 @@ const WHAT: Record<OrderKind, string> = {
 /** The work orders for one build manifest, in build order. */
 /** Where the block library is, from the build directory: a product built beside the factory reaches it at ../intent/blocks. */
 export const LIBRARY = '../intent/blocks';
+/** A product built beside the factory typechecks with the factory's own compiler. */
+export const TYPECHECK = 'npx --prefix ../intent tsc --noEmit -p .';
+/** node --test takes files, not a folder: every test file under a path. */
+const testsUnder = (dir: string) => `node --test "${dir}/**/*.test.ts"`;
 
 export function plan(lines: readonly BomLine[], opts: { pilot: boolean; library?: string }): Order[] {
   const lib = opts.library ?? LIBRARY;
@@ -97,13 +101,13 @@ export function plan(lines: readonly BomLine[], opts: { pilot: boolean; library?
     after: [],
     mayEdit: ['package.json', 'tsconfig.json', 'src/app/**', 'src/journeys/index.ts', 'README.md'],
     journeys: [],
-    acceptance: ['npx tsc --noEmit -p .', 'node --test src/app'],
+    acceptance: [TYPECHECK, testsUnder('src/app')],
     pilot: opts.pilot,
     prompt: [
       `${opts.pilot ? 'PILOT BUILD: the package is not signed and released. Build it to learn; nothing built from this order ships.\n\n' : ''}Order 000-scaffold: the product skeleton.`,
       'Make the product’s skeleton from the package: its package.json and tsconfig, the app entry that every part plugs into, the settings it reads (spec-sheet.json and connections.json in the package say which), and src/journeys/index.ts exporting each journey as it is built. No feature yet: every part comes after this.',
       'You may change only: package.json, tsconfig.json, src/app/**, src/journeys/index.ts, README.md.',
-      'It is done when every acceptance command exits 0, run from the build directory:\n  npx tsc --noEmit -p .\n  node --test src/app',
+      `It is done when every acceptance command exits 0, run from the build directory:\n  ${TYPECHECK}\n  ${testsUnder('src/app')}`,
     ].join('\n\n'),
   };
   return [scaffold, ...order.map((l, i) => {
@@ -113,9 +117,9 @@ export function plan(lines: readonly BomLine[], opts: { pilot: boolean; library?
     const mayEdit = kind === 'wire' ? ['src/wiring/**'] : kind === 'make-part' ? [`src/parts/${slug(l.part)}/**`] : [`${lib}/${block}/**`];
     const journeys = l.journeys.map((j) => `tests/journeys/${j}.ts`);
     const acceptance = [
-      'npx tsc --noEmit -p .',
+      TYPECHECK,
       ...(kind === 'extend-block' || kind === 'make-block' ? [`node --test ${lib}/${block}/${block}.test.ts`, `(cd ${lib}/../.. && node tools/mutation/run.ts ${block})`] : []),
-      ...(kind === 'make-part' ? [`node --test src/parts/${slug(l.part)}`] : []),
+      ...(kind === 'make-part' ? [testsUnder(`src/parts/${slug(l.part)}`)] : []),
       // A journey skeleton exports nothing and would pass any test run; the floor checks it is implemented, QA runs it.
       ...journeys.map((j) => `intent floor journey ${j}`),
     ];
@@ -186,7 +190,7 @@ export interface Result {
 }
 
 /** Run each order not yet accepted whose prerequisites are, through the worker, then its acceptance. Never commits. */
-export function run(ordersDir: string, buildDir: string, worker: string | null, now: () => Date = () => new Date()): Result[] {
+export function run(ordersDir: string, buildDir: string, worker: string | null, now: () => Date = () => new Date(), only: readonly string[] = []): Result[] {
   const log = join(buildDir, 'floor.log.jsonl');
   const accepted = new Set(
     existsSync(log)
@@ -204,7 +208,7 @@ export function run(ordersDir: string, buildDir: string, worker: string | null, 
     .map((f) => JSON.parse(readFileSync(join(ordersDir, f), 'utf8')) as Order);
   const out: Result[] = [];
   for (const o of orders) {
-    if (accepted.has(o.id) || !o.after.every((a) => accepted.has(a))) continue;
+    if (accepted.has(o.id) || !o.after.every((a) => accepted.has(a)) || (only.length && !only.includes(o.id))) continue;
     if (!worker) {
       out.push({ order: o.id, accepted: false, failed: 'no worker: dry run', at: now().toISOString() });
       continue;
