@@ -1,0 +1,22 @@
+[
+  {
+    "family": "sample-a",
+    "problem": "invoices go out late and are easy to lose track of",
+    "why": "the business gets paid on time",
+    "outcomes": ["every finished job is invoiced within a day"],
+    "people": [{ "name": "owner", "side": "primary" }, { "name": "clients", "side": "other" }],
+    "measures": [{ "text": "invoices paid by their due date", "tolerance": "eight in ten invoices" }],
+    "constraints": ["never send an invoice to the wrong client"],
+    "nonGoals": ["doing the accounts"]
+  },
+  {
+    "family": "sample-b",
+    "problem": "invoices go out late and are easy to lose track of",
+    "why": "the business gets paid on time",
+    "outcomes": ["every finished job is invoiced within a day"],
+    "people": [{ "name": "owner", "side": "primary" }, { "name": "clients", "side": "other" }],
+    "measures": [{ "text": "invoices paid by their due date", "tolerance": "eight in ten invoices" }],
+    "constraints": ["never send an invoice to the wrong client"],
+    "nonGoals": ["doing the accounts"]
+  }
+]

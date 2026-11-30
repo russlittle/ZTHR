@@ -1,0 +1,13 @@
+{
+  "order": 3,
+  "product": "Food pantry volunteer shifts (example)",
+  "summary": "Every redline settled and the schematic signed by the person who holds it, ready for engineering.",
+  "state": "signed",
+  "signedAt": "2026-11-02T15:30:00.000Z",
+  "line": {
+    "name": "Neighbourhood services",
+    "serves": "neighbours, and the volunteers who run local services",
+    "end": "neighbours get what they need from the people around them"
+  },
+  "holder": { "name": "Luis Moreno (an example)", "role": "Volunteer coordinator" }
+}

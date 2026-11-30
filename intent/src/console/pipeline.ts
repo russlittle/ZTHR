@@ -14,6 +14,7 @@ import intentData from '../../catalog/intent.json' with { type: 'json' };
 import { prepare, type Given } from '../pipeline.ts';
 import type { OwnJourney } from '../journeys.ts';
 import { gauges } from '../release.ts';
+import { exampleCopy } from '../studio/examples.ts';
 import { statusOf, type Feed, type Status } from './feed.ts';
 import { AREAS, pageHref, stepOf, type Station } from './plant-model.ts';
 import catalogData from '../../catalog/catalog.json' with { type: 'json' };
@@ -96,7 +97,8 @@ export interface Flow {
   readonly outputs: Record<OutputKey, { light: Light; text: string }>;
   readonly title: string;
   readonly end: string | null;
-  readonly source: 'factory' | 'studio';
+  /** Where it comes from: the factory's own feed, the person's studio, or a built-in example, which is neither. */
+  readonly source: 'factory' | 'studio' | 'example';
   readonly where: string;
   readonly stages: readonly Stage[];
   readonly items: readonly Item[];
@@ -311,6 +313,15 @@ export function studioFlow(raw: string | null, f: Feed | null): Flow | null {
       };
     }),
   };
+}
+
+/**
+ * A built-in example's flow, worked out from a fresh copy exactly as the studio's own is. It is marked as an example,
+ * so it can never pass for the factory's reference product or for the person's own.
+ */
+export function exampleFlow(slug: string): Flow | null {
+  const f = studioFlow(JSON.stringify(exampleCopy(slug)), null);
+  return f ? { ...f, id: `example:${slug}`, source: 'example', where: `/intent?example=${encodeURIComponent(slug)}` } : null;
 }
 
 /** What every app draws on: the standard assemblies, the parts catalogue and the team minimum, maintained by the fleet. */

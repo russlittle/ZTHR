@@ -1,0 +1,13 @@
+{
+  "order": 2,
+  "product": "Clinic appointment reminders (example)",
+  "summary": "Health information in scope under HIPAA, a few redlines settled and the rest still open.",
+  "state": "questions",
+  "line": {
+    "name": "Community health",
+    "serves": "patients of a neighbourhood clinic, and the staff who care for them",
+    "end": "patients get the care they need, close to home"
+  },
+  "holder": { "name": "Dr. Amara Okafor (an example)", "role": "Clinic operations lead" },
+  "options": { "compliance": ["hipaa"] }
+}

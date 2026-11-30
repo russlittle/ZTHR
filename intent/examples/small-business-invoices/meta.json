@@ -1,0 +1,17 @@
+{
+  "order": 5,
+  "product": "Small business invoices (example)",
+  "summary": "Released twice: revision 2 adds overdue reminders, and its change notice says what changed and why.",
+  "state": "released",
+  "signedAt": "2026-11-12T09:00:00.000Z",
+  "line": {
+    "name": "Small business tools",
+    "serves": "owners of small businesses, and their clients",
+    "end": "small businesses spend their time on the work, not the paperwork"
+  },
+  "holder": { "name": "Grace Lin (an example)", "role": "Owner, Lin Plumbing" },
+  "revisions": [
+    { "words": "intent.rev-1.md", "answers": "answers.rev-1.json", "reason": null },
+    { "reason": "Clients asked for a nudge: added a reminder when an invoice is 7 days overdue" }
+  ]
+}

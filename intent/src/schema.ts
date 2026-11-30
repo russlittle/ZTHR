@@ -383,13 +383,12 @@ const lit = (t: string) => `'${t.replace(/'/g, "''")}'`;
 const qi = (k: string) => `"${k}"`;
 
 export function ddl(s: Schema): string {
-  const byKey = new Map(s.entities.map((e) => [e.key, e]));
   const tables = s.entities.map((e) => {
     const cols = e.fields.map((f) => {
       const ref = f.type.startsWith('ref:') ? s.relations.find((r) => r.from === e.key && r.field === f.key) : undefined;
       const type = ref ? 'varchar' : SQL_TYPE[f.type]!;
       const checks = [f.type === 'state' && f.states?.length ? `check (${qi(f.key)} in (${f.states.map(lit).join(', ')}))` : '', f.type === 'money' ? `check (${qi(f.key)} >= 0)` : ''].filter(Boolean).join(' ');
-      return `  ${qi(f.key)} ${type}${f.key === 'id' ? ' primary key' : f.required ? ' not null' : ''}${ref ? ` references ${qi(byKey.get(ref.to)!.key)} (id)` : ''}${checks ? ` ${checks}` : ''}`;
+      return `  ${qi(f.key)} ${type}${f.key === 'id' ? ' primary key' : f.required ? ' not null' : ''}${ref ? ` references ${qi(ref.to)} (id)` : ''}${checks ? ` ${checks}` : ''}`;
     });
     const comments = [`comment on table ${qi(e.key)} is ${lit(`${e.name}: ${e.what} Kept ${e.retention}. ${e.maintainedBy === 'fleet' ? 'A fleet pattern' : 'Yours'}.`)};`, ...e.fields.map((f) => `comment on column ${qi(e.key)}.${qi(f.key)} is ${lit(`${f.meaning}. ${cap(f.sensitivity)}.${f.from === 'your words' ? ` Your words, line ${f.line}.` : ''}`)};`)];
     return `create table ${qi(e.key)} (\n${cols.join(',\n')}\n);\n${comments.join('\n')}`;

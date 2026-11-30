@@ -6,9 +6,11 @@
  *   intent-studio:library:v1      every other product, kept whole, ready to open again
  *
  * A product started in a line begins with the line's spec-sheet choices and its end in mind, so engineering only
- * works out what is different about it.
+ * works out what is different about it. A built-in example opened in the studio and left as it came is not one of the
+ * person's products: it is neither listed nor kept here.
  */
 import type { Options } from '../interfaces.ts';
+import { untouchedCopyOf } from '../studio/examples.ts';
 
 /** The spec-sheet choices a line hands every product started in it. */
 export const LINE_CHOICES = ['compliance', 'identity', 'tickets', 'chat', 'feedback', 'api', 'usage'] as const;
@@ -58,12 +60,20 @@ export function saveLine(l: Omit<Line, 'id' | 'at' | 'products'> & { id?: string
 
 interface Saved {
   words?: string;
+  readings?: unknown[];
+  answers?: Record<string, unknown>;
+  journeys?: { accepted?: unknown[]; own?: unknown[] };
+  provided?: unknown;
+  tune?: Record<string, unknown>;
   product?: string;
   path?: string;
   options?: Options;
   releases?: unknown[];
   signed?: unknown;
 }
+
+/** Work worth keeping: words written, and not a built-in example exactly as it came. */
+const kept = (s: Saved | null): s is Saved => !!s && !!s.words?.trim() && untouchedCopyOf(s) === null;
 
 const titleOf = (s: Saved) => /^#\s+(.+)$/m.exec(s.words ?? '')?.[1]?.trim() ?? '';
 const nameOf = (s: Saved) => s.product?.trim() || titleOf(s) || 'Untitled product';
@@ -82,13 +92,13 @@ export function products(): ProductRow[] {
   const lib = get<Record<string, Saved>>(LIBRARY, {});
   const lineOf = (n: string) => lines().find((l) => l.products.includes(n))?.name ?? null;
   const row = (s: Saved, open: boolean): ProductRow => ({ name: nameOf(s), line: lineOf(nameOf(s)), open, words: (s.words ?? '').split('\n').filter((x) => x.trim()).length, released: (s.releases ?? []).length, signed: !!s.signed });
-  return [...(cur && cur.words?.trim() ? [row(cur, true)] : []), ...Object.values(lib).map((s) => row(s, false))];
+  return [...(kept(cur) ? [row(cur, true)] : []), ...Object.values(lib).map((s) => row(s, false))];
 }
 
 /** Put the product open in the studio away, whole, so another can be opened. */
 export function stash(): void {
   const cur = get<Saved | null>(CURRENT, null);
-  if (!cur || !cur.words?.trim()) return;
+  if (!kept(cur)) return;
   put(LIBRARY, { ...get<Record<string, Saved>>(LIBRARY, {}), [nameOf(cur)]: cur });
 }
 
