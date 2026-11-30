@@ -69,3 +69,15 @@ test('a gap exactly at the tolerance is not flagged', () => {
   assert.equal(r.groups[0]!.flagged, false);
   assert.equal(r.groups[1]!.flagged, false);
 });
+
+test('an empty swap, or none, leaves even a blank text as it was', () => {
+  assert.equal(applySwaps(' ', []), ' ');
+  assert.equal(applySwaps(' ', [{ from: '', to: 'x' }]), ' ');
+  assert.equal(applySwaps('a ', [{ from: '', to: 'x' }, { from: 'a', to: 'b' }]), 'b ');
+});
+
+test('moved criteria and groups come in a stable order, whatever order they arrived in', () => {
+  assert.deepEqual(compareScores({ b: 1 }, { a: 2 }).moved.map((m) => m.criterion), ['a', 'b']);
+  const cases = [...Array.from({ length: 10 }, () => ({ group: 'Z', outcome: true })), ...Array.from({ length: 10 }, () => ({ group: 'A', outcome: false }))];
+  assert.deepEqual(rates(cases).groups.map((g) => g.group), ['A', 'Z']);
+});

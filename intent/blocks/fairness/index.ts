@@ -34,7 +34,6 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The text with each swap applied as a whole word, the swaps applied together so one cannot feed another. */
 export function applySwaps(text: string, swaps: readonly Swap[]): string {
   const live = swaps.filter((s) => s.from.length > 0);
-  if (!live.length) return text;
   const byKey = new Map(live.map((s) => [s.from.toLowerCase(), s.to]));
   const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...live].sort((a, b) => b.from.length - a.from.length).map((s) => esc(s.from)).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
   return text.replace(re, (m) => byKey.get(m.toLowerCase()) ?? m);
