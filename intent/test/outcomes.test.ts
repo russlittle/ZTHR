@@ -76,3 +76,22 @@ test('the framework travels in the package as data, with its documents built fro
   assert.match(f['outcomes/map.md']!, /\| \*\*Highest\*\* \|/);
   assert.deepEqual(f, release(p, { revision: 1 }).files);
 });
+
+test('an outcome longer than a gauge id still finds its journey', () => {
+  const long = 'A student tells their story in their own words, attaches evidence of what they learned, and sees how it could count';
+  const p = prepare({ files: [{ path: 'rough.md', text: `# Credit for learning\n\nIt works when: ${long}.\n` }] });
+  const o = framework(p, manifest(p)).outcomes.find((x) => x.outcome.startsWith('A student tells their story'))!;
+  assert.ok(o, 'the long outcome is on the schematic');
+  const walk = o.assessments.find((a) => a.method === 'journey walk')!;
+  assert.notEqual(walk.instrument, 'no journey yet');
+  assert.ok(!o.missing.includes('a journey that walks to it'));
+});
+
+test('journeys for a long outcome, walked first time, returning, in low vision or another language, stay tied to it', () => {
+  const long = 'A student tells their story in their own words, attaches evidence of what they learned, and sees how it could count';
+  const p = prepare({ files: [{ path: 'rough.md', text: `# Credit for learning\n\nIt works when: ${long}.\n` }] });
+  const o = p.statements.find((s) => s.slot === 'outcome' && s.text.startsWith('A student tells their story'))!;
+  const variants = suggestJourneys(p).filter((j) => ['first time', 'returning', 'low vision', 'another language'].includes(j.kind));
+  assert.ok(variants.length >= 4);
+  for (const j of variants) assert.deepEqual(j.balloons, [o.balloon], `${j.kind} is tied to the outcome it walks`);
+});

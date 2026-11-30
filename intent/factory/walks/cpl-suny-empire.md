@@ -33,6 +33,42 @@ flowchart LR
 | Factory floor | Not started | The maintenance crew exists for block mutations only | — | No station builds a new product from a build package. The crew failed on every GitHub run because its own preflight test counted the `GITHUB_ACTIONS` flag as a leaked credential (fixed, 214ed0b) |
 | QA, Shipping, Fleet | Not started | — | — | The reference product's evidence is shown; a new product has no path into them |
 
+## The design loop: C to A
+
+The review the studio runs before signing grades the intent by rule. The loop ran it against the engine directly,
+changed the intent in the holder's voice, and ran it again, until every rater and every person reached A.
+
+| Rater | First read | After the loop |
+| --- | --- | --- |
+| Overall | C | A |
+| Product | A- | A |
+| Engineering | B | A |
+| QA | F | A |
+| Design and access | C+ | A |
+| Security and privacy | B | A |
+
+What moved it: accepting the journeys the factory suggests; a goal and a limit in words for every person on the other
+side; the records described in the holder's words; how each person uses it (device, language, assistive technology,
+how often); the frameworks that apply named outright; and one rule reworded as a "never" so a journey tries to break it.
+
+Engine defects the loop found and fixed, each with a test that fails without the fix:
+
+- Outcomes were matched to their journeys by an id cut at three different lengths (48, 56 and 60 characters), so any
+  outcome longer than 48 characters never found its journey: the review asked for journeys that already existed, and
+  the first-time, returning, low vision and another-language journeys were tied to nothing, so no intent could ever
+  master the accessible, plain, recoverable or inclusive platform outcomes.
+
+Defects found and left for a decision:
+
+- The education role lexicon is the Student Advocate's: an intent that mentions students or a college is offered
+  counseling, case management, housing, utility, food and community health staff as people who may see its records.
+  Credit for prior learning has none of them. The lexicon needs domains by purpose, not one per sector.
+- The plant's workspace keeps the words, readings and answers but not the journeys accepted or how each person is
+  tuned; the studio keeps both. The same intent grades lower in the plant than in the studio. The tuning and staff
+  answers used in the loop are kept in `cpl/tuning-and-staff.json` until the workspace can hold them.
+- A typed answer in the studio has no confirm button; Enter adds a line, and the answer is kept only when focus leaves
+  the box.
+
 ## Running the plant
 
 The intent, the first reading and the workspace are in [cpl/](cpl/): `intent.md` is the holder's words as entered in
