@@ -63,7 +63,7 @@ export function suggestJourneys(p: Prepared): Suggestion[] {
     add('take back', 'Permission given must be just as easy to take back, and the change must hold everywhere at once.', [t.balloon], { phase: 3, persona: first.persona, goal: `Take it back, and see the change hold at once: ${t.text}` }, t.text);
   // The same outcome for someone new, and for someone who does it every week.
   for (const g of base) {
-    const o = outcomes.find((x) => slug(x.text) === g.id);
+    const o = outcomes.find((x) => x.text === g.goal);
     const b = o ? [o.balloon] : [];
     add('first time', 'Someone new needs to be walked through it; the journey proves they get there without help.', b, { persona: `${g.persona}, first time`, goal: `For the first time, with no help: ${g.goal}`, modes: ['walk-me-through'], budget: { actions: g.budget.actions + 3, ms: g.budget.ms } }, g.id);
     add('returning', 'Someone who does this often wants it fast; the journey holds it to fewer steps.', b, { persona: `${g.persona}, returning`, goal: `As someone who does this often, quickly: ${g.goal}`, modes: ['brief'], budget: { actions: Math.max(2, g.budget.actions - 2), ms: g.budget.ms } }, g.id);
@@ -73,7 +73,7 @@ export function suggestJourneys(p: Prepared): Suggestion[] {
   if (texts) for (const g of base) add('by text', 'It contacts people, so the journey is walked from the message as well as the app.', [texts.balloon], { persona: g.persona, goal: `From the message alone: ${g.goal}`, channels: ['text'] }, g.id);
   // The experience is part of the intent: the same outcome in low vision mode, in another language, on a small phone.
   for (const g of base.slice(0, 2)) {
-    const o = outcomes.find((x) => slug(x.text) === g.id);
+    const o = outcomes.find((x) => x.text === g.goal);
     const b = o ? [o.balloon] : [];
     add('low vision', 'Low vision and high contrast are offered, so the outcome must be reachable with them on.', b, { persona: `${g.persona} with low vision`, goal: `With low vision mode and high contrast on: ${g.goal}` }, g.id);
     add('another language', 'The whole app can switch language; the outcome must hold in it, not only in English.', b, { persona: `${g.persona} who reads Spanish`, goal: `With the app in Spanish: ${g.goal}` }, g.id);

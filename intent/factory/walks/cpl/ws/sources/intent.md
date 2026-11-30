@@ -43,3 +43,52 @@ How it is put together:
 - Everything is configurable without changing code: which models sit in each seat and from which provider, how far apart scores may be before a rerun, rubrics and curricula, programs and courses, matching rules, which steps are on (AI tier, interview, committee batch actions), forms and notices, sign-in, storage, email and the student information system connection.
 - Runs on either cloud from the same code: our Google Cloud server for review and demonstration, and Microsoft Azure where SUNY Empire will host it. It fits their Microsoft world: sign-in with Microsoft Entra ID (their SUNY Empire accounts), notices by Outlook email and Teams, forms as Word and PDF, and model seats that can use Azure OpenAI and the other Azure AI models as well as Google's. Banner is the student information system it sends awarded credit to.
 - Delivery: a fully working copy on our server, with sample programs, sample students and sample essays, for the IT leader to review; and a download that SUNY Empire's IT can set up in their own Azure subscription with one set of instructions and run and test there, with nothing hard-wired to our server.
+
+
+## What each person comes to do
+
+- Office of Prior Learning staff must be able to check a request, post the fee and assign a qualified evaluator from one screen.
+- continuing education program staff must be able to see which learning in a package counts toward each course of their program.
+- the registrar must receive each award once, with every field Banner needs, and confirms it back.
+- auditors must be able to explain any award from the stored record, without help.
+- information technology staff must be able to retire Lotus Notes once every record is moved and checked.
+- staff who see this information must see only the requests they are assigned to.
+- the outside service and its owner must receive only what the agreement allows: essays without identifying details, never a student's record.
+
+## What each person may never do
+
+- Never: Office of Prior Learning staff change an evaluator's scores or a committee decision.
+- Never: continuing education program staff see an essay outside their own program.
+- Never: the registrar records credit the committee has not awarded.
+- Never: auditors change any record they review.
+- Never: information technology staff read essays or evidence while moving records.
+- Never: staff who see this information see a request they are not assigned to.
+- Never: faculty staff see a student's identity before their blind score is recorded.
+
+The fees it records are covered by the university's GLBA Safeguards Rule program, as a Title IV institution; payment details are never kept here, only that a fee was posted and paid, so PCI DSS applies only to the university's separate payment system. Students must be able to do all of it on a phone. Screens and forms meet Section 508 and WCAG 2.1 AA.
+
+## The information
+
+- A student has a name, a university ID, an email and the program they want to start.
+- A request belongs to one student and has a title, the credits asked for, a level, liberal arts status, a General Education category, a term and a status.
+- A request can be a draft, submitted, with the mentor, with the Office of Prior Learning, with an evaluator, with the committee, awarded, declined or withdrawn.
+- A learning description belongs to one request and keeps the essay exactly as received, with the file it came in and when.
+- A passage belongs to one learning description, has a number and its text, and is marked learning, experience or both.
+- A piece of evidence belongs to one request and has a file, a kind and a description.
+- A program has a name, a level and its learning outcomes; a course belongs to a program and has a code, a title, credits and its learning outcomes.
+- A rubric belongs to one program or course, has a version and its criteria, each with levels.
+- An evaluator has a name, an email, their disciplines, the level they are qualified to teach and how many requests they hold.
+- An assignment belongs to one request and one evaluator, and has any conflict of interest declared.
+- A blind score belongs to one assignment, scores each rubric criterion, cites passage numbers and is recorded before identity is shown.
+- An AI review belongs to one request and keeps every seat's model, prompt, reply, cost, scores and cited passages, and whether the three agreed, reran or split.
+- A recommendation report belongs to one assignment and has the methods used, the elements of learning, the credits, the level with its justification, the liberal arts status with its justification and the title.
+- A committee decision belongs to one report and is approve, change or decline, with the reason and who decided.
+- An award belongs to one committee decision and has the credits, level, liberal arts status, General Education category, where it sits in the degree, the term and the SUNY source and method.
+- A send to Banner belongs to one award, with its idempotency key, the reply and when it was confirmed.
+- An audit event has who, what, when and why, and the hash of the event before it.
+- A fee belongs to one request and has the amount, when it was posted and whether it was paid.
+- Keep requests for as long as the student's academic record is kept.
+- Keep recommendation reports for as long as the student's academic record is kept.
+- Keep committee decisions for as long as the student's academic record is kept.
+- Keep awards for as long as the student's academic record is kept.
+- Keep audit events for as long as the student's academic record is kept.

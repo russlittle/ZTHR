@@ -81,7 +81,9 @@ export interface Framework {
 export function framework(p: Prepared, m: Manifest): Framework {
   const st = p.statements;
   const s: Settled = p.options;
-  const gaugesById = new Map(outcomeGauges(p).map((g) => [g.id, g]));
+  // Keyed by the outcome itself, not the gauge's file id: that id is cut shorter than a feature id, so a long outcome
+  // would never find its journey.
+  const gaugesById = new Map(outcomeGauges(p).map((g) => [featureId(g.goal), g]));
   const chosen = chosenJourneys(p);
   const people = st.filter((x) => x.slot === 'people').map((x) => x.text);
   const lines = m.lines.filter((l) => l.source === 'make: new');
