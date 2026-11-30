@@ -4,7 +4,7 @@ Known-good code for the parts almost every app needs and most apps get wrong, so
 the AI designs only what is different. Each block is plain TypeScript with no dependencies, takes its clock and its
 randomness as arguments so every behaviour is testable, and ships with its tests.
 
-<!-- fact:blocks.count -->310<!-- /fact --> blocks, <!-- fact:blocks.tests -->8488<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->311<!-- /fact --> blocks, <!-- fact:blocks.tests -->8507<!-- /fact --> tests between them:
 
 <!-- gen:blocks-here -->
 | Block | What it holds | Tests |
@@ -319,6 +319,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [xmltv-epg](xmltv-epg/index.ts) | TV guides in XMLTV read and written, channels mapped with time shifts, several sources merged, and recordings planned for the tuners | 17 |
 | [media-name-parse](media-name-parse/index.ts) | Movie, episode, track and extra identities read from file and folder names, with quality, ids and subtitle languages, safe on hostile names | 18 |
 | [matroska-probe](matroska-probe/index.ts) | Matroska and WebM headers read: tracks, HDR, profiles and levels, chapters, tags, attachments, duration, and what a partial read is missing | 18 |
+| [model-panel](model-panel/index.ts) | A panel of model seats from different families between plain-code checks: strict reply schema, citations and quotes checked against numbered passages, allowed targets, score ranges and rules, agreement measured, reruns on disagreement and a split that keeps every answer, each recorded with model, prompt hash and rubric version | 19 |
 <!-- /gen -->
 
 ```mermaid

@@ -2689,6 +2689,16 @@
       "requires": [],
       "tests": 18,
       "home": "intent/blocks/matroska-probe"
+    },
+    {
+      "name": "model-panel",
+      "purpose": "A panel of model seats from different families between plain-code checks: strict reply schema, citations and quotes checked against numbered passages, allowed targets, score ranges and rules, agreement measured, reruns on disagreement and a split that keeps every answer, each recorded with model, prompt hash and rubric version",
+      "requires": [
+        "json-schema",
+        "validate"
+      ],
+      "tests": 19,
+      "home": "intent/blocks/model-panel"
     }
   ]
 }
