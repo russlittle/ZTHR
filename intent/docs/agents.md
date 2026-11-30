@@ -7,7 +7,7 @@ has no tool: an agent can only propose it.
 
 ```mermaid
 flowchart LR
-  P([A person's rough intent]) --> R[Readers<br>two families, apart]
+  P([A person's rough intent]) --> R[Readers<br>three families, apart]
   R --> S[Steward<br>questions, drafts, revisions]
   S -->|proposals| H{{A person signs}}
   H --> S
@@ -189,7 +189,7 @@ The seats, from `catalog/models.json`:
 | Seat | Models, cheapest that fits first |
 | --- | --- |
 | steward | hydrogen (google) |
-| reader | deepseek-flash (deepseek), ollama-llama (llama), hydrogen (google) |
+| reader | deepseek-flash (deepseek), ollama-llama (llama), gpt-oss (openai), hydrogen (google) |
 | builder | ollama-qwen (qwen), deepseek-flash (deepseek) |
 | reviewer | deepseek-flash (deepseek), ollama-llama (llama), ollama-qwen (qwen), hydrogen (google) |
 | operator | deepseek-flash (deepseek) |
@@ -202,7 +202,7 @@ model that can do its job.
 | Seat | Model | Where | Per million tokens, in / out |
 | --- | --- | --- | --- |
 | Steward: planning and orchestration | Gemini 4 Hydrogen | Vertex, global | $1.50 ($0.075 cached) / $7.50 |
-| Readers | DeepSeek V4.1 Flash, then Llama | Vertex global; Ollama | $0.30 / $1.20; nothing |
+| Readers, until three families have read | DeepSeek V4.1 Flash, then Llama, then gpt-oss-120b, then Hydrogen | Vertex global; Ollama | $0.30 / $1.20; nothing; $0.09 / $0.36; $1.50 / $7.50 |
 | Builder | Qwen3 Coder, through any MCP coding agent | Ollama | nothing |
 | Reviewers | DeepSeek V4.1 Flash, then Llama, then Qwen | Vertex global; Ollama | $0.30 / $1.20; nothing |
 | Operator, triager | DeepSeek V4.1 Flash | Vertex global | $0.30 / $1.20 |

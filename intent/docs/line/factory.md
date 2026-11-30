@@ -168,7 +168,7 @@ The fixture judges the work, not the model, so each seat runs the cheapest model
 | Seat | Models, cheapest that fits first |
 | --- | --- |
 | steward | hydrogen (google) |
-| reader | deepseek-flash (deepseek), ollama-llama (llama), hydrogen (google) |
+| reader | deepseek-flash (deepseek), ollama-llama (llama), gpt-oss (openai), hydrogen (google) |
 | builder | ollama-qwen (qwen), deepseek-flash (deepseek) |
 | reviewer | deepseek-flash (deepseek), ollama-llama (llama), ollama-qwen (qwen), hydrogen (google) |
 | operator | deepseek-flash (deepseek) |
