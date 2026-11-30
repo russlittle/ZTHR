@@ -68,3 +68,17 @@ test('the product skeleton is the first order, and every other order waits for i
   assert.ok(o.slice(1).every((x) => x.after.includes('000-scaffold')));
   assert.ok(o[0]!.mayEdit.includes('src/journeys/index.ts'), 'the skeleton is where journeys are exported from');
 });
+
+test('planning a package puts its journeys in the product, where the orders are judged by them', async () => {
+  const { planPackage } = await import('../src/floor.ts');
+  const dir = mkdtempSync(join(tmpdir(), 'floor-pkg-'));
+  const pkg = join(dir, 'package');
+  mkdirSync(join(pkg, 'tests', 'journeys'), { recursive: true });
+  writeFileSync(join(pkg, 'build-manifest.json'), JSON.stringify({ lines: [line(1, 'Blind matching', 'make: new', { journeys: ['each-request-is-matched'] })] }));
+  writeFileSync(join(pkg, 'manifest.json'), JSON.stringify({ title: 'T', revision: 1, ready: false }));
+  writeFileSync(join(pkg, 'tests', 'journeys', 'each-request-is-matched.ts'), '// skeleton\n');
+  const orders = planPackage(pkg, join(dir, 'build'), false);
+  assert.equal(orders[0]!.pilot, true, 'a package that is not ready plans as a pilot');
+  assert.equal(readFileSync(join(dir, 'build', 'tests', 'journeys', 'each-request-is-matched.ts'), 'utf8'), '// skeleton\n');
+  assert.ok(orders.every((o) => !o.mayEdit.some((m) => m.startsWith('tests/'))));
+});

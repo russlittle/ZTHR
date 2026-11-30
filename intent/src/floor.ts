@@ -160,6 +160,13 @@ export function planPackage(pkgDir: string, into: string, pilot: boolean): Order
   const bm = JSON.parse(readFileSync(join(pkgDir, 'build-manifest.json'), 'utf8')) as { lines: BomLine[] };
   const m = JSON.parse(readFileSync(join(pkgDir, 'manifest.json'), 'utf8')) as { title: string; revision: number; ready: boolean };
   const orders = plan(bm.lines, { pilot: pilot || !m.ready });
+  // The journeys the orders are judged by live in the product, as the package wrote them; no order may change them.
+  const journeys = join(pkgDir, 'tests', 'journeys');
+  if (existsSync(journeys))
+    for (const f of readdirSync(journeys)) {
+      mkdirSync(join(into, 'tests', 'journeys'), { recursive: true });
+      writeFileSync(join(into, 'tests', 'journeys', f), readFileSync(join(journeys, f)));
+    }
   const dir = join(into, 'orders');
   mkdirSync(dir, { recursive: true });
   for (const o of orders) writeFileSync(join(dir, `${o.id}.json`), `${JSON.stringify(o, null, 2)}\n`);
