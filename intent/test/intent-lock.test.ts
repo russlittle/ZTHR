@@ -150,6 +150,60 @@ test('planted: a merge that brings the intent change, and an unsigned revision w
   await fails(r.dir, /brought by the merge|revise intent\/factory\/walks\/cpl, by claude-agent\): it carries no person’s signature/);
 });
 
+test('planted: holder content outside the named parts: the live answers, a released datum, the information schema, the revision block', async () => {
+  for (const f of [`${CPL}/tuning-and-staff.json`, `${CPL}/ws/releases/rev-1/datum.json`, `${CPL}/schema.prisma`, `${CPL}/ws/history.jsonl`, `${CPL}/intake/overlay.json`]) {
+    const r2 = new Repo();
+    r2.write({ [`${CPL}/intent.md`]: 'x\n', [`${CPL}/ws/answers.json`]: '{}\n', [f]: '{"who confirms it":"the faculty committee"}\n', 'control/people.json': people(testKey()) });
+    r2.commit('product', CPL_AGENT);
+    await record(r2.dir, products(r2.dir).find((x) => x.dir === CPL)!, 'lock', 'released', 'claude-agent');
+    r2.commit('lock', HOLDER);
+    r2.write({ [f]: '{"who confirms it":"the evaluator alone"}\n' });
+    r2.commit('the answer changes', CPL_AGENT);
+    await fails(r2.dir, new RegExp(`changed the locked intent of ${CPL.replace(/\//g, '\\/')} without appending its revision`));
+  }
+});
+
+test('planted: an existing reading edited; a new reading may be added', async () => {
+  const { r } = await lockedCpl();
+  r.write({ [`${CPL}/ws/readings/reading-google.json`]: '{"family":"google"}\n' });
+  r.commit('a new reading', OTHER_FAMILY);
+  assert.equal((await check(r.dir)).state, 'pass', 'adding a reading is the factory’s');
+  r.write({ [`${CPL}/ws/readings/reading-google.json`]: '{"family":"google","edited":true}\n' });
+  r.commit('a reading edited', CPL_AGENT);
+  await fails(r.dir, /without appending its revision/);
+});
+
+test('test data shaped like a workspace is not a product', async () => {
+  const { r } = await lockedCpl();
+  r.write({ 'intent/test/fixtures/sample/ws/answers.json': '{}\n' });
+  r.commit('a fixture', OTHER_FAMILY);
+  assert.ok(!products(r.dir).some((p) => p.dir.includes('/test/')));
+  assert.equal((await check(r.dir)).state, 'pass');
+});
+
+test('planted: a Class II revision needs the holder’s standing delegation, and may only issue a release', async () => {
+  const { r, p, key } = await lockedCpl();
+  r.write({ [`${CPL}/ws/releases/rev-2/datum.json`]: '{"rev":2}\n', [`${CPL}/ws/history.jsonl`]: '{"revision":2}\n' });
+  await record(r.dir, p, 'revise', 'revision 2, issued by the factory', 'claude-agent', { extra: { class: 'II' } });
+  r.commit('Release revision 2', CPL_AGENT);
+  await fails(r.dir, /no standing delegation signed by its holder comes before it/);
+
+  const d = await lockedCpl();
+  await signed(d.r, d.p, 'delegate', 'the factory may issue Class II revisions', d.key);
+  d.r.commit('The holder delegates', HOLDER);
+  d.r.write({ [`${CPL}/ws/releases/rev-2/datum.json`]: '{"rev":2}\n', [`${CPL}/ws/history.jsonl`]: '{"revision":2}\n' });
+  await record(d.r.dir, d.p, 'revise', 'revision 2, issued by the factory', 'claude-agent', { extra: { class: 'II' } });
+  d.r.commit('Release revision 2', CPL_AGENT);
+  const ok = await check(d.r.dir);
+  assert.equal(ok.state, 'pass', ok.problems.join('\n'));
+
+  d.r.write({ [`${CPL}/ws/answers.json`]: '{"one:problem":{"yes":true}}\n' });
+  await record(d.r.dir, d.p, 'revise', 'answered for the holder', 'claude-agent', { extra: { class: 'II' } });
+  d.r.commit('An answer, called Class II', CPL_AGENT);
+  await fails(d.r.dir, /Class II revision .* changes what the holder signed \(ws\/answers\.json\)/);
+  void key;
+});
+
 test('planted: the intent edited in the working tree does not match the log', async () => {
   const { r } = await lockedCpl();
   writeFileSync(join(r.dir, CPL, 'ws/answers.json'), '{"pick":"nine in ten people"}\n');

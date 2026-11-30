@@ -10,9 +10,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { ratchetVerdict } from '../../intent/src/fixtures/verdict.ts';
 
 /** Blocks with a certificate in the last commit. */
-export function committedBlocks(): string[] {
+export function committedBlocks(): string[] | null {
   const r = git(['ls-tree', '--name-only', 'HEAD', 'intent/eval/mutation/']);
-  return r.ok ? r.out.split('\n').filter((f) => f.endsWith('.json')).map((f) => f.split('/').pop()!.replace(/\.json$/, '')) : [];
+  return r.ok ? r.out.split('\n').filter((f) => f.endsWith('.json')).map((f) => f.split('/').pop()!.replace(/\.json$/, '')) : null;
 }
 
 export function committed(block: string): BlockResult | undefined {
@@ -24,7 +24,15 @@ if (import.meta.main) {
   let blocks = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   // Every block measured now, and every block with a committed certificate: a certificate that is gone was not
   // measured, which is not the same as not having fallen.
-  if (!blocks.length) blocks = [...new Set([...readdirSync(RESULTS).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')), ...committedBlocks()])].sort();
+  if (!blocks.length) {
+    const committedList = committedBlocks();
+    // A list of committed certificates that cannot be read is not an empty list: nothing can be shown to hold.
+    if (committedList === null) {
+      console.log(JSON.stringify({ ok: false, state: 'not run', why: 'the committed certificates cannot be listed' }));
+      process.exit(1);
+    }
+    blocks = [...new Set([...readdirSync(RESULTS).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')), ...committedList])].sort();
+  }
   const verdict = ratchetVerdict(blocks, committed, loadResult, compareResults);
   const regressions = verdict.regressions;
   const rows = blocks.flatMap((b) => {

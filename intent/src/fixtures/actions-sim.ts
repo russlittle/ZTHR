@@ -97,48 +97,92 @@ sim_put() { printf '%s' "$2" > "$SIM_DIR/$1"; }
 sim_get() { if [ -e "$SIM_DIR/$1" ]; then printf '%s' "$(<"$SIM_DIR/$1")"; fi; }
 sim_answer() {
   if [ -n "\${SIM_FAIL:-}" ] && [ "$1" = "$SIM_FAIL" ]; then return 1; fi
-  if [ "\${SIM_TAINTED:-0}" = 1 ]; then return 1; fi
+  if [ "\${SIM_TAINTED:-0}" = 1 ] && [ -n "\${SIM_FAILCLOSED:-}" ] && [[ "$1" =~ $SIM_FAILCLOSED ]]; then return 1; fi
   return "$2"
+}
+# What a command may do to the certificates and to the remote: read (nothing), lay (it may change the working
+# tree, so certificates are no longer the ones a ratchet judged), write (it may publish), or both.
+sim_write() { if [ "\${SIM_CERTS:-0}" = 1 ]; then printf '%s\t%s\t%s\n' "$1" "$(sim_get laid)" "$(sim_get ratchet)" >> "$SIM_DIR/commits"; fi; }
+sim_lay() { if [ "\${SIM_CERTS:-0}" = 1 ]; then sim_put laid 1; sim_put ratchet 0; fi; }
+sim_kind() {
+  local a=("$@") c="\${a[0]}"
+  case "$c" in
+    jq|cat|grep|egrep|head|tail|sort|uniq|wc|date|sleep|ls|mkdir|basename|dirname|true|false|sha256sum|sha1sum|md5sum|cut|tr|tee|seq|awk|column|printf|echo|test|env|id|whoami|hostname|uname|stat|realpath|readlink|du|df|which) echo read; return;;
+    sed) local x; for x in "\${a[@]}"; do case "$x" in -i*|--in-place*) echo lay; return;; esac; done; echo read; return;;
+    cp|mv|rsync|install|rm|ln|tar|unzip|gunzip|gzip|touch|chmod|truncate|dd|patch) echo lay; return;;
+    curl|wget)
+      local x; for x in "\${a[@]}"; do case "$x" in -X|--request|-d|--data*|-F|--form*|-T|--upload-file|--post-data*|--post-file*|--method*) echo write; return;; -o|-O|--output*|--remote-name*|-P) echo lay; return;; esac; done
+      echo read; return;;
+    git)
+      local i=1 sub=""
+      while [ $i -lt \${#a[@]} ]; do
+        case "\${a[$i]}" in
+          -C|-c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env) i=$((i+2));;
+          -*) i=$((i+1));;
+          *) sub="\${a[$i]}"; break;;
+        esac
+      done
+      case "$sub" in
+        config|fetch|diff|status|log|rev-parse|show|ls-files|ls-tree|cat-file|add|format-patch|merge-base|rev-list|describe|for-each-ref|show-ref|var|check-ignore|hash-object|write-tree|worktree|remote|branch|blame|grep|shortlog|count-objects) echo read;;
+        checkout|reset|clean|pull|rebase|restore|switch|apply|stash|read-tree|checkout-index|clone|submodule|sparse-checkout|lfs|mv|rm) echo lay;;
+        *) echo write;;
+      esac
+      return;;
+  esac
+  # node: read its own argument parsing. Code given inline (-e, -p, --import, --require) is opaque; otherwise the
+  # first argument that is not an option is the script, and only the whole ratchet, with no block named, is one.
+  if [ "$c" = node ]; then
+    local i=1 script=""
+    while [ $i -lt \${#a[@]} ]; do
+      case "\${a[$i]}" in
+        -e|--eval|-p|--print|-r|--require|--import|--loader|--experimental-loader|-c|--check|--input-type*|--eval=*|--require=*|--import=*|--loader=*) echo opaque; return;;
+        -*) i=$((i+1));;
+        *) script="\${a[$i]}"; break;;
+      esac
+    done
+    local rest=$(( \${#a[@]} - i - 1 ))
+    case "$script" in
+      tools/mutation/ratchet.ts|./tools/mutation/ratchet.ts|../tools/mutation/ratchet.ts) if [ $rest -eq 0 ]; then echo ratchet; else echo opaque; fi; return;;
+      tools/mutation/adopt.ts|tools/mutation/run.ts) echo lay; return;;
+      tools/mutation/tasks.ts|tools/docs.ts) echo local; return;;
+    esac
+  fi
+  echo opaque
+}
+sim_dispatch() {
+  local line="$*"
+  printf '%s\n' "$line" >> "$SIM_DIR/commands"
+  case "$(sim_kind "$@")" in
+    read|local) sim_answer "$line" 0; return $?;;
+    lay) sim_lay; sim_answer "$line" 0; return $?;;
+    ratchet)
+      if [ "\${SIM_RATCHET:-pass}" = fail ] || ! sim_answer "$line" 0; then sim_put ratchet 0; return 1; fi
+      sim_put ratchet 1; return 0;;
+    write)
+      sim_write "$line"
+      if [ "$1" = git ]; then local x; for x in "$@"; do if [ "$x" = --quiet ] || [ "$x" = --exit-code ]; then sim_answer "$line" 1; return $?; fi; done; fi
+      sim_answer "$line" 0; return $?;;
+    opaque) sim_write "$line"; sim_lay; sim_answer "$line" 0; return $?;;
+  esac
 }
 command_not_found_handle() {
   local a=("$@")
   while [ \${#a[@]} -gt 0 ]; do
     case "\${a[0]}" in
       timeout) a=("\${a[@]:1}"); while [ \${#a[@]} -gt 0 ] && [[ "\${a[0]}" == -* ]]; do a=("\${a[@]:1}"); done; a=("\${a[@]:1}");;
-      nice|nohup|stdbuf|sudo|xargs) a=("\${a[@]:1}"); while [ \${#a[@]} -gt 0 ] && [[ "\${a[0]}" == -* ]]; do a=("\${a[@]:1}"); done;;
+      nice|nohup|stdbuf|sudo|xargs|command|exec) a=("\${a[@]:1}"); while [ \${#a[@]} -gt 0 ] && [[ "\${a[0]}" == -* ]]; do a=("\${a[@]:1}"); done;;
       env) a=("\${a[@]:1}"); while [ \${#a[@]} -gt 0 ] && [[ "\${a[0]}" == *=* || "\${a[0]}" == -* ]]; do a=("\${a[@]:1}"); done;;
       *) break;;
     esac
   done
   [ \${#a[@]} -eq 0 ] && return 0
-  local line="\${a[*]}"
-  printf '%s\n' "$line" >> "$SIM_DIR/commands"
-  case "$line" in
-    *tools/mutation/adopt.ts*|*tools/mutation/run.ts*) sim_put laid 1; sim_put ratchet 0;;
-  esac
+  # A shell given a script inline runs it here, so each command in it is judged on its own.
   case "\${a[0]}" in
-    cp|mv|rsync|install) case "\${a[\${#a[@]}-1]}" in *intent/eval/mutation*) sim_put laid 1; sim_put ratchet 0;; esac;;
+    bash|sh|dash|zsh) if [ "\${a[1]:-}" = -c ] || [ "\${a[1]:-}" = -ec ] || [ "\${a[1]:-}" = -ce ]; then printf '%s\n' "\${a[*]}" >> "$SIM_DIR/commands"; "$SIM_BASH" -c "\${a[2]:-}" "\${a[@]:3}"; return $?; fi;;
   esac
-  case "$line" in
-    *tools/mutation/ratchet.ts*)
-      if [ "\${SIM_RATCHET:-pass}" = fail ] || ! sim_answer "$line" 0; then sim_put ratchet 0; return 1; fi
-      sim_put ratchet 1; return 0;;
-  esac
-  if [ "\${a[0]}" = git ]; then
-    local i=1 sub=""
-    while [ $i -lt \${#a[@]} ]; do
-      case "\${a[$i]}" in
-        -C|-c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env) i=$((i+2));;
-        -*) i=$((i+1));;
-        *) sub="\${a[$i]}"; break;;
-      esac
-    done
-    case "$sub" in
-      commit|push|merge|cherry-pick|am) printf '%s\t%s\t%s\n' "$sub" "$(sim_get laid)" "$(sim_get ratchet)" >> "$SIM_DIR/commits";;
-      diff) local x; for x in "\${a[@]}"; do if [ "$x" = --quiet ] || [ "$x" = --exit-code ]; then sim_answer "$line" 1; return $?; fi; done;;
-    esac
-  fi
-  sim_answer "$line" 0
+  # git diff --quiet answers "there are changes", so a commit that waits on it is reached.
+  if [ "\${a[0]}" = git ]; then local x; for x in "\${a[@]}"; do if [ "$x" = --quiet ] || [ "$x" = --exit-code ]; then printf '%s\n' "\${a[*]}" >> "$SIM_DIR/commands"; sim_answer "\${a[*]}" 1; return $?; fi; done; fi
+  sim_dispatch "\${a[@]}"
 }
 `;
 
@@ -203,7 +247,13 @@ function parseOutputs(text: string): Record<string, string> {
   return out;
 }
 
-const COMMIT_ACTION = /commit|push/i;
+/** Actions known to read only, or to do no more than set up the runner: they neither lay certificates nor publish. */
+export const READ_ONLY_ACTIONS = ['actions/checkout', 'actions/setup-node', 'actions/setup-python', 'actions/setup-go', 'actions/setup-java', 'actions/upload-artifact', 'actions/cache', 'google-github-actions/auth', 'google-github-actions/setup-gcloud'];
+/** Actions known to fail when an input they are given is empty: a missing setting handed to them ends the step red. */
+export const FAIL_CLOSED_ACTIONS = ['google-github-actions/auth'];
+/** Programs shown to refuse when a setting they are handed is missing (none yet: a program is assumed to carry on). */
+export const FAIL_CLOSED_PROGRAMS: readonly RegExp[] = [];
+const actionName = (uses: string) => uses.split('@')[0]!.split('/').slice(0, 2).join('/');
 
 /** bash itself, found once on the caller's PATH: the simulated steps get an empty one. */
 const BASH = spawnSync('sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).stdout.trim() || '/bin/bash';
@@ -314,6 +364,8 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
       const stepRuns: StepRun[] = [];
       evalEnv(wf.env, scopeOf(env, steps, false));
       evalEnv(job.env, scopeOf(env, steps, false));
+      // A job touches certificates when anything in it names them or the gauges, or brings in artifacts.
+      const certs = /intent\/eval\/mutation(?!\/equivalent)|tools\/mutation\//.test(JSON.stringify(job)) || (job.steps ?? []).some((x) => /download-artifact/.test(x.uses ?? '') && !/runner\.temp|RUNNER_TEMP/.test(String(x.with?.['path'] ?? '')));
       const jobReads = new Set([...readsOf(job.if, true), ...readsOfStep({ env: job.env as Record<string, unknown> }), ...readsOfStep({ env: wf.env as Record<string, unknown> })]);
       let failed = false;
       for (const [i, s] of (job.steps ?? []).entries()) {
@@ -353,15 +405,21 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
               withVals[k] = '';
             }
           }
-          const emptiedSetting = Object.entries(s.with ?? {}).some(([k, v]) => typeof v === 'string' && [...readsOf(v)].some((r) => /^(vars|secrets)\./.test(r)) && withVals[k] === '');
+          const name = actionName(s.uses);
+          const emptiedSetting = FAIL_CLOSED_ACTIONS.includes(name) && Object.entries(s.with ?? {}).some(([k, v]) => typeof v === 'string' && [...readsOf(v)].some((r) => /^(vars|secrets)\./.test(r)) && withVals[k] === '');
           if (sc.failUses === `${jid}/${key}` || emptiedSetting) outcome = 'failure';
-          if (/download-artifact/.test(s.uses) && /intent\/eval\/mutation/.test(withVals['path'] ?? '')) {
+          const r = (f: string) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '');
+          const into = (withVals['path'] ?? '').replace(/^\.\//, '');
+          const reaches = into === '' || into === '.' || 'intent/eval/mutation/'.startsWith(into.replace(/\/?$/, '/')) || into.startsWith('intent/eval/mutation');
+          if (certs && /download-artifact/.test(name)) {
+            if (reaches) {
+              writeFileSync(join(dir, 'laid'), '1');
+              writeFileSync(join(dir, 'ratchet'), '0');
+            }
+          } else if (certs && !READ_ONLY_ACTIONS.includes(name)) {
+            commits.push({ job: jid, step: key, what: s.uses, laid: r('laid') === '1', ratchetPassed: r('ratchet') === '1' });
             writeFileSync(join(dir, 'laid'), '1');
             writeFileSync(join(dir, 'ratchet'), '0');
-          }
-          if (COMMIT_ACTION.test(s.uses.split('@')[0]!) && !/checkout|setup-|cache|upload|download/.test(s.uses)) {
-            const r = (f: string) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '');
-            commits.push({ job: jid, step: key, what: s.uses, laid: r('laid') === '1', ratchetPassed: r('ratchet') === '1' });
           }
         } else if (s.run !== undefined) {
           let script: string;
@@ -377,6 +435,20 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
           } else {
             const file = join(dir, `step-${i}.sh`);
             writeFileSync(file, script);
+            // A program run by its path (./tools/x.sh, scripts/commit) is not in the simulated workspace: it gets a stub
+            // that is judged like any other program it cannot see into (opaque: it may change files and publish).
+            for (const m of script.matchAll(/(?:^[ \t]*|[;&|(`][ \t]*|\b(?:then|do|else|if|while|until|exec|time)[ \t]+|![ \t]+)((?:\.\.?\/|[A-Za-z0-9_.-]+\/)[A-Za-z0-9_./-]*[A-Za-z0-9_-])(?=$|[\s;&|)`])/gm)) {
+              const p = m[1]!;
+              if (p.includes('..') && !p.startsWith('../') ) continue;
+              const abs = join(ws, p);
+              if (!abs.startsWith(ws) || existsSync(abs)) continue;
+              try {
+                mkdirSync(join(abs, '..'), { recursive: true });
+                writeFileSync(abs, `#!${BASH}\nsim_dispatch "$0" "$@"\n`, { mode: 0o755 });
+              } catch {
+                /* a path that cannot be a file here */
+              }
+            }
             const files = { GITHUB_OUTPUT: join(dir, `out-${i}`), GITHUB_ENV: join(dir, `env-${i}`), GITHUB_STEP_SUMMARY: join(dir, 'summary'), GITHUB_PATH: join(dir, 'path') };
             for (const f of [files.GITHUB_OUTPUT, files.GITHUB_ENV]) writeFileSync(f, '');
             const flags = shell === 'bash' ? ['--noprofile', '--norc', '-eo', 'pipefail'] : shell === 'sh' ? ['-e'] : ['-e'];
@@ -385,7 +457,7 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
               encoding: 'utf8',
               timeout: 15_000,
               input: '',
-              env: { ...Object.fromEntries(Object.entries(stepEnv).map(([k, v]) => [k, toStr(v)])), ...files, PATH: empty, HOME: dir, BASH_ENV: prelude, RUNNER_TEMP: temp, GITHUB_WORKSPACE: ws, GITHUB_EVENT_NAME: sc.event, GITHUB_SHA: 'a'.repeat(40), CI: 'true', SIM_DIR: dir, SIM_FAIL: sc.failCommand ?? '', SIM_TAINTED: tainted ? '1' : '0', SIM_RATCHET: sc.ratchet ?? 'pass' },
+              env: { ...Object.fromEntries(Object.entries(stepEnv).map(([k, v]) => [k, toStr(v)])), ...files, PATH: empty, HOME: dir, BASH_ENV: prelude, RUNNER_TEMP: temp, GITHUB_WORKSPACE: ws, GITHUB_EVENT_NAME: sc.event, GITHUB_SHA: 'a'.repeat(40), CI: 'true', SIM_DIR: dir, SIM_BASH: BASH, SIM_FAIL: sc.failCommand ?? '', SIM_TAINTED: tainted ? '1' : '0', SIM_FAILCLOSED: FAIL_CLOSED_PROGRAMS.map((x) => `(${x.source})`).join('|'), SIM_CERTS: certs ? '1' : '0', SIM_RATCHET: sc.ratchet ?? 'pass' },
             });
             if (r.error || r.signal) {
               unknown.push(`job ${jid}, ${key}: the script did not finish (${r.error?.message ?? r.signal})`);
@@ -399,7 +471,7 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
             if (existsSync(join(dir, 'commits'))) {
               for (const l of readFileSync(join(dir, 'commits'), 'utf8').split('\n').filter(Boolean)) {
                 const [what = '', laid = '', ratchet = ''] = l.split('\t');
-                commits.push({ job: jid, step: key, what: `git ${what}`, laid: laid === '1', ratchetPassed: ratchet === '1' });
+                commits.push({ job: jid, step: key, what, laid: laid === '1', ratchetPassed: ratchet === '1' });
               }
               rmSync(join(dir, 'commits'));
             }
@@ -505,4 +577,79 @@ export function weakenedWorkflow(name: string, before: string, after: string, di
     }
   }
   return [...new Set(problems)];
+}
+
+/** An expression for an input's value, as the composite action would see it. */
+function inputExpr(v: unknown): string {
+  if (v === undefined || v === null) return "''";
+  const t = String(v);
+  const whole = /^\s*\$\{\{([\s\S]*)\}\}\s*$/.exec(t);
+  if (whole) return `(${whole[1]})`;
+  if (!/\$\{\{/.test(t)) return `'${t.replace(/'/g, "''")}'`;
+  const parts: string[] = [];
+  let fmt = '';
+  let last = 0;
+  for (const m of t.matchAll(/\$\{\{([\s\S]*?)\}\}/g)) {
+    fmt += t.slice(last, m.index).replace(/'/g, "''").replace(/[{}]/g, (c) => c + c) + `{${parts.length}}`;
+    parts.push(`(${m[1]})`);
+    last = m.index! + m[0].length;
+  }
+  fmt += t.slice(last).replace(/'/g, "''").replace(/[{}]/g, (c) => c + c);
+  return `format('${fmt}', ${parts.join(', ')})`;
+}
+
+/**
+ * Local composite actions (uses: ./path), inlined into the steps that call them, their inputs carried in as the
+ * expressions the caller passed. A local action that is not composite, or cannot be read, stays a `uses:` step, and
+ * is treated as opaque: it may change files and it may publish.
+ */
+export function expandLocalActions(wf: Workflow, read: (path: string) => string | null, depth = 3): Workflow {
+  const jobs: Record<string, Job> = {};
+  for (const [jid, job] of Object.entries(wf.jobs ?? {})) {
+    const steps: Step[] = [];
+    const expand = (s: Step, d: number): void => {
+      if (!s.uses?.startsWith('./') || d <= 0) return void steps.push(s);
+      const dir = s.uses.replace(/\/$/, '').replace(/^\.\//, '');
+      const text = read(`${dir}/action.yml`) ?? read(`${dir}/action.yaml`);
+      type Action = { inputs?: Record<string, { default?: unknown }>; runs?: { using?: string; steps?: Step[] } };
+      const a: Action | null = (() => {
+        try {
+          return text ? (parse(text) as Action) : null;
+        } catch {
+          return null;
+        }
+      })();
+      if (!a || a.runs?.using !== 'composite' || !Array.isArray(a.runs.steps)) return void steps.push(s);
+      const sub = (x: unknown, bare: boolean): unknown => {
+        if (typeof x === 'string') {
+          const re = /\binputs\.([A-Za-z0-9_-]+)\b/g;
+          const swap = (e: string) => e.replace(re, (_, n: string) => inputExpr(s.with?.[n] ?? a!.inputs?.[n]?.default));
+          return bare && !/\$\{\{/.test(x) ? swap(x) : x.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, e: string) => `\${{ ${swap(e)} }}`);
+        }
+        if (Array.isArray(x)) return x.map((y) => sub(y, false));
+        if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, sub(v, k === 'if')]));
+        return x;
+      };
+      for (const inner of a.runs.steps) {
+        const t = sub(inner, false) as Step;
+        expand({ ...t, name: `${s.name ?? s.uses} > ${t.name ?? t.id ?? t.uses ?? 'step'}`, env: { ...(s.env ?? {}), ...(t.env ?? {}) }, ...(s.if !== undefined ? { if: t.if !== undefined ? `(${String(s.if).replace(/^\$\{\{|\}\}$/g, '')}) && (${String(t.if).replace(/^\$\{\{|\}\}$/g, '')})` : s.if } : {}) }, d - 1);
+      }
+    };
+    for (const s of job.steps ?? []) expand(s, depth);
+    jobs[jid] = { ...job, steps };
+  }
+  return { ...wf, jobs };
+}
+
+/** Whether a workflow reads the whole vars or secrets context, so which settings it needs cannot be read from it. */
+export function readsWholeContext(wf: Workflow): string[] {
+  const out = new Set<string>();
+  const walk = (v: unknown, key = ''): void => {
+    if (typeof v === 'string') for (const x of readsOf(v, key === 'if')) if (x === 'vars' || x === 'secrets') out.add(x);
+    if (Array.isArray(v)) v.forEach((y) => walk(y));
+    else if (v && typeof v === 'object') for (const [k, y] of Object.entries(v)) walk(y, k);
+  };
+  walk(wf.jobs);
+  walk(wf.env);
+  return [...out];
 }

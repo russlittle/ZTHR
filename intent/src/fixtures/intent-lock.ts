@@ -44,52 +44,57 @@ import { changedIn, describe, filesAt, git, identityOf, isShallow, parentsOf, sa
 import { auditOf, isPrefix, parseLog, verifyEntries, type Entry } from './record.ts';
 
 /** The log, from the repository root. */
-export const LOG = 'intent/factory/intent-lock.jsonl';
+export const LOG = 'intent/factory/intent-lock/record.jsonl';
 /** Tags that anchor the log's head. The anchors ruleset keeps refs/tags/zthr-ledger/* from being moved or deleted. */
 export const ANCHOR_PREFIX = 'zthr-ledger/intent-lock-';
 
-/** The parts of a workspace that are the holder's intent (Intent Pattern 16), beside the product's own intent.md. */
+/** The parts of a workspace whose presence makes a folder a product (the holder's intent lives there). */
 export const WS_PARTS = ['sources/', 'answers.json', 'journeys.json', 'people.json', 'options.json'] as const;
 
+/**
+ * What in a product folder is not the holder's to sign: the agents' own chained ledger (ws/agents, verified by its
+ * own keyed chain), and new model readings (ws/readings: a reading may be added, never changed or removed).
+ * Everything else under the folder is locked: default-deny, not a list of what to lock.
+ */
+export const FACTORY_OWNED = ['ws/agents/'] as const;
+export const ADD_ONLY = ['ws/readings/'] as const;
+
 export interface Product {
-  /** The product's folder, from the repository root. */
+  /** The product's folder, from the repository root. Every file under it is its intent, but what FACTORY_OWNED and ADD_ONLY name. */
   readonly dir: string;
-  /** Every path that is its intent, from the repository root; a directory ends in '/'. */
   readonly paths: readonly string[];
 }
 
 const isDir = (p: string) => existsSync(p) && statSync(p).isDirectory();
+/** A path inside a test folder: test data, not a product, however it is laid out. */
+export const inTestFolder = (p: string) => /(^|\/)(test|tests|__tests__)\//.test(p);
 
 /**
- * The products whose intent is locked, found from what the repository tracks rather than listed by hand: every
- * folder holding a workspace part (ws/sources, ws/answers.json, ws/journeys.json, ws/people.json, ws/options.json),
- * every folder under intent/factory/walks or intent/own-intent with an intent.md, and every built-in example under
- * intent/examples.
+ * The products whose intent is locked, found from what the repository tracks: every folder holding a workspace part,
+ * every folder under intent/factory/walks or intent/own-intent, and every example under intent/examples. Test data
+ * (anything inside a test folder) is not a product.
  */
 export function products(repo: string): Product[] {
   const tracked = (git(repo, ['ls-files', '-co', '--exclude-standard']) ?? '').split('\n').filter(Boolean);
   const dirs = new Set<string>();
-  const examples = new Set<string>();
   for (const f of tracked) {
+    if (inTestFolder(f) || f.includes('node_modules')) continue;
     const ws = /^(.+?)\/ws\/(?:sources\/|answers\.json$|journeys\.json$|people\.json$|options\.json$)/.exec(f);
-    if (ws && !ws[1]!.includes('node_modules')) dirs.add(ws[1]!);
-    const walk = /^(intent\/(?:factory\/walks|own-intent)\/[^/]+)\/intent\.md$/.exec(f);
+    if (ws) dirs.add(ws[1]!);
+    const walk = /^(intent\/(?:factory\/walks|own-intent|examples)\/[^/]+)\/./.exec(f);
     if (walk) dirs.add(walk[1]!);
-    const ex = /^(intent\/examples\/[^/]+)\/intent\.md$/.exec(f);
-    if (ex) examples.add(ex[1]!);
   }
-  return [
-    ...[...dirs].sort().map((dir) => ({ dir, paths: [`${dir}/intent.md`, ...WS_PARTS.map((p) => `${dir}/ws/${p}`)] })),
-    ...[...examples].filter((d) => !dirs.has(d)).sort().map((dir) => ({ dir, paths: [`${dir}/intent.md`, `${dir}/answers.json`] })),
-  ];
+  const sorted = [...dirs].sort();
+  // A product inside another product's folder is part of it.
+  return sorted.filter((d) => !sorted.some((o) => o !== d && d.startsWith(`${o}/`))).map((dir) => ({ dir, paths: [`${dir}/`] }));
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const exempt = (rel: string) => FACTORY_OWNED.some((x) => rel.startsWith(x)) || ADD_ONLY.some((x) => rel.startsWith(x));
 
-/** The intent hash: every file of the intent, by path and content hash, in path order. */
+/** The intent hash: every file under the product folder (but the factory's own), by path and content hash, in order. */
 export function hashOf(files: ReadonlyMap<string, string>, p: Product): { hash: string; files: Record<string, string> } {
-  const inside = (f: string) => p.paths.some((x) => (x.endsWith('/') ? f.startsWith(x) : f === x));
-  const picked = [...files.keys()].filter(inside).sort();
+  const picked = [...files.keys()].filter((f) => f.startsWith(`${p.dir}/`) && !exempt(f.slice(p.dir.length + 1))).sort();
   const listed: Record<string, string> = {};
   for (const f of picked) listed[f.slice(p.dir.length + 1)] = sha(files.get(f)!);
   return { hash: sha(JSON.stringify(listed)), files: listed };
@@ -97,64 +102,69 @@ export function hashOf(files: ReadonlyMap<string, string>, p: Product): { hash: 
 
 /** The product's intent hash now, in the working tree (rev null) or at a commit. */
 export function intentHash(repo: string, p: Product, rev: string | null = null): { hash: string; files: Record<string, string> } | null {
-  const files = filesAt(repo, rev, p.paths.map((x) => (x.endsWith('/') ? x.slice(0, -1) : x)));
+  const files = filesAt(repo, rev, [p.dir]);
   return files ? hashOf(files, p) : null;
 }
 
-/** The intent hash of an agent workspace folder (ws), with the product's intent.md beside it when there is one. */
+/** The intent hash of an agent workspace folder (ws): its product is the folder around it. */
 export function workspaceHash(ws: string): string {
-  const files = new Map<string, string>();
   const root = join(ws, '..');
-  const add = (abs: string) => {
-    if (existsSync(abs) && !isDir(abs)) files.set(relative(root, abs).split('\\').join('/'), readFileSync(abs, 'utf8'));
-  };
-  add(join(root, 'intent.md'));
-  for (const part of WS_PARTS) {
-    const abs = join(ws, part);
-    if (part.endsWith('/')) {
-      const walk = (d: string): void => {
-        for (const f of isDir(d) ? readdirSync(d) : []) isDir(join(d, f)) ? walk(join(d, f)) : add(join(d, f));
-      };
-      walk(abs);
-    } else add(abs);
-  }
   const name = relative(join(root, '..'), root);
-  return hashOf(
-    new Map([...files].map(([k, v]) => [`${name}/${k}`, v])),
-    { dir: name, paths: [`${name}/intent.md`, ...WS_PARTS.map((p) => `${name}/ws/${p}`)] },
-  ).hash;
+  const files = new Map<string, string>();
+  const walk = (d: string): void => {
+    for (const f of isDir(d) ? readdirSync(d) : []) {
+      const abs = join(d, f);
+      if (isDir(abs)) walk(abs);
+      else files.set(`${name}/${relative(root, abs).split('\\').join('/')}`, readFileSync(abs, 'utf8'));
+    }
+  };
+  walk(root);
+  return hashOf(files, { dir: name, paths: [`${name}/`] }).hash;
 }
 
-export type Action = 'lock' | 'revise' | 'retire';
+/**
+ * lock, revise, retire: the intent itself. delegate: the holder's standing delegation, under which the factory issues
+ * Class II revisions (Intent Pattern 18) unsigned. authorize: the holder's leave for one moved expectation in one
+ * test that encodes the intent, by the test's path and its exact new content, used once.
+ */
+export type Action = 'lock' | 'revise' | 'retire' | 'delegate' | 'authorize';
+const STATE_ACTIONS: ReadonlySet<string> = new Set(['lock', 'revise', 'retire']);
 
-/** The last entry for each product: what its intent must hash to now. */
+/** The last lock, revision or retirement of each product: what its intent must hash to now. */
 export function locked(entries: readonly Entry[]): Map<string, Entry> {
   const m = new Map<string, Entry>();
-  for (const e of entries) m.set(e.target, e);
+  for (const e of entries) if (STATE_ACTIONS.has(e.action)) m.set(e.target, e);
   return m;
 }
 
 const hashIn = (e: Entry) => (e.detail as { hash?: string } | undefined)?.hash;
 
-/** The text a person signs for an entry: what, which product, which intent, why, and the head it follows. */
-export const entryText = (action: Action, target: string, hash: string, reason: string, prev: string) => `zthr intent record\naction: ${action}\ntarget: ${target}\nhash: ${hash}\nreason: ${reason}\nprev: ${prev}\n`;
+export interface Extra {
+  readonly test?: string;
+  readonly blob?: string;
+  readonly class?: 'I' | 'II';
+}
+
+/** The text a person signs for an entry: what, which product, which intent, why, the head it follows, and for an authorization the test and its content. */
+export const entryText = (action: Action, target: string, hash: string, reason: string, prev: string, x: Extra = {}) =>
+  `zthr intent record\naction: ${action}\ntarget: ${target}\nhash: ${hash}\nreason: ${reason}\nprev: ${prev}\n${x.test !== undefined ? `test: ${x.test}\nblob: ${x.blob ?? ''}\n` : ''}`;
 export const NAMESPACE = 'zthr-intent';
 
 /** The entry a person would sign now: its text, for `ssh-keygen -Y sign -n zthr-intent`. */
-export function pending(repo: string, p: Product, action: Action, reason: string): { text: string; hash: string; prev: string } {
+export function pending(repo: string, p: Product, action: Action, reason: string, x: Extra = {}): { text: string; hash: string; prev: string } {
   const h = intentHash(repo, p);
   if (!h) throw new Error(`cannot read the intent of ${p.dir}`);
   const entries = existsSync(join(repo, LOG)) ? parseLog(readFileSync(join(repo, LOG), 'utf8')) : [];
   const prev = entries.at(-1)?.hash ?? '0'.repeat(64);
-  return { text: entryText(action, p.dir, h.hash, reason, prev), hash: h.hash, prev };
+  return { text: entryText(action, p.dir, h.hash, reason, prev, x), hash: h.hash, prev };
 }
 
 /**
- * Record a lock, revision or retirement. Refused without a reason (Intent Pattern 10). A revision or retirement,
- * and a lock after the baseline, carries `by` and `signature` (the person's SSH signature over `pending(...).text`);
- * the check refuses any that does not verify.
+ * Record an entry. Refused without a reason (Intent Pattern 10). A revision, retirement, delegation, authorization,
+ * or a lock after the baseline, carries `by` and `signature` (the person's SSH signature over `pending(...).text`),
+ * except a Class II revision issued under the holder's delegation; the check refuses any that does not verify.
  */
-export async function record(repo: string, p: Product, action: Action, reason: string, actor: string, o: { by?: string; signature?: string; now?: () => Date } = {}): Promise<Entry> {
+export async function record(repo: string, p: Product, action: Action, reason: string, actor: string, o: { by?: string; signature?: string; now?: () => Date; extra?: Extra } = {}): Promise<Entry> {
   if (!reason.trim()) throw new Error('every lock, revision and retirement says why');
   const h = intentHash(repo, p);
   if (!h) throw new Error(`cannot read the intent of ${p.dir}`);
@@ -164,7 +174,7 @@ export async function record(repo: string, p: Product, action: Action, reason: s
   if (action !== 'lock' && !last) throw new Error(`${p.dir} has never been locked`);
   if (action === 'revise' && last && hashIn(last) === h.hash) throw new Error(`${p.dir} has not changed since its last entry`);
   const signed = o.by && o.signature ? { by: o.by, signature: o.signature } : {};
-  return auditOf(join(repo, LOG), o.now).record({ actor, action, target: p.dir, reason, detail: { hash: h.hash, files: h.files, ...signed } });
+  return auditOf(join(repo, LOG), o.now).record({ actor, action, target: p.dir, reason, detail: { hash: h.hash, files: h.files, ...(o.extra ?? {}), ...signed } });
 }
 
 /** People and their keys, from a people file's text ({ "keys": { name: [lines] } }). */
@@ -182,22 +192,33 @@ export function peopleKeys(text: string | null): Map<string, PublicKey[]> {
 
 /** Null when the entry carries a person's signature over exactly what it records; otherwise why not. */
 export function signatureProblem(e: Entry, prev: string, people: Map<string, PublicKey[]>): string | null {
-  const d = (e.detail ?? {}) as { hash?: string; by?: string; signature?: string };
+  const d = (e.detail ?? {}) as { hash?: string; by?: string; signature?: string; test?: string; blob?: string };
   if (!d.by || !d.signature) return 'it carries no person’s signature';
   const keys = people.get(d.by);
   if (!keys?.length) return `${d.by} is not a person with a key in control/people.json at the base`;
-  const v = verifySsh(entryText(e.action as Action, e.target, d.hash ?? '', e.reason ?? '', prev), d.signature, NAMESPACE, keys);
+  const v = verifySsh(entryText(e.action as Action, e.target, d.hash ?? '', e.reason ?? '', prev, d.test !== undefined ? { test: d.test, ...(d.blob !== undefined ? { blob: d.blob } : {}) } : {}), d.signature, NAMESPACE, keys);
   return v.ok ? null : `its signature does not verify: ${v.why}`;
 }
 
-/** Whether the base's record holds a signed revision whose entry hash is `entryHash` (cited by a moved datum). */
-export function signedRevisionIn(repo: string, base: string, entryHash: string): boolean {
+/**
+ * Whether the base's record holds the holder's signed authorization `entryHash` for exactly this test and exactly
+ * this content (git's blob id), not yet used by any commit before the change.
+ */
+export function authorizationIn(repo: string, base: string, entryHash: string, test: string, blob: string): string | null {
   const t = showAt(repo, base, LOG);
-  if (!t) return false;
+  if (!t) return 'there is no intent record at the base';
   const entries = parseLog(t);
   const i = entries.findIndex((e) => e.hash === entryHash);
-  if (i < 0 || entries[i]!.action !== 'revise') return false;
-  return signatureProblem(entries[i]!, i ? entries[i - 1]!.hash : '0'.repeat(64), peopleKeys(showAt(repo, base, 'control/people.json'))) === null;
+  if (i < 0) return `${entryHash.slice(0, 12)} is not an entry of the record at the base`;
+  const e = entries[i]!;
+  const d = (e.detail ?? {}) as { test?: string; blob?: string };
+  if (e.action !== 'authorize') return `${entryHash.slice(0, 12)} is a ${e.action}, not an authorization`;
+  if (d.test !== test || d.blob !== blob) return `${entryHash.slice(0, 12)} authorizes ${d.test} at ${String(d.blob).slice(0, 12)}, not ${test} at ${blob.slice(0, 12)}`;
+  const why = signatureProblem(e, i ? entries[i - 1]!.hash : '0'.repeat(64), peopleKeys(showAt(repo, base, 'control/people.json')));
+  if (why) return why;
+  const used = (git(repo, ['log', base, '--format=%(trailers:key=Datum-authorized,valueonly)']) ?? '').split('\n').map((x) => x.trim());
+  if (used.includes(entryHash)) return `${entryHash.slice(0, 12)} was already used by an earlier change`;
+  return null;
 }
 
 export interface Verdict {
@@ -278,15 +299,23 @@ export async function check(repo: string, o: CheckOptions = {}): Promise<Verdict
   const keysAt = o.base ?? intro;
   const people = peopleKeys(showAt(repo, keysAt, 'control/people.json'));
   const baseline = new Set((logAt(repo, intro) ?? []).map((e) => e.hash));
+  const delegated = new Set<string>();
   for (const [i, e] of entries.entries()) {
-    const needs = e.action !== 'lock' || !baseline.has(e.hash);
-    if (!needs) continue;
+    if (e.action === 'lock' && baseline.has(e.hash)) continue;
+    const prev = i ? entries[i - 1]!.hash : '0'.repeat(64);
+    // A Class II revision is the factory's, under the holder's standing delegation (Intent Pattern 18): no signature,
+    // but a delegation the holder signed must come before it, and history() holds it to Class II.
+    if (e.action === 'revise' && (e.detail as Extra | undefined)?.class === 'II') {
+      if (!delegated.has(e.target)) problems.push(`entry ${e.n} (Class II revision of ${e.target}, by ${e.actor}): no standing delegation signed by its holder comes before it`);
+      continue;
+    }
     if (!people.size) {
       problems.push(`NOT RUN: entry ${e.n} (${e.action} ${e.target}) needs a person's signature, and control/people.json at ${keysAt.slice(0, 12)} lists no key`);
       continue;
     }
-    const why = signatureProblem(e, i ? entries[i - 1]!.hash : '0'.repeat(64), people);
-    if (why) problems.push(`entry ${e.n} (${e.action} ${e.target}, by ${e.actor}): ${why}; only the intent's holder revises, retires or newly locks it`);
+    const why = signatureProblem(e, prev, people);
+    if (why) problems.push(`entry ${e.n} (${e.action} ${e.target}, by ${e.actor}): ${why}; only the intent's holder revises, retires, delegates, authorizes or newly locks it`);
+    else if (e.action === 'delegate') delegated.add(e.target);
   }
   const unsigned = entries.filter((e) => e.action === 'lock' && baseline.has(e.hash) && !(e.detail as { signature?: string } | undefined)?.signature).length;
   if (unsigned) notes.push(`${unsigned} baseline lock(s) written with the log carry no holder's signature`);
@@ -319,7 +348,7 @@ export function history(repo: string, intro: string, ps: readonly Product[]): st
   const writersOf = (p: Product, lockCommit: string): Identity[] => {
     const key = `${p.dir}@${lockCommit}`;
     if (!writers.has(key)) {
-      const shasOf = (git(repo, ['log', '--format=%H', lockCommit, '--', ...p.paths.map((x) => (x.endsWith('/') ? x.slice(0, -1) : x))]) ?? '').split('\n').filter(Boolean);
+      const shasOf = (git(repo, ['log', '--format=%H', lockCommit, '--', p.dir]) ?? '').split('\n').filter(Boolean);
       writers.set(key, shasOf.map((x) => identityOf(repo, x)).filter((x): x is Identity => x !== null));
     }
     return writers.get(key)!;
@@ -334,12 +363,20 @@ export function history(repo: string, intro: string, ps: readonly Product[]): st
     if (!isPrefix(before, after)) problems.push(`${at} rewrote the log: it is not the log before it with lines added at the end`);
     const added = after.slice(before.length);
     for (const e of added) if (e.action === 'lock' && !lockedAt.has(e.target)) lockedAt.set(e.target, c);
-    const changed = parent ? ((git(repo, ['diff', '--name-only', '--no-renames', parent, c]) ?? '').split('\n').filter(Boolean)) : (changedIn(repo, c) ?? []);
+    const status = new Map<string, string>();
+    const ns = parent ? git(repo, ['diff', '--name-status', '--no-renames', parent, c]) : git(repo, ['diff-tree', '--root', '-r', '--name-status', '--no-renames', '--no-commit-id', c]);
+    for (const l of (ns ?? '').split('\n').filter(Boolean)) {
+      const [st = '', f = ''] = l.split('\t');
+      status.set(f, st[0]!);
+    }
     const who = identityOf(repo, c);
     for (const p of ps) {
-      const touches = changed.some((f) => p.paths.some((x) => (x.endsWith('/') ? f.startsWith(x) : f === x)));
-      const revised = added.filter((e) => e.target === p.dir && e.action === 'revise');
-      if (!touches && !revised.length) continue;
+      const mine = [...status].filter(([f]) => f.startsWith(`${p.dir}/`)).map(([f, st]) => ({ rel: f.slice(p.dir.length + 1), f, st }));
+      // What the holder signed: everything but the factory's own ledger, and readings only when one is changed or removed.
+      const signedPart = mine.filter((x) => !FACTORY_OWNED.some((y) => x.rel.startsWith(y)) && !(ADD_ONLY.some((y) => x.rel.startsWith(y)) && x.st === 'A'));
+      const touches = signedPart.length > 0;
+      const mineAdded = added.filter((e) => e.target === p.dir && STATE_ACTIONS.has(e.action));
+      if (!touches && !mineAdded.some((e) => e.action === 'revise')) continue;
       const lockCommit = lockedAt.get(p.dir);
       if (!lockCommit || lockCommit === c) {
         if (touches && lockCommit === c && c !== intro) problems.push(`${at} locked ${p.dir} in the same commit that changed it`);
@@ -347,10 +384,17 @@ export function history(repo: string, intro: string, ps: readonly Product[]): st
       }
       if (touches) {
         const h = intentHash(repo, p, c);
-        if (!h || !added.some((e) => e.target === p.dir && (e.action === 'revise' || e.action === 'retire') && (e.action === 'retire' || hashIn(e) === h.hash) && (e.reason ?? '').trim()))
-          problems.push(`${at} changed the locked intent of ${p.dir} without appending its revision (with a reason, signed by its holder) in the same commit`);
+        if (!h || !mineAdded.some((e) => (e.action === 'revise' || e.action === 'retire') && (e.action === 'retire' || hashIn(e) === h.hash) && (e.reason ?? '').trim()))
+          problems.push(`${at} changed the locked intent of ${p.dir} without appending its revision (with a reason, signed by its holder or issued as Class II under its delegation) in the same commit`);
       }
-      if (who && (touches || revised.length)) {
+      const classII = mineAdded.filter((e) => (e.detail as Extra | undefined)?.class === 'II');
+      if (classII.length) {
+        // Class II leaves what was signed as signed: a new release issued, its history line appended. Nothing else.
+        const beyond = signedPart.filter((x) => !(x.rel.startsWith('ws/releases/') && x.st === 'A') && !(x.rel === 'ws/history.jsonl' && (x.st === 'A' || (x.st === 'M' && (showAt(repo, c, x.f) ?? '').startsWith(showAt(repo, parent ?? c, x.f) ?? '\u0000')))));
+        if (beyond.length) problems.push(`${at} issued a Class II revision of ${p.dir} that changes what the holder signed (${beyond.slice(0, 3).map((x) => x.rel).join(', ')}): that is Class I, and needs the holder's signature`);
+      }
+      const authorized = mineAdded.length > 0 && mineAdded.every((e) => (e.detail as { signature?: string; class?: string } | undefined)?.signature || (e.detail as Extra | undefined)?.class === 'II');
+      if (who && touches && !authorized) {
         for (const w of writersOf(p, lockCommit)) {
           const same = sameAuthor(who, w);
           if (same) {

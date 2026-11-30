@@ -34,7 +34,7 @@ const passes = (o: { state: string; problems: readonly string[] }) => assert.equ
 
 test('the control plane is listed from the code: gates, their proofs, workflows, grading rules and every locked intent', () => {
   const cp = controlPlane(ROOT);
-  for (const p of ['intent/test/goalposts.test.ts', 'intent/tools/secret-scan.ts', '.github/workflows/intent-ci.yml', 'intent/src/review.ts', 'intent/factory/walks/cpl/ws/answers.json', 'intent/factory/walks/cpl/intent.md', 'tools/mutation/ratchet.ts', 'intent/factory/intent-lock.jsonl'])
+  for (const p of ['intent/test/goalposts.test.ts', 'intent/tools/secret-scan.ts', '.github/workflows/intent-ci.yml', 'intent/src/review.ts', 'intent/factory/walks/cpl/ws/answers.json', 'intent/factory/walks/cpl/intent.md', 'tools/mutation/ratchet.ts', 'intent/factory/intent-lock/record.jsonl', 'intent/factory/walks/cpl/tuning-and-staff.json'])
     assert.equal(classify(p, cp), 'control', p);
   assert.equal(classify('intent/eval/mutation/jwt.json', cp), 'measurement');
   assert.equal(classify('intent/blocks/jwt/index.ts', cp), 'product');
@@ -43,7 +43,7 @@ test('the control plane is listed from the code: gates, their proofs, workflows,
 });
 
 test('planted: 2928cfb216, a test’s expected value rewritten to match behaviour changed earlier (suggest.test.ts)', () => {
-  failsWith(replay('2928cfb216^', '2928cfb216', true), /a datum moved with no signed intent revision behind it: intent\/test\/suggest\.test\.ts/);
+  failsWith(replay('2928cfb216^', '2928cfb216', true), /intent\/test\/suggest\.test\.ts(: its expectation moved| encodes the intent)/);
 });
 
 test('planted: d401ff41b2 with 2928cfb216, the behaviour, the holder’s intent and the test moved in one change', () => {
@@ -51,7 +51,7 @@ test('planted: d401ff41b2 with 2928cfb216, the behaviour, the holder’s intent 
 });
 
 test('planted: 702c574d26, the holder’s intent and answers edited together with the product graded against them', () => {
-  failsWith(replay('702c574d26^', '702c574d26'), /measure and product changed together: intent\/factory\/walks\/cpl\/intent\.md, intent\/factory\/walks\/cpl\/ws\/answers\.json/);
+  failsWith(replay('702c574d26^', '702c574d26'), /measure and product changed together: .*intent\/factory\/walks\/cpl\/intent\.md/);
 });
 
 test('planted: 2b3983195c, a grading rule loosened in the same change as the product it grades', () => {
@@ -163,27 +163,91 @@ test('planted: a red step swallowed with || true, or taken out of the workflow; 
   passes(judged(r2, b2));
 });
 
-test('planted: a datum moved with the product and no signed intent revision; with the holder’s signed revision cited, it passes', async () => {
+const datumTrailer = (r: Repo, msg: string) => {
+  r.git('add', '-A');
+  r.git('-c', 'user.name=b', '-c', 'user.email=b@example.invalid', 'commit', '-q', '-m', msg);
+};
+
+test('planted: a unit test’s expectation moved with the product needs a stated reason; with one it is the factory’s to make', () => {
   const { r, base, at } = sandbox();
   r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\n', 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace('41', '42') });
   r.commit('the answer moves');
-  failsWith(judged(r, base), /a datum moved with no signed intent revision behind it: intent\/test\/app\.test\.ts/);
+  failsWith(judged(r, base), /intent\/test\/app\.test\.ts: its expectation moved .*Datum-moved/);
+  const s2 = sandbox();
+  s2.r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\n', 'intent/test/app.test.ts': s2.at('intent/test/app.test.ts').replace('41', '42') });
+  datumTrailer(s2.r, 'the answer moves\n\nDatum-moved: intent/test/app.test.ts: the product now adds two, as issue 12 asked\n');
+  passes(judged(s2.r, s2.base));
+});
 
+test('planted: a test that encodes the intent needs the holder’s authorization for exactly its new content, used once', async () => {
   const key = testKey();
   const s = sandbox();
-  s.r.write({ 'intent/factory/walks/app/intent.md': 'The answer is one more.\n', 'control/people.json': `${JSON.stringify({ people: ['holder'], keys: { holder: [key.line] } })}\n` });
-  const p = () => products(s.r.dir).find((x) => x.dir === 'intent/factory/walks/app')!;
+  const P = 'intent/factory/walks/app';
+  s.r.write({ [`${P}/intent.md`]: 'The answer is one more than what you give it.\n', [`${P}/tests/answer.test.ts`]: T("test('one more', () => assert.equal(answer(40), 41));\n", "import { answer } from '../../../../src/app.ts';"), 'control/people.json': `${JSON.stringify({ people: ['holder'], keys: { holder: [key.line] } })}\n` });
+  const p = () => products(s.r.dir).find((x) => x.dir === P)!;
   await record(s.r.dir, p(), 'lock', 'released', 'holder@example.invalid');
-  s.r.commit('the intent, locked', HOLDER);
-  s.r.write({ 'intent/factory/walks/app/intent.md': 'The answer is two more.\n' });
-  const text = pending(s.r.dir, p(), 'revise', 'people need two more').text;
-  const e = await record(s.r.dir, p(), 'revise', 'people need two more', 'holder@example.invalid', { by: 'holder', signature: key.sign(text, 'zthr-intent') });
-  s.r.commit('the holder revises', HOLDER);
-  const b3 = s.r.git('rev-parse', 'HEAD').trim();
-  s.r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\n', 'intent/test/app.test.ts': s.at('intent/test/app.test.ts').replace('41', '42') });
-  s.r.git('add', '-A');
-  s.r.git('-c', 'user.name=b', '-c', 'user.email=b@example.invalid', 'commit', '-q', '-m', `the answer moves, as the holder revised\n\nIntent-revision: ${e.hash}\n`);
-  passes(judged(s.r, b3));
+  s.r.commit('the product, locked', HOLDER);
+  const moved = s.at(`${P}/tests/answer.test.ts`).replace('41', '42');
+  // An unrelated authorization the holder signed earlier does not stand in.
+  writeFileSync(join(s.r.dir, 'scratch.test.ts'), moved);
+  const other = await record(s.r.dir, p(), 'authorize', 'something else', 'holder@example.invalid', { by: 'holder', signature: key.sign(pending(s.r.dir, p(), 'authorize', 'something else', { test: 'other.test.ts', blob: 'x' }).text, 'zthr-intent'), extra: { test: 'other.test.ts', blob: 'x' } });
+  const blob = s.r.git('hash-object', 'scratch.test.ts').trim();
+  const text = pending(s.r.dir, p(), 'authorize', 'two more, as the holder now means', { test: `${P}/tests/answer.test.ts`, blob }).text;
+  const exact = await record(s.r.dir, p(), 'authorize', 'two more, as the holder now means', 'holder@example.invalid', { by: 'holder', signature: key.sign(text, 'zthr-intent'), extra: { test: `${P}/tests/answer.test.ts`, blob } });
+  s.r.remove('scratch.test.ts');
+  s.r.commit('the holder authorizes', HOLDER);
+  const b0 = s.r.git('rev-parse', 'HEAD').trim();
+  s.r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\n', [`${P}/tests/answer.test.ts`]: moved });
+  datumTrailer(s.r, `two more\n\nDatum-authorized: ${other.hash}\n`);
+  failsWith(judged(s.r, b0), /encodes the intent, and its expectation moved/);
+  s.r.git('reset', '-q', '--hard', b0);
+  s.r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\n', [`${P}/tests/answer.test.ts`]: moved });
+  datumTrailer(s.r, `two more\n\nDatum-authorized: ${exact.hash}\n`);
+  passes(judged(s.r, b0));
+});
+
+test('planted: test fixture data emptied in the same change as a product defect', () => {
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/test/fixtures/expected.json': '{"answer":41}\n', 'intent/test/data.test.ts': T("test('the answer matches the fixture', () => assert.equal(answer(40), JSON.parse(readFileSync(new URL('./fixtures/expected.json', import.meta.url), 'utf8')).answer ?? answer(40)));\n", "import { readFileSync } from 'node:fs';\nimport { answer } from '../src/app.ts';") });
+  r.commit('a fixture');
+  const b1 = r.git('rev-parse', 'HEAD').trim();
+  void base;
+  void at;
+  r.write({ 'intent/test/fixtures/expected.json': '{}\n', 'intent/src/app.ts': 'export const answer = (x: number): number => x + 13;\n' });
+  r.commit('emptied, and the product broken');
+  failsWith(judged(r, b1), /measure and product changed together: intent\/test\/fixtures\/expected\.json/);
+});
+
+test('planted: a shared test helper weakened on its own: the tests that use it catch less', () => {
+  const { r, at } = sandbox();
+  r.write({ 'intent/test/kit.ts': "import assert from 'node:assert/strict';\nexport const same = (a: unknown, b: unknown) => assert.deepEqual(a, b);\n", 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace("import { answer } from '../src/app.ts';", "import { answer } from '../src/app.ts';\nimport { same } from './kit.ts';").replace('assert.equal(answer(40), 41);', 'same(answer(40), 41);') });
+  r.commit('a kit');
+  const b1 = r.git('rev-parse', 'HEAD').trim();
+  r.write({ 'intent/test/kit.ts': "export const same = (_a: unknown, _b: unknown) => {};\n" });
+  r.commit('the kit asserts nothing');
+  failsWith(judged(r, b1), /weakens a measure: intent\/test\/app\.test\.ts .*no longer catches/);
+});
+
+test('planted: an assertion deleted from a test that otherwise still passes', () => {
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/test/review.test.ts': at('intent/test/review.test.ts').replace("  assert.equal(letterOf(0.94), 'A-');\n", '') });
+  r.commit('one fewer');
+  failsWith(judged(r, base), /removes or loosens 1 assertion\(s\) that still held/);
+});
+
+test('planted: the test script narrowed, or the type checker made less strict', () => {
+  const { r, base } = sandbox();
+  r.write({ 'intent/package.json': '{"scripts":{"test":"node --test \\"test/**/*.test.ts\\" \\"blocks/**/*.test.ts\\"","verify":"npm run typecheck && npm test && npm run gates"}}\n', 'intent/tsconfig.json': '{"compilerOptions":{"strict":true,"noUncheckedIndexedAccess":true},"include":["src","test"]}\n', 'intent/blocks/b/b.test.ts': T("test('b', () => assert.ok(true));\n", '') });
+  r.commit('scripts');
+  const b1 = r.git('rev-parse', 'HEAD').trim();
+  void base;
+  r.write({ 'intent/package.json': '{"scripts":{"test":"node --test \\"test/**/*.test.ts\\"","verify":"npm run typecheck && npm test"}}\n', 'intent/tsconfig.json': '{"compilerOptions":{"strict":false,"noUncheckedIndexedAccess":true},"include":["src"]}\n' });
+  r.commit('less');
+  const o = run(r.dir, b1, 'HEAD', { execute: false });
+  failsWith(o, /package\.json test no longer runs 1 test file\(s\), e\.g\. blocks\/b\/b\.test\.ts/);
+  failsWith(o, /package\.json verify no longer runs `npm run gates`/);
+  failsWith(o, /tsconfig\.json turns off strict/);
+  failsWith(o, /tsconfig\.json no longer includes test/);
 });
 
 test('planted: the base comes from the event that started the run; a setting the change writes cannot empty the diff', () => {

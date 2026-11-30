@@ -18,10 +18,16 @@ export const CPL_AGENT: Author = { model: 'Claude Opus 5.5', session: 'https://c
 export const OTHER_FAMILY: Author = { model: 'Gemini 3 Pro', session: 'https://example.invalid/session/other', email: 'reviewer@example.invalid' };
 export const HOLDER: Author = { email: 'holder@example.invalid' };
 
+const made: string[] = [];
+process.on('exit', () => {
+  for (const d of made) rmSync(d, { recursive: true, force: true });
+});
+
 export class Repo {
   readonly dir: string;
   constructor() {
     this.dir = mkdtempSync(join(tmpdir(), 'zthr-fixture-'));
+    made.push(this.dir);
     this.git('init', '-q', '-b', 'main');
   }
   git(...args: string[]): string {

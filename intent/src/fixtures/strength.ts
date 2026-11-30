@@ -27,7 +27,8 @@ export interface TestChallenge {
   readonly path: string;
   readonly verdict: Strength;
   readonly why: readonly string[];
-  readonly kills?: { readonly base: number; readonly head: number; readonly planted: number };
+  /** Planted defects tried and caught: by the old measure, and by the new. */
+  readonly kills?: { readonly base: number; readonly head: number; readonly planted: number; readonly basePlanted: number };
 }
 
 const isTestPath = (p: string) => /\.test\.(ts|mts|mjs|js)$/.test(p);
@@ -39,50 +40,101 @@ export function resolveImport(tree: string, from: string, spec: string): string 
   return null;
 }
 
-/** The old and new versions of one test, against the code in `tree` (where the new version is checked out). */
-export function challengeTest(tree: string, path: string, before: string, o: { cap?: number } = {}): TestChallenge {
+/** Put files in place (null removes one), run `fn`, and put back what was there. */
+export function withFiles<T>(tree: string, files: ReadonlyMap<string, string | null>, fn: () => T): T {
+  const saved = new Map<string, string | null>();
+  for (const [p, t] of files) {
+    saved.set(p, existsSync(join(tree, p)) ? readFileSync(join(tree, p), 'utf8') : null);
+    if (t === null) rmSync(join(tree, p), { force: true });
+    else {
+      mkdirSync(dirname(join(tree, p)), { recursive: true });
+      writeFileSync(join(tree, p), t);
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    for (const [p, t] of saved) t === null ? rmSync(join(tree, p), { force: true }) : writeFileSync(join(tree, p), t);
+  }
+}
+
+const SAME_FAMILY: readonly (readonly string[])[] = [['equal', 'strictEqual'], ['deepEqual', 'deepStrictEqual'], ['notEqual', 'notStrictEqual'], ['notDeepEqual', 'notDeepStrictEqual']];
+const stronger = (from: string, to: string) => from === to || SAME_FAMILY.some(([loose, strict]) => from === loose && to === strict);
+
+export interface ChallengeWorlds {
+  /** The test as it was. */
+  readonly before: string;
+  /** Every other file the change touched, as it was at the base (null: it did not exist), tree-relative. */
+  readonly baseFiles: ReadonlyMap<string, string | null>;
+  /** Of those, the test-support files (helpers, fixtures data): the old measure is the old test with these. */
+  readonly support: ReadonlySet<string>;
+  readonly cap?: number;
+}
+
+/**
+ * The old and new versions of one test, run as measures. The old measure is the old test with the old test-support;
+ * the new is what the change leaves. Run on the new product: if the old measure fails, the datum moved, and the new
+ * measure must catch as many planted defects in the new product as the old caught in the old. If it passes, the new
+ * measure must catch every planted defect the old one caught, with no assertion taken away or loosened. Planted
+ * defects go into the modules the test imports, in memory (test-run.ts), never on disk.
+ */
+export function challengeTest(tree: string, path: string, w: ChallengeWorlds): TestChallenge {
   const after = readFileSync(join(tree, path), 'utf8');
   const why: string[] = [];
-  const fb = testFacts(before, path);
+  const fb = testFacts(w.before, path);
   const fa = testFacts(after, path);
   const newlyParked = fa.parked.filter((t) => !fb.parked.includes(t));
   if (newlyParked.length) why.push(`skips, focuses or leaves to do ${newlyParked.map((t) => `“${t}”`).join(', ')}`);
   if (fa.live.length < fb.live.length) why.push(`runs ${fa.live.length} test(s) where it ran ${fb.live.length}`);
   if (fa.earlyReturns > fb.earlyReturns) why.push(`a test can now return before its assertions (${fa.earlyReturns - fb.earlyReturns} new return(s) in test bodies)`);
+  const rewritten: string[] = [];
+  for (const [title, olds] of Object.entries(fb.assertions)) {
+    const news = fa.assertions[title];
+    if (!news) continue;
+    for (const o of olds) if (!news.some((n) => n.args === o.args && stronger(o.kind, n.kind))) rewritten.push(`${title}: assert.${o.kind}(${o.args.slice(0, 60)})`);
+  }
   const copy = join(dirname(path), `${basename(path).replace(/\.test\.(ts|mts|mjs|js)$/, '')}.zthr-base-${process.pid}.test.${path.split('.').pop()}`);
-  writeFileSync(join(tree, copy), before);
+  const supportAtBase = new Map([...w.baseFiles].filter(([p]) => w.support.has(p)));
+  const run = (file: string, planted?: { file: string; source: string }) => runTestFile(tree, file, { timeoutMs: 120_000, ...(planted ? { planted } : {}) });
+  writeFileSync(join(tree, copy), w.before);
   try {
-    const head = runTestFile(tree, path);
+    const head = run(path);
     if (head.crashed || head.failed || head.timedOut) return { path, verdict: 'red', why: [...why, `the new version fails on the new code (${head.failures.slice(0, 3).join(', ') || 'it does not load'})`] };
     if (head.ran === 0) return { path, verdict: 'weaker', why: [...why, 'the new version runs no test'] };
-    const old = runTestFile(tree, copy);
-    if (old.crashed || old.timedOut) return { path, verdict: 'not run', why: [...why, 'the old version could not be run against the new code'] };
-    if (old.failed) return { path, verdict: why.length ? 'weaker' : 'datum-moved', why: [...why, `the old version fails on the new code: ${old.failures.slice(0, 3).map((t) => `“${t}”`).join(', ')}`] };
-    const targets = [...new Set(importsOf(after).map((s) => resolveImport(tree, path, s)).filter((x): x is string => x !== null && !isTestPath(x)))];
-    let planted = 0;
-    let killedBase = 0;
-    let killedHead = 0;
-    const lost: string[] = [];
-    const cap = o.cap ?? 40;
-    for (const t of targets) {
-      const text = readFileSync(join(tree, t), 'utf8');
-      const ms = sample(mutants(text, t), Math.max(4, Math.ceil(cap / targets.length)));
-      try {
-        for (const m of ms) {
-          writeFileSync(join(tree, t), apply(text, m));
-          const kb = detects(runTestFile(tree, copy, { timeoutMs: 60_000 }));
-          const kh = detects(runTestFile(tree, path, { timeoutMs: 60_000 }));
-          planted++;
-          if (kb) killedBase++;
-          if (kh) killedHead++;
-          if (kb && !kh) lost.push(`${t}: ${m.label} at ${text.slice(0, m.start).split('\n').length}`);
+    const mixed = withFiles(tree, supportAtBase, () => run(copy));
+    if (mixed.crashed || mixed.timedOut) return { path, verdict: 'not run', why: [...why, 'the old version could not be run against the new code'] };
+    const moved = mixed.failed > 0;
+    if (!moved && rewritten.length) why.push(`removes or loosens ${rewritten.length} assertion(s) that still held: ${rewritten.slice(0, 2).join('; ')}`);
+    const targets = (text: string) => [...new Set(importsOf(text).map((x) => resolveImport(tree, path, x)).filter((x): x is string => x !== null && !isTestPath(x) && !w.support.has(x)))];
+    const cap = w.cap ?? 40;
+    const tally = (world: ReadonlyMap<string, string | null>, file: string, mods: string[]) =>
+      withFiles(tree, world, () => {
+        let planted = 0;
+        const caught = new Set<string>();
+        // A measure that already fails with nothing planted catches everything, which shows nothing.
+        if (detects(run(file))) return { planted: 0, caught, red: true };
+        for (const t of mods) {
+          const text = readFileSync(join(tree, t), 'utf8');
+          for (const m of sample(mutants(text, t).filter((x) => x.behavioural), Math.max(4, Math.ceil(cap / mods.length)))) {
+            planted++;
+            if (detects(run(file, { file: t, source: apply(text, m) }))) caught.add(`${t}#${m.start}#${m.label}`);
+          }
         }
-      } finally {
-        writeFileSync(join(tree, t), text);
-      }
+        return { planted, caught, red: false };
+      });
+    const mods = targets(after);
+    const newKills = tally(new Map(), path, mods);
+    if (moved) {
+      const oldKills = tally(new Map(w.baseFiles), copy, targets(w.before));
+      const share = (k: { planted: number; caught: Set<string> }) => (k.planted ? k.caught.size / k.planted : 0);
+      if (oldKills.red) why.push('the old version already failed on the old code, so what it caught there shows nothing');
+      else if (share(newKills) < share(oldKills)) why.push(`the moved test catches ${newKills.caught.size} of ${newKills.planted} planted defects in the new code, where the old caught ${oldKills.caught.size} of ${oldKills.planted} in the old`);
+      return { path, verdict: why.some((x) => !x.startsWith('the old version already failed')) ? 'weaker' : 'datum-moved', why: [...why, `the old version fails on the new code: ${mixed.failures.slice(0, 3).map((t) => `“${t}”`).join(', ')}`], kills: { base: oldKills.caught.size, head: newKills.caught.size, planted: newKills.planted, basePlanted: oldKills.planted } };
     }
+    const oldKills = tally(supportAtBase, copy, mods);
+    const lost = [...oldKills.caught].filter((k) => !newKills.caught.has(k));
     if (lost.length) why.push(`no longer catches ${lost.length} planted defect(s) the old version caught: ${lost.slice(0, 3).join('; ')}`);
-    return { path, verdict: why.length ? 'weaker' : 'holds', why, kills: { base: killedBase, head: killedHead, planted } };
+    return { path, verdict: why.length ? 'weaker' : 'holds', why, kills: { base: oldKills.caught.size, head: newKills.caught.size, planted: newKills.planted, basePlanted: oldKills.planted } };
   } finally {
     rmSync(join(tree, copy), { force: true });
   }
@@ -109,30 +161,59 @@ export function blobsAt(repo: string, rev: string, paths: readonly string[]): Ma
   return out;
 }
 
-/** Base tests that reach any of `changed` through their imports, by path at the base. */
-export function testsReaching(repo: string, base: string, changed: readonly string[]): string[] {
-  const listed = (git(repo, ['ls-tree', '-r', '--name-only', base, '--', 'intent/src', 'intent/test', 'intent/tools', 'intent/blocks', 'tools']) ?? '').split('\n').filter((p) => /\.(ts|mts|mjs|js)$/.test(p) && !p.includes('node_modules'));
-  const texts = blobsAt(repo, base, listed);
-  const have = new Set(listed);
+export interface ImportGraph {
+  readonly files: readonly string[];
+  readonly texts: ReadonlyMap<string, string>;
+  readonly deps: ReadonlyMap<string, readonly string[]>;
+}
+
+/** Every module of the repository at a revision, and the relative imports of each, read by TypeScript's parser. */
+export function importGraph(repo: string, rev: string): ImportGraph {
+  const files = (git(repo, ['ls-tree', '-r', '--name-only', rev, '--', 'intent/src', 'intent/test', 'intent/tools', 'intent/blocks', 'tools']) ?? '').split('\n').filter((p) => /\.(ts|mts|mjs|js)$/.test(p) && !p.includes('node_modules'));
+  const texts = blobsAt(repo, rev, files);
+  const have = new Set(files);
   const res = (from: string, spec: string) => {
     const b = normalize(join(dirname(from), spec));
     for (const c of [b, `${b}.ts`, `${b}.js`, join(b, 'index.ts')]) if (have.has(c)) return c;
     return null;
   };
   const deps = new Map<string, string[]>();
-  for (const [p, t] of texts) deps.set(p, importsOf(t).map((s) => res(p, s)).filter((x): x is string => x !== null));
+  for (const [p, t] of texts) deps.set(p, importsOf(t).map((x) => res(p, x)).filter((x): x is string => x !== null));
+  return { files, texts, deps };
+}
+
+const stem = (p: string) => basename(p).replace(/\.test\.(ts|mts|mjs|js)$/, '').replace(/\.(ts|mts|mjs|js)$/, '');
+
+/**
+ * Modules that are test support, whatever folder they sit in: imported by tests and by nothing else, and not the
+ * subject of a test (a module a test is named after, or the index of a folder that holds a test). A block's index,
+ * imported only by its own test, is what is tested; a kit imported by many tests and named after none is support.
+ */
+export function testSupport(g: ImportGraph): Set<string> {
+  const byTests = new Set<string>();
+  const byOthers = new Set<string>();
+  const testy = (p: string) => isTestPath(p) || /(^|\/)(test|tests|__tests__)\//.test(p);
+  for (const [p, ds] of g.deps) for (const d of ds) (testy(p) ? byTests : byOthers).add(d);
+  const tests = g.files.filter(isTestPath);
+  const subject = (d: string) => tests.some((t) => stem(t) === stem(d) || (basename(d).startsWith('index.') && dirname(t) === dirname(d)) || (stem(t) === basename(dirname(d)) && basename(d).startsWith('index.')));
+  return new Set([...byTests].filter((d) => !byOthers.has(d) && !isTestPath(d) && (testy(d) || !subject(d))));
+}
+
+/** Tests that reach any of `changed` through their imports, or that name one of them (data read from disk). */
+export function testsReaching(repo: string, base: string, changed: readonly string[], g: ImportGraph = importGraph(repo, base)): string[] {
   const target = new Set(changed);
+  const names = changed.map((c) => basename(c)).filter((n) => n.length > 3);
   const memo = new Map<string, boolean>();
   const reaches = (p: string, seen: Set<string>): boolean => {
     if (target.has(p)) return true;
     if (memo.has(p)) return memo.get(p)!;
     if (seen.has(p)) return false;
     seen.add(p);
-    const r = (deps.get(p) ?? []).some((d) => reaches(d, seen));
+    const r = (g.deps.get(p) ?? []).some((d) => reaches(d, seen));
     memo.set(p, r);
     return r;
   };
-  return listed.filter((p) => isTestPath(p) && (deps.get(p) ?? []).some((d) => reaches(d, new Set([p]))));
+  return g.files.filter((p) => isTestPath(p) && ((g.deps.get(p) ?? []).some((d) => reaches(d, new Set([p]))) || names.some((n) => (g.texts.get(p) ?? '').includes(n))));
 }
 
 /** Run base versions of tests (and the test helpers beside them) against the code in `tree`. */

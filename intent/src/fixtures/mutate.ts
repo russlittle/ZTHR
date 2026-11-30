@@ -13,6 +13,8 @@ export interface Mutant {
   readonly label: string;
   /** Behaviour changes, as opposed to a planted throw, which only shows the code was called. */
   readonly behavioural: boolean;
+  /** The value keeps its type (a number stays a number): a test that only checks the type of a result misses it. */
+  readonly typePreserving: boolean;
 }
 
 const SWAP: Partial<Record<ts.SyntaxKind, string>> = {
@@ -45,7 +47,7 @@ const inTypePosition = (n: ts.Node): boolean => {
 export function mutants(text: string, fileName = 'module.ts'): Mutant[] {
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const out: Mutant[] = [];
-  const add = (start: number, end: number, replacement: string, label: string, behavioural = true) => out.push({ start, end, replacement, label, behavioural });
+  const add = (start: number, end: number, replacement: string, label: string, behavioural = true) => out.push({ start, end, replacement, label, behavioural, typePreserving: behavioural && label !== 'returns nothing' });
   const visit = (n: ts.Node): void => {
     if (ts.isBinaryExpression(n)) {
       const swap = SWAP[n.operatorToken.kind];
@@ -85,7 +87,15 @@ export function sample<T>(xs: readonly T[], cap: number): T[] {
 }
 
 /** The tests a file declares and what each does that can make it weaker, read from its syntax. */
+/** One assertion, as written: its kind (equal, deepStrictEqual, ok …) and its arguments' text. */
+export interface Assertion {
+  readonly kind: string;
+  readonly args: string;
+}
+
 export interface TestFacts {
+  /** Assertions in each live test, by title. */
+  readonly assertions: Readonly<Record<string, readonly Assertion[]>>;
   /** Declared tests not skipped, focused or left to do, by full title. */
   readonly live: readonly string[];
   /** Tests skipped, focused (only) or left to do, or skipped from inside (t.skip()). */
@@ -98,7 +108,20 @@ export function testFacts(text: string, fileName = 'x.test.ts'): TestFacts {
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const live: string[] = [];
   const parked: string[] = [];
+  const assertions: Record<string, Assertion[]> = {};
   let earlyReturns = 0;
+  const assertionOf = (x: ts.Node): Assertion | null => {
+    if (!ts.isCallExpression(x)) return null;
+    let root: ts.Expression = x.expression;
+    const names: string[] = [];
+    while (ts.isPropertyAccessExpression(root)) {
+      names.unshift(root.name.text);
+      root = root.expression;
+    }
+    if (ts.isCallExpression(root) && ts.isIdentifier(root.expression) && root.expression.text === 'expect') return { kind: `expect.${names.join('.')}`, args: `${root.arguments.map((a) => a.getText(sf)).join(', ')} | ${x.arguments.map((a) => a.getText(sf)).join(', ')}`.replace(/\s+/g, ' ') };
+    if (!ts.isIdentifier(root) || root.text !== 'assert') return null;
+    return { kind: names.join('.') || 'ok', args: x.arguments.map((a) => a.getText(sf)).join(', ').replace(/\s+/g, ' ') };
+  };
   const titleOf = (a: ts.Expression | undefined) => (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) ? a.text : a ? a.getText(sf) : '');
   const testCall = (n: ts.Node): { kind: string; mod: string } | null => {
     if (!ts.isCallExpression(n)) return null;
@@ -118,8 +141,11 @@ export function testFacts(text: string, fileName = 'x.test.ts'): TestFacts {
     const isSuite = t.kind === 'describe' || t.kind === 'suite';
     let innerSkip = false;
     const ctxName = fn?.parameters[0]?.name.getText(sf);
+    const mine: Assertion[] = [];
     const scan = (x: ts.Node, depth: number): void => {
       if (testCall(x)) return visit(x, isSuite ? `${title} > ` : `${title} > `);
+      const a = assertionOf(x);
+      if (a) mine.push(a);
       if (ts.isReturnStatement(x) && depth === 0 && !isSuite) earlyReturns++;
       if (ctxName && ts.isCallExpression(x) && ts.isPropertyAccessExpression(x.expression) && ['skip', 'todo'].includes(x.expression.name.text) && x.expression.expression.getText(sf) === ctxName) innerSkip = true;
       ts.forEachChild(x, (c) => scan(c, depth + (ts.isFunctionLike(c) ? 1 : 0)));
@@ -128,11 +154,14 @@ export function testFacts(text: string, fileName = 'x.test.ts'): TestFacts {
       if (ts.isBlock(fn.body)) fn.body.statements.forEach((st) => scan(st, 0));
       else scan(fn.body, 0);
     }
-    if (!isSuite) (t.mod || optParked || innerSkip || !fn ? parked : live).push(title);
+    if (!isSuite) {
+      (t.mod || optParked || innerSkip || !fn ? parked : live).push(title);
+      assertions[title] = mine;
+    }
     else if (t.mod || optParked) parked.push(title);
   };
   visit(sf, '');
-  return { live, parked, earlyReturns };
+  return { live, parked, earlyReturns, assertions };
 }
 
 /** Relative imports a module makes, as written. */

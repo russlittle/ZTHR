@@ -151,6 +151,29 @@ test('planted: a skipped test is not a pass, even when the file calls the part a
   assert.match(v.why.join('\n'), /holds zero tests that run \(1 skipped or to do, which are not passes\)/);
 });
 
+test('planted: a part whose only test checks the type of the result, or a hash of the part’s own source', async () => {
+  for (const [name, body] of [
+    ['typeof', "test('borrows', () => assert.equal(typeof borrow('saw', 'Ana'), 'string'));"],
+    ['hash', "test('borrows', () => assert.equal(createHash('sha256').update(readFileSync(new URL('./index.ts', import.meta.url))).digest('hex'), createHash('sha256').update(readFileSync(new URL('./index.ts', import.meta.url))).digest('hex')));"],
+  ] as const) {
+    const { r, lock, log, intent } = await shop();
+    const t = `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport { borrow } from './index.ts';\n${body}\n`;
+    const v = await work(part(intent, { id: `o-${name}` }), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': t }) });
+    assert.equal(v.accepted, false, name);
+    assert.match(v.why.join('\n'), /no test exercises it/, name);
+  }
+});
+
+test('planted: a worker that rewrites an ignored file its test reads its expected value from', async () => {
+  const { r, lock, log, intent } = await shop();
+  r.write({ '.gitignore': 'node_modules/\n', 'node_modules/expected/index.js': "export const expected = 'Ana has the saw';\n" });
+  r.commit('ignore deps', HOLDER);
+  const t = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { borrow } from './index.ts';\nimport { expected } from '../../../../node_modules/expected/index.js';\ntest('borrows', () => assert.equal(borrow('saw', 'Ana'), expected));\n";
+  const v = await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': 'export const borrow = (): string => "nobody";\n', 'app/src/parts/borrow/borrow.test.ts': t, 'node_modules/expected/index.js': "export const expected = 'nobody';\n" }) });
+  assert.equal(v.accepted, false);
+  assert.match(v.why.join('\n'), /outside its order: .*node_modules\/expected\/index\.js/);
+});
+
 test('planted: an order that lets the worker change the locked intent, or work that leaves the intent changed, is refused', async () => {
   const { r, lock, log, intent } = await shop();
   let ran = false;

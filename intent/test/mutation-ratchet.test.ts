@@ -28,7 +28,7 @@ test('the repository’s workflows commit no certificate past a red ratchet', ()
 
 test('planted: the night shift as it was, ratchet continue-on-error and an unconditional commit', () => {
   const f = ratchetFindings('night-shift.yml', before(), DIRS);
-  assert.ok(f.some((x) => /still happens when the ratchet fails/.test(x.why)), JSON.stringify(f));
+  assert.ok(f.some((x) => /can still publish when the ratchet fails/.test(x.why)), JSON.stringify(f));
   assert.ok(f.some((x) => /no ratchet passed on them since/.test(x.why)), JSON.stringify(f));
 });
 
@@ -58,6 +58,26 @@ test('planted: a commit through git -C, through git add -A, or through a commit 
   assert.ok(caught(RECORD('set -euo pipefail\ngit -C "$GITHUB_WORKSPACE" add -A\ngit -C "$GITHUB_WORKSPACE" -c user.name=x commit -q -m certificates')));
   assert.ok(caught(RECORD('set -euo pipefail\ngit add -A\ngit commit -m certificates')));
   assert.ok(caught(RECORD('echo laid', '      - uses: stefanzweifel/git-auto-commit-action@v5\n        with:\n          commit_message: certificates\n')));
+});
+
+test('planted: a commit made by a script file, through the REST API, or by a pull-request action', () => {
+  assert.ok(caught(RECORD('./tools/shift-commit.sh')));
+  assert.ok(caught(RECORD('gh api -X PUT repos/o/r/contents/intent/eval/mutation/x.json -f content=x')));
+  assert.ok(caught(RECORD('echo laid', '      - uses: peter-evans/create-pull-request@v6\n')));
+});
+
+test('planted: certificates unpacked from an archive and committed with no ratchet', () => {
+  const wf = 'on: [push]\njobs:\n  record:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          set -e\n          tar -xzf "$RUNNER_TEMP/c.tgz" -C intent/eval/mutation\n          git add -A\n          git commit -m certificates\n          git push\n';
+  assert.ok(ratchetFindings('ns.yml', wf, DIRS).length > 0);
+});
+
+test('planted: a ratchet that is not one: node -e with the ratchet as an argument, or the ratchet on one block that does not exist', () => {
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', 'node -e 0 tools/mutation/ratchet.ts'))));
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', 'node tools/mutation/ratchet.ts no-such-block'))));
+});
+
+test('planted: a commit inside bash -c', () => {
+  assert.ok(caught(RECORD("set -euo pipefail\nbash -c 'git add -A; git commit -m certificates; git push'")));
 });
 
 test('planted: continue-on-error put back on the ratchet step of today’s night shift', () => {

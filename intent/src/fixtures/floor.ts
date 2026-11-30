@@ -37,7 +37,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { classify, controlPlane } from './control-plane.ts';
@@ -159,6 +159,9 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
 
   const own = JSON.parse(JSON.stringify(order)) as Order; // the floor's copy: what the worker does to its own is moot
   before = treeOf(repo);
+  // Every file the worker touches, ignored ones included (node_modules, build output): a change's time of change
+  // (ctime) cannot be set back from user space, so nothing it rewrites goes unseen.
+  const started = Date.now() - 1;
   try {
     await o.worker(repo, JSON.parse(JSON.stringify(order)) as Order);
   } catch (e) {
@@ -166,7 +169,19 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
   }
   after = treeOf(repo);
   changed = git(repo, ['diff-tree', '-r', '--name-only', '--no-renames', before, after]).split('\n').filter(Boolean);
-  const outside = changed.filter((p) => !inside(p, own.mayEdit));
+  const touched = new Set(changed);
+  const walk = (d: string, rel: string): void => {
+    for (const f of readdirSync(d)) {
+      if (rel === '' && f === '.git') continue;
+      const abs = join(d, f);
+      const st = lstatSync(abs);
+      const r = rel ? `${rel}/${f}` : f;
+      if (st.ctimeMs >= started) touched.add(st.isDirectory() ? `${r}/` : r);
+      if (st.isDirectory() && !st.isSymbolicLink()) walk(abs, r);
+    }
+  };
+  walk(repo, '');
+  const outside = [...touched].filter((p) => !inside(p, own.mayEdit) && !(p.endsWith('/') && own.mayEdit.some((m) => m.startsWith(p))));
   if (outside.length) why.push(`the worker changed ${outside.length} path(s) outside its order: ${outside.slice(0, 5).join(', ')}`);
   if (!changed.length) why.push('the worker changed nothing');
   if (why.length) return done();
@@ -187,27 +202,26 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
     else if (r.ran === 0) why.push(`${t} holds zero tests that run${r.skipped ? ` (${r.skipped} skipped or to do, which are not passes)` : ''}`);
     if (r.failed > 0) why.push(`${t}: ${r.failed} test(s) failed`);
   }
-  // A part, a block or a wiring is exercised only if the tests catch a defect planted in it.
+  // A part, a block or a wiring is exercised only if its tests catch a defect planted in it, in memory (the file on
+  // disk stays as it was, so a test that hashes the source catches nothing), and a defect that keeps the value's
+  // type (a test that only checks typeof catches nothing). A test counts only if it catches one.
   const exercised = (file: string, what: string) => {
     if (!existsSync(join(repo, file))) {
       why.push(`${file} does not exist`);
       return;
     }
     const text = readFileSync(join(repo, file), 'utf8');
-    const behavioural = mutants(text, file).filter((m) => m.behavioural);
-    const tried = sample(behavioural, 12);
+    const tried = sample(mutants(text, file).filter((m) => m.typePreserving), 16);
+    const catching = new Set<string>();
     let caught = 0;
-    try {
-      for (const m of tried) {
-        writeFileSync(join(repo, file), apply(text, m));
-        if (runAll().some(detects)) caught++;
-      }
-    } finally {
-      writeFileSync(join(repo, file), text);
+    for (const m of tried) {
+      const runs = own.tests.map((t) => runTestFile(repo, t, { ...(o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}), planted: { file, source: apply(text, m) } }));
+      if (runs.some(detects)) caught++;
+      for (const [i, r] of runs.entries()) for (const f of r.failures) catching.add(`${own.tests[i]}: ${f}`);
     }
     planted.push({ file, tried: tried.length, caught });
-    if (!tried.length) why.push(`${file}: no behavioural defect can be planted in it, so its tests cannot be shown to exercise it (NOT RUN)`);
-    else if (!caught) why.push(`${file}: the ${what} caught none of ${tried.length} defects planted in it: it does not exercise it`);
+    if (!tried.length) why.push(`${file}: no defect that keeps a value's type can be planted in it, so its tests cannot be shown to exercise it (NOT RUN)`);
+    else if (!catching.size) why.push(`${file}: the ${what} caught none of ${tried.length} defects planted in it: no test exercises it`);
   };
   if (!why.length) {
     if (own.kind === 'journey' || own.kind === 'make-part') for (const f of own.part ?? []) exercised(f, own.kind === 'journey' ? "journey's tests" : "part's tests");

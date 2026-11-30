@@ -41,10 +41,7 @@ jobs:
           if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ]; then echo "::error::NOT RUN: the event names no base to judge from"; exit 1; fi
           git worktree add -q --detach "$RUNNER_TEMP/base" "$base"
           judge="$RUNNER_TEMP/base/intent/tools/judge.ts"
-          if [ ! -f "$judge" ]; then
-            echo "::warning::The base has no judge yet; this first run judges the change with the change's own."
-            judge="$GITHUB_WORKSPACE/intent/tools/judge.ts"
-          else
-            (cd "$RUNNER_TEMP/base/intent" && npm ci --no-audit --no-fund)
-          fi
+          # A base with no judge cannot judge: the change's own judge would be judging itself. NOT RUN.
+          if [ ! -f "$judge" ]; then echo "::error::NOT RUN: the base has no judge, and a change does not judge itself."; exit 1; fi
+          (cd "$RUNNER_TEMP/base/intent" && npm ci --no-audit --no-fund)
           node "$judge" --tree "$GITHUB_WORKSPACE"

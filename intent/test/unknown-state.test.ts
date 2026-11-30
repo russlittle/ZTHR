@@ -5,6 +5,9 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { notRunFindings, ratchetVerdict, releasable } from '../src/fixtures/unknown.ts';
@@ -98,6 +101,28 @@ jobs:
           exit 1
 `;
   assert.deepEqual(notRunFindings('rules.yml', fixed), []);
+});
+
+test('planted: a composite action that skips with exit 0 when a setting the workflow never names is missing', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'zthr-actions-'));
+  mkdirSync(join(repo, '.github/actions/review'), { recursive: true });
+  writeFileSync(join(repo, '.github/actions/review/action.yml'), 'name: review\nruns:\n  using: composite\n  steps:\n    - shell: bash\n      run: |\n        if [ -z "${{ vars.REVIEW_MODEL }}" ]; then echo "Reviewer unavailable"; exit 0; fi\n        node tools/crew/review.ts --model "${{ vars.REVIEW_MODEL }}"\n');
+  const wf = 'on: [push]\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/review\n';
+  assert.ok(notRunFindings('review.yml', wf, { repo }).some((f) => /vars\.REVIEW_MODEL missing the run ends green/.test(f.why)));
+});
+
+test('planted: settings read through toJSON(vars), or handed to a script that carries on without them', () => {
+  const whole = 'on: [push]\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          ALL: ${{ toJSON(vars) }}\n        run: |\n          echo "$ALL" | grep -q REVIEW_MODEL || exit 0\n          node tools/crew/review.ts\n';
+  assert.ok(notRunFindings('j.yml', whole).some((f) => /reads the whole vars context/.test(f.why)));
+  const script = 'on: [push]\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          M: ${{ vars.X }}\n        run: ./tools/review.sh "$M"\n';
+  assert.ok(notRunFindings('j.yml', script).some((f) => /vars\.X missing the run ends green/.test(f.why)));
+});
+
+test('planted: secrets read through toJSON(secrets), secrets[format()], or a job gated on fromJSON(toJSON(vars))', () => {
+  const wf = (x: string) => `on: [push]\njobs:\n  j:\n    runs-on: ubuntu-latest\n${x}`;
+  assert.ok(notRunFindings('a.yml', wf("    steps:\n      - env:\n          S: ${{ toJSON(secrets) }}\n        run: echo deploy\n")).some((f) => /whole secrets context/.test(f.why)));
+  assert.ok(notRunFindings('b.yml', wf("    steps:\n      - env:\n          S: ${{ secrets[format('{0}_SERVICE_ACCOUNT', 'FIREBASE')] }}\n        run: echo deploy\n")).some((f) => /whole secrets context/.test(f.why)));
+  assert.ok(notRunFindings('c.yml', wf("    if: ${{ fromJSON(toJSON(vars)).GCP_WIF_PROVIDER != '' }}\n    steps:\n      - run: echo review\n")).some((f) => /whole vars context/.test(f.why)));
 });
 
 test('planted: a mutation certificate that was not measured is NOT RUN, never "no regression"', () => {

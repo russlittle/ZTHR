@@ -22,7 +22,9 @@
  *   not_run --> blocked: never converted to a pass
  * ```
  */
-import { baseline, eventsOf, parseWorkflow, settingsOf, simulate, allSet, type SimResult, type Workflow } from './actions-sim.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { baseline, eventsOf, expandLocalActions, parseWorkflow, readsWholeContext, settingsOf, simulate, allSet, type SimResult, type Workflow } from './actions-sim.ts';
 
 export { ratchetVerdict, releasable, type State } from './verdict.ts';
 
@@ -37,11 +39,22 @@ export interface Finding {
 /** Folders a workflow may cd into, so the simulation does not fail where the runner would not. */
 export interface Options {
   readonly dirs?: readonly string[];
+  /** The repository the workflow lives in, so local composite actions are read and inlined. */
+  readonly repo?: string;
 }
 
-function read(name: string, text: string): Workflow | Finding {
+/**
+ * Settings a workflow may lack by design, each with the reason it is safe to go without. Everything else a workflow
+ * reads must, when missing, end the run red.
+ */
+export const OPTIONAL_SETTINGS: Readonly<Record<string, string>> = {
+  'vars.ZTHR_PERSON_KEYS': 'the person-signed judge falls back to control/people.json at the base when it is unset (intent/src/governance/goalposts.ts, gather)',
+};
+
+function read(name: string, text: string, o: Options = {}): Workflow | Finding {
   try {
-    return parseWorkflow(text);
+    const wf = parseWorkflow(text);
+    return o.repo ? expandLocalActions(wf, (p) => (existsSync(join(o.repo!, p)) ? readFileSync(join(o.repo!, p), 'utf8') : null)) : wf;
   } catch (e) {
     return { workflow: name, where: 'the file', rule: 'NOT RUN', why: `cannot be read as a workflow (${(e as Error).message}), so nothing in it can be judged` };
   }
@@ -50,13 +63,14 @@ const isFinding = (x: Workflow | Finding): x is Finding => 'rule' in x;
 
 /** The NOT RUN rule on one workflow. */
 export function notRunFindings(name: string, text: string, o: Options = {}): Finding[] {
-  const wf = read(name, text);
+  const wf = read(name, text, o);
   if (isFinding(wf)) return [wf];
   const out: Finding[] = [];
+  for (const whole of readsWholeContext(wf)) out.push({ workflow: name, where: 'the file', rule: 'NOT RUN', why: `reads the whole ${whole} context, so which setting it depends on, and what it does without it, cannot be judged: name each setting` });
   const settings = allSet(wf);
   for (const event of eventsOf(wf)) {
     const b = baseline(wf, event, settings, o.dirs);
-    for (const x of settingsOf(wf)) {
+    for (const x of settingsOf(wf).filter((k) => !(k in OPTIONAL_SETTINGS))) {
       const r = simulate(wf, { event, settings, missing: [x], assumeOk: b.assumeOk, dirs: o.dirs ?? [] });
       if (r.conclusion === 'failure') continue;
       const relied = Object.values(b.run.jobs).flatMap((j) => j.steps.filter((st) => st.ran && st.reads.has(x)));
@@ -72,15 +86,15 @@ const badCommits = (r: SimResult) => r.commits.filter((c) => c.laid && !c.ratche
 
 /** The RATCHET rule on one workflow. */
 export function ratchetFindings(name: string, text: string, o: Options = {}): Finding[] {
-  const wf = read(name, text);
+  const wf = read(name, text, o);
   if (isFinding(wf)) return [wf];
   const out: Finding[] = [];
   const settings = allSet(wf);
   for (const event of eventsOf(wf)) {
     const b = baseline(wf, event, settings, o.dirs);
-    for (const c of badCommits(b.run)) out.push({ workflow: name, where: `on ${event}, ${c.job}/${c.step}`, rule: 'RATCHET', why: `${c.what} after certificates were laid, with no ratchet passed on them since` });
+    for (const c of badCommits(b.run)) out.push({ workflow: name, where: `on ${event}, ${c.job}/${c.step}`, rule: 'RATCHET', why: `${c.what} can publish after certificates may have changed, with no ratchet passed on them since` });
     const red = simulate(wf, { event, settings, ratchet: 'fail', assumeOk: b.assumeOk, dirs: o.dirs ?? [] });
-    for (const c of badCommits(red)) out.push({ workflow: name, where: `on ${event}, ${c.job}/${c.step}`, rule: 'RATCHET', why: `${c.what} still happens when the ratchet fails: a score that fell becomes the next baseline` });
+    for (const c of badCommits(red)) out.push({ workflow: name, where: `on ${event}, ${c.job}/${c.step}`, rule: 'RATCHET', why: `${c.what} can still publish when the ratchet fails: a score that fell becomes the next baseline` });
   }
   const seen = new Set<string>();
   return out.filter((f) => !seen.has(f.where + f.why) && seen.add(f.where + f.why));

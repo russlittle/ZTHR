@@ -302,8 +302,14 @@ export function readsOf(text: string | boolean | undefined, bare = false): Set<s
   const exprs = bare && !/\$\{\{/.test(text) ? [text] : [...text.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((m) => m[1]!);
   const walk = (n: Node): void => {
     const p = pathOf(n);
-    if (p) reads.add(p);
-    if (n.k === 'idx') walk(n.obj);
+    if (p) {
+      reads.add(p);
+      return;
+    }
+    if (n.k === 'idx') {
+      walk(n.obj);
+      if (n.key !== '*') walk(n.key);
+    }
     if (n.k === 'not') walk(n.e);
     if (n.k === 'bin') {
       walk(n.l);

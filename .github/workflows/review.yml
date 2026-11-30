@@ -120,6 +120,24 @@ jobs:
           name: review-${{ steps.range.outputs.head }}
           path: intent/factory/reviews/${{ steps.range.outputs.head }}.json
           if-no-files-found: warn
+      # A record is evidence only when signed with the review key, which lives in this repository's secrets and nowhere
+      # a builder or a pull request can reach. The judge checks the signature against the reviewer keys listed in
+      # control/people.json at the base. With no key, no record can count: the review is NOT RUN.
+      - name: Sign the review record
+        if: always() && steps.range.outputs.head != ''
+        shell: bash
+        env:
+          HEAD_SHA: ${{ steps.range.outputs.head }}
+          REVIEW_KEY: ${{ secrets.ZTHR_REVIEW_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          f="intent/factory/reviews/$HEAD_SHA.json"
+          if [ -z "$REVIEW_KEY" ]; then echo "::error::NOT RUN: ZTHR_REVIEW_SIGNING_KEY is not set, so no review record can be signed or counted."; exit 1; fi
+          [ -f "$f" ] || { echo "::error::NOT RUN: no record was written."; exit 1; }
+          umask 077
+          printf '%s\n' "$REVIEW_KEY" > "$RUNNER_TEMP/review_key"
+          ssh-keygen -Y sign -n zthr-review -f "$RUNNER_TEMP/review_key" "$f"
+          rm -f "$RUNNER_TEMP/review_key"
       - name: Commit the review record
         if: always() && steps.range.outputs.head != ''
         shell: bash
@@ -136,6 +154,7 @@ jobs:
           git fetch -q origin intent-surface
           git checkout -q -B record origin/intent-surface
           git add "$f"
+          [ -f "$f.sig" ] && git add "$f.sig"
           git diff --cached --quiet && { echo 'Record already committed.'; exit 0; }
           git commit -q -m "Review record for ${HEAD_SHA:0:12}"
           for _ in 1 2 3; do git pull --rebase -q origin intent-surface && git push -q origin HEAD:intent-surface && exit 0; sleep 5; done

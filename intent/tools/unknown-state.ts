@@ -29,8 +29,8 @@ export function scan(dir: string, only?: Finding['rule']): Finding[] | null {
   const dirs = foldersOf(join(dir, '..', '..'));
   for (const f of readdirSync(dir).filter((x) => /\.ya?ml$/.test(x)).sort()) {
     const text = readFileSync(join(dir, f), 'utf8');
-    if (only !== 'RATCHET') out.push(...notRunFindings(f, text, { dirs }));
-    if (only !== 'NOT RUN') out.push(...ratchetFindings(f, text, { dirs }));
+    if (only !== 'RATCHET') out.push(...notRunFindings(f, text, { dirs, repo: join(dir, '..', '..') }));
+    if (only !== 'NOT RUN') out.push(...ratchetFindings(f, text, { dirs, repo: join(dir, '..', '..') }));
   }
   return out;
 }

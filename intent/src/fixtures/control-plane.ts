@@ -95,7 +95,7 @@ export function controlPlane(repo: string, generated: readonly string[] = []): C
 }
 
 const under = (path: string, list: readonly string[]) => list.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
-export const isTest = (path: string) => /\.test\.(ts|mts|mjs|js)$/.test(path) || /(^|\/)test\//.test(path);
+export const isTest = (path: string) => /\.test\.(ts|mts|mjs|js)$/.test(path) || /(^|\/)(test|tests|__tests__)\//.test(path);
 
 export function classify(path: string, cp: ControlPlane): Kind {
   if (under(path, cp.control)) return 'control';
@@ -122,6 +122,8 @@ export interface Judgement {
   readonly kinds: Readonly<Record<Kind, readonly string[]>>;
   /** Tests that existed and changed: each is run old and new (strength.ts). */
   readonly tests: readonly string[];
+  /** Test support that changed (helpers, fixture data, anything only tests use): the tests that use it are rerun. */
+  readonly support: readonly string[];
   /** Workflows that existed and changed: each is challenged with its old commands failing. */
   readonly workflows: readonly string[];
   /** Other instruments that existed and changed: replayed against the base's tests that reach them. */
@@ -149,26 +151,29 @@ const scriptsOf = (text: string | null | undefined) => {
 };
 
 /** What can be decided from the change alone, and what must be run. */
-export function judge(changes: readonly FileChange[], cp: ControlPlane): Judgement {
+export function judge(changes: readonly FileChange[], cp: ControlPlane, helpers: ReadonlySet<string> = new Set()): Judgement {
   const kinds: Record<Kind, string[]> = { control: [], measurement: [], test: [], generated: [], product: [] };
   const problems: string[] = [];
   const tests: string[] = [];
+  const support: string[] = [];
   const workflows: string[] = [];
   const instruments: string[] = [];
   for (const c of changes) {
-    let k = classify(c.path, cp);
+    let k = helpers.has(c.path) ? 'test' : classify(c.path, cp);
     // package.json is product (its dependencies) unless what it runs changed: its scripts define the checks.
     if (k === 'product' && /(^|\/)package\.json$/.test(c.path) && scriptsOf(c.before) !== scriptsOf(c.after)) k = 'control';
     kinds[k].push(c.path);
     if (isTest(c.path) && /\.test\.(ts|mts|mjs|js)$/.test(c.path)) {
       if (c.status === 'D') problems.push(`weakens a measure: ${c.path} deleted`);
       else if (c.status === 'M') tests.push(c.path);
+    } else if (k === 'test' || (k === 'control' && isTest(c.path))) {
+      if (c.status !== 'A') support.push(c.path);
     } else if (k === 'control' && c.status === 'M' && c.path.startsWith('.github/workflows/')) workflows.push(c.path);
     else if (k === 'control' && c.status !== 'A') instruments.push(c.path);
   }
 
   // 1. An instrument and the product together (tests are decided when they are run).
-  const moved = kinds.control.filter((p) => !(isTest(p) && /\.test\./.test(p)));
+  const moved = [...kinds.control.filter((p) => !(isTest(p) && /\.test\./.test(p))), ...support.filter((p) => !kinds.control.includes(p))];
   if (kinds.product.length && moved.length) problems.push(`measure and product changed together: ${list(moved)} with ${list(kinds.product)}. A measure change travels alone, judged under the prior policy`);
   // 2. Measurements laid by a measure that moved with them.
   if (kinds.measurement.length && moved.length) problems.push(`measurements changed with the measures that lay them: ${list(kinds.measurement)} with ${list(moved)}`);
@@ -191,7 +196,7 @@ export function judge(changes: readonly FileChange[], cp: ControlPlane): Judgeme
       if (b !== null && (c.status === 'D' || (a !== null && a < b))) problems.push(`weakens a measure: ${c.path} mutation score ${b} -> ${c.status === 'D' ? 'deleted' : a}`);
     }
   }
-  return { state: problems.length ? 'fail' : 'pass', problems, kinds, tests, workflows, instruments, controlTouched: kinds.control.length > 0 };
+  return { state: problems.length ? 'fail' : 'pass', problems, kinds, tests, support, workflows, instruments, controlTouched: kinds.control.length > 0 || support.length > 0 };
 }
 
 const list = (xs: readonly string[]) => (xs.length > 4 ? `${xs.slice(0, 4).join(', ')} and ${xs.length - 4} more` : xs.join(', '));
