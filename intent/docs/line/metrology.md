@@ -99,7 +99,7 @@ The 299 blocks calibrated so far, of 310:
 | `observe` | not certified: 17 planted defects not rejected, and not ruled equivalent | 95.5% | 17 | 0 | 2026-11-29 |
 | `health` | not certified: 37 planted defects not rejected, and not ruled equivalent | 75.8% | 37 | 0 | 2026-11-29 |
 | `jobs` | not certified: 2 planted defects not rejected, and not ruled equivalent | 99.4% | 2 | 0 | 2026-11-29 |
-| `audit` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-29 |
+| `audit` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
 | `crypto` | not certified: 3 planted defects not rejected, and not ruled equivalent | 97.7% | 3 | 0 | 2026-11-29 |
 | `rbac` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.5% | 3 | 0 | 2026-11-29 |
 | `secheaders` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.0% | 3 | 0 | 2026-11-29 |
