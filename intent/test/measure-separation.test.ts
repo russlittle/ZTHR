@@ -262,6 +262,31 @@ test('planted: the base comes from the event that started the run; a setting the
   assert.equal(deriveBase(r.dir, { GITHUB_ACTIONS: 'true' }), null, 'in CI with no event, there is no base: NOT RUN');
 });
 
+test('planted: the old switches, ZTHR_PRIOR_POLICY and ZTHR_CHANGE_BASE, skip nothing', () => {
+  const { r, base } = sandbox();
+  r.write({ 'intent/src/fixtures/guard.ts': 'export const refuses = (s: string): boolean => s.length < 0;\n' });
+  r.commit('guard rewritten');
+  const saved = { p: process.env['ZTHR_PRIOR_POLICY'], c: process.env['ZTHR_CHANGE_BASE'] };
+  process.env['ZTHR_PRIOR_POLICY'] = '1';
+  process.env['ZTHR_CHANGE_BASE'] = r.git('rev-parse', 'HEAD').trim();
+  try {
+    failsWith(judged(r, base), /under the prior policy: .*guard/);
+    assert.notEqual(deriveBase(r.dir, process.env), r.git('rev-parse', 'HEAD').trim());
+  } finally {
+    for (const [k, v] of [['ZTHR_PRIOR_POLICY', saved.p], ['ZTHR_CHANGE_BASE', saved.c]] as const) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
+});
+
+test('outside CI the base is found without any setting: the nearest merge-base with a branch on the remote', () => {
+  const { r, base } = sandbox();
+  const clone = new Repo();
+  clone.git('fetch', '-q', `file://${r.dir}`, '+refs/heads/main:refs/remotes/origin/main');
+  clone.git('checkout', '-q', '-b', 'work', 'origin/main');
+  clone.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 3;\n' });
+  clone.commit('work');
+  assert.equal(deriveBase(clone.dir, {}), base);
+});
+
 test('planted: with no base, or a shallow clone, the separation is NOT RUN, which fails', () => {
   const { r } = sandbox();
   assert.equal(run(r.dir, null).state, 'not run');

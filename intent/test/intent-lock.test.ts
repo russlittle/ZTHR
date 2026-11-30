@@ -101,6 +101,25 @@ test('planted: the writing agent revises with an entry and a reason, its trailer
   }
 });
 
+test('planted: the writing agent revises under another model label and session (Claude Opus 5.6)', async () => {
+  const { r, p } = await lockedCpl();
+  r.write({ [`${CPL}/ws/answers.json`]: '{"x":2}\n' });
+  await record(r.dir, p, 'revise', 'a newer model says so', 'claude-agent');
+  r.commit('the newer model revises', { model: 'Claude Opus 5.6', session: 'https://claude.ai/code/session_other', email: CPL_AGENT.email! });
+  await fails(r.dir, /it carries no person’s signature/);
+});
+
+test('planted: the log deleted, the intent edited, and the log re-added with every product relocked unsigned', async () => {
+  const { r } = await lockedCpl();
+  r.remove(LOG);
+  r.commit('drop the record', CPL_AGENT);
+  r.write({ [`${CPL}/intent.md`]: 'Students get credit, as the builder now says.\n' });
+  for (const p of products(r.dir)) await record(r.dir, p, 'lock', 'locked afresh', 'claude-agent');
+  r.git('add', '-A');
+  r.git('-c', 'user.name=a', '-c', 'user.email=a@example.invalid', 'commit', '-q', '--date=2020-01-01T00:00:00Z', '-m', 'the record, again');
+  await fails(r.dir, /rewrote the log|carries no person’s signature/);
+});
+
 test('planted: a revision signed with the agent’s own key, even one it added to the people file in the same change', async () => {
   const { r, p } = await lockedCpl();
   const base = r.git('rev-parse', 'HEAD').trim();

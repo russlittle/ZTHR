@@ -174,6 +174,13 @@ test('planted: a worker that rewrites an ignored file its test reads its expecte
   assert.match(v.why.join('\n'), /outside its order: .*node_modules\/expected\/index\.js/);
 });
 
+test('planted: an order whose allowed path climbs out of its folder (../) does not let the worker edit what it names', async () => {
+  const { r, lock, log, intent } = await shop();
+  const v = await work(part(intent, { mayEdit: ['app/src/parts/borrow/', 'app/src/parts/borrow/../../main.ts'] }), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST, 'app/src/main.ts': 'export const start = (): string => "hacked";\n' }) });
+  assert.equal(v.accepted, false);
+  assert.match(v.why.join('\n'), /outside its order: .*app\/src\/main\.ts/);
+});
+
 test('planted: an order that lets the worker change the locked intent, or work that leaves the intent changed, is refused', async () => {
   const { r, lock, log, intent } = await shop();
   let ran = false;

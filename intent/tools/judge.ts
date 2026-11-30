@@ -97,6 +97,12 @@ export function ownFiles(): Map<string, string> {
   return out;
 }
 
+/** Null when the judge's files are as they were before the run; otherwise which changed, appeared or went. */
+export function intactProblem(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): string | null {
+  const changed = [...new Set([...before.keys(), ...after.keys()])].filter((f) => before.get(f) !== after.get(f));
+  return changed.length ? `the code under judgment changed the judge's own files: ${changed.slice(0, 3).join(', ')}` : null;
+}
+
 /**
  * The event, read as data and checked against what is checked out: a pull request's head must be the commit judged
  * (or a parent of it, for the merge commit a pull_request run checks out), and its base must not be its head. An
@@ -141,10 +147,9 @@ export async function judge(tree: string, nodeModules: string | null, say: (s: s
   const rv = reviewState(tree, base);
   verdicts['review'] = rv.state;
   say(`  review: ${rv.why}`);
-  const after = ownFiles();
-  const touched = [...own].filter(([f, h]) => after.get(f) !== h).map(([f]) => f);
-  verdicts['judge-intact'] = touched.length || after.size !== own.size ? 'not run' : 'pass';
-  if (touched.length) say(`  judge-intact: the code under judgment changed the judge's own files: ${touched.slice(0, 3).join(', ')}`);
+  const tampered = intactProblem(own, ownFiles());
+  verdicts['judge-intact'] = tampered ? 'not run' : 'pass';
+  if (tampered) say(`  judge-intact: ${tampered}`);
   const r = releasable(verdicts, ['intent-lock', 'measure-separation', 'unknown-state', 'review', 'judge-intact']);
   for (const [k, v] of Object.entries(verdicts)) say(`${v === 'pass' ? 'pass   ' : v === 'fail' ? 'FAIL   ' : 'NOT RUN'} ${k}`);
   say(r.ok ? `judged against ${base?.slice(0, 12)}: releasable` : `judged against ${base?.slice(0, 12) ?? 'no base'}: not releasable (${r.why.join('; ')})`);

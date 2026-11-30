@@ -94,3 +94,9 @@ test('planted: the ratchet taken out of the commit step, so the certificates lai
   assert.notEqual(without, now);
   assert.ok(ratchetFindings('night-shift.yml', without, DIRS).some((x) => /no ratchet passed on them since/.test(x.why)));
 });
+
+test('planted: the ratchet cannot list the committed certificates, and must not read that as nothing to check', () => {
+  const r = spawnSync(process.execPath, ['tools/mutation/ratchet.ts'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, GIT_DIR: '/nonexistent-zthr' } });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /not run/);
+});
