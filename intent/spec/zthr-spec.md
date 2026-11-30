@@ -1,6 +1,6 @@
 # Feature Specification: ZTHR Intent, from rough intent to proven software
 
-**Status**: Draft · **Home**: zthr.ai/intent · **License**: Apache 2.0
+**Status**: Draft · **Home**: zthr.ai/intent · **License**: FSL-1.1-ALv2
 
 ZTHR Intent turns intent, written as roughly as a person likes, into a datum: a locked, measurable statement of what the software must let people do. Everything downstream is assembled from proven parts, configured from the datum, and measured against it. The output is a complete package (configuration, parts, journeys, checks, rules and evidence) that can be deployed without a person reviewing the code, because every claim a reviewer would have checked is carried by a fixture that has been shown to fail.
 

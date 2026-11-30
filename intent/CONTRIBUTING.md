@@ -22,4 +22,4 @@ flowchart LR
 5. **Write for someone with no backstory.** Plain words in the interface, and in the docs; no jargon a person would
    have to look up, unless the glossary defines it.
 
-Licensed under Apache 2.0; by contributing you agree your contribution is licensed the same way.
+Licensed under the Functional Source License (FSL-1.1-ALv2); by contributing you agree your contribution is licensed the same way.

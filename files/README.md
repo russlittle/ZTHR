@@ -2,7 +2,7 @@
 
 A file server that the Nextcloud apps you already have connect to and sync with, unchanged. It runs on Cloud Run and Cloud Storage, scales to zero, and costs what its storage costs when nobody is using it.
 
-It is the first product of the ZTHR factory's line: almost all of it is the factory's standard blocks, and what is particular to Files is a thin layer of protocol on top. Clean-room: written from the published client protocols and the observed behaviour of a running server, with no Nextcloud code. Apache 2.0.
+It is the first product of the ZTHR factory's line: almost all of it is the factory's standard blocks, and what is particular to Files is a thin layer of protocol on top. Clean-room: written from the published client protocols and the observed behaviour of a running server, with no Nextcloud code. Functional Source License (FSL-1.1-ALv2).
 
 ## How it fits together
 

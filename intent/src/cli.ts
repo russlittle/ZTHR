@@ -57,11 +57,12 @@ if (cmd === 'floor') {
     process.exit(ok ? 0 : 1);
   }
   if (rest[0] === 'run' && arg('--orders') && into) {
-    const results = run(arg('--orders')!, into, arg('--worker') ?? process.env['FLOOR_WORKER'] ?? null);
+    const only = (arg('--only') ?? '').split(',').filter(Boolean);
+    const results = run(arg('--orders')!, into, arg('--worker') ?? process.env['FLOOR_WORKER'] ?? null, () => new Date(), only);
     for (const r of results) process.stdout.write(`${r.accepted ? 'accepted' : 'not accepted'}  ${r.order}${r.failed ? `  (${r.failed})` : ''}\n`);
     process.exit(results.some((r) => !r.accepted) ? 1 : 0);
   }
-  process.stderr.write('usage: intent floor plan --package <release dir> --into <build dir> [--pilot]\n       intent floor plan --workspace <dir> --into <build dir>   (a pilot: nothing is issued)\n       intent floor run --orders <dir> --into <build dir> [--worker "<cmd>"]\n');
+  process.stderr.write('usage: intent floor plan --package <release dir> --into <build dir> [--pilot]\n       intent floor plan --workspace <dir> --into <build dir>   (a pilot: nothing is issued)\n       intent floor run --orders <dir> --into <build dir> [--worker "<cmd>"] [--only <order,order>]\n');
   process.exit(2);
 }
 if (cmd === 'walk') {
@@ -73,14 +74,8 @@ if (cmd === 'walk') {
     process.stderr.write('usage: intent walk --workspace <dir>\n');
     process.exit(2);
   }
-  const { readdirSync: rd, readFileSync: rf } = await import('node:fs');
-  const { join: j } = await import('node:path');
-  const dir = rest[i + 1]!;
-  const inp = {
-    files: rd(j(dir, 'sources')).sort().map((f) => ({ path: f, text: rf(j(dir, 'sources', f), 'utf8') })),
-    readings: rd(j(dir, 'readings')).sort().map((f) => JSON.parse(rf(j(dir, 'readings', f), 'utf8')) as unknown),
-    answers: JSON.parse(rf(j(dir, 'answers.json'), 'utf8')),
-  };
+  const { input } = await import('./workspace.ts');
+  const inp = input(rest[i + 1]!);
   const w = nextNextNext(inp as never);
   const out = [
     `Next, next, next: overall ${w.review.overall}; ${w.review.panel.map((r) => `${r.name} ${r.grade}`).join(', ')}`,

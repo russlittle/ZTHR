@@ -113,7 +113,7 @@ flowchart LR
   r -.->|next round, until no survivors but recorded equivalents| m
 ```
 
-Scores per block, from metrology's certificates (301 blocks scored, 9 with no survivors but recorded equivalents):
+Scores per block, from metrology's certificates (304 blocks scored, 12 with no survivors but recorded equivalents):
 
 | Block | Score | Floor | Survived | Recorded equivalent |
 | --- | --- | --- | --- | --- |
@@ -179,6 +179,7 @@ Scores per block, from metrology's certificates (301 blocks scored, 9 with no su
 | `datagate` | 80.5% | none | 42 | 0 |
 | `datasource-queries` | 90.7% | none | 93 | 0 |
 | `dav` | 100.0% | none | 0 | 0 |
+| `deidentify` | 100.0% | none | 0 | 0 |
 | `delta-sync` | 77.4% | none | 161 | 0 |
 | `devices` | 100.0% | none | 0 | 0 |
 | `dkim-sign` | 77.6% | none | 200 | 0 |
@@ -188,6 +189,7 @@ Scores per block, from metrology's certificates (301 blocks scored, 9 with no su
 | `docparse` | 92.8% | none | 50 | 0 |
 | `document-seal` | 96.8% | none | 14 | 0 |
 | `document-templates` | 74.3% | none | 277 | 0 |
+| `docx-write` | 100.0% | none | 0 | 0 |
 | `drafts` | 82.1% | none | 15 | 0 |
 | `email-address` | 81.5% | none | 177 | 0 |
 | `email-html` | 83.3% | none | 458 | 0 |
@@ -376,6 +378,7 @@ Scores per block, from metrology's certificates (301 blocks scored, 9 with no su
 | `tenant-model` | 84.8% | none | 61 | 0 |
 | `testdata` | 100.0% | none | 0 | 0 |
 | `text-diff` | 78.5% | none | 328 | 0 |
+| `textfile` | 100.0% | none | 0 | 0 |
 | `theme-resolver` | 74.5% | none | 185 | 0 |
 | `thumbnails` | 72.8% | none | 389 | 0 |
 | `time` | 97.5% | none | 13 | 0 |

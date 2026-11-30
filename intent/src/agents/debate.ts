@@ -5,6 +5,7 @@
  * it only when no one is worse off and something is removed or someone raised. Kept proposals go to the holder as
  * recommended redlines.
  */
+import { input } from '../workspace.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { nextNextNext } from '../defaults.ts';
@@ -34,13 +35,9 @@ export interface Argument {
 type Input = Parameters<typeof nextNextNext>[0];
 
 /** A workspace as the engine reads it. */
+/** A workspace as the engine reads it, with its options, chosen journeys and people. */
 export function wsInput(dir: string): Input {
-  const list = (d: string) => readdirSync(join(dir, d)).filter((f) => !f.startsWith('.')).sort();
-  return {
-    files: list('sources').map((f) => ({ path: f, text: readFileSync(join(dir, 'sources', f), 'utf8') })),
-    readings: list('readings').map((f) => JSON.parse(readFileSync(join(dir, 'readings', f), 'utf8')) as unknown),
-    answers: JSON.parse(readFileSync(join(dir, 'answers.json'), 'utf8')),
-  } as Input;
+  return input(dir) as Input;
 }
 
 export function edgesOf(input: Input): Edge[] {

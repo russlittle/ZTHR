@@ -188,7 +188,7 @@ npm run build -- --open   # the same, with no sign-in, for local checks or your 
 - [Connectors to the tools teams already use](docs/connectors.md)
 - [Who can use the tools on zthr.ai, and how to invite people](docs/access.md)
 
-Apache 2.0.
+The Functional Source License, FSL-1.1-ALv2: use, change and share it for anything except a competing product or service; each version becomes Apache-2.0 two years after it is released. See [LICENSING.md](../LICENSING.md).
 
 ## How the docs are generated
 

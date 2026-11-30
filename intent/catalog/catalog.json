@@ -2713,6 +2713,33 @@
       ],
       "tests": 29,
       "home": "intent/blocks/sis-connector"
+    },
+    {
+      "name": "deidentify",
+      "purpose": "Free text cleared of a person's known identifiers in every variant (case, accents, spacing, possessives, initials, digit groupings) and of patterns nobody listed, counted by category without the values, split into numbered passages, and proved clean by an independent leak check",
+      "requires": [],
+      "tests": 17,
+      "home": "intent/blocks/deidentify"
+    },
+    {
+      "name": "textfile",
+      "purpose": "Any standard text file read from its bytes (.docx, .odt, .rtf, PDF, plain text or Markdown in UTF-8, UTF-16 or Windows-1252) as paragraphs with headings and lists, plain text, and an escaped rendering exactly as received, with its SHA-256",
+      "requires": [
+        "docparse",
+        "pdf-parse"
+      ],
+      "tests": 16,
+      "home": "intent/blocks/textfile"
+    },
+    {
+      "name": "docx-write",
+      "purpose": "Word documents written directly: built-in heading styles, real bulleted and numbered lists, tables with repeating header rows and captions, form fields, images that must have alt text, and the language and document properties set",
+      "requires": [
+        "imagemeta",
+        "tabular"
+      ],
+      "tests": 10,
+      "home": "intent/blocks/docx-write"
     }
   ]
 }

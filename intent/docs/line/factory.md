@@ -97,9 +97,10 @@ The floor turns a build package into work orders, one per line of its bill of ma
 ```mermaid
 flowchart LR
   pkg["Build package<br><small>build-manifest.json</small>"] --> plan["intent floor plan"]
-  plan --> wire["Wire<br><small>standard assembly, as is</small>"]
-  plan --> ext["Extend a block<br><small>back to the library</small>"]
-  plan --> mk["Make a block<br><small>catalogued, once</small>"]
+  plan --> sk["Product skeleton<br><small>always first</small>"]
+  sk --> wire["Wire<br><small>standard assembly, as is</small>"]
+  sk --> ext["Extend a block<br><small>back to the library</small>"]
+  sk --> mk["Make a block<br><small>catalogued, once</small>"]
   plan --> part["Make a part<br><small>custom, in the product</small>"]
   ext --> lib["Block library<br><small>tests and a mutation floor</small>"]
   mk --> lib
@@ -111,6 +112,7 @@ flowchart LR
 
 | Kind | From the bill of materials | May change | Accepted when |
 | --- | --- | --- | --- |
+| scaffold | Always first | the product's skeleton: package, app entry, journeys index | it typechecks and its own tests pass |
 | wire | Standard assembly, as is | the product's wiring | it typechecks and its journeys are implemented |
 | extend-block | Standard assembly, extended | that block in the library | the block's tests pass and its mutation run is recorded |
 | make-block | Catalogued part, to make | the new block in the library | the same, for the new block |

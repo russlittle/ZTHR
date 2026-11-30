@@ -1,7 +1,7 @@
 # Who can use the tools on zthr.ai
 
-Every area's tool on zthr.ai (the intent studio, product engineering, the factory floor, mission control and the rest) sits behind Google sign-in, by invitation. The code is open
-source under Apache 2.0, and anyone can run their own copy; the hosted copy is for invited people while it is being proved.
+Every area's tool on zthr.ai (the intent studio, product engineering, the factory floor, mission control and the rest) sits behind Google sign-in, by invitation. The code is source
+available under the Functional Source License, and anyone can run their own copy; the hosted copy is for invited people while it is being proved.
 
 ```mermaid
 sequenceDiagram
