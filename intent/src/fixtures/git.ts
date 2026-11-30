@@ -87,3 +87,35 @@ export function filesAt(repo: string, rev: string | null, paths: readonly string
   }
   return out;
 }
+
+/**
+ * The base of the change, from what started the run and never from a setting the change can write: the pull
+ * request's base in the event payload, or the commit a push started from; outside CI, the nearest merge-base with a
+ * branch on the remote that does not already contain the head.
+ */
+export function deriveBase(repo: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const ev = env['GITHUB_EVENT_PATH'];
+  if (ev && existsSync(ev)) {
+    try {
+      const j = JSON.parse(readFileSync(ev, 'utf8')) as { pull_request?: { base?: { sha?: string } }; before?: string };
+      const b = j.pull_request?.base?.sha ?? j.before;
+      return b && !/^0+$/.test(b) ? b : null;
+    } catch {
+      return null;
+    }
+  }
+  if (env['GITHUB_ACTIONS']) return null;
+  const head = revParse(repo, 'HEAD');
+  if (!head) return null;
+  const remotes = (git(repo, ['for-each-ref', '--format=%(refname)', 'refs/remotes/']) ?? '').split('\n').filter((r) => r && !r.endsWith('/HEAD'));
+  let best: { base: string; distance: number } | null = null;
+  for (const r of remotes) {
+    if (git(repo, ['merge-base', '--is-ancestor', head, r]) !== null) continue;
+    const mb = git(repo, ['merge-base', head, r])?.trim();
+    if (!mb) continue;
+    const distance = Number((git(repo, ['rev-list', '--count', `${mb}..${head}`]) ?? '').trim());
+    if (!best || distance < best.distance) best = { base: mb, distance };
+  }
+  return best?.base ?? null;
+}
+

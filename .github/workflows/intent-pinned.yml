@@ -1,0 +1,48 @@
+name: Intent (pinned)
+
+# The change judged from the base: this workflow runs on pull_request_target, so its definition, and the judge it
+# runs, come from the base branch; the pull request's own files are only the data judged. A pull request can change
+# intent-ci.yml; it cannot change what runs here. The judge's governed path runs the base's planted-defect proofs
+# and tests against the change's code, so the job holds no secret, a read-only token, and no persisted credential.
+#
+# To make it bind, the owner adds "Intent (pinned)" to the required checks (control/live-rules.json and the ruleset).
+on:
+  pull_request_target:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intent-pinned-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  judge:
+    name: Intent (pinned)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: base
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: The change, as data beside the base
+        shell: bash
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          git -C base fetch -q --no-tags origin "refs/pull/$PR/head"
+          [ "$(git -C base rev-parse FETCH_HEAD)" = "$HEAD_SHA" ] || { echo "::error::NOT RUN: the pull request moved while it was fetched"; exit 1; }
+          git -C base worktree add -q --detach "$GITHUB_WORKSPACE/change" "$HEAD_SHA"
+      - name: The base's dependencies
+        working-directory: base/intent
+        run: npm ci --no-audit --no-fund
+      - name: Judged by the base's judge
+        run: node base/intent/tools/judge.ts --tree change

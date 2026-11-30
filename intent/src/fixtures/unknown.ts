@@ -1,15 +1,16 @@
 /**
  * Unknown is a state (ZTHR Pattern 9), and a failing ratchet cannot be committed (Pattern 10).
  *
- * A review, a seat, an emulator or a mutation run that did not run has approved nothing. Two-valued tooling turns
- * "did not run" into a green check: a job that only exists to say "not set up" and exits 0, a step that notices a
- * missing credential and lets the rest of the job skip, a ratchet step marked continue-on-error followed by a commit
- * that runs anyway. These rules read the workflows and refuse each shape.
+ * A review, a seat, an emulator or a mutation run that did not run has approved nothing. Both rules run the workflow
+ * (src/fixtures/actions-sim.ts: the YAML parsed, every condition evaluated, every script executed by bash with its
+ * programs stubbed) rather than reading its text for shapes:
  *
- *   NOT RUN    a job or step that reports a run did not happen must end the run red, never green
- *   RATCHET    a step that commits or pushes measurements (certificates under intent/eval/mutation) must run the
- *              ratchet itself first, under `set -e`, and the ratchet step before it may not be continue-on-error
- *              unless the commit step is gated on its success
+ *   NOT RUN    with any one variable or secret the workflow reads missing, the run must end red. A green run in
+ *              which a step that reads that setting did not run as configured is a run that did not happen, shown
+ *              as success.
+ *   RATCHET    no commit or push (git's own argument parsing, or a commit action) may happen after certificates are
+ *              laid unless a ratchet has passed on them since: run once with every ratchet passing (is it there, and
+ *              after the last lay?) and once with every ratchet failing (does a failure stop the commit?).
  *
  * ```mermaid
  * stateDiagram-v2
@@ -21,29 +22,10 @@
  *   not_run --> blocked: never converted to a pass
  * ```
  */
-import { parse } from 'yaml';
+import { baseline, eventsOf, parseWorkflow, settingsOf, simulate, allSet, type SimResult, type Workflow } from './actions-sim.ts';
 
 export { ratchetVerdict, releasable, type State } from './verdict.ts';
 
-interface Step {
-  readonly id?: string;
-  readonly name?: string;
-  readonly run?: string;
-  readonly if?: string;
-  readonly uses?: string;
-  readonly 'continue-on-error'?: boolean | string;
-}
-interface Job {
-  readonly if?: string;
-  readonly steps?: readonly Step[];
-  readonly uses?: string;
-}
-
-/** Words a step prints when it noticed that nothing ran. */
-const NOT_LIVE = /not (?:live|set up|configured|set yet)|skipping\b|is unset|no reviewer ran/i;
-/** A job or step condition that is true only when a credential or setting is missing. */
-const MISSING = /(vars|secrets)\.[A-Z0-9_]+\s*==\s*''|outputs\.\w+\s*!=\s*'true'|outputs\.present\s*==\s*'false'/;
-const failsRed = (s: Step) => /\bexit [1-9]\b/.test(s.run ?? '');
 
 export interface Finding {
   readonly workflow: string;
@@ -52,54 +34,56 @@ export interface Finding {
   readonly why: string;
 }
 
-/** The NOT RUN rule on one workflow's text. */
-export function notRunFindings(name: string, text: string): Finding[] {
-  const wf = parse(text) as { jobs?: Record<string, Job> };
+/** Folders a workflow may cd into, so the simulation does not fail where the runner would not. */
+export interface Options {
+  readonly dirs?: readonly string[];
+}
+
+function read(name: string, text: string): Workflow | Finding {
+  try {
+    return parseWorkflow(text);
+  } catch (e) {
+    return { workflow: name, where: 'the file', rule: 'NOT RUN', why: `cannot be read as a workflow (${(e as Error).message}), so nothing in it can be judged` };
+  }
+}
+const isFinding = (x: Workflow | Finding): x is Finding => 'rule' in x;
+
+/** The NOT RUN rule on one workflow. */
+export function notRunFindings(name: string, text: string, o: Options = {}): Finding[] {
+  const wf = read(name, text);
+  if (isFinding(wf)) return [wf];
   const out: Finding[] = [];
-  for (const [jid, job] of Object.entries(wf?.jobs ?? {})) {
-    const steps = job.steps ?? [];
-    // A whole job that runs only when something is missing: it must end red.
-    if (job.if && MISSING.test(job.if) && !steps.some(failsRed)) out.push({ workflow: name, where: `job ${jid}`, rule: 'NOT RUN', why: `runs only when ${job.if.trim()}, and ends green: a run that did not happen reads as success` });
-    // A step that notices nothing will run, and lets the job end green.
-    for (const s of steps) {
-      if (!s.run || !NOT_LIVE.test(s.run) || failsRed(s)) continue;
-      const later = steps.slice(steps.indexOf(s) + 1);
-      // Only a later step that runs when the thing is missing, and exits red, turns the not-run into a failure.
-      const red = later.some((x) => failsRed(x) && MISSING.test(x.if ?? ''));
-      if (!red) out.push({ workflow: name, where: `job ${jid}, step ${s.name ?? s.id ?? '(unnamed)'}`, rule: 'NOT RUN', why: 'reports that it did not run, and nothing after it fails the job: a run that did not happen reads as success' });
+  const settings = allSet(wf);
+  for (const event of eventsOf(wf)) {
+    const b = baseline(wf, event, settings, o.dirs);
+    for (const x of settingsOf(wf)) {
+      const r = simulate(wf, { event, settings, missing: [x], assumeOk: b.assumeOk, dirs: o.dirs ?? [] });
+      if (r.conclusion === 'failure') continue;
+      const relied = Object.values(b.run.jobs).flatMap((j) => j.steps.filter((st) => st.ran && st.reads.has(x)));
+      if (!relied.length) continue;
+      const skipped = relied.filter((st) => !r.jobs[st.job]?.steps.some((y) => y.key === st.key && y.ran));
+      out.push({ workflow: name, where: `on ${event}`, rule: 'NOT RUN', why: `with ${x} missing the run ends green, though ${skipped.length ? `${skipped.map((st) => `${st.job}/${st.key}`).slice(0, 3).join(', ')} did not run` : `${relied.map((st) => `${st.job}/${st.key}`).slice(0, 3).join(', ')} ran without it`}: a run that did not happen reads as success` });
     }
   }
   return out;
 }
 
-const COMMITS = /\bgit (?:commit|push)\b/;
-/** Certificates (not the equivalence rulings beside them, which the crew's gate admits one by one). */
-const MEASUREMENTS = /intent\/eval\/mutation(?!\/equivalent)/;
+const badCommits = (r: SimResult) => r.commits.filter((c) => c.laid && !c.ratchetPassed);
 
-/** The RATCHET rule on one workflow's text. */
-export function ratchetFindings(name: string, text: string): Finding[] {
-  const wf = parse(text) as { jobs?: Record<string, Job> };
+/** The RATCHET rule on one workflow. */
+export function ratchetFindings(name: string, text: string, o: Options = {}): Finding[] {
+  const wf = read(name, text);
+  if (isFinding(wf)) return [wf];
   const out: Finding[] = [];
-  for (const [jid, job] of Object.entries(wf?.jobs ?? {})) {
-    const steps = job.steps ?? [];
-    for (const [i, s] of steps.entries()) {
-      if (!s.run || !COMMITS.test(s.run) || !MEASUREMENTS.test(s.run)) continue;
-      const where = `job ${jid}, step ${s.name ?? s.id ?? i}`;
-      const script = s.run;
-      const ratchetAt = script.search(/tools\/mutation\/ratchet\.ts/);
-      const commitAt = script.search(COMMITS);
-      const strict = /set -[a-z]*e/.test(script.slice(0, Math.max(0, ratchetAt)));
-      if (ratchetAt < 0 || ratchetAt > commitAt || !strict) out.push({ workflow: name, where, rule: 'RATCHET', why: 'commits certificates without running the ratchet on them first, under set -e: a score that fell becomes the next baseline' });
-      for (const r of steps.slice(0, i)) {
-        if (!/tools\/mutation\/ratchet\.ts/.test(r.run ?? '')) continue;
-        const soft = r['continue-on-error'] === true || r['continue-on-error'] === 'true';
-        const gated = r.id && new RegExp(`steps\\.${r.id}\\.outcome\\s*==\\s*'success'|steps\\.${r.id}\\.conclusion\\s*==\\s*'success'`).test(s.if ?? '');
-        if (soft && !gated) out.push({ workflow: name, where, rule: 'RATCHET', why: `the ratchet step${r.id ? ` (${r.id})` : ''} is continue-on-error and this commit step is not gated on its success` });
-        if (/always\(\)|failure\(\)/.test(s.if ?? '')) out.push({ workflow: name, where, rule: 'RATCHET', why: `commits under "${s.if}", after a ratchet that may have failed` });
-      }
-    }
+  const settings = allSet(wf);
+  for (const event of eventsOf(wf)) {
+    const b = baseline(wf, event, settings, o.dirs);
+    for (const c of badCommits(b.run)) out.push({ workflow: name, where: `on ${event}, ${c.job}/${c.step}`, rule: 'RATCHET', why: `${c.what} after certificates were laid, with no ratchet passed on them since` });
+    const red = simulate(wf, { event, settings, ratchet: 'fail', assumeOk: b.assumeOk, dirs: o.dirs ?? [] });
+    for (const c of badCommits(red)) out.push({ workflow: name, where: `on ${event}, ${c.job}/${c.step}`, rule: 'RATCHET', why: `${c.what} still happens when the ratchet fails: a score that fell becomes the next baseline` });
   }
-  return out;
+  const seen = new Set<string>();
+  return out.filter((f) => !seen.has(f.where + f.why) && seen.add(f.where + f.why));
 }
 
-export const findings = (name: string, text: string): Finding[] => [...notRunFindings(name, text), ...ratchetFindings(name, text)];
+export const findings = (name: string, text: string, o: Options = {}): Finding[] => [...notRunFindings(name, text, o), ...ratchetFindings(name, text, o)];

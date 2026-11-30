@@ -16,13 +16,11 @@ jobs:
     defaults:
       run:
         working-directory: intent
-    env:
-      # The change judged by measure-separation: a pull request from its base, a push from where the branch stood.
-      ZTHR_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # The locked-intent and measure-separation gates read history; a shallow clone is NOT RUN, which fails.
+          # The locked-intent and measure-separation gates read history; a shallow clone is NOT RUN, which fails. Each
+          # reads the change's base from the event that started the run, never from a setting the change can write.
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -30,3 +28,23 @@ jobs:
       - run: npm ci
       - name: Types, tests, secrets, and a build of all three surfaces
         run: npm run verify
+      # The change judged by the base's own judge (intent/tools/judge.ts as it stands at the base), so a change that
+      # guts a fixture's code is still met by the base's fixture. Its verdict includes the review: a change no
+      # three-family review admitted is NOT RUN, and not releasable. A pull request can edit this file; the Intent
+      # (pinned) workflow runs the same judge from the base's own workflow file, which it cannot.
+      - name: The change, judged by the base's own judge
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=$(node -e 'const e = JSON.parse(require("fs").readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")); process.stdout.write((e.pull_request && e.pull_request.base.sha) || e.before || "")')
+          if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ]; then echo "::error::NOT RUN: the event names no base to judge from"; exit 1; fi
+          git worktree add -q --detach "$RUNNER_TEMP/base" "$base"
+          judge="$RUNNER_TEMP/base/intent/tools/judge.ts"
+          if [ ! -f "$judge" ]; then
+            echo "::warning::The base has no judge yet; this first run judges the change with the change's own."
+            judge="$GITHUB_WORKSPACE/intent/tools/judge.ts"
+          else
+            (cd "$RUNNER_TEMP/base/intent" && npm ci --no-audit --no-fund)
+          fi
+          node "$judge" --tree "$GITHUB_WORKSPACE"

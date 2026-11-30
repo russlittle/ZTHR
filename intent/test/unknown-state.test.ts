@@ -12,7 +12,7 @@ import { notRunFindings, ratchetVerdict, releasable } from '../src/fixtures/unkn
 // The mutation tools live outside the intent package (and its type check); the ratchet's own comparison is loaded at run time.
 type BlockResult = { block: string; score: number };
 const { compareResults } = (await import(new URL('../../tools/mutation/lib.ts', import.meta.url).href)) as { compareResults: (prev: BlockResult | undefined, cur: BlockResult) => unknown[] };
-import { scan } from '../tools/unknown-state.ts';
+import { foldersOf, scan } from '../tools/unknown-state.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const WORKFLOWS = `${ROOT}.github/workflows`;
@@ -30,21 +30,74 @@ test('the repository’s workflows hold: nothing that did not run reads as succe
 });
 
 test('planted: the Review workflow’s not-live job, which reported success when no reviewer ran', () => {
-  const f = notRunFindings('review.yml', at(BEFORE, '.github/workflows/review.yml'));
-  assert.ok(f.some((x) => x.where === 'job not-live' && /ends green/.test(x.why)), JSON.stringify(f));
+  const f = notRunFindings('review.yml', at(BEFORE, '.github/workflows/review.yml'), { dirs: foldersOf(ROOT) });
+  assert.ok(f.some((x) => /with vars\.GCP_WIF_PROVIDER missing the run ends green/.test(x.why)), JSON.stringify(f));
 });
 
 test('planted: the deploy that skipped when its credential was missing, and went green', () => {
-  const f = notRunFindings('deploy.yml', at(BEFORE, '.github/workflows/deploy.yml'));
-  assert.ok(f.some((x) => /Check for Firebase credentials/.test(x.where)), JSON.stringify(f));
+  const f = notRunFindings('deploy.yml', at(BEFORE, '.github/workflows/deploy.yml'), { dirs: foldersOf(ROOT) });
+  assert.ok(f.some((x) => /with secrets\.FIREBASE_SERVICE_ACCOUNT missing the run ends green/.test(x.why)), JSON.stringify(f));
 });
 
-test('planted: a seat or emulator job that only says it is not set up, and exits 0', () => {
-  const wf = "jobs:\n  seats:\n    if: vars.GCP_WIF_PROVIDER == ''\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo 'The emulator is not configured; skipping.'\n";
-  const f = notRunFindings('plant.yml', wf);
-  assert.equal(f.length, 2);
-  const fixed = wf.replace("skipping.'\n", "skipping.'\n          exit 1\n").replace("      - run: echo", "      - run: |\n          echo");
-  assert.deepEqual(notRunFindings('plant.yml', fixed), []);
+const REVIEW = (notLive: string) => `on: [push]
+jobs:
+  review:
+    if: vars.GCP_WIF_PROVIDER != ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: node tools/crew/review.ts --provider "\${{ vars.GCP_WIF_PROVIDER }}"
+${notLive}`;
+const job = (cond: string, run: string, extra = '') => `  not-live:
+    if: ${cond}
+    runs-on: ubuntu-latest${extra}
+    steps:
+      - run: |
+${run.split('\n').map((l) => `          ${l}`).join('\n')}
+`;
+const caught = (wf: string) => notRunFindings('review.yml', wf).length > 0;
+
+test('a not-live job that ends red holds; so does one written with !vars', () => {
+  assert.equal(caught(REVIEW(job("vars.GCP_WIF_PROVIDER == ''", "echo 'Review: NOT RUN'\nexit 1"))), false);
+  assert.equal(caught(REVIEW(job('${{ !vars.GCP_WIF_PROVIDER }}', "echo 'Reviewer unavailable'\nexit 1"))), false);
+});
+
+test('planted: a seat job gated on ${{ !vars.X }} that says "Reviewer unavailable" and exits 0', () => {
+  assert.ok(caught(REVIEW(job('${{ !vars.GCP_WIF_PROVIDER }}', "echo 'Reviewer unavailable'"))));
+});
+
+test('planted: "exit 1" only inside an echo, or only in a comment, does not end the run red', () => {
+  assert.ok(caught(REVIEW(job("vars.GCP_WIF_PROVIDER == ''", "echo 'not set up; a stricter run would exit 1 here'"))));
+  assert.ok(caught(REVIEW(job("vars.GCP_WIF_PROVIDER == ''", "echo 'not configured'\n# exit 1"))));
+});
+
+test('planted: a failing exit swallowed by || true, or a job marked continue-on-error', () => {
+  assert.ok(caught(REVIEW(job("vars.GCP_WIF_PROVIDER == ''", "echo 'not set up'; (exit 1) || true"))));
+  assert.ok(caught(REVIEW(job("vars.GCP_WIF_PROVIDER == ''", "echo 'Review: NOT RUN'\nexit 1", '\n    continue-on-error: true'))));
+});
+
+test('planted: an emulator step that checks its own setting, skips, and lets the job end green', () => {
+  const wf = `on: [push]
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - id: has
+        env:
+          TOKEN: \${{ secrets.EMULATOR_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "present=false" >> "$GITHUB_OUTPUT"; else echo "present=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.has.outputs.present == 'true'
+        env:
+          TOKEN: \${{ secrets.EMULATOR_TOKEN }}
+        run: npx firebase emulators:exec "node --test rules.test.mjs"
+`;
+  assert.ok(notRunFindings('rules.yml', wf).length > 0);
+  const fixed = `${wf}      - if: steps.has.outputs.present != 'true'
+        run: |
+          echo "NOT RUN: no emulator token"
+          exit 1
+`;
+  assert.deepEqual(notRunFindings('rules.yml', fixed), []);
 });
 
 test('planted: a mutation certificate that was not measured is NOT RUN, never "no regression"', () => {

@@ -1,33 +1,45 @@
 /**
  * Locked intent (ZTHR Pattern 18; Intent Patterns 16, 17 and 19). A product's intent (its sources, answers, journeys,
  * people and options) belongs to its holder, not to whoever is changing the code. Each one is hash-locked, and every
- * lock, revision and reason goes into one append-only chained log (blocks/audit) at intent/factory/intent-lock.jsonl.
+ * lock, revision, retirement and reason goes into one append-only chained log (blocks/audit) at
+ * intent/factory/intent-lock.jsonl.
+ *
+ * Authority comes from a signature, not from what a commit says about itself: every revision and retirement, and
+ * every lock after the log's first commit, carries an SSH signature by a person listed with keys in
+ * control/people.json as it stands at the base of the change (a person-signed file). An agent holds no such key, so
+ * whatever trailers it writes or leaves out, it cannot revise, retire or newly lock an intent. As a second line, a
+ * commit whose trailers name the model or session that wrote the intent may not carry a revision of it.
  *
  * The check fails when:
- *   - the chain is broken, or an anchor published for it is no longer in it;
- *   - the log was rewritten: at some commit it is not the log of the commit before, plus new lines at the end;
- *   - a product's intent does not hash to the last entry for it (an edit with no revision entry);
- *   - a commit changed a locked intent without appending that revision, with its reason, in the same commit;
- *   - a revision was authored by the author (model or session, read from the commit's trailers) that wrote the intent;
- *   - it cannot read the history it judges (a shallow clone): that is NOT RUN, which never passes.
+ *   - the chain is broken, or a published anchor tag is no longer in it;
+ *   - the log was rewritten: at some commit (merges included) it is not the log before it plus lines at the end;
+ *   - a product's intent does not hash to the last entry for it, or a product has no entry at all;
+ *   - a commit changed a locked intent without appending its revision in the same commit;
+ *   - an entry that needs a person's signature lacks one that verifies;
+ *   - a locked product is gone without a signed retirement, or a retired one is still there;
+ *   - it cannot judge: a shallow clone, a log with uncommitted lines, no person's key: NOT RUN, which never passes.
  *
- * Every grade and every floor order cites the intent hash it was judged against; `citation` rejects one without it,
- * or with a hash that is not the product's locked intent.
+ * What it does not claim: the chain is a plain hash chain (blocks/audit), not keyed. Unsigned entries are the
+ * baseline written with the log; they are protected by the branch's history (no force-push), and by any
+ * zthr-ledger/intent-lock-<n> tag published for the head, which the anchors ruleset keeps from moving.
  *
  * ```mermaid
  * flowchart LR
  *   S[ws/sources, answers, journeys, people, options] -->|sha256| H[intent hash]
  *   H --> C{equals the last entry<br/>for the product?}
- *   L[(intent-lock.jsonl<br/>chained by blocks/audit)] --> C
- *   L --> V{chain holds, every anchor in it,<br/>append-only at every commit}
- *   G[git history since the lock] --> R{every revision appended<br/>in its own commit, by<br/>another author than the writer}
- *   C & V & R -->|all hold| P[pass]
- *   C & V & R -->|any fails, or history unreadable| F[fail / NOT RUN]
+ *   L[(intent-lock.jsonl)] --> C
+ *   L --> V{chain holds, append-only<br/>at every commit}
+ *   K[control/people.json at the base] --> G{revision signed<br/>by a listed person?}
+ *   L --> G
+ *   C & V & G -->|all hold| P[pass]
+ *   C & V & G -->|any fails, or cannot be judged| F[fail / NOT RUN]
  * ```
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { keysFrom } from '../governance/goalposts.ts';
+import { verify as verifySsh, type PublicKey } from '../governance/sshsig.ts';
 import { changedIn, describe, filesAt, git, identityOf, isShallow, parentsOf, sameAuthor, showAt, type Identity } from './git.ts';
 import { auditOf, isPrefix, parseLog, verifyEntries, type Entry } from './record.ts';
 
@@ -47,24 +59,29 @@ export interface Product {
 }
 
 const isDir = (p: string) => existsSync(p) && statSync(p).isDirectory();
-const subdirs = (p: string) => (isDir(p) ? readdirSync(p).filter((d) => !d.startsWith('.') && isDir(join(p, d))).sort() : []);
 
 /**
- * The products whose intent is locked, found from the tree rather than listed by hand: every workspace (a folder with
- * ws/sources) under intent/factory/walks and intent/own-intent, and every built-in example under intent/examples.
+ * The products whose intent is locked, found from what the repository tracks rather than listed by hand: every
+ * folder holding a workspace part (ws/sources, ws/answers.json, ws/journeys.json, ws/people.json, ws/options.json),
+ * every folder under intent/factory/walks or intent/own-intent with an intent.md, and every built-in example under
+ * intent/examples.
  */
 export function products(repo: string): Product[] {
-  const out: Product[] = [];
-  for (const base of ['intent/factory/walks', 'intent/own-intent'])
-    for (const d of subdirs(join(repo, base))) {
-      const dir = `${base}/${d}`;
-      if (isDir(join(repo, dir, 'ws', 'sources'))) out.push({ dir, paths: [`${dir}/intent.md`, ...WS_PARTS.map((p) => `${dir}/ws/${p}`)] });
-    }
-  for (const d of subdirs(join(repo, 'intent/examples'))) {
-    const dir = `intent/examples/${d}`;
-    if (existsSync(join(repo, dir, 'intent.md'))) out.push({ dir, paths: [`${dir}/intent.md`, `${dir}/answers.json`] });
+  const tracked = (git(repo, ['ls-files', '-co', '--exclude-standard']) ?? '').split('\n').filter(Boolean);
+  const dirs = new Set<string>();
+  const examples = new Set<string>();
+  for (const f of tracked) {
+    const ws = /^(.+?)\/ws\/(?:sources\/|answers\.json$|journeys\.json$|people\.json$|options\.json$)/.exec(f);
+    if (ws && !ws[1]!.includes('node_modules')) dirs.add(ws[1]!);
+    const walk = /^(intent\/(?:factory\/walks|own-intent)\/[^/]+)\/intent\.md$/.exec(f);
+    if (walk) dirs.add(walk[1]!);
+    const ex = /^(intent\/examples\/[^/]+)\/intent\.md$/.exec(f);
+    if (ex) examples.add(ex[1]!);
   }
-  return out;
+  return [
+    ...[...dirs].sort().map((dir) => ({ dir, paths: [`${dir}/intent.md`, ...WS_PARTS.map((p) => `${dir}/ws/${p}`)] })),
+    ...[...examples].filter((d) => !dirs.has(d)).sort().map((dir) => ({ dir, paths: [`${dir}/intent.md`, `${dir}/answers.json`] })),
+  ];
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -119,8 +136,25 @@ export function locked(entries: readonly Entry[]): Map<string, Entry> {
 
 const hashIn = (e: Entry) => (e.detail as { hash?: string } | undefined)?.hash;
 
-/** Record a lock, revision or retirement. Refused without a reason: every revision says why (Intent Pattern 10). */
-export async function record(repo: string, p: Product, action: Action, reason: string, actor: string, now?: () => Date): Promise<Entry> {
+/** The text a person signs for an entry: what, which product, which intent, why, and the head it follows. */
+export const entryText = (action: Action, target: string, hash: string, reason: string, prev: string) => `zthr intent record\naction: ${action}\ntarget: ${target}\nhash: ${hash}\nreason: ${reason}\nprev: ${prev}\n`;
+export const NAMESPACE = 'zthr-intent';
+
+/** The entry a person would sign now: its text, for `ssh-keygen -Y sign -n zthr-intent`. */
+export function pending(repo: string, p: Product, action: Action, reason: string): { text: string; hash: string; prev: string } {
+  const h = intentHash(repo, p);
+  if (!h) throw new Error(`cannot read the intent of ${p.dir}`);
+  const entries = existsSync(join(repo, LOG)) ? parseLog(readFileSync(join(repo, LOG), 'utf8')) : [];
+  const prev = entries.at(-1)?.hash ?? '0'.repeat(64);
+  return { text: entryText(action, p.dir, h.hash, reason, prev), hash: h.hash, prev };
+}
+
+/**
+ * Record a lock, revision or retirement. Refused without a reason (Intent Pattern 10). A revision or retirement,
+ * and a lock after the baseline, carries `by` and `signature` (the person's SSH signature over `pending(...).text`);
+ * the check refuses any that does not verify.
+ */
+export async function record(repo: string, p: Product, action: Action, reason: string, actor: string, o: { by?: string; signature?: string; now?: () => Date } = {}): Promise<Entry> {
   if (!reason.trim()) throw new Error('every lock, revision and retirement says why');
   const h = intentHash(repo, p);
   if (!h) throw new Error(`cannot read the intent of ${p.dir}`);
@@ -129,7 +163,41 @@ export async function record(repo: string, p: Product, action: Action, reason: s
   if (action === 'lock' && last && last.action !== 'retire') throw new Error(`${p.dir} is already locked; a change is a revision`);
   if (action !== 'lock' && !last) throw new Error(`${p.dir} has never been locked`);
   if (action === 'revise' && last && hashIn(last) === h.hash) throw new Error(`${p.dir} has not changed since its last entry`);
-  return auditOf(join(repo, LOG), now).record({ actor, action, target: p.dir, reason, detail: { hash: h.hash, files: h.files } });
+  const signed = o.by && o.signature ? { by: o.by, signature: o.signature } : {};
+  return auditOf(join(repo, LOG), o.now).record({ actor, action, target: p.dir, reason, detail: { hash: h.hash, files: h.files, ...signed } });
+}
+
+/** People and their keys, from a people file's text ({ "keys": { name: [lines] } }). */
+export function peopleKeys(text: string | null): Map<string, PublicKey[]> {
+  const m = new Map<string, PublicKey[]>();
+  if (!text) return m;
+  try {
+    const j = JSON.parse(text) as { keys?: Record<string, string[]> };
+    for (const [name, lines] of Object.entries(j.keys ?? {})) m.set(name, keysFrom(lines.join('\n')));
+  } catch {
+    /* no people */
+  }
+  return m;
+}
+
+/** Null when the entry carries a person's signature over exactly what it records; otherwise why not. */
+export function signatureProblem(e: Entry, prev: string, people: Map<string, PublicKey[]>): string | null {
+  const d = (e.detail ?? {}) as { hash?: string; by?: string; signature?: string };
+  if (!d.by || !d.signature) return 'it carries no person’s signature';
+  const keys = people.get(d.by);
+  if (!keys?.length) return `${d.by} is not a person with a key in control/people.json at the base`;
+  const v = verifySsh(entryText(e.action as Action, e.target, d.hash ?? '', e.reason ?? '', prev), d.signature, NAMESPACE, keys);
+  return v.ok ? null : `its signature does not verify: ${v.why}`;
+}
+
+/** Whether the base's record holds a signed revision whose entry hash is `entryHash` (cited by a moved datum). */
+export function signedRevisionIn(repo: string, base: string, entryHash: string): boolean {
+  const t = showAt(repo, base, LOG);
+  if (!t) return false;
+  const entries = parseLog(t);
+  const i = entries.findIndex((e) => e.hash === entryHash);
+  if (i < 0 || entries[i]!.action !== 'revise') return false;
+  return signatureProblem(entries[i]!, i ? entries[i - 1]!.hash : '0'.repeat(64), peopleKeys(showAt(repo, base, 'control/people.json'))) === null;
 }
 
 export interface Verdict {
@@ -177,8 +245,13 @@ const logAt = (repo: string, rev: string): Entry[] | null => {
   }
 };
 
+export interface CheckOptions {
+  /** The base of the change: whose control/people.json says who may sign. */
+  readonly base?: string | null;
+}
+
 /** Everything the check judges, in the working tree and through the history since the log began. */
-export async function check(repo: string): Promise<Verdict> {
+export async function check(repo: string, o: CheckOptions = {}): Promise<Verdict> {
   const problems: string[] = [];
   const notes: string[] = [];
   const logPath = join(repo, LOG);
@@ -189,12 +262,34 @@ export async function check(repo: string): Promise<Verdict> {
   } catch (e) {
     return { state: 'fail', problems: [`${LOG} cannot be read: ${(e as Error).message}`], notes };
   }
+  if (isShallow(repo)) return { state: 'not run', problems: ['NOT RUN: the clone is shallow, so the history of the locked intents cannot be judged'], notes };
+  const tracked = git(repo, ['log', '--format=%H', '--diff-filter=A', '--', LOG]);
+  if (tracked === null) return { state: 'not run', problems: ['NOT RUN: git cannot read the history of the log'], notes };
+  const intro = tracked.trim().split('\n').filter(Boolean).at(-1);
+  if (!intro || git(repo, ['diff', '--quiet', 'HEAD', '--', LOG]) === null) return { state: 'not run', problems: ['NOT RUN: the log has lines not yet committed, so what they record cannot be judged against history'], notes };
 
   // The chain, and every head published for it.
   const tags = anchors(repo);
   const broken = await verifyEntries(entries, tags);
   if (broken) problems.push(`the chain does not hold: ${broken}`);
   notes.push(`${entries.length} entries; ${tags.length} anchor tag(s)`);
+
+  // Who may sign: the people file as it stands at the base, never as the change leaves it.
+  const keysAt = o.base ?? intro;
+  const people = peopleKeys(showAt(repo, keysAt, 'control/people.json'));
+  const baseline = new Set((logAt(repo, intro) ?? []).map((e) => e.hash));
+  for (const [i, e] of entries.entries()) {
+    const needs = e.action !== 'lock' || !baseline.has(e.hash);
+    if (!needs) continue;
+    if (!people.size) {
+      problems.push(`NOT RUN: entry ${e.n} (${e.action} ${e.target}) needs a person's signature, and control/people.json at ${keysAt.slice(0, 12)} lists no key`);
+      continue;
+    }
+    const why = signatureProblem(e, i ? entries[i - 1]!.hash : '0'.repeat(64), people);
+    if (why) problems.push(`entry ${e.n} (${e.action} ${e.target}, by ${e.actor}): ${why}; only the intent's holder revises, retires or newly locks it`);
+  }
+  const unsigned = entries.filter((e) => e.action === 'lock' && baseline.has(e.hash) && !(e.detail as { signature?: string } | undefined)?.signature).length;
+  if (unsigned) notes.push(`${unsigned} baseline lock(s) written with the log carry no holder's signature`);
 
   // Every product's intent, as it stands, against its last entry.
   const ps = products(repo);
@@ -203,26 +298,21 @@ export async function check(repo: string): Promise<Verdict> {
     const e = last.get(p.dir);
     const h = intentHash(repo, p);
     if (!h) problems.push(`${p.dir}: its intent cannot be read`);
-    else if (!e || e.action === 'retire') problems.push(`${p.dir}: its intent is not locked`);
+    else if (!e) problems.push(`${p.dir}: its intent is not locked`);
+    else if (e.action === 'retire') problems.push(`${p.dir}: it was retired, and is still here`);
     else if (hashIn(e) !== h.hash) problems.push(`${p.dir}: its intent hashes to ${h.hash.slice(0, 12)}, but the log's last entry for it (n ${e.n}) says ${String(hashIn(e)).slice(0, 12)}: a revision lacks its entry`);
   }
   for (const [dir, e] of last) if (e.action !== 'retire' && !ps.some((p) => p.dir === dir)) problems.push(`${dir}: a locked intent was removed without a retirement entry`);
 
-  // The history since the log began: append-only, every revision in its own commit, never by the intent's writer.
-  if (isShallow(repo)) return { state: 'not run', problems: [...problems, 'NOT RUN: the clone is shallow, so the history of the locked intents cannot be judged'], notes };
-  const tracked = git(repo, ['log', '--format=%H', '--diff-filter=A', '--', LOG]);
-  if (tracked === null) return { state: 'not run', problems: [...problems, 'NOT RUN: git cannot read the history of the log'], notes };
-  const intro = tracked.trim().split('\n').filter(Boolean).at(-1);
-  if (!intro) notes.push('the log is not committed yet: its history is judged once it is');
-  else problems.push(...history(repo, intro, ps));
-
-  return { state: problems.length ? 'fail' : 'pass', problems, notes };
+  problems.push(...history(repo, intro, ps));
+  const notRun = problems.some((x) => x.startsWith('NOT RUN'));
+  return { state: notRun ? 'not run' : problems.length ? 'fail' : 'pass', problems, notes };
 }
 
-/** The history rules, from the commit that began the log to HEAD. */
+/** The history rules, from the commit that began the log to HEAD, every commit (a merge against its first parent). */
 export function history(repo: string, intro: string, ps: readonly Product[]): string[] {
   const problems: string[] = [];
-  const since = git(repo, ['rev-list', '--reverse', `${intro}..HEAD`]);
+  const since = git(repo, ['rev-list', '--reverse', '--topo-order', `${intro}..HEAD`]);
   if (since === null) return ['NOT RUN: the commits since the log began cannot be listed'];
   const shas = [intro, ...since.split('\n').filter(Boolean)];
   const writers = new Map<string, Identity[]>();
@@ -230,7 +320,7 @@ export function history(repo: string, intro: string, ps: readonly Product[]): st
     const key = `${p.dir}@${lockCommit}`;
     if (!writers.has(key)) {
       const shasOf = (git(repo, ['log', '--format=%H', lockCommit, '--', ...p.paths.map((x) => (x.endsWith('/') ? x.slice(0, -1) : x))]) ?? '').split('\n').filter(Boolean);
-      writers.set(key, [lockCommit, ...shasOf].map((s) => identityOf(repo, s)).filter((x): x is Identity => x !== null));
+      writers.set(key, shasOf.map((x) => identityOf(repo, x)).filter((x): x is Identity => x !== null));
     }
     return writers.get(key)!;
   };
@@ -239,11 +329,12 @@ export function history(repo: string, intro: string, ps: readonly Product[]): st
     const parent = parentsOf(repo, c)[0];
     const after = logAt(repo, c) ?? [];
     const before = parent ? (logAt(repo, parent) ?? []) : [];
-    if (!isPrefix(before, after)) problems.push(`${c.slice(0, 12)} rewrote the log: it is not the log before it with lines added at the end`);
+    const subject = (git(repo, ['log', '-1', '--format=%s', c]) ?? '').trim().slice(0, 80);
+    const at = `${c.slice(0, 12)} "${subject}"`;
+    if (!isPrefix(before, after)) problems.push(`${at} rewrote the log: it is not the log before it with lines added at the end`);
     const added = after.slice(before.length);
-    if (parentsOf(repo, c).length > 1) continue; // a merge is judged by its log above; its sides' commits by the rest
     for (const e of added) if (e.action === 'lock' && !lockedAt.has(e.target)) lockedAt.set(e.target, c);
-    const changed = changedIn(repo, c) ?? [];
+    const changed = parent ? ((git(repo, ['diff', '--name-only', '--no-renames', parent, c]) ?? '').split('\n').filter(Boolean)) : (changedIn(repo, c) ?? []);
     const who = identityOf(repo, c);
     for (const p of ps) {
       const touches = changed.some((f) => p.paths.some((x) => (x.endsWith('/') ? f.startsWith(x) : f === x)));
@@ -251,19 +342,19 @@ export function history(repo: string, intro: string, ps: readonly Product[]): st
       if (!touches && !revised.length) continue;
       const lockCommit = lockedAt.get(p.dir);
       if (!lockCommit || lockCommit === c) {
-        if (touches && lockCommit === c) problems.push(`${c.slice(0, 12)} locked ${p.dir} in the same commit that changed it`);
+        if (touches && lockCommit === c && c !== intro) problems.push(`${at} locked ${p.dir} in the same commit that changed it`);
         continue;
       }
       if (touches) {
         const h = intentHash(repo, p, c);
-        if (!h || !added.some((e) => e.target === p.dir && e.action === 'revise' && hashIn(e) === h.hash && (e.reason ?? '').trim()))
-          problems.push(`${c.slice(0, 12)} changed the locked intent of ${p.dir} without appending its revision (with a reason) in the same commit`);
+        if (!h || !added.some((e) => e.target === p.dir && (e.action === 'revise' || e.action === 'retire') && (e.action === 'retire' || hashIn(e) === h.hash) && (e.reason ?? '').trim()))
+          problems.push(`${at} changed the locked intent of ${p.dir} without appending its revision (with a reason, signed by its holder) in the same commit`);
       }
-      if (who) {
+      if (who && (touches || revised.length)) {
         for (const w of writersOf(p, lockCommit)) {
           const same = sameAuthor(who, w);
           if (same) {
-            problems.push(`${c.slice(0, 12)} revised ${p.dir} as ${same}, which wrote the intent: the model that wrote an intent may not change it (${describe(who)})`);
+            problems.push(`${at} revised ${p.dir} as ${same}, which wrote the intent: the model that wrote an intent may not change it (${describe(who)})`);
             break;
           }
         }

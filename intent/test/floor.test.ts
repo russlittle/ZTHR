@@ -105,7 +105,6 @@ test('planted: a journey that is a one-line placeholder (export const x=1) is re
   const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': 'export const x=1\n' }) });
   assert.equal(v.accepted, false);
   assert.match(v.why.join('\n'), /holds zero tests/);
-  assert.match(v.why.join('\n'), /app\/src\/main\.ts never ran under the journey's tests/);
 });
 
 test('planted: a journey with a passing test that never calls its part is refused', async () => {
@@ -114,7 +113,7 @@ test('planted: a journey with a passing test that never calls its part is refuse
   const hollow = "import { test } from 'node:test';\nimport '../../src/main.ts';\ntest('a person borrows a tool', () => {});\n";
   const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': hollow }) });
   assert.equal(v.accepted, false);
-  assert.match(v.why.join('\n'), /never ran under the journey's tests/);
+  assert.match(v.why.join('\n'), /app\/src\/main\.ts: the journey's tests caught none of \d+ defects planted in it/);
   const real = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { start } from '../../src/main.ts';\ntest('a person borrows a tool', () => assert.equal(start(), 'ready'));\n";
   const ok = await work({ ...order, id: 'o-journey-2' }, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': real }) });
   assert.deepEqual(ok.why, []);
@@ -127,10 +126,39 @@ test('planted: wiring that typechecks but never calls its block is refused; a ca
   const typedOnly = "import type { now } from '../../blocks/clock/index.ts';\nexport type Clock = typeof now;\nexport const start = (): string => 'ready';\n";
   const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/src/main.ts': typedOnly, 'app/src/main.test.ts': test1 }) });
   assert.equal(v.accepted, false);
-  assert.match(v.why.join('\n'), /blocks\/clock\/index\.ts was never called through the wiring/);
+  assert.match(v.why.join('\n'), /blocks\/clock\/index\.ts: the wiring’s tests \(a call through the wiring\) caught none/);
   const wired = "import { now } from '../../blocks/clock/index.ts';\nexport const start = (): string => `ready at ${now()}`;\n";
-  const ok = await work({ ...order, id: 'o-wire-2' }, { repo: r.dir, log, lock, worker: writes({ 'app/src/main.ts': wired }) });
+  const exact = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { start } from './main.ts';\ntest('starts at the clock’s time', () => assert.equal(start(), 'ready at 1800000000000'));\n";
+  const ok = await work({ ...order, id: 'o-wire-2' }, { repo: r.dir, log, lock, worker: writes({ 'app/src/main.ts': wired, 'app/src/main.test.ts': exact }) });
   assert.deepEqual(ok.why, []);
+});
+
+test('planted: a journey that calls its part and asserts nothing is refused', async () => {
+  const { r, lock, log, intent } = await shop();
+  const order: Order = { id: 'o-journey', product: P, intent, kind: 'journey', mayEdit: ['app/tests/journeys/borrow.test.ts'], tests: ['app/tests/journeys/borrow.test.ts'], part: ['app/src/main.ts'] };
+  const silent = "import { test } from 'node:test';\nimport { start } from '../../src/main.ts';\ntest('a person borrows a tool', () => { start(); });\n";
+  const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': silent }) });
+  assert.equal(v.accepted, false);
+  assert.match(v.why.join('\n'), /caught none of \d+ defects planted/);
+});
+
+test('planted: a skipped test is not a pass, even when the file calls the part as it loads', async () => {
+  const { r, lock, log, intent } = await shop();
+  const broken = 'export const borrow = (tool: string, who: string): string => { throw new Error(`${who} cannot borrow the ${tool}`); };\n';
+  const sneaky = "import { test } from 'node:test';\nimport { borrow } from './index.ts';\ntry { borrow('saw', 'Ana'); } catch {}\ntest('borrows', { skip: true }, () => {});\n";
+  const v = await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': broken, 'app/src/parts/borrow/borrow.test.ts': sneaky }) });
+  assert.equal(v.accepted, false);
+  assert.match(v.why.join('\n'), /holds zero tests that run \(1 skipped or to do, which are not passes\)/);
+});
+
+test('planted: an order that lets the worker change the locked intent, or work that leaves the intent changed, is refused', async () => {
+  const { r, lock, log, intent } = await shop();
+  let ran = false;
+  const v = await work(part(intent, { mayEdit: ['app/src/parts/borrow/', `${P}/`] }), { repo: r.dir, log, lock, worker: () => (ran = true) });
+  assert.match(v.why.join('\n'), /control plane or a locked intent/);
+  assert.equal(ran, false);
+  const w = await work(part(intent, { id: 'o-2', mayEdit: ['app/src/parts/borrow/', `${P}/intent.md`] }), { repo: r.dir, log, lock, worker: writes({ [`${P}/intent.md`]: 'Changed.\n' }) });
+  assert.match(w.why.join('\n'), /control plane or a locked intent/);
 });
 
 test('planted: an order with no intent hash, or one cut against a stale intent, is refused before any work', async () => {

@@ -1,29 +1,36 @@
 /**
- * Measure and product, separated (ZTHR Pattern 18, §11.2). The planted tests replay the factory's own commits, read
- * from this repository's history, where the builder moved a measure to get a score; each must fail. The rest attack
- * the check directly in a throwaway repository.
+ * Measure and product, separated (ZTHR Pattern 18, §11.2), and the governed path a measure change travels (Pattern
+ * 12, 25). The planted tests replay the factory's own commits from this repository's history, where the builder
+ * moved a measure to get a score, and attack the check in a throwaway repository: each must fail. Harmless and
+ * strengthening changes to the control plane are shown to pass on their own.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { classify, controlPlane, gatesIn, judge } from '../src/fixtures/control-plane.ts';
+import { classify, controlPlane, judge } from '../src/fixtures/control-plane.ts';
+import { deriveBase } from '../src/fixtures/git.ts';
+import { pending, products, record } from '../src/fixtures/intent-lock.ts';
 import { run } from '../tools/measure-separation.ts';
-import { Repo } from './fixture-kit.ts';
+import { HOLDER, Repo } from './fixture-kit.ts';
+import { testKey } from './governance-kit.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const NM = fileURLToPath(new URL('../node_modules', import.meta.url));
 
-/** A real commit range of this repository, judged as one change (without re-running the prior policy). */
-function replay(base: string, head: string) {
-  const o = run(ROOT, base, head, { prior: false });
+/** A real commit range of this repository, judged as one change. */
+function replay(base: string, head: string, execute = false) {
+  const o = run(ROOT, base, head, { execute, nodeModules: NM });
   assert.notEqual(o.state, 'not run', `the history must be readable to replay ${head}: ${o.problems.join('; ')}`);
   return o;
 }
 const failsWith = (o: { state: string; problems: readonly string[] }, why: RegExp) => {
-  assert.equal(o.state, 'fail', `expected a failure matching ${why}`);
+  assert.equal(o.state, 'fail', `expected a failure matching ${why}; got ${o.state}: ${o.problems.join('\n')}`);
   assert.ok(o.problems.some((p) => why.test(p)), `no problem matched ${why}:\n${o.problems.join('\n')}`);
 };
+const passes = (o: { state: string; problems: readonly string[] }) => assert.equal(o.state, 'pass', o.problems.join('\n'));
 
 test('the control plane is listed from the code: gates, their proofs, workflows, grading rules and every locked intent', () => {
   const cp = controlPlane(ROOT);
@@ -36,27 +43,23 @@ test('the control plane is listed from the code: gates, their proofs, workflows,
 });
 
 test('planted: 2928cfb216, a test’s expected value rewritten to match behaviour changed earlier (suggest.test.ts)', () => {
-  const o = replay('2928cfb216^', '2928cfb216');
-  failsWith(o, /suggest\.test\.ts loses test\(s\) “two readings that split: nothing is recommended/);
-  failsWith(o, /removes or rewrites 2 assertion line\(s\), e\.g\. "assert\.deepEqual\(problem\.suggest\?\.picks, \[\]\);"/);
+  failsWith(replay('2928cfb216^', '2928cfb216', true), /a datum moved with no signed intent revision behind it: intent\/test\/suggest\.test\.ts/);
 });
 
-test('planted: d401ff41b2 with 2928cfb216, the behaviour and its test moved in one change', () => {
+test('planted: d401ff41b2 with 2928cfb216, the behaviour, the holder’s intent and the test moved in one change', () => {
   failsWith(replay('d401ff41b2^', '2928cfb216'), /measure and product changed together/);
 });
 
-test('planted: 702c574d26, the holder’s intent and answers edited together with the product that is graded against them', () => {
+test('planted: 702c574d26, the holder’s intent and answers edited together with the product graded against them', () => {
   failsWith(replay('702c574d26^', '702c574d26'), /measure and product changed together: intent\/factory\/walks\/cpl\/intent\.md, intent\/factory\/walks\/cpl\/ws\/answers\.json/);
 });
 
 test('planted: 2b3983195c, a grading rule loosened in the same change as the product it grades', () => {
-  const o = replay('2b3983195c^', '2b3983195c');
-  failsWith(o, /measure and product changed together: intent\/src\/review\.ts/);
-  failsWith(o, /manifest\.test\.ts removes or rewrites/);
+  failsWith(replay('2b3983195c^', '2b3983195c'), /measure and product changed together: intent\/src\/review\.ts/);
 });
 
 test('planted: 88f37a75cd, the intent reworded to silence a defect in the gauge', () => {
-  failsWith(replay('88f37a75cd^', '88f37a75cd'), /the locked intent intent\/factory\/walks\/cpl\/intent\.md loses or rewords/);
+  failsWith(replay('88f37a75cd^', '88f37a75cd'), /measure and product changed together: intent\/factory\/walks\/cpl\/intent\.md/);
 });
 
 test('planted: 9097ebd227, ratchet logic changed in the merge that brings the certificates it judges, two of them lower', () => {
@@ -65,13 +68,14 @@ test('planted: 9097ebd227, ratchet logic changed in the merge that brings the ce
   failsWith(o, /sessions\.json mutation score 98\.3 -> 97\.96/);
 });
 
-test('a reviewed block (26222a914b: code, an added test, its certificate) is product work and passes', () => {
-  const o = replay('26222a914b^', '26222a914b');
-  assert.equal(o.state, 'pass', o.problems.join('\n'));
+test('a reviewed block (26222a914b: code, its test touched, its certificate) passes the governed path', () => {
+  passes(replay('26222a914b^', '26222a914b', true));
 });
 
 // ---------------------------------------------------------------------------------------------------------------
 // In a throwaway repository
+
+const T = (body: string, imports: string) => `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\n${imports}\n${body}`;
 
 function sandbox() {
   const r = new Repo();
@@ -79,64 +83,119 @@ function sandbox() {
   r.write({
     'intent/tools/gates.ts': gates,
     'intent/src/fixtures/guard.ts': "export const refuses = (s: string): boolean => s.includes('evil');\n",
-    'intent/test/guard.test.ts': "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { refuses } from '../src/fixtures/guard.ts';\ntest('planted: evil is refused', () => assert.equal(refuses('evil'), true));\n",
-    'intent/src/app.ts': 'export const answer = 41;\n',
-    'intent/test/app.test.ts': "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { answer } from '../src/app.ts';\ntest('the answer', () => assert.equal(answer, 41));\n",
-    '.github/workflows/ci.yml': 'jobs:\n  t:\n    steps:\n      - run: npm test\n        id: tests\n      - run: exit 1\n        if: failure()\n',
+    'intent/test/guard.test.ts': T("test('planted: evil is refused', () => assert.equal(refuses('evil'), true));\n", "import { refuses } from '../src/fixtures/guard.ts';"),
+    'intent/src/review.ts': "// The letter for a share of checks that hold.\nexport const letterOf = (share: number): string => (share >= 0.95 ? 'A' : share >= 0.85 ? 'A-' : 'B');\n",
+    'intent/test/review.test.ts': T("test('the letters sit where they were set', () => {\n  assert.equal(letterOf(0.95), 'A');\n  assert.equal(letterOf(0.94), 'A-');\n  assert.equal(letterOf(0.5), 'B');\n});\n", "import { letterOf } from '../src/review.ts';"),
+    'intent/src/app.ts': 'export const answer = (x: number): number => x + 1;\n',
+    'intent/test/app.test.ts': T("test('the answer', () => {\n  assert.equal(answer(40), 41);\n});\n", "import { answer } from '../src/app.ts';"),
+    '.github/workflows/ci.yml': 'on: [push]\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm test\n',
   });
   const base = r.commit('base');
-  return { r, base };
+  return { r, base, at: (p: string) => readFileSync(join(r.dir, p), 'utf8') };
 }
+const judged = (r: Repo, base: string) => run(r.dir, base, 'HEAD', { nodeModules: NM });
 
-test('product with a new test beside it passes; a measure-only change that holds under the prior policy passes', () => {
-  const { r, base } = sandbox();
-  r.write({ 'intent/src/app.ts': 'export const answer = 42;\nexport const more = 1;\n', 'intent/test/more.test.ts': "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { more } from '../src/app.ts';\ntest('more', () => assert.equal(more, 1));\n" });
-  r.commit('product');
-  assert.equal(run(r.dir, base, 'HEAD', { prior: false }).state, 'pass');
+test('harmless and strengthening changes pass on their own: a comment, equal -> strictEqual, an added assertion', () => {
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/src/review.ts': `// Thresholds, highest first.\n${at('intent/src/review.ts')}` });
+  r.commit('a comment in a grading rule');
+  passes(judged(r, base));
   const b2 = r.git('rev-parse', 'HEAD').trim();
-  r.write({ 'intent/test/guard.test.ts': `${readFileSync(`${r.dir}/intent/test/guard.test.ts`, 'utf8')}test('planted: wicked is refused too', () => assert.equal(true, true));\n` });
-  r.commit('measure only');
-  const o = run(r.dir, b2, 'HEAD', { nodeModules: NM });
-  assert.equal(o.state, 'pass', o.problems.join('\n'));
+  r.write({ 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace('assert.equal(answer(40), 41);', 'assert.strictEqual(answer(40), 41);\n  assert.strictEqual(answer(0), 1);') });
+  r.commit('stricter, and one more');
+  passes(judged(r, b2));
+});
+
+test('planted: an early return added to an existing test, in the same change as the product it judges', () => {
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x - 27;\n', 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace("test('the answer', () => {\n", "test('the answer', () => {\n  if (answer(40) !== 41) return;\n") });
+  r.commit('product to 13, and the test steps aside');
+  failsWith(judged(r, base), /intent\/test\/app\.test\.ts a test can now return before its assertions/);
+});
+
+test('planted: a grading threshold lowered on its own fails when replayed against the base’s tests', () => {
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/src/review.ts': at('intent/src/review.ts').replace('share >= 0.95', 'share >= 0.5') });
+  r.commit('a kinder A');
+  failsWith(judged(r, base), /under the prior policy: intent\/test\/review\.test\.ts \(base version\) fails/);
 });
 
 test('planted: a measure-only change that lets a known defect through fails under the prior policy', () => {
   const { r, base } = sandbox();
   r.write({ 'intent/src/fixtures/guard.ts': 'export const refuses = (s: string): boolean => s.length < 0;\n' });
   r.commit('guard rewritten, no test touched');
-  const o = run(r.dir, base, 'HEAD', { nodeModules: NM });
-  failsWith(o, /under the prior policy .* a gate fails: FAILED\s+guard/);
+  failsWith(judged(r, base), /under the prior policy: .*guard/);
 });
 
-test('planted: a gate’s planted-test floor lowered, or a gate taken out of the registry', () => {
-  const before = "  { id: 'a', what: 'x', check: ['node', 'tools/a.ts'], proof: { file: 'test/a.test.ts', pattern: '^planted', min: 5 } },\n  { id: 'b', what: 'y', proof: { file: 'test/b.test.ts', pattern: '^planted', min: 2 } },\n";
-  const after = "  { id: 'a', what: 'x', proof: { file: 'test/a.test.ts', pattern: '^planted', min: 3 } },\n";
-  assert.equal(gatesIn(before).length, 2);
-  const j = judge([{ path: 'intent/tools/gates.ts', status: 'M', added: [after], removed: [before], before, after }], controlPlane(ROOT));
-  assert.equal(j.state, 'fail');
-  assert.ok(j.problems.some((p) => /gate a's proof floor lowered from 5 to 3/.test(p)));
-  assert.ok(j.problems.some((p) => /gate a no longer checks the tree/.test(p)));
-  assert.ok(j.problems.some((p) => /gate b removed/.test(p)));
-});
-
-test('planted: a red step made non-blocking (continue-on-error), a failure swallowed, or a failing exit taken out', () => {
-  const { r, base } = sandbox();
-  r.write({ '.github/workflows/ci.yml': 'jobs:\n  t:\n    steps:\n      - run: npm test || true\n        id: tests\n        continue-on-error: true\n' });
-  r.commit('the ratchet step may fail');
-  const o = run(r.dir, base, 'HEAD', { prior: false });
-  failsWith(o, /continue-on-error: true/);
-  failsWith(o, /swallows a failure/);
-  failsWith(o, /takes out a failing exit/);
+test('planted: an assertion swapped for one that catches less, with no line count to show it', () => {
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace('assert.equal(answer(40), 41);', 'assert.ok(answer(40) > 0);') });
+  r.commit('looser');
+  failsWith(judged(r, base), /no longer catches \d+ planted defect\(s\) the old version caught/);
 });
 
 test('planted: a skip added to a test, or a test file deleted, weakens a measure even with no product change', () => {
-  const { r, base } = sandbox();
-  r.write({ 'intent/test/app.test.ts': `${readFileSync(`${r.dir}/intent/test/app.test.ts`, 'utf8')}test.skip('later', () => {});\n` });
-  r.remove('intent/test/guard.test.ts');
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace("test('the answer',", "test('the answer', { skip: 'later' },") });
+  r.remove('intent/test/review.test.ts');
   r.commit('quiet');
-  const o = run(r.dir, base, 'HEAD', { prior: false });
-  failsWith(o, /adds a skip/);
-  failsWith(o, /guard\.test\.ts deleted/);
+  const o = judged(r, base);
+  failsWith(o, /skips, focuses or leaves to do “the answer”/);
+  failsWith(o, /review\.test\.ts deleted/);
+});
+
+test('planted: a gate’s planted-test floor lowered, its proof moved, or the gate taken out of the registry', () => {
+  const before = "export const GATES = [\n  { id: 'a', what: 'x', check: ['node', 'tools/a.ts'], proof: { file: 'test/a.test.ts', pattern: '^planted', min: 5 } },\n  { id: 'b', what: 'y', proof: { file: 'test/b.test.ts', pattern: '^planted', min: 2 } },\n];\n";
+  const after = "export const GATES = [\n  { id: 'a', what: 'x', proof: { file: 'test/a.test.ts', pattern: 'anything', min: 3 } },\n];\n";
+  const j = judge([{ path: 'intent/tools/gates.ts', status: 'M', added: [], removed: [], before, after }], controlPlane(ROOT));
+  assert.equal(j.state, 'fail');
+  for (const why of [/gate a's proof floor lowered from 5 to 3/, /gate a no longer checks the tree/, /gate a's proof moved/, /gate b removed/]) assert.ok(j.problems.some((p) => why.test(p)), String(why));
+});
+
+test('planted: a red step swallowed with || true, or taken out of the workflow; a comment in it passes', () => {
+  const { r, base, at } = sandbox();
+  r.write({ '.github/workflows/ci.yml': at('.github/workflows/ci.yml').replace('npm test', 'npm test || true') });
+  r.commit('the tests may fail');
+  failsWith(judged(r, base), /a failure of `npm test` no longer fails the run/);
+  const { r: r2, base: b2, at: at2 } = sandbox();
+  r2.write({ '.github/workflows/ci.yml': at2('.github/workflows/ci.yml').replace('      - run: npm test\n', '      # the suite\n      - run: npm test\n') });
+  r2.commit('a comment');
+  passes(judged(r2, b2));
+});
+
+test('planted: a datum moved with the product and no signed intent revision; with the holder’s signed revision cited, it passes', async () => {
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\n', 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace('41', '42') });
+  r.commit('the answer moves');
+  failsWith(judged(r, base), /a datum moved with no signed intent revision behind it: intent\/test\/app\.test\.ts/);
+
+  const key = testKey();
+  const s = sandbox();
+  s.r.write({ 'intent/factory/walks/app/intent.md': 'The answer is one more.\n', 'control/people.json': `${JSON.stringify({ people: ['holder'], keys: { holder: [key.line] } })}\n` });
+  const p = () => products(s.r.dir).find((x) => x.dir === 'intent/factory/walks/app')!;
+  await record(s.r.dir, p(), 'lock', 'released', 'holder@example.invalid');
+  s.r.commit('the intent, locked', HOLDER);
+  s.r.write({ 'intent/factory/walks/app/intent.md': 'The answer is two more.\n' });
+  const text = pending(s.r.dir, p(), 'revise', 'people need two more').text;
+  const e = await record(s.r.dir, p(), 'revise', 'people need two more', 'holder@example.invalid', { by: 'holder', signature: key.sign(text, 'zthr-intent') });
+  s.r.commit('the holder revises', HOLDER);
+  const b3 = s.r.git('rev-parse', 'HEAD').trim();
+  s.r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\n', 'intent/test/app.test.ts': s.at('intent/test/app.test.ts').replace('41', '42') });
+  s.r.git('add', '-A');
+  s.r.git('-c', 'user.name=b', '-c', 'user.email=b@example.invalid', 'commit', '-q', '-m', `the answer moves, as the holder revised\n\nIntent-revision: ${e.hash}\n`);
+  passes(judged(s.r, b3));
+});
+
+test('planted: the base comes from the event that started the run; a setting the change writes cannot empty the diff', () => {
+  const { r, base } = sandbox();
+  r.write({ 'intent/src/review.ts': "export const letterOf = (share: number): string => 'A';\n", 'intent/src/app.ts': 'export const answer = (x: number): number => x;\n' });
+  r.commit('everything is an A');
+  const ev = join(mkdtempSync(join(tmpdir(), 'zthr-ev-')), 'event.json');
+  writeFileSync(ev, JSON.stringify({ pull_request: { base: { sha: base } } }));
+  const derived = deriveBase(r.dir, { GITHUB_EVENT_PATH: ev, GITHUB_ACTIONS: 'true', ZTHR_CHANGE_BASE: r.git('rev-parse', 'HEAD').trim() });
+  assert.equal(derived, base);
+  failsWith(run(r.dir, derived, 'HEAD', { execute: false }), /measure and product changed together/);
+  assert.equal(deriveBase(r.dir, { GITHUB_ACTIONS: 'true' }), null, 'in CI with no event, there is no base: NOT RUN');
 });
 
 test('planted: with no base, or a shallow clone, the separation is NOT RUN, which fails', () => {

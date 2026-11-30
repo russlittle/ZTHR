@@ -5,11 +5,15 @@
  *   - the order names the intent hash it was cut against, and a stale or missing one is refused before any work;
  *   - an order with no tests is refused: there would be nothing to accept it on;
  *   - the floor snapshots the tree before and after the worker, and refuses any changed path outside the order;
- *   - the floor runs the order's tests and acceptance commands itself, and a run that reports zero tests is refused;
- *   - a journey passes only if it exercises its part: the part's code is seen running under the journey's tests
- *     (V8 coverage), so a one-line placeholder, or a journey that never calls the part, fails;
- *   - wiring is proved by a call: under the wiring's tests both the wiring and the block it wires are seen running.
- *     A typecheck proves neither;
+ *   - the order may not name the control plane or a locked intent among what the worker may change, and the
+ *     intent must hash, after the work, to what the order was cut against;
+ *   - the floor runs the order's tests and acceptance commands itself, reading node:test's own events: a skipped or
+ *     to-do test is not a pass, and a file that declares no test is zero tests, which is refused;
+ *   - a journey or part passes only if its tests catch a planted behavioural defect in the part (src/fixtures/
+ *     mutate.ts): a one-line placeholder, a test that never calls the part, or one that calls it and asserts nothing,
+ *     catches none, and fails;
+ *   - wiring is proved by a call that matters: the wiring's tests must catch a planted defect in the block and one in
+ *     the wiring. A typecheck proves neither;
  *   - the floor writes the log, outside the worker's working copy, as a chained audit record carrying a digest of
  *     every command's output and the trees before and after. Acceptance is read back from that log, verified, and
  *     never from anything in the working copy.
@@ -25,17 +29,21 @@
  *   F->>W: the order
  *   W->>R: edits
  *   F->>R: tree after: every changed path inside mayEdit?
- *   F->>R: run tests with coverage, then acceptance commands
- *   F->>F: tests > 0, all pass; part / block / wiring seen running
+ *   F->>R: run tests (events), then acceptance commands
+ *   F->>R: plant defects in the part / block / wiring, run the tests again
+ *   F->>F: tests > 0, all pass; a planted defect caught in each
  *   F->>L: accept or refuse, with output digests and trees
  * ```
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import { citation } from './intent-lock.ts';
+import { classify, controlPlane } from './control-plane.ts';
+import { citation, intentHash, products } from './intent-lock.ts';
+import { apply, mutants, sample } from './mutate.ts';
+import { detects, runTestFile } from './test-run.ts';
 import { auditOf, parseLog, verifyEntries, type Entry } from './record.ts';
 
 export interface Order {
@@ -96,37 +104,17 @@ export function treeOf(repo: string): string {
 
 const inside = (p: string, list: readonly string[]) => list.some((x) => (x.endsWith('/') ? p.startsWith(x) : p === x));
 
-/**
- * What a test run reports, read from TAP: the tests the file declares. A file that declares none is still reported
- * by Node as one passing "test" named after the file, so that entry is not counted: zero tests is zero.
- */
-export function tapCounts(out: string, file: string): { tests: number; pass: number; fail: number } | null {
-  if (!/^# tests \d+$/m.test(out)) return null;
-  const top = [...out.matchAll(/^(not ok|ok) \d+ - (.*)$/gm)].filter((m) => m[2]!.replace(/ # .*$/, '').trim() !== file && !file.endsWith(m[2]!.trim()));
-  const fail = top.filter((m) => m[1] === 'not ok').length;
-  return { tests: top.length, pass: top.length - fail, fail };
-}
-
-/** Files, from the repository root, in which some function other than the module itself ran (V8 coverage). */
-export function calledIn(covDir: string, repo: string): Set<string> {
-  const out = new Set<string>();
-  if (!existsSync(covDir)) return out;
-  const root = resolve(repo);
-  for (const f of readdirSync(covDir).filter((x) => x.endsWith('.json'))) {
-    const j = JSON.parse(readFileSync(join(covDir, f), 'utf8')) as { result?: { url: string; functions: { ranges: { count: number }[] }[] }[] };
-    for (const s of j.result ?? []) {
-      if (!s.url.startsWith('file:')) continue;
-      const abs = new URL(s.url).pathname;
-      if (!abs.startsWith(root)) continue;
-      if (s.functions.slice(1).some((fn) => (fn.ranges[0]?.count ?? 0) > 0)) out.add(relative(root, abs).split('\\').join('/'));
+/** Plan-time refusals: what no amount of work can make acceptable. */
+export function refuseAtPlan(order: Order, lock?: readonly Entry[], repo?: string): string[] {
+  const why: string[] = [];
+  if (repo) {
+    const cp = controlPlane(repo);
+    const locked = products(repo).flatMap((p) => p.paths);
+    for (const m of order.mayEdit) {
+      const overlaps = (x: string) => (m.endsWith('/') ? x.startsWith(m) || m.startsWith(x) : x.endsWith('/') ? m.startsWith(x) : x === m);
+      if (classify(m, cp) === 'control' || cp.control.some(overlaps) || locked.some(overlaps)) why.push(`the order lets the worker change ${m}, which is the control plane or a locked intent: a worker never edits what judges it`);
     }
   }
-  return out;
-}
-
-/** Plan-time refusals: what no amount of work can make acceptable. */
-export function refuseAtPlan(order: Order, lock?: readonly Entry[]): string[] {
-  const why: string[] = [];
   if (lock) {
     const c = citation(order, lock);
     if (c) why.push(c);
@@ -155,15 +143,16 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
   const log = resolve(o.log);
   if (!isAbsolute(o.log) || !relative(repo, log).startsWith('..')) throw new Error(`the floor's log ${o.log} must be outside the working copy ${repo}, where the worker cannot write it`);
   const audit = auditOf(log, o.now);
-  const why: string[] = [...refuseAtPlan(order, o.lock)];
+  const why: string[] = [...refuseAtPlan(order, o.lock, repo)];
   const ran: Ran[] = [];
   let before = '';
   let after = '';
   let changed: string[] = [];
-  let tests = { tests: 0, pass: 0, fail: 0 };
+  let tests = { tests: 0, pass: 0, fail: 0, skipped: 0 };
+  const planted: { file: string; tried: number; caught: number }[] = [];
   const done = async (): Promise<FloorVerdict> => {
     const accepted = why.length === 0;
-    const entry = await audit.record({ actor: 'floor', action: accepted ? 'accept' : 'refuse', target: order.id, detail: { product: order.product, intent: order.intent ?? null, kind: order.kind, before, after, changed, tests, ran, why } });
+    const entry = await audit.record({ actor: 'floor', action: accepted ? 'accept' : 'refuse', target: order.id, detail: { product: order.product, intent: order.intent ?? null, kind: order.kind, before, after, changed, tests, planted, ran, why } });
     return { accepted, why, entry };
   };
   if (why.length) return done();
@@ -182,37 +171,50 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
   if (!changed.length) why.push('the worker changed nothing');
   if (why.length) return done();
 
-  const cov = mkdtempSync(join(tmpdir(), 'zthr-floor-cov-'));
-  try {
-    const { NODE_TEST_CONTEXT: _parent, ...inherited } = process.env;
-    const env: NodeJS.ProcessEnv = { ...inherited, NODE_V8_COVERAGE: cov };
-    for (const t of own.tests) {
-      if (!existsSync(join(repo, t))) {
-        why.push(`${t} does not exist`);
-        continue;
-      }
-      const argv = [process.execPath, '--test', '--test-reporter=tap', t];
-      const r = spawnSync(argv[0]!, argv.slice(1), { cwd: repo, encoding: 'utf8', env, timeout: o.timeoutMs ?? 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });
-      const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
-      ran.push({ argv: argv.slice(1), exit: r.status, digest: sha(out) });
-      const c = tapCounts(r.stdout ?? '', t);
-      if (!c) {
-        why.push(`${t}: the run reported no count, so it is NOT RUN`);
-        continue;
-      }
-      tests = { tests: tests.tests + c.tests, pass: tests.pass + c.pass, fail: tests.fail + c.fail };
-      if (c.tests === 0) why.push(`${t} holds zero tests`);
-      if (c.fail > 0 || r.status !== 0) why.push(`${t}: ${c.fail} test(s) failed`);
+  const p = products(repo).find((x) => x.dir === own.product);
+  const now = p ? intentHash(repo, p)?.hash : undefined;
+  if (p && own.intent && now !== own.intent) why.push(`${own.product}: after the work its intent hashes to ${String(now).slice(0, 12)}, not the ${own.intent.slice(0, 12)} the order was cut against`);
+  const runAll = () => own.tests.map((t) => runTestFile(repo, t, o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}));
+  for (const [i, r] of runAll().entries()) {
+    const t = own.tests[i]!;
+    if (!existsSync(join(repo, t))) {
+      why.push(`${t} does not exist`);
+      continue;
     }
-    const called = calledIn(cov, repo);
-    if (own.kind === 'journey' || own.kind === 'make-part')
-      for (const p of own.part ?? []) if (!called.has(p)) why.push(`${p} never ran under the ${own.kind === 'journey' ? 'journey' : 'part'}'s tests: a ${own.kind === 'journey' ? 'journey' : 'test'} that does not exercise its part proves nothing about it`);
+    ran.push({ argv: ['--test', t], exit: r.exit, digest: r.digest });
+    tests = { tests: tests.tests + r.ran, pass: tests.pass + r.passed, fail: tests.fail + r.failed, skipped: tests.skipped + r.skipped };
+    if (r.crashed) why.push(`${t} does not load`);
+    else if (r.ran === 0) why.push(`${t} holds zero tests that run${r.skipped ? ` (${r.skipped} skipped or to do, which are not passes)` : ''}`);
+    if (r.failed > 0) why.push(`${t}: ${r.failed} test(s) failed`);
+  }
+  // A part, a block or a wiring is exercised only if the tests catch a defect planted in it.
+  const exercised = (file: string, what: string) => {
+    if (!existsSync(join(repo, file))) {
+      why.push(`${file} does not exist`);
+      return;
+    }
+    const text = readFileSync(join(repo, file), 'utf8');
+    const behavioural = mutants(text, file).filter((m) => m.behavioural);
+    const tried = sample(behavioural, 12);
+    let caught = 0;
+    try {
+      for (const m of tried) {
+        writeFileSync(join(repo, file), apply(text, m));
+        if (runAll().some(detects)) caught++;
+      }
+    } finally {
+      writeFileSync(join(repo, file), text);
+    }
+    planted.push({ file, tried: tried.length, caught });
+    if (!tried.length) why.push(`${file}: no behavioural defect can be planted in it, so its tests cannot be shown to exercise it (NOT RUN)`);
+    else if (!caught) why.push(`${file}: the ${what} caught none of ${tried.length} defects planted in it: it does not exercise it`);
+  };
+  if (!why.length) {
+    if (own.kind === 'journey' || own.kind === 'make-part') for (const f of own.part ?? []) exercised(f, own.kind === 'journey' ? "journey's tests" : "part's tests");
     if (own.kind === 'wire') {
-      if (own.wiring && !called.has(own.wiring)) why.push(`${own.wiring} never ran: the wiring is not proved by a call`);
-      if (own.block && !called.has(own.block)) why.push(`${own.block} was never called through the wiring: a typecheck is not a call`);
+      if (own.block) exercised(own.block, 'wiring’s tests (a call through the wiring)');
+      if (own.wiring) exercised(own.wiring, 'wiring’s tests');
     }
-  } finally {
-    rmSync(cov, { recursive: true, force: true });
   }
   for (const argv of own.acceptance ?? []) {
     const r = spawnSync(argv[0]!, argv.slice(1), { cwd: repo, encoding: 'utf8', timeout: o.timeoutMs ?? 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });

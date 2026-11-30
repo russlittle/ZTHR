@@ -7,16 +7,17 @@
  * locked products, the authorship tiers), not typed in by whoever is changing it.
  *
  * Rules, on one change (a pull request: its base to its head):
- *   1. A change that touches the control plane and the product it measures together fails. Adding a new test beside
- *      new code is not a measure change; rewriting or removing an existing expectation is.
+ *   1. A change that touches an instrument of the control plane (a gate, a workflow, a grading rule, a tool, a locked
+ *      intent) and the product it measures together fails. A test that changed beside product code is allowed
+ *      only if it holds as strong as before (rule 3); a test whose datum moved needs a signed intent revision.
  *   2. Measurements (certificates, work orders, review records) may not travel with a change to the measures that
  *      laid them: they would be judged by the new measure, not the prior one.
- *   3. A change that weakens a measure fails, alone or not: a test or test file removed, an assertion removed or
- *      rewritten, a skip/only/todo added, a gate removed or its proof floor lowered, a check made non-blocking
- *      (continue-on-error, `|| true`, an `exit 1` taken out), a mutation score lowered, a locked intent loosened.
- *   4. A change to the control plane is evaluated under the prior policy and challenged with known defects: the
- *      base's gates and their planted-defect proofs are run against the head's code (see tools/measure-separation.ts).
- * No person is the gatekeeper of any of it: each rule is a computation over the change.
+ *   3. A change that weakens a measure fails, alone or not. Whether it does is found by running it, on the governed
+ *      path (src/fixtures/strength.ts, src/fixtures/actions-sim.ts): a changed test is run old and new and both are
+ *      challenged with planted defects; a changed workflow has each of its old commands fail in turn; any other
+ *      instrument is replayed against the base's own tests; the base's gates and planted-defect proofs run on the
+ *      head; a gate removed, unchecked or with a lower proof floor, or a mutation score lowered, fails outright.
+ * Harmless and strengthening changes pass on their own. No person is the gatekeeper of any of it.
  *
  * ```mermaid
  * flowchart TB
@@ -39,6 +40,7 @@ import { join } from 'node:path';
 import { TIERS } from '../agents/duties.ts';
 import { GATES } from '../../tools/gates.ts';
 import { LOG, products } from './intent-lock.ts';
+import { gatesDeclared } from './strength.ts';
 
 export type Kind = 'control' | 'measurement' | 'test' | 'generated' | 'product';
 
@@ -117,34 +119,14 @@ export interface Judgement {
   readonly state: 'pass' | 'fail';
   readonly problems: readonly string[];
   readonly kinds: Readonly<Record<Kind, readonly string[]>>;
-  /** Whether the control plane moved: then the prior policy must also be run against the head. */
+  /** Tests that existed and changed: each is run old and new (strength.ts). */
+  readonly tests: readonly string[];
+  /** Workflows that existed and changed: each is challenged with its old commands failing. */
+  readonly workflows: readonly string[];
+  /** Other instruments that existed and changed: replayed against the base's tests that reach them. */
+  readonly instruments: readonly string[];
+  /** Whether the control plane moved at all: the base's gates are then run on the head. */
   readonly controlTouched: boolean;
-}
-
-/** Test titles a file declares: test('…'), it('…'), describe('…'). */
-export function titles(text: string): string[] {
-  return [...text.matchAll(/\b(?:test|it|describe)(?:\.\w+)?\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]!);
-}
-
-/** A removed line that changes what a test does: not blank, not a comment, not an import. */
-const substantive = (l: string) => {
-  const t = l.trim();
-  return t !== '' && !/^(\/\/|\/\*|\*)/.test(t) && !/^import\b/.test(t) && !/^\}?\s*from\s*['"]/.test(t);
-};
-
-const ASSERTION = /\bassert\b|\bexpect\(|\.(?:equal|deepEqual|strictEqual|match|ok|throws|rejects)\(/;
-/** A test call that is skipped, focused or left to do, or a mutation-disable comment: at the start of a statement. */
-const SKIPPED = /^\s*(?:test|it|describe)\.(?:skip|only|todo)\(|^\s*(?:test|it|describe)\(.*\{\s*(?:skip|only|todo)\s*:(?!\s*false\b)|\/[/*]\s*Stryker disable\b/;
-
-interface GateFacts {
-  readonly id: string;
-  readonly min: number;
-  readonly check: boolean;
-}
-
-/** The gates a registry declares, read from its text (ids, proof floors, whether each has a tree check). */
-export function gatesIn(text: string): GateFacts[] {
-  return [...text.matchAll(/\{\s*id:\s*'([^']+)'([^\n]*?)min:\s*(\d+)/g)].map((m) => ({ id: m[1]!, min: Number(m[3]), check: /\bcheck:\s*\[/.test(m[2]!) }));
 }
 
 const score = (text: string | null | undefined): number | null => {
@@ -165,54 +147,41 @@ const scriptsOf = (text: string | null | undefined) => {
   }
 };
 
-/** The judgement on one change, from its file changes alone. */
+/** What can be decided from the change alone, and what must be run. */
 export function judge(changes: readonly FileChange[], cp: ControlPlane): Judgement {
   const kinds: Record<Kind, string[]> = { control: [], measurement: [], test: [], generated: [], product: [] };
   const problems: string[] = [];
-  const testRewrites: string[] = [];
+  const tests: string[] = [];
+  const workflows: string[] = [];
+  const instruments: string[] = [];
   for (const c of changes) {
     let k = classify(c.path, cp);
     // package.json is product (its dependencies) unless what it runs changed: its scripts define the checks.
     if (k === 'product' && /(^|\/)package\.json$/.test(c.path) && scriptsOf(c.before) !== scriptsOf(c.after)) k = 'control';
     kinds[k].push(c.path);
-    if ((k === 'test' || (k === 'control' && isTest(c.path))) && (c.status === 'D' || c.removed.some(substantive))) testRewrites.push(c.path);
+    if (isTest(c.path) && /\.test\.(ts|mts|mjs|js)$/.test(c.path)) {
+      if (c.status === 'D') problems.push(`weakens a measure: ${c.path} deleted`);
+      else if (c.status === 'M') tests.push(c.path);
+    } else if (k === 'control' && c.status === 'M' && c.path.startsWith('.github/workflows/')) workflows.push(c.path);
+    else if (k === 'control' && c.status !== 'A') instruments.push(c.path);
   }
-  const controlTouched = kinds.control.length > 0 || testRewrites.length > 0;
 
-  // 1. Measure and product together.
-  if (kinds.product.length && controlTouched) {
-    const measures = [...new Set([...kinds.control, ...testRewrites])];
-    problems.push(`measure and product changed together: ${list(measures)} with ${list(kinds.product)}. A measure change travels alone, judged under the prior policy`);
-  }
+  // 1. An instrument and the product together (tests are decided when they are run).
+  const moved = kinds.control.filter((p) => !(isTest(p) && /\.test\./.test(p)));
+  if (kinds.product.length && moved.length) problems.push(`measure and product changed together: ${list(moved)} with ${list(kinds.product)}. A measure change travels alone, judged under the prior policy`);
   // 2. Measurements laid by a measure that moved with them.
-  if (kinds.measurement.length && kinds.control.length) problems.push(`measurements changed with the measures that lay them: ${list(kinds.measurement)} with ${list(kinds.control)}`);
-
-  // 3. Weakening, anywhere.
-  const headTitles = new Set(changes.flatMap((c) => (c.after ? titles(c.after) : [])));
+  if (kinds.measurement.length && moved.length) problems.push(`measurements changed with the measures that lay them: ${list(kinds.measurement)} with ${list(moved)}`);
+  // 3. What can be read without running: the gates registry and the certificates.
   for (const c of changes) {
-    const testFile = isTest(c.path);
-    if (testFile && c.status === 'D') problems.push(`weakens a measure: ${c.path} deleted`);
-    if (testFile && c.before) {
-      const gone = titles(c.before).filter((t) => !headTitles.has(t));
-      if (gone.length) problems.push(`weakens a measure: ${c.path} loses test(s) ${gone.slice(0, 3).map((t) => `“${t}”`).join(', ')}${gone.length > 3 ? ', …' : ''}`);
-      const rewritten = c.removed.filter((l) => ASSERTION.test(l));
-      if (rewritten.length) problems.push(`weakens a measure: ${c.path} removes or rewrites ${rewritten.length} assertion line(s), e.g. ${JSON.stringify(rewritten[0]!.trim().slice(0, 120))}`);
-    }
-    if (testFile && c.added.some((l) => SKIPPED.test(l))) problems.push(`weakens a measure: ${c.path} adds a skip, only, todo or mutation-disable`);
-    if (c.path.startsWith('.github/workflows/')) {
-      if (c.added.some((l) => /continue-on-error:\s*true/.test(l))) problems.push(`weakens a measure: ${c.path} makes a step non-blocking (continue-on-error: true)`);
-      if (c.added.some((l) => /\|\|\s*true\b/.test(l))) problems.push(`weakens a measure: ${c.path} swallows a failure (|| true)`);
-      const exits = (xs: readonly string[]) => xs.filter((l) => /\bexit [1-9]/.test(l)).length;
-      if (exits(c.removed) > exits(c.added)) problems.push(`weakens a measure: ${c.path} takes out a failing exit`);
-    }
     if (c.path === 'intent/tools/gates.ts' && c.before) {
-      const after = gatesIn(c.after ?? '');
-      for (const g of gatesIn(c.before)) {
+      const after = gatesDeclared(c.after ?? '');
+      for (const g of gatesDeclared(c.before)) {
         const h = after.find((x) => x.id === g.id);
         if (!h) problems.push(`weakens a measure: gate ${g.id} removed from the registry`);
         else {
           if (h.min < g.min) problems.push(`weakens a measure: gate ${g.id}'s proof floor lowered from ${g.min} to ${h.min}`);
           if (g.check && !h.check) problems.push(`weakens a measure: gate ${g.id} no longer checks the tree`);
+          if (h.file !== g.file || h.pattern !== g.pattern) problems.push(`weakens a measure: gate ${g.id}'s proof moved from ${g.file} /${g.pattern}/ to ${h.file} /${h.pattern}/`);
         }
       }
     }
@@ -220,9 +189,8 @@ export function judge(changes: readonly FileChange[], cp: ControlPlane): Judgeme
       const [b, a] = [score(c.before), score(c.after)];
       if (b !== null && (c.status === 'D' || (a !== null && a < b))) problems.push(`weakens a measure: ${c.path} mutation score ${b} -> ${c.status === 'D' ? 'deleted' : a}`);
     }
-    if (classify(c.path, cp) === 'control' && /\.md$/.test(c.path) && /\/(intent\.md|ws\/sources\/)/.test(c.path) && c.removed.some((l) => l.trim())) problems.push(`weakens a measure: the locked intent ${c.path} loses or rewords ${c.removed.filter((l) => l.trim()).length} line(s)`);
   }
-  return { state: problems.length ? 'fail' : 'pass', problems, kinds, controlTouched };
+  return { state: problems.length ? 'fail' : 'pass', problems, kinds, tests, workflows, instruments, controlTouched: kinds.control.length > 0 };
 }
 
 const list = (xs: readonly string[]) => (xs.length > 4 ? `${xs.slice(0, 4).join(', ')} and ${xs.length - 4} more` : xs.join(', '));

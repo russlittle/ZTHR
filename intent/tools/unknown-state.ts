@@ -1,23 +1,36 @@
 /**
  * Unknown is a state, and a failing ratchet cannot be committed: the workflow rules of src/fixtures/unknown.ts, run
- * on every workflow in the repository.
+ * on every workflow in the repository by simulating it (src/fixtures/actions-sim.ts).
  *
  *   node tools/unknown-state.ts [--only NOT RUN|RATCHET] [workflow-dir]
  *
  * Exits 1 on any finding, and when it cannot read the workflows (that is not a pass either).
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { notRunFindings, ratchetFindings, type Finding } from '../src/fixtures/unknown.ts';
 
+/** The repository's folders, two deep, so a simulated `cd intent` finds what a checkout has. */
+export function foldersOf(repo: string): string[] {
+  const out: string[] = [];
+  const skip = new Set(['.git', 'node_modules']);
+  for (const a of existsSync(repo) ? readdirSync(repo) : []) {
+    if (skip.has(a) || !statSync(join(repo, a)).isDirectory()) continue;
+    out.push(a);
+    for (const b of readdirSync(join(repo, a))) if (!skip.has(b) && statSync(join(repo, a, b)).isDirectory()) out.push(`${a}/${b}`);
+  }
+  return out;
+}
+
 export function scan(dir: string, only?: Finding['rule']): Finding[] | null {
   if (!existsSync(dir)) return null;
   const out: Finding[] = [];
+  const dirs = foldersOf(join(dir, '..', '..'));
   for (const f of readdirSync(dir).filter((x) => /\.ya?ml$/.test(x)).sort()) {
     const text = readFileSync(join(dir, f), 'utf8');
-    if (only !== 'RATCHET') out.push(...notRunFindings(f, text));
-    if (only !== 'NOT RUN') out.push(...ratchetFindings(f, text));
+    if (only !== 'RATCHET') out.push(...notRunFindings(f, text, { dirs }));
+    if (only !== 'NOT RUN') out.push(...ratchetFindings(f, text, { dirs }));
   }
   return out;
 }

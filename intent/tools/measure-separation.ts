@@ -1,24 +1,27 @@
 /**
- * Measure and product, separated: the check on one change (src/fixtures/control-plane.ts says what it enforces).
+ * Measure and product, separated: the check on one change (src/fixtures/control-plane.ts says what it enforces, and
+ * src/fixtures/strength.ts how a measure that moved is judged).
  *
- *   node tools/measure-separation.ts [--base rev] [--head rev] [--no-prior]
+ *   node tools/measure-separation.ts
  *
- * The base is --base, else ZTHR_CHANGE_BASE (the Intent workflow sets the pull request's base, or the commit a push
- * started from), else origin/$GITHUB_BASE_REF. With none, or a base it cannot read, the change is NOT RUN, which
- * fails: a separation nobody could judge has not been shown.
- *
- * When the change touches the control plane, the prior policy is run too: the head is checked out beside this one,
- * the base's gates registry and every proof file it names are put back as they were at the base, and the base's
- * gates run there. A change that lets one of the base's planted defects through has weakened a measure, however
- * it reads.
+ * Nothing the change controls chooses what is judged. The base is read from the event that started the run
+ * (GITHUB_EVENT_PATH: a pull request's base, or the commit a push started from), and outside CI it is the nearest
+ * merge-base with a branch on the remote. With no base, or history it cannot read, the change is NOT RUN, which
+ * fails. There is no switch to skip the prior policy.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { controlPlane, gatesIn, isTest, judge, type ControlPlane, type FileChange, type Judgement } from '../src/fixtures/control-plane.ts';
-import { git, isShallow, revParse, showAt } from '../src/fixtures/git.ts';
+import { weakenedWorkflow } from '../src/fixtures/actions-sim.ts';
+import { controlPlane, isTest, judge, type ControlPlane, type FileChange, type Judgement } from '../src/fixtures/control-plane.ts';
+import { deriveBase, git, isShallow, revParse, showAt } from '../src/fixtures/git.ts';
+
+export { deriveBase };
+import { signedRevisionIn } from '../src/fixtures/intent-lock.ts';
+import { challengeTest, priorProofs, replay, testsReaching, type TestChallenge } from '../src/fixtures/strength.ts';
+import { foldersOf } from './unknown-state.ts';
 
 const needsText = (p: string) => isTest(p) || p === 'intent/tools/gates.ts' || /^intent\/eval\/mutation\/[^/]+\.json$/.test(p) || /(^|\/)package\.json$/.test(p);
 
@@ -47,13 +50,7 @@ export function gather(repo: string, base: string, head: string): FileChange[] |
     const status = parts[i]![0] as 'A' | 'M' | 'D';
     const path = parts[i + 1]!;
     const d = lines.get(path) ?? { added: [], removed: [] };
-    out.push({
-      path,
-      status: status === 'A' || status === 'D' ? status : 'M',
-      added: d.added,
-      removed: d.removed,
-      ...(needsText(path) ? { before: status === 'A' ? null : showAt(repo, base, path), after: status === 'D' ? null : showAt(repo, head, path) } : {}),
-    });
+    out.push({ path, status: status === 'A' || status === 'D' ? status : 'M', added: d.added, removed: d.removed, ...(needsText(path) ? { before: status === 'A' ? null : showAt(repo, base, path), after: status === 'D' ? null : showAt(repo, head, path) } : {}) });
   }
   return out;
 }
@@ -62,37 +59,35 @@ export interface Outcome {
   readonly state: 'pass' | 'fail' | 'not run';
   readonly problems: readonly string[];
   readonly judgement?: Judgement;
+  readonly challenges?: readonly TestChallenge[];
 }
 
-/** The base's gates and proofs, run against the head's code, in a separate checkout. */
-export function priorPolicy(repo: string, base: string, head: string, nodeModules: string | null): string[] {
-  const reg = showAt(repo, base, 'intent/tools/gates.ts');
-  if (reg === null) return [];
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-prior-'));
-  const wt = join(dir, 'head');
-  if (git(repo, ['worktree', 'add', '-q', '--detach', wt, head]) === null) return ['NOT RUN: the head could not be checked out to run the prior policy on it'];
-  try {
-    if (nodeModules && existsSync(nodeModules) && !existsSync(join(wt, 'intent', 'node_modules'))) symlinkSync(nodeModules, join(wt, 'intent', 'node_modules'));
-    writeFileSync(join(wt, 'intent', 'tools', 'gates.ts'), reg);
-    const files = [...reg.matchAll(/file:\s*'([^']+)'/g)].map((m) => m[1]!);
-    for (const f of files) {
-      const t = showAt(repo, base, `intent/${f}`);
-      if (t === null) continue;
-      mkdirSync(dirname(join(wt, 'intent', f)), { recursive: true });
-      writeFileSync(join(wt, 'intent', f), t);
-    }
-    const r = spawnSync(process.execPath, ['tools/gates.ts'], { cwd: join(wt, 'intent'), encoding: 'utf8', timeout: 30 * 60_000, env: { ...process.env, ZTHR_PRIOR_POLICY: '1', ZTHR_CHANGE_BASE: base } });
-    if (r.status === 0) return [];
-    const failed = `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.startsWith('FAILED'));
-    return [`under the prior policy (the base's ${gatesIn(reg).length} gates and their planted defects, run on the head) a gate fails: ${failed.join(' / ') || `exit ${r.status}`}`];
-  } finally {
-    git(repo, ['worktree', 'remove', '--force', wt]);
-    rmSync(dir, { recursive: true, force: true });
-  }
+/** A checkout of the head beside the repository, with the intent's dependencies linked in. */
+function checkout(repo: string, head: string, nodeModules: string | null): { dir: string; done: () => void } | null {
+  const tmp = mkdtempSync(join(tmpdir(), 'zthr-head-'));
+  const dir = join(tmp, 'head');
+  if (git(repo, ['worktree', 'add', '-q', '--detach', dir, head]) === null) return null;
+  if (nodeModules && existsSync(nodeModules) && existsSync(join(dir, 'intent')) && !existsSync(join(dir, 'intent', 'node_modules'))) symlinkSync(nodeModules, join(dir, 'intent', 'node_modules'));
+  return {
+    dir,
+    done: () => {
+      git(repo, ['worktree', 'remove', '--force', dir]);
+      rmSync(tmp, { recursive: true, force: true });
+    },
+  };
 }
 
-export function run(repo: string, base: string | null, head = 'HEAD', o: { prior?: boolean; cp?: ControlPlane; nodeModules?: string | null } = {}): Outcome {
-  if (!base) return { state: 'not run', problems: ['NOT RUN: no base to judge the change from (set ZTHR_CHANGE_BASE, or pass --base)'] };
+/** Datum moves the change cites: Intent-revision trailers naming a signed revision already in the base's record. */
+function citedRevisions(repo: string, base: string, head: string): { ok: string[]; bad: string[] } {
+  const trailers = (git(repo, ['log', '--format=%(trailers:key=Intent-revision,valueonly)', `${base}..${head}`]) ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const ok: string[] = [];
+  const bad: string[] = [];
+  for (const t of trailers) (signedRevisionIn(repo, base, t) ? ok : bad).push(t);
+  return { ok, bad };
+}
+
+export function run(repo: string, base: string | null, head = 'HEAD', o: { execute?: boolean; cp?: ControlPlane; nodeModules?: string | null } = {}): Outcome {
+  if (!base) return { state: 'not run', problems: ['NOT RUN: no base to judge the change from (none in the event that started the run, and no remote branch to measure from)'] };
   if (isShallow(repo)) return { state: 'not run', problems: ['NOT RUN: the clone is shallow, so the change cannot be read whole'] };
   const b = revParse(repo, base);
   const h = revParse(repo, head);
@@ -103,21 +98,55 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { prior
   if (!changes) return { state: 'not run', problems: ['NOT RUN: git could not diff the change'] };
   const j = judge(changes, o.cp ?? controlPlane(repo));
   const problems = [...j.problems];
-  if (j.controlTouched && o.prior !== false && !process.env['ZTHR_PRIOR_POLICY']) problems.push(...priorPolicy(repo, mb, h, o.nodeModules ?? null));
-  return { state: problems.some((p) => p.startsWith('NOT RUN')) ? 'not run' : problems.length ? 'fail' : 'pass', problems, judgement: j };
+  const challenges: TestChallenge[] = [];
+  if (o.execute !== false && (j.controlTouched || j.tests.length)) {
+    const wt = checkout(repo, h, o.nodeModules ?? null);
+    if (!wt) return { state: 'not run', problems: [...problems, 'NOT RUN: the head could not be checked out to run the governed path'], judgement: j };
+    try {
+      // Tests that changed: run old and new, and challenge both with planted defects.
+      for (const t of j.tests) {
+        const before = changes.find((c) => c.path === t)?.before;
+        if (before == null) continue;
+        const inIntent = t.startsWith('intent/');
+        const c = challengeTest(inIntent ? join(wt.dir, 'intent') : wt.dir, inIntent ? t.slice('intent/'.length) : t, before);
+        challenges.push({ ...c, path: t });
+        if (c.verdict === 'weaker') problems.push(`weakens a measure: ${t} ${c.why.join('; ')}`);
+        else if (c.verdict === 'red') problems.push(`${t}: ${c.why.join('; ')}`);
+        else if (c.verdict === 'not run') problems.push(`NOT RUN: ${t}: ${c.why.join('; ')}`);
+      }
+      const moved = challenges.filter((c) => c.verdict === 'datum-moved');
+      if (moved.length) {
+        const cited = citedRevisions(repo, mb, h);
+        if (!cited.ok.length) problems.push(`a datum moved with no signed intent revision behind it: ${moved.map((c) => `${c.path} (${c.why.join('; ')})`).join(' / ')}. A datum moves when what people need changes: cite the holder's signed revision, already released, in an Intent-revision trailer${cited.bad.length ? ` (cited, but not a signed revision at the base: ${cited.bad.join(', ')})` : ''}`);
+      }
+      // Workflows that changed: their old commands fail in turn.
+      const dirs = foldersOf(wt.dir);
+      for (const w of j.workflows) {
+        const before = showAt(repo, mb, w);
+        const after = showAt(repo, h, w);
+        if (before !== null && after !== null) problems.push(...weakenedWorkflow(w, before, after, dirs).map((p) => `weakens a measure: ${p}`));
+      }
+      // Other instruments: the base's tests that reach them, in their base versions, on the head.
+      if (j.instruments.length) problems.push(...replay(repo, mb, wt.dir, testsReaching(repo, mb, j.instruments), (p) => (p.startsWith('intent/') ? { cwd: join(wt.dir, 'intent'), file: p.slice('intent/'.length) } : { cwd: wt.dir, file: p })).map((p) => `under the prior policy: ${p}`));
+      // The base's gates and their planted defects, on the head.
+      if (j.controlTouched) problems.push(...priorProofs(repo, mb, wt.dir).map((p) => `under the prior policy: ${p}`));
+    } finally {
+      wt.done();
+    }
+  }
+  const notRun = problems.some((p) => p.startsWith('NOT RUN'));
+  return { state: notRun ? 'not run' : problems.length ? 'fail' : 'pass', problems, judgement: j, challenges };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const argv = process.argv.slice(2);
-  const flag = (n: string) => (argv.includes(`--${n}`) ? argv[argv.indexOf(`--${n}`) + 1] : undefined);
   const here = fileURLToPath(new URL('..', import.meta.url));
   const repo = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: here, encoding: 'utf8' }).stdout.trim();
-  const ghBase = process.env['GITHUB_BASE_REF'] ? `origin/${process.env['GITHUB_BASE_REF']}` : undefined;
-  const base = flag('base') ?? (process.env['ZTHR_CHANGE_BASE'] && !/^0+$/.test(process.env['ZTHR_CHANGE_BASE']) ? process.env['ZTHR_CHANGE_BASE'] : undefined) ?? ghBase ?? null;
-  const o = run(repo, base, flag('head') ?? 'HEAD', { prior: !argv.includes('--no-prior'), nodeModules: join(here, 'node_modules') });
+  const base = deriveBase(repo);
+  const o = run(repo, base, 'HEAD', { nodeModules: join(here, 'node_modules') });
   const k = o.judgement?.kinds;
   if (k) console.log(`  control ${k.control.length}, measurement ${k.measurement.length}, tests ${k.test.length}, generated ${k.generated.length}, product ${k.product.length}`);
+  for (const c of o.challenges ?? []) console.log(`  ${c.path}: ${c.verdict}${c.kills ? ` (planted ${c.kills.planted}: old caught ${c.kills.base}, new ${c.kills.head})` : ''}`);
   for (const p of o.problems) console.log(`FAIL ${p}`);
-  console.log(`measure-separation: ${o.state.toUpperCase()} (base ${base ?? 'none'})`);
+  console.log(`measure-separation: ${o.state.toUpperCase()} (base ${base?.slice(0, 12) ?? 'none'})`);
   process.exit(o.state === 'pass' ? 0 : 1);
 }
