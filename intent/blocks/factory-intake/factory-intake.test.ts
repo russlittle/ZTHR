@@ -310,7 +310,7 @@ test('a source file says when no files came, when one did, and who will send the
   assert.ok(toSource(odd, sub({ replies: { n: { state: 'given', value: 'new' } } }), 't').includes('- N: new (corrected; the factory had recommended “”).'));
   const nodefault = { ...def, sections: [{ ...def.sections[1]!, items: [{ id: 'n', kind: 'text', label: 'N', why: 'w' } as Item] }] };
   assert.ok(toSource(nodefault, sub({ replies: { n: { state: 'given', value: 'new' } } }), 't').includes('- N: new (corrected; the factory had recommended “”).'));
-  assert.ok(toSource(nodefault, sub(), 't').includes('- N: (left blank) (the factory’s recommendation, accepted).'));
+  assert.ok(toSource(nodefault, sub(), 't').includes('- N: (left blank) (the factory’s recommendation; not confirmed by Cheryl: an assumption).'));
 });
 
 test('everyone a reply hands questions to is listed once, with their items', () => {
