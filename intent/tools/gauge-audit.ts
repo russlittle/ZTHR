@@ -262,7 +262,7 @@ export function audit(files: readonly FileDiff[], repo: Repo = {}): Finding[] {
       }
     }
 
-    if (isAllowList(f.path)) {
+    if (isAllowList(f.path) && f.status === 'modified') {
       const entries = (xs: readonly string[]) => trimmed(xs).filter((x) => /^['"`][^'"`]+['"`],?$|^-\s+\S|^\S+:\s*(true|allow)/.test(x) || /['"`][\w.+-]{2,}['"`]\s*[,\]]/.test(x)).length;
       const grew = entries(A) - entries(R);
       if (grew > 0) out.push({ kind: 'allow-broadened', path: f.path, detail: `${grew} more entr${grew === 1 ? 'y' : 'ies'} let through`, weakens: true, coChange: false, lines: trimmed(A).slice(0, 6) });
