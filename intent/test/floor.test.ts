@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -82,6 +82,9 @@ test('planning a package puts its journeys in the product, where the orders are 
   assert.equal(orders[0]!.pilot, true, 'a package that is not ready plans as a pilot');
   assert.equal(readFileSync(join(dir, 'build', 'tests', 'journeys', 'each-request-is-matched.ts'), 'utf8'), '// skeleton\n');
   assert.ok(orders.every((o) => !o.mayEdit.some((m) => m.startsWith('tests/'))));
+  writeFileSync(join(dir, 'build', 'orders', '099-renumbered-away.json'), '{}');
+  planPackage(pkg, join(dir, 'build'), false);
+  assert.deepEqual(readdirSync(join(dir, 'build', 'orders')).sort(), orders.map((o) => `${o.id}.json`).sort(), 'planning again leaves only the orders of the new plan');
 });
 
 test('a journey counts as implemented in the product: same name under src/journeys, exported from its index; the package skeleton stays untouched', async () => {

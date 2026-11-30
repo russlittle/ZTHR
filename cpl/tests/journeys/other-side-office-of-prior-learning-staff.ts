@@ -4,7 +4,7 @@
 // import type { JourneyContext } from '@zthr/intent';
 //
 // export async function otherSideOfficeOfPriorLearningStaff(app: App, ctx: JourneyContext) {
-//   // Goal: As Office of Prior Learning staff: evaluators must be able to produce the forms for the next step, including a signed form for the registrar's office when Banner is not connected.
+//   // Goal: As Office of Prior Learning staff: A FERPA view, for the auditor and the provost's office: every disclosure of a student's record (who saw it, when, why), every model call with proof that no identifying detail went out (the leak check's result for that call), and the model provider agreements on file.
 //   // Walk it as the Office of Prior Learning staff would, calling ctx.act() for every visible step (budget 5 actions, 3000 ms).
 //   ctx.forbid("a message is sent during quiet hours", /* did it happen? */);
 //   ctx.forbid("a message is sent to someone who has not agreed to be contacted", /* did it happen? */);

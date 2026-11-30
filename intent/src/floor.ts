@@ -16,7 +16,7 @@
  * from them ships.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -174,6 +174,8 @@ export function planPackage(pkgDir: string, into: string, pilot: boolean): Order
     }
   const dir = join(into, 'orders');
   mkdirSync(dir, { recursive: true });
+  // A new plan replaces the last: an order the package no longer asks for, or one renumbered, does not linger.
+  for (const f of readdirSync(dir)) if (f.endsWith('.json')) rmSync(join(dir, f));
   for (const o of orders) writeFileSync(join(dir, `${o.id}.json`), `${JSON.stringify(o, null, 2)}\n`);
   const counts = (['scaffold', 'wire', 'extend-block', 'make-block', 'make-part'] as const).map((k) => `| ${k} | ${orders.filter((o) => o.kind === k).length} |`);
   writeFileSync(
