@@ -1,0 +1,95 @@
+name: Plant
+
+# Runs the plant on one product's workspace: wakes every seat that has work (reader, steward, reviewer, operator,
+# triager) on the cheap plan in intent/catalog/models.json, on the owner's Vertex project, within the budget the
+# holder signed, and commits what the seats wrote back to the workspace on intent-surface as zthr-plant. A person's
+# acts (signing, declining, delegating, setting the budget) are never done here: they need the holder's own key.
+#
+# Started by hand: Actions, Plant, Run workflow, with the workspace folder. Authentication is Workload Identity
+# Federation: no keys are stored anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      workspace:
+        description: 'Workspace folder, from the repository root'
+        required: true
+        default: 'intent/factory/walks/cpl/ws'
+      rounds:
+        description: 'Most rounds of waking the seats'
+        required: false
+        default: '3'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plant-${{ github.event.inputs.workspace }}
+  cancel-in-progress: false
+
+jobs:
+  drive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # to commit what the seats wrote to the workspace
+      id-token: write # to exchange GitHub's OIDC token for short-lived Google credentials
+    env:
+      GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT }}
+      WORKSPACE: ${{ github.event.inputs.workspace }}
+      ROUNDS: ${{ github.event.inputs.rounds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: intent-surface
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: The workspace exists and is inside the repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$WORKSPACE" in /*|*..*) echo "::error::the workspace must be a path inside the repository"; exit 1;; esac
+          test -d "$WORKSPACE/sources" || { echo "::error::$WORKSPACE is not a workspace"; exit 1; }
+          [[ "$ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be a whole number"; exit 1; }
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          export_environment_variables: true
+      - name: Move the credentials file out of the working tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/$(basename "$GOOGLE_APPLICATION_CREDENTIALS")"
+          mv "$GOOGLE_APPLICATION_CREDENTIALS" "$dest"
+          chmod 600 "$dest"
+          { echo "GOOGLE_APPLICATION_CREDENTIALS=$dest"; echo "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$dest"; echo "GOOGLE_GHA_CREDS_PATH=$dest"; } >> "$GITHUB_ENV"
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: What waits on each seat
+        run: node intent/src/cli.ts agents agenda --workspace "$WORKSPACE"
+      - name: Wake the seats with work
+        run: node intent/src/cli.ts agents drive --workspace "$WORKSPACE" --rounds "$ROUNDS"
+      - name: What waits now, and on whom
+        if: always()
+        run: |
+          node intent/src/cli.ts agents agenda --workspace "$WORKSPACE"
+          node intent/src/cli.ts status --workspace "$WORKSPACE"
+      - name: Commit the workspace as zthr-plant
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'zthr-plant'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$WORKSPACE"
+          if git diff --cached --quiet; then echo "Nothing new in the workspace."; exit 0; fi
+          git commit -q -m "Plant: seats worked on $WORKSPACE"
+          for i in 1 2 3; do
+            git push origin HEAD:intent-surface && exit 0
+            git fetch -q origin intent-surface && git rebase -q origin/intent-surface
+          done
+          echo "::error::could not push the workspace"; exit 1
