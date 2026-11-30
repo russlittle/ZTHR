@@ -199,7 +199,7 @@ The 299 blocks calibrated so far, of 310:
 | `zip-write` | not certified: 82 planted defects not rejected, and not ruled equivalent | 92.9% | 82 | 0 | 2026-11-29 |
 | `jwt` | not certified: 197 planted defects not rejected, and not ruled equivalent | 78.8% | 197 | 0 | 2026-11-29 |
 | `ldap` | not certified: 442 planted defects not rejected, and not ruled equivalent | 71.7% | 442 | 0 | 2026-11-29 |
-| `webpush` | not certified: 219 planted defects not rejected, and not ruled equivalent | 69.0% | 219 | 0 | 2026-11-29 |
+| `webpush` | not certified: 25 planted defects not rejected, and not ruled equivalent | 96.7% | 25 | 0 | 2026-11-30 |
 | `credential-vault` | not certified: 16 planted defects not rejected, and not ruled equivalent | 98.0% | 16 | 0 | 2026-11-29 |
 | `workflow-graph` | not certified: 288 planted defects not rejected, and not ruled equivalent | 72.8% | 288 | 0 | 2026-11-29 |
 | `timeseries` | not certified: 159 planted defects not rejected, and not ruled equivalent | 80.0% | 159 | 0 | 2026-11-29 |

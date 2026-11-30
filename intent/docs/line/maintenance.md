@@ -405,7 +405,7 @@ Scores per block, from metrology's certificates (299 blocks scored, 7 with no su
 | `webhook-catalog` | 77.4% | none | 163 | 0 |
 | `webhooks` | 97.4% | none | 7 | 0 |
 | `webmention` | 95.2% | none | 91 | 0 |
-| `webpush` | 69.0% | none | 219 | 0 |
+| `webpush` | 96.7% | none | 25 | 0 |
 | `webrtc-signaling` | 77.9% | none | 286 | 0 |
 | `websocket-frames` | 79.2% | none | 135 | 0 |
 | `wiki-links` | 84.4% | none | 69 | 0 |
