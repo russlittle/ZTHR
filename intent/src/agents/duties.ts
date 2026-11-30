@@ -51,6 +51,7 @@ export const DUTIES: readonly Duty[] = [
     denied: [
       { what: 'reviewing a change its own family wrote, or one it wrote', provenBy: T },
       { what: 'passing a change without saying what it checked, or blocking one without a finding', provenBy: T },
+      { what: 'blocking a change on a rule without naming the harm it would do here: the rule before the intent', provenBy: T },
       { what: 'changing what it reviews', provenBy: T },
       { what: 'confirming a diagnosis its own family made', provenBy: T },
     ],
