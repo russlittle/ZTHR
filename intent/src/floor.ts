@@ -19,7 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type OrderKind = 'wire' | 'extend-block' | 'make-block' | 'make-part';
+export type OrderKind = 'scaffold' | 'wire' | 'extend-block' | 'make-block' | 'make-part';
 
 export interface BomLine {
   readonly find: number;
@@ -58,6 +58,7 @@ const KIND: Record<BomLine['source'], OrderKind> = { stock: 'wire', modify: 'ext
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'part';
 
 const WHAT: Record<OrderKind, string> = {
+  scaffold: 'Make the product’s skeleton from the package: its package.json and tsconfig, the app entry that every part plugs into, the settings it reads (spec-sheet.json and connections.json say which), and src/journeys/index.ts exporting each journey as it is built. No feature yet: every part comes after this.',
   wire: 'Wire the standard assembly in as it is: configure it, never change it. If it does not fit, stop and say why; that is a finding for product engineering.',
   'extend-block': 'Extend the library block so it does what this part needs, without changing what it already does. The extension goes back to the library: its tests and its mutation floor come with it.',
   'make-block': 'Make the catalogued part once, to the catalogue’s spec, as a library block with its tests, held to a mutation floor. Every later product gets it.',
@@ -82,7 +83,26 @@ export function plan(lines: readonly BomLine[], opts: { pilot: boolean }): Order
     order.push(l);
   };
   for (const l of [...lines].sort((a, b) => a.find - b.find)) visit(l, new Set());
-  return order.map((l, i) => {
+  const scaffold: Order = {
+    id: '000-scaffold',
+    seq: 0,
+    kind: 'scaffold',
+    part: 'Product skeleton',
+    balloons: [],
+    blocks: [],
+    after: [],
+    mayEdit: ['package.json', 'tsconfig.json', 'src/app/**', 'src/journeys/index.ts', 'README.md'],
+    journeys: [],
+    acceptance: ['npx tsc --noEmit -p .', 'node --test src/app'],
+    pilot: opts.pilot,
+    prompt: [
+      `${opts.pilot ? 'PILOT BUILD: the package is not signed and released. Build it to learn; nothing built from this order ships.\n\n' : ''}Order 000-scaffold: the product skeleton.`,
+      'Make the product’s skeleton from the package: its package.json and tsconfig, the app entry that every part plugs into, the settings it reads (spec-sheet.json and connections.json in the package say which), and src/journeys/index.ts exporting each journey as it is built. No feature yet: every part comes after this.',
+      'You may change only: package.json, tsconfig.json, src/app/**, src/journeys/index.ts, README.md.',
+      'It is done when every acceptance command exits 0, run from the build directory:\n  npx tsc --noEmit -p .\n  node --test src/app',
+    ].join('\n\n'),
+  };
+  return [scaffold, ...order.map((l, i) => {
     const kind = KIND[l.source];
     const blocks = [...(l.library ?? [])];
     const block = blocks[0] ?? slug(l.part);
@@ -107,8 +127,9 @@ export function plan(lines: readonly BomLine[], opts: { pilot: boolean }): Order
     ]
       .filter(Boolean)
       .join('\n\n');
-    return { id: idOf(l), seq: i + 1, kind, part: l.part, balloons: [...l.balloons], blocks, after, mayEdit, journeys, acceptance, pilot: opts.pilot, prompt };
-  });
+    // Every part plugs into the skeleton, so every order waits for it.
+    return { id: idOf(l), seq: i + 1, kind, part: l.part, balloons: [...l.balloons], blocks, after: ['000-scaffold', ...after], mayEdit, journeys, acceptance, pilot: opts.pilot, prompt };
+  })];
 }
 
 /** The routing as a picture: how many orders of each kind, and the order they run in. */
@@ -117,9 +138,10 @@ export function routing(orders: readonly Order[]): string {
   return [
     '```mermaid',
     'flowchart LR',
-    '  pkg["Build package"] --> w["Wire standard assemblies<br><small>' + n('wire') + ' orders</small>"]',
-    '  pkg --> e["Extend library blocks<br><small>' + n('extend-block') + ' orders</small>"]',
-    '  pkg --> m["Make catalogued blocks<br><small>' + n('make-block') + ' orders</small>"]',
+    '  pkg["Build package"] --> sk["Product skeleton<br><small>' + n('scaffold') + ' order</small>"]',
+    '  sk --> w["Wire standard assemblies<br><small>' + n('wire') + ' orders</small>"]',
+    '  sk --> e["Extend library blocks<br><small>' + n('extend-block') + ' orders</small>"]',
+    '  sk --> m["Make catalogued blocks<br><small>' + n('make-block') + ' orders</small>"]',
     '  e --> lib["Block library, held to mutation floors"]',
     '  m --> lib',
     '  lib --> p["Make custom assemblies<br><small>' + n('make-part') + ' orders</small>"]',
@@ -137,7 +159,7 @@ export function planPackage(pkgDir: string, into: string, pilot: boolean): Order
   const dir = join(into, 'orders');
   mkdirSync(dir, { recursive: true });
   for (const o of orders) writeFileSync(join(dir, `${o.id}.json`), `${JSON.stringify(o, null, 2)}\n`);
-  const counts = (['wire', 'extend-block', 'make-block', 'make-part'] as const).map((k) => `| ${k} | ${orders.filter((o) => o.kind === k).length} |`);
+  const counts = (['scaffold', 'wire', 'extend-block', 'make-block', 'make-part'] as const).map((k) => `| ${k} | ${orders.filter((o) => o.kind === k).length} |`);
   writeFileSync(
     join(into, 'routing.md'),
     `# Routing: ${m.title}, revision ${m.revision}${orders[0]?.pilot ? ' (pilot)' : ''}\n\n${routing(orders)}\n\n| Kind | Orders |\n| --- | --- |\n${counts.join('\n')}\n\n| Seq | Order | Kind | After |\n| --- | --- | --- | --- |\n${orders.map((o) => `| ${o.seq} | ${o.part} | ${o.kind} | ${o.after.join(', ') || '—'} |`).join('\n')}\n`,

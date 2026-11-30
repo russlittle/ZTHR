@@ -8,8 +8,9 @@ import { plan, routing, run, type BomLine, type Order } from '../src/floor.ts';
 const line = (find: number, part: string, source: BomLine['source'], extra: Partial<BomLine> = {}): BomLine => ({ find, part, source, balloons: [], journeys: [], ...extra });
 
 test('routing follows make or buy: wire the standard, build extended and catalogued parts as library blocks, make the custom in the product', () => {
-  const o = plan([line(1, 'Audit log', 'stock', { library: ['audit'] }), line(2, 'Essay intake', 'modify', { library: ['docparse'] }), line(3, 'Model panel', 'make: catalogued'), line(4, 'Blind matching', 'make: new', { balloons: [41], journeys: ['each-request-is-matched'] })], { pilot: false });
-  assert.deepEqual(o.map((x) => x.kind), ['wire', 'extend-block', 'make-block', 'make-part']);
+  const all = plan([line(1, 'Audit log', 'stock', { library: ['audit'] }), line(2, 'Essay intake', 'modify', { library: ['docparse'] }), line(3, 'Model panel', 'make: catalogued'), line(4, 'Blind matching', 'make: new', { balloons: [41], journeys: ['each-request-is-matched'] })], { pilot: false });
+  assert.deepEqual(all.map((x) => x.kind), ['scaffold', 'wire', 'extend-block', 'make-block', 'make-part']);
+  const o = all.slice(1);
   assert.deepEqual(o[1]!.mayEdit, ['blocks/docparse/**'], 'an extension goes back to the library');
   assert.ok(o[1]!.acceptance.includes('node tools/mutation/run.ts docparse'), 'and is held to its mutation floor');
   assert.deepEqual(o[3]!.mayEdit, ['src/parts/blind-matching/**']);
@@ -19,11 +20,11 @@ test('routing follows make or buy: wire the standard, build extended and catalog
 });
 
 test('everything a part uses is built before it, and a cycle cannot stall the plan', () => {
-  const o = plan([line(1, 'Review', 'make: new', { uses: ['Panel'] }), line(2, 'Panel', 'make: new', { uses: ['Review'] }), line(3, 'Award', 'make: new', { uses: ['Review'] })], { pilot: false });
+  const o = plan([line(1, 'Review', 'make: new', { uses: ['Panel'] }), line(2, 'Panel', 'make: new', { uses: ['Review'] }), line(3, 'Award', 'make: new', { uses: ['Review'] })], { pilot: false }).slice(1);
   assert.equal(o.length, 3);
   const at = (p: string) => o.findIndex((x) => x.part === p);
   assert.ok(at('Review') < at('Award'));
-  assert.deepEqual(o.find((x) => x.part === 'Award')!.after, [o.find((x) => x.part === 'Review')!.id]);
+  assert.deepEqual(o.find((x) => x.part === 'Award')!.after, ['000-scaffold', o.find((x) => x.part === 'Review')!.id]);
 });
 
 test('a package not signed and released plans as a pilot, and every order says nothing from it ships', () => {
@@ -37,9 +38,9 @@ test('the floor runs only orders whose prerequisites are accepted, judges by the
   const dir = mkdtempSync(join(tmpdir(), 'floor-'));
   const orders = join(dir, 'orders');
   mkdirSync(orders);
-  const base = plan([line(1, 'A', 'make: new'), line(2, 'B', 'make: new', { uses: ['A'] })], { pilot: true });
-  const a: Order = { ...base[0]!, acceptance: ['test -f built-a'] };
-  const b: Order = { ...base[1]!, acceptance: ['true'] };
+  const base = plan([line(1, 'A', 'make: new'), line(2, 'B', 'make: new', { uses: ['A'] })], { pilot: true }).slice(1);
+  const a: Order = { ...base[0]!, after: [], acceptance: ['test -f built-a'] };
+  const b: Order = { ...base[1]!, after: [a.id], acceptance: ['true'] };
   for (const o of [a, b]) writeFileSync(join(orders, `${o.id}.json`), JSON.stringify(o));
   assert.deepEqual(run(orders, dir, null).map((r) => r.failed), ['no worker: dry run'], 'a dry run hands out only what is ready');
   const liar = run(orders, dir, 'echo done');
@@ -55,7 +56,15 @@ test('planted: a journey skeleton is not implemented, however much it says in co
   assert.equal(implemented('// export async function walk(app, ctx) {\n//   ctx.forbid("x");\n// }\n'), false);
   assert.equal(implemented('/* export const walk = 1 */\n'), false);
   assert.equal(implemented('import x from "y";\nexport async function walk(app: unknown) {}\n'), true);
-  const o = plan([line(1, 'Blind matching', 'make: new', { journeys: ['each-request-is-matched'] })], { pilot: false });
+  const o = plan([line(1, 'Blind matching', 'make: new', { journeys: ['each-request-is-matched'] })], { pilot: false }).slice(1);
   assert.ok(o[0]!.acceptance.includes('intent floor journey tests/journeys/each-request-is-matched.ts'));
   assert.ok(!o[0]!.acceptance.some((a) => a.startsWith('node --test tests/journeys')), 'a test run of a skeleton passes on nothing, so it is never the gate');
+});
+
+test('the product skeleton is the first order, and every other order waits for it', () => {
+  const o = plan([line(2, 'B', 'make: new'), line(1, 'A', 'stock', { library: ['audit'] })], { pilot: false });
+  assert.equal(o[0]!.kind, 'scaffold');
+  assert.deepEqual(o[0]!.after, []);
+  assert.ok(o.slice(1).every((x) => x.after.includes('000-scaffold')));
+  assert.ok(o[0]!.mayEdit.includes('src/journeys/index.ts'), 'the skeleton is where journeys are exported from');
 });
