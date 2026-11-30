@@ -257,12 +257,14 @@ export class Cpl {
       case 'student':
         return this.db.requests.filter((r) => r.student === a.id);
       case 'mentor':
-        return this.db.requests.filter((r) => r.status !== 'draft');
-      case 'evaluator':
-        return this.db.requests.filter((r) => r.assignment?.evaluator === a.id);
       case 'opl':
+        return this.db.requests.filter((r) => r.status !== 'draft' && r.status !== 'withdrawn');
+      case 'evaluator':
+        return this.db.requests.filter((r) => r.assignment?.evaluator === a.id && r.status !== 'withdrawn');
       case 'committee':
+        return this.db.requests.filter((r) => ['with the committee', 'awarded', 'declined'].includes(r.status));
       case 'registrar':
+        return this.db.requests.filter((r) => !!r.award);
       case 'auditor':
         return this.db.requests.filter((r) => r.status !== 'draft');
     }
@@ -350,9 +352,11 @@ export class Cpl {
     this.save();
   }
 
-  async withdraw(a: Actor, id: string, reason: string): Promise<void> {
+  /** Withdrawing cannot be undone, so it needs the student's confirmation; staff stop seeing it at once. */
+  async withdraw(a: Actor, id: string, reason: string, confirmed: boolean): Promise<void> {
     const r = this.req(id);
     if (a.role !== 'student' || r.student !== a.id) await this.refuse(a, id, 'only the student can withdraw their request');
+    if (!confirmed) await this.refuse(a, id, 'confirm that you want to withdraw: it cannot be undone');
     if (['awarded', 'declined', 'withdrawn'].includes(r.status)) await this.refuse(a, id, `the request is ${r.status}; it cannot be withdrawn now`);
     this.move(r, 'withdrawn');
     await this.log(a, 'request.withdraw', id, reason || 'student withdrew');
@@ -495,6 +499,7 @@ export class Cpl {
   private async assigned(a: Actor, id: string): Promise<Request> {
     const r = this.req(id);
     if (a.role !== 'evaluator' || r.assignment?.evaluator !== a.id) await this.refuse(a, id, 'this request is not assigned to you');
+    if (r.status === 'withdrawn') await this.refuse(a, id, 'the student withdrew this request; it is no longer shared with you');
     return r;
   }
 
@@ -713,6 +718,7 @@ export class Cpl {
 
   async viewRecord(a: Actor, id: string, why: string): Promise<Request> {
     await this.need(a, ['auditor', 'opl'], id, 'open the full record');
+    if (this.req(id).status === 'draft') await this.refuse(a, id, 'the student has not shared this draft');
     await this.log(a, 'record.view', id, why, undefined, 'FERPA education record');
     this.save();
     return this.req(id);
