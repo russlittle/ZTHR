@@ -9,6 +9,7 @@
  * The result is a factory-intake definition (blocks/factory-intake): the same one the page shows, the receiver
  * checks and the workspace reads back.
  */
+import { same } from './diff.ts';
 import { checkIntake, DEFAULT_LIMITS, type IntakeDef, type Item, type Limits, type Section, type Value } from '../blocks/factory-intake/index.ts';
 import { FRAMEWORKS } from './compliance.ts';
 import { connector } from './connectors.ts';
@@ -79,7 +80,8 @@ export function drawn(w: Walked, ov: Pick<Overlay, 'defaults' | 'words'> = {}): 
   }
 
   // Everyone the walk read into the plan, including those it added on its own.
-  const people = w.review.people.map((p) => plain(p.name));
+  // One name per group: two wordings of the same people ("registrar and the student information system", "the student information system (Banner) and the registrar") are one choice.
+  const people = w.review.people.map((p) => plain(p.name)).filter((n, i, all) => !all.slice(0, i).some((m) => same(m.replace(/[()]/g, ''), n.replace(/[()]/g, ''), 0.75)));
   if (people.length) add({ id: 'people', kind: 'choices', label: 'Everyone the tool is for or touches (untick anyone who should not be there)', why: 'Each group gets its own screens, permissions and tests.', options: people, default: people, from: 'review.people' });
 
   // What the factory filled in or read one way.
@@ -89,8 +91,8 @@ export function drawn(w: Walked, ov: Pick<Overlay, 'defaults' | 'words'> = {}): 
   for (const s of st.filter((s) => s.state === 'assumed' && s.supplied.kind === 'lexicon')) {
     const term = (s.supplied as { term: string }).term;
     const read = /^"(.+?)", read as (.+)$/.exec(s.text);
-    const label = s.slot === 'measures' ? `We will check that it is ${term} by measuring: ${s.text}.` : read ? `Where the request says “${read[1]}”, we read it as: ${read[2]}.` : `${cap(s.text)}.`;
-    add({ id: `meant-${slug(`${s.slot}-${s.text}`)}`, kind: 'confirm', label: plain(label), why: `This is how we read “${term}” in your request; it decides how screens are designed and tested.`, default: true, from: `statement ${s.id} (lexicon: ${term})` });
+    const label = s.slot === 'measures' ? `We will check “${term}” by measuring: ${s.text}.` : read ? `Where the request says “${read[1]}”, we read it as: ${read[2]}.` : `${cap(s.text)}.`;
+    add({ id: `meant-${slug(`${s.slot}-${s.text}`)}`, kind: 'confirm', label: plain(label), why: `This is how we read “${read?.[1] ?? term}” in your request; it decides how screens are designed and tested.`, default: true, from: `statement ${s.id} (lexicon: ${term})` });
   }
   for (const s of st.filter((s) => s.state === 'default' && s.slot === 'prerequisites')) {
     const rule = (s.supplied as { rule?: string }).rule ?? '';

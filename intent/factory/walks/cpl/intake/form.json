@@ -332,7 +332,6 @@
       "faculty mentors",
       "Office of Prior Learning staff",
       "continuing education program staff",
-      "registrar and the student information system",
       "auditors and the provost's office",
       "information technology staff, retiring Lotus Notes",
       "Faculty staff, at the college"
@@ -346,7 +345,6 @@
       "faculty mentors",
       "Office of Prior Learning staff",
       "continuing education program staff",
-      "registrar and the student information system",
       "auditors and the provost's office",
       "information technology staff, retiring Lotus Notes",
       "Faculty staff, at the college"
@@ -529,7 +527,7 @@
      "id": "meant-constraints-easy-read-as-one-main-action-on-each",
      "kind": "confirm",
      "label": "Where the request says “easy”, we read it as: one main action on each screen, plain words, and nothing shown that is not needed now.",
-     "why": "This is how we read “simple” in your request; it decides how screens are designed and tested.",
+     "why": "This is how we read “easy” in your request; it decides how screens are designed and tested.",
      "default": true,
      "from": "statement L1 (lexicon: simple)"
     },
@@ -537,7 +535,7 @@
      "id": "meant-constraints-human-read-as-plain-warm-words-that",
      "kind": "confirm",
      "label": "Where the request says “human”, we read it as: plain, warm words that never scold, and a next step with every problem.",
-     "why": "This is how we read “friendly” in your request; it decides how screens are designed and tested.",
+     "why": "This is how we read “human” in your request; it decides how screens are designed and tested.",
      "default": true,
      "from": "statement L2 (lexicon: friendly)"
     },
@@ -552,7 +550,7 @@
     {
      "id": "meant-measures-a-first-time-person-finishes-the-main-t",
      "kind": "confirm",
-     "label": "We will check that it is simple by measuring: a first-time person finishes the main task without help.",
+     "label": "We will check “simple” by measuring: a first-time person finishes the main task without help.",
      "why": "This is how we read “simple” in your request; it decides how screens are designed and tested.",
      "default": true,
      "from": "statement L1.1 (lexicon: simple)"
@@ -560,7 +558,7 @@
     {
      "id": "meant-measures-messages-that-pass-the-tone-check",
      "kind": "confirm",
-     "label": "We will check that it is friendly by measuring: messages that pass the tone check.",
+     "label": "We will check “friendly” by measuring: messages that pass the tone check.",
      "why": "This is how we read “friendly” in your request; it decides how screens are designed and tested.",
      "default": true,
      "from": "statement L2.1 (lexicon: friendly)"
@@ -568,7 +566,7 @@
     {
      "id": "meant-measures-works-on-a-screen-320-pixels-wide",
      "kind": "confirm",
-     "label": "We will check that it is on a phone by measuring: works on a screen 320 pixels wide.",
+     "label": "We will check “on a phone” by measuring: works on a screen 320 pixels wide.",
      "why": "This is how we read “on a phone” in your request; it decides how screens are designed and tested.",
      "default": true,
      "from": "statement L3.1 (lexicon: on a phone)"
@@ -576,7 +574,7 @@
     {
      "id": "meant-measures-usable-on-a-slow-connection",
      "kind": "confirm",
-     "label": "We will check that it is on a phone by measuring: usable on a slow connection.",
+     "label": "We will check “on a phone” by measuring: usable on a slow connection.",
      "why": "This is how we read “on a phone” in your request; it decides how screens are designed and tested.",
      "default": true,
      "from": "statement L3.2 (lexicon: on a phone)"

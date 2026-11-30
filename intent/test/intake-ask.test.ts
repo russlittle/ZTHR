@@ -72,3 +72,15 @@ test('a reply the receiver kept is written into the workspace as a source the wa
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('each group of people is offered once, however many wordings the walk read it under', () => {
+  const people = items(committed).find((x) => x.item.id === 'people')!.item.options!;
+  assert.equal(people.filter((p) => /registrar/i.test(p)).length, 1, people.join('; '));
+});
+
+test('a word read one way is named as the request says it, not by its lexicon entry', () => {
+  for (const x of items(committed).filter((x) => x.item.id.startsWith('meant-constraints-'))) {
+    const said = /says “(.+?)”/.exec(x.item.label)?.[1];
+    assert.ok(said && x.item.why.includes(`“${said}”`), x.item.label);
+  }
+});
