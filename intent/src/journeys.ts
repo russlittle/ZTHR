@@ -94,8 +94,30 @@ export function chosenJourneys(p: Prepared): { card: Gauge; from: Suggestion | n
   const base = outcomeGauges(p);
   const own = p.journeys.own
     .filter((j) => j.goal.trim().length >= 10)
-    .map((j) => ({ card: { ...(base[0] ?? { phase: 1, forbidden: ['the person is shown anything that is not theirs'], budget: { actions: 5, ms: 10_000 }, requirements: [], modes: ['standard'], channels: ['app'] }), id: slug(`own-${j.goal}`), persona: j.persona.trim() || 'person', goal: j.goal.trim(), phase: 2 } as Gauge, from: null }));
+    .map((j) => {
+      const card = { ...(base[0] ?? { phase: 1, forbidden: ['the person is shown anything that is not theirs'], budget: { actions: 5, ms: 10_000 }, requirements: [], modes: ['standard'], channels: ['app'] }), id: slug(`own-${j.goal}`), persona: j.persona.trim() || 'person', goal: j.goal.trim(), phase: 2 } as Gauge;
+      const balloons = walks(j.goal, p.statements);
+      // An own journey proves the parts whose statements it walks, the same as a suggestion does.
+      const from: Suggestion | null = balloons.length ? { id: card.id, kind: 'own', why: 'The holder wrote this journey.', balloons, card, priority: 'first' } : null;
+      return { card, from };
+    });
   return [...picked, ...own];
+}
+
+const tokens = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9.]+/g)?.filter((w) => w.length > 2) ?? []);
+
+/** The statements a journey's goal walks: those whose words it mostly contains. */
+export function walks(goal: string, statements: readonly Ballooned[]): number[] {
+  const g = tokens(goal);
+  return statements
+    .filter((s) => {
+      const w = tokens(s.text);
+      if (w.size < 3) return false;
+      let shared = 0;
+      for (const x of w) if (g.has(x)) shared += 1;
+      return shared / w.size >= 0.6;
+    })
+    .map((s) => s.balloon);
 }
 
 /** The journey kinds the tuned people need: a phone, another language, assistive technology, first or frequent use. */
