@@ -3,9 +3,14 @@
  *
  * A page built with the gate carries class="gated" on <html>, so nothing but the bar and this panel shows until the
  * door opens. Signing in proves who someone is; an invitation is what lets them in. Invitations are documents in
- * Firestore at access/{email}, written by a person in the console or Cloud Shell. Firestore's rules, not this script,
- * are what hold the line: a signed-in person may read only their own invitation, and only an invited person may read or
- * write their own workspace. This script only decides what to show.
+ * Firestore at access/{email}, written by an admin on the People page (/admin) or, for the first admin, by
+ * tools/invite.sh in Cloud Shell. Firestore's rules, not this script, are what hold the line: a signed-in person may read
+ * only their own invitation, and only an invited person may read or write their own workspace. This script only decides
+ * what to show: whether this person's invitation opens this area (the people block decides, from the areas it names),
+ * and, for admins, the way to the People page.
+ *
+ * Once the door opens it records the sign-in (signins/{email}, with the server's time) and hands the page a store that
+ * reads and writes as this person (window.zthrAccess.store), so a page that runs blocks needs no database code.
  *
  * The web configuration comes from Firebase Hosting itself (/__/firebase/init.json), so the repository holds no
  * project settings. Sign-in uses a redirect with the site's own domain as the auth domain, which works in browsers
@@ -13,7 +18,9 @@
  */
 import { initializeApp } from 'firebase/app';
 import { getAuth, getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithRedirect, signOut, type User } from 'firebase/auth';
-import { doc, getDoc, getFirestore, setDoc } from 'firebase/firestore/lite';
+import { collection, doc, getDoc, getDocs, getFirestore, serverTimestamp, setDoc, Timestamp, updateDoc, type Firestore } from 'firebase/firestore/lite';
+import { ADMIN_AREA, areaPolicy, mayOpen, type AccessRecord } from '../blocks/people/index.ts';
+import type { Store } from './admin/app.ts';
 import { startFeedback } from './feedback.ts';
 
 interface Workspace {
@@ -22,7 +29,7 @@ interface Workspace {
 }
 declare global {
   interface Window {
-    zthrAccess?: { email: string; workspace: Workspace };
+    zthrAccess?: { email: string; workspace: Workspace; admin: boolean; store: Store };
   }
 }
 
@@ -50,8 +57,26 @@ function show(title: string, text: string, action?: { label: string; run: () => 
   (document.getElementById('zgate-go') ?? el).focus?.();
 }
 
-function open(user: User, workspace: Workspace) {
-  window.zthrAccess = { email: user.email!, workspace };
+/** Firestore's timestamps as milliseconds, so pages and blocks see plain numbers. */
+const plain = (d: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v instanceof Timestamp ? v.toMillis() : v]));
+
+function storeOf(db: Firestore): Store {
+  return {
+    get: async (path) => {
+      const s = await getDoc(doc(db, path));
+      return s.exists() ? plain(s.data()) : undefined;
+    },
+    list: async (path) => (await getDocs(collection(db, path))).docs.map((d) => ({ id: d.id, data: plain(d.data()) })),
+    write: async (path, mode, fields, stamp) => {
+      const data = { ...fields, ...Object.fromEntries(stamp.map((k) => [k, serverTimestamp()])) };
+      if (mode === 'update') await updateDoc(doc(db, path), data);
+      else await setDoc(doc(db, path), data, mode === 'set' ? { merge: true } : {});
+    },
+  };
+}
+
+function open(user: User, workspace: Workspace, admin: boolean, store: Store) {
+  window.zthrAccess = { email: user.email!, workspace, admin, store };
   root.classList.remove('gated');
   document.getElementById('zgate')?.remove();
   const bar = document.querySelector('.zbar');
@@ -64,6 +89,14 @@ function open(user: User, workspace: Workspace) {
     if (nav) nav.before(who);
     else bar.append(who);
     document.getElementById('zsignout')!.addEventListener('click', () => void signOut(getAuth()).then(() => location.reload()));
+    if (admin) {
+      const people = document.createElement('a');
+      people.className = 'zl-docs zl-admin';
+      people.href = `/${ADMIN_AREA}`;
+      people.textContent = 'People';
+      if (location.pathname.split('/')[1] === ADMIN_AREA) people.setAttribute('aria-current', 'page');
+      who.before(people);
+    }
   }
   window.dispatchEvent(new CustomEvent('zthr:access', { detail: { email: user.email } }));
 }
@@ -102,19 +135,26 @@ async function start() {
       show('That account cannot be checked', 'This Google account has no verified email address, so it cannot be matched to an invitation.', out);
       return;
     }
-    let invited = false;
-    let isAdmin = false;
+    let record: AccessRecord | undefined;
     try {
       const snap = await getDoc(doc(db, 'access', email));
-      invited = snap.exists() && snap.data()['active'] === true;
-      isAdmin = invited && snap.data()?.['role'] === 'admin';
+      record = snap.exists() ? (snap.data() as AccessRecord) : undefined;
     } catch {
-      invited = false;
+      record = undefined;
     }
+    const invited = record?.active === true;
+    const isAdmin = invited && record?.role === 'admin';
     if (!invited) {
       show('Not invited yet', `You are signed in as ${email}, which does not have an invitation. Ask the person who invited you to add this address, or sign in with the one they used.`, out);
       return;
     }
+    // Which areas the invitation opens: the people block decides, from the areas it names.
+    const area = location.pathname.split('/')[1] ?? '';
+    if (!mayOpen(record, area, areaPolicy(area === ADMIN_AREA ? [] : [area]))) {
+      show(area === ADMIN_AREA ? 'Admins only' : 'Not part of your invitation', area === ADMIN_AREA ? 'This page is for the people who invite others. Ask an admin if you need someone added.' : `Your invitation as ${email} does not include this area. Ask the person who invited you if you need it.`, out);
+      return;
+    }
+    void setDoc(doc(db, 'signins', email), { at: serverTimestamp(), uid: user.uid }).catch(() => undefined);
     const ref = doc(db, 'workspaces', user.uid);
     open(user, {
       get: async () => {
@@ -122,7 +162,7 @@ async function start() {
         return { exists: s.exists(), data: () => s.data() };
       },
       set: async (d) => setDoc(ref, { ...d, at: new Date().toISOString() }),
-    });
+    }, isAdmin, storeOf(db));
     // Report a problem and, for admins, triage: switched in config/feedback, enforced by the rules.
     void startFeedback(db, { uid: user.uid, email }, isAdmin);
   });

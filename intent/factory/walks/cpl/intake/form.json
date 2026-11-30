@@ -1,0 +1,720 @@
+{
+ "id": "cpl",
+ "version": 1,
+ "title": "Help us build your Credit for Prior Learning tool",
+ "for": "SUNY Empire State University",
+ "intro": "This page gathers what we need to build the new prior learning tool well. We have filled in every answer with our best recommendation, so you can press on through and change only what is wrong. If someone else knows a part better, forward that section or name them, and we will ask them. Your answers save in this browser as you go, so you can come back any time.",
+ "privacy": "Please do not upload anything that identifies a student: names, ID numbers, birth dates, grades or contact details. If an example has student details, remove them first. We check each file for signs of student details and will ask you before keeping one that seems to have them.",
+ "endpoint": "https://intake-fsy7whk33q-uc.a.run.app",
+ "limits": {
+  "fileBytes": 31457280,
+  "files": 200,
+  "text": 20000
+ },
+ "sections": [
+  {
+   "id": "registrar",
+   "title": "Registrar and Banner",
+   "who": "Registrar’s office",
+   "intro": "Where approved credit is recorded, and the course information it is matched against.",
+   "items": [
+    {
+     "id": "course-catalog",
+     "kind": "files",
+     "label": "Your Banner course catalog export, with each course’s learning outcomes (or the CourseLeaf course records)",
+     "why": "Course outcomes are what a student’s learning is matched against. Policy 100.001 puts at least three in every catalog listing, but they are only in Banner, not on any public page, so one export gives us all of them at once.",
+     "accept": [
+      "csv",
+      "xlsx",
+      "xls",
+      "txt",
+      "json",
+      "xml",
+      "pdf",
+      "zip"
+     ],
+     "found": [
+      "From the public catalog we already have 360 courses across six areas of study, with titles, credits and attributes.",
+      "We have the program outcomes for all six areas (50 outcomes).",
+      "We have General Education category outcomes for 27 courses: BUSN 2010, BUSN 3005, BUSN 3010, BUSN 4000, BUSN 4030, CHFS 3010, CHFS 3040, CHFS 4005, ECON 2005, ECON 2010, ECON 2015, ECON 2020, ECON 3010, ECON 3020, ECON 3035, ECON 3040, ECON 3045, ECON 3050, ECON 3055, ECON 3075, ECON 3080, ECON 3085, ECON 3090, ECON 3122, EDST 3020, HUSV 4020, HUSV 4162.",
+      "We have course-level outcomes for none of the 360 courses. That is the gap this export fills."
+     ]
+    },
+    {
+     "id": "course-catalog-how",
+     "kind": "choice",
+     "label": "If an export is hard to produce, how should we get the course outcomes?",
+     "why": "Any of these works; the first is quickest for everyone.",
+     "options": [
+      "The registrar sends a Banner export of the course catalog with outcomes",
+      "IT gives a read-only service account for the Banner course catalog",
+      "The curriculum office sends a CourseLeaf export",
+      "Faculty send syllabi (slowest, used only where nothing else exists)"
+     ],
+     "default": "The registrar sends a Banner export of the course catalog with outcomes"
+    },
+    {
+     "id": "syllabi",
+     "kind": "files",
+     "label": "Only if there is no export: syllabi for the courses students most often seek credit for",
+     "why": "By policy 100.137 a syllabus repeats the catalog outcomes word for word, so it can stand in where the catalog cannot.",
+     "accept": [
+      "pdf",
+      "docx",
+      "doc",
+      "rtf",
+      "odt",
+      "txt",
+      "md",
+      "html",
+      "pptx"
+     ]
+    },
+    {
+     "id": "banner-fields",
+     "kind": "files",
+     "label": "The Banner fields your office fills in when prior learning credit is awarded (a list, or a screenshot of the Banner form)",
+     "why": "So the record the tool hands you has every field you key in today, in your words, and nothing has to be retyped.",
+     "accept": [
+      "csv",
+      "doc",
+      "docx",
+      "html",
+      "jpeg",
+      "jpg",
+      "json",
+      "md",
+      "odt",
+      "pdf",
+      "png",
+      "pptx",
+      "rtf",
+      "txt",
+      "xls",
+      "xlsx",
+      "xml",
+      "zip"
+     ]
+    },
+    {
+     "id": "registrar-form",
+     "kind": "files",
+     "label": "The form or record the registrar receives today for an award",
+     "why": "When the Banner connection is off, the tool fills this in for you, so it should look like what you already use.",
+     "accept": [
+      "csv",
+      "doc",
+      "docx",
+      "html",
+      "jpeg",
+      "jpg",
+      "json",
+      "md",
+      "odt",
+      "pdf",
+      "png",
+      "pptx",
+      "rtf",
+      "txt",
+      "xls",
+      "xlsx",
+      "xml",
+      "zip"
+     ]
+    },
+    {
+     "id": "ge-codes",
+     "kind": "confirm",
+     "label": "In the catalog, a course’s General Education label names the category it meets, and a course carries the whole category, never part of it (policy 100.149).",
+     "why": "The tool uses these labels to show which General Education requirement an award can meet.",
+     "default": true
+    },
+    {
+     "id": "levels",
+     "kind": "confirm",
+     "label": "Courses numbered 1000 to 2999 are introductory and 3000 to 4999 are advanced.",
+     "why": "Evaluators recommend a level; the tool suggests one from the course a student aims at.",
+     "default": true
+    },
+    {
+     "id": "liberal",
+     "kind": "confirm",
+     "label": "A course the catalog does not mark “Liberal” is not liberal arts and sciences.",
+     "why": "The catalog prints only “Liberal”, so we need to know what no mark means.",
+     "default": true
+    },
+    {
+     "id": "degree-minimums",
+     "kind": "choice",
+     "label": "Which bachelor’s degree minimums apply now?",
+     "why": "Two catalog pages disagree; the tool checks a degree plan against one of them.",
+     "options": [
+      "120 credits, with 90, 60 or 30 in liberal arts and sciences (degree program policy, 9/1/2024)",
+      "124 credits, with 94, 62 or 32 in liberal arts and sciences (older degree design grid)"
+     ],
+     "default": "120 credits, with 90, 60 or 30 in liberal arts and sciences (degree program policy, 9/1/2024)"
+    },
+    {
+     "id": "fee-when",
+     "kind": "choice",
+     "label": "When is the $700 iCPL fee charged?",
+     "why": "The tool shows the student when the fee will post; it never takes payment itself.",
+     "options": [
+      "When the Office of Prior Learning accepts the request",
+      "When the office of academic review accepts the request",
+      "At another point (tell us in a note)"
+     ],
+     "default": "When the Office of Prior Learning accepts the request"
+    },
+    {
+     "id": "transcript",
+     "kind": "longtext",
+     "label": "How does credit for prior learning appear on the transcript?",
+     "why": "So the record sent to the registrar carries exactly what the transcript needs.",
+     "default": "Each award shows its title, credits and level, with credit for prior learning as the source, and no grade."
+    },
+    {
+     "id": "needs-where-the-amounts-and-due-dates-come-from-and-ho",
+     "kind": "longtext",
+     "label": "Where the amounts and due dates come from, and how current they are",
+     "why": "The tool depends on it; without it this part is built on a guess.",
+     "default": "Use the plan you described; we will check it with you before anything goes live.",
+     "from": "statement money.p1 (rule: money)"
+    }
+   ]
+  },
+  {
+   "id": "faculty",
+   "title": "Prior learning office and faculty",
+   "who": "Office of Prior Learning and faculty",
+   "intro": "How learning is described, judged and decided today.",
+   "items": [
+    {
+     "id": "learning-description",
+     "kind": "files",
+     "label": "The learning description template and the writing guidance students get today (the iPLA guide, PLA Planner guides)",
+     "why": "Students will write in the new tool, so its prompts should be the ones your students and mentors already know.",
+     "accept": [
+      "pdf",
+      "docx",
+      "doc",
+      "rtf",
+      "odt",
+      "txt",
+      "md",
+      "html",
+      "pptx"
+     ]
+    },
+    {
+     "id": "evaluator-report",
+     "kind": "files",
+     "label": "The evaluator recommendation report template and any scoring rubric evaluators use",
+     "why": "The tool starts each report pre-filled and will not let one be sent with a required part missing.",
+     "accept": [
+      "pdf",
+      "docx",
+      "doc",
+      "rtf",
+      "odt",
+      "txt",
+      "md",
+      "html",
+      "pptx"
+     ]
+    },
+    {
+     "id": "samples",
+     "kind": "files",
+     "label": "A few past learning descriptions and evaluator reports, with every student detail removed",
+     "why": "Real examples let us test the tool on the kind of writing it will see, and calibrate the rubric.",
+     "accept": [
+      "pdf",
+      "docx",
+      "doc",
+      "rtf",
+      "odt",
+      "txt",
+      "md",
+      "html",
+      "pptx"
+     ]
+    },
+    {
+     "id": "standing-evaluations",
+     "kind": "files",
+     "label": "Standing evaluations or PLA guides your faculty already approved (for example the Human Services PLA guides)",
+     "why": "The same learning is then offered first, instead of being assessed from scratch again.",
+     "accept": [
+      "pdf",
+      "docx",
+      "doc",
+      "rtf",
+      "odt",
+      "txt",
+      "md",
+      "html",
+      "pptx"
+     ]
+    },
+    {
+     "id": "procedures",
+     "kind": "choice",
+     "label": "Which procedures are in force today?",
+     "why": "The 2007 procedures and the 2025 policy share the number 100.101, and the tool follows one set of rules.",
+     "options": [
+      "The 2025 Credit for Prior Learning Policy, with the 2007 procedures wherever the policy is silent",
+      "Only the 2025 policy",
+      "Something else (tell us in a note)"
+     ],
+     "default": "The 2025 Credit for Prior Learning Policy, with the 2007 procedures wherever the policy is silent"
+    },
+    {
+     "id": "office-name",
+     "kind": "choice",
+     "label": "What should the tool call the office that runs prior learning?",
+     "why": "The tool uses the names people already use.",
+     "options": [
+      "Office of Prior Learning",
+      "Center for Assessment and Review (COAR)"
+     ],
+     "default": "Office of Prior Learning"
+    },
+    {
+     "id": "limits",
+     "kind": "confirm",
+     "label": "Evaluations are placed with an evaluator within 30 days, finished within 45 days, and an evaluator assesses at most 20 credits for one student.",
+     "why": "The tool tracks these deadlines and warns before they are missed.",
+     "default": true
+    },
+    {
+     "id": "appeals",
+     "kind": "files",
+     "label": "The steps a student follows to appeal a prior learning decision",
+     "why": "The tool produces the appeal form and tells students how to appeal.",
+     "accept": [
+      "pdf",
+      "docx",
+      "doc",
+      "rtf",
+      "odt",
+      "txt",
+      "md",
+      "html",
+      "pptx"
+     ]
+    },
+    {
+     "id": "areas",
+     "kind": "confirm",
+     "label": "Start with these six areas of study: Business, Management and Economics; Public Affairs; Community and Human Services; Science, Mathematics and Technology; Educational Studies; Nursing.",
+     "why": "These are the areas we have mapped from the public catalog; others can be added at any time.",
+     "default": true
+    },
+    {
+     "id": "ai-off",
+     "kind": "confirm",
+     "label": "The AI review starts switched off, and is turned on only after the faculty senate and UUP have seen it.",
+     "why": "Faculty keep the choice; nothing changes their work until they agree.",
+     "default": true
+    },
+    {
+     "id": "people",
+     "kind": "choices",
+     "label": "Everyone the tool is for or touches (untick anyone who should not be there)",
+     "why": "Each group gets its own screens, permissions and tests.",
+     "options": [
+      "staff who see this information",
+      "the student information system (Banner) and the registrar",
+      "students",
+      "faculty evaluators and the faculty academic review committee",
+      "students seeking credit for prior learning, including adult and continuing education students",
+      "faculty mentors",
+      "Office of Prior Learning staff",
+      "continuing education program staff",
+      "auditors and the provost's office",
+      "information technology staff, retiring Lotus Notes",
+      "Faculty staff, at the college"
+     ],
+     "default": [
+      "staff who see this information",
+      "the student information system (Banner) and the registrar",
+      "students",
+      "faculty evaluators and the faculty academic review committee",
+      "students seeking credit for prior learning, including adult and continuing education students",
+      "faculty mentors",
+      "Office of Prior Learning staff",
+      "continuing education program staff",
+      "auditors and the provost's office",
+      "information technology staff, retiring Lotus Notes",
+      "Faculty staff, at the college"
+     ],
+     "from": "review.people"
+    }
+   ]
+  },
+  {
+   "id": "it",
+   "title": "IT, sign-in and systems",
+   "who": "Information technology",
+   "intro": "Where it runs, how people sign in, and what moves over from Lotus Notes.",
+   "items": [
+    {
+     "id": "hosting",
+     "kind": "choice",
+     "label": "Where should the tool run?",
+     "why": "We can show you a working copy first and hand over a package for Azure after.",
+     "options": [
+      "A review copy on our servers first, then a package to run in SUNY Empire’s Azure",
+      "In SUNY Empire’s Azure from the start"
+     ],
+     "default": "A review copy on our servers first, then a package to run in SUNY Empire’s Azure"
+    },
+    {
+     "id": "banner-connection",
+     "kind": "choice",
+     "label": "How should awarded credit reach Banner?",
+     "why": "A filled-in form needs nothing from IT on day one; the connection can follow.",
+     "options": [
+      "Start with the filled-in registrar form, and turn on the Banner connection later",
+      "Connect to Banner from the start"
+     ],
+     "default": "Start with the filled-in registrar form, and turn on the Banner connection later"
+    },
+    {
+     "id": "notes-design",
+     "kind": "files",
+     "label": "The design of the Lotus Notes prior learning databases: forms, fields and views (a design export or screenshots, no student records)",
+     "why": "Every open request and past decision is carried over before Notes is turned off, so we need to know how they are stored.",
+     "accept": [
+      "csv",
+      "doc",
+      "docx",
+      "html",
+      "jpeg",
+      "jpg",
+      "json",
+      "md",
+      "odt",
+      "pdf",
+      "png",
+      "pptx",
+      "rtf",
+      "txt",
+      "xls",
+      "xlsx",
+      "xml",
+      "zip"
+     ]
+    },
+    {
+     "id": "notes-size",
+     "kind": "text",
+     "label": "About how many requests, reports and decisions are in Notes today?",
+     "why": "It sizes the move and the checks that every record arrived intact.",
+     "default": "We do not know yet; we will count them from the design export."
+    },
+    {
+     "id": "screenshots",
+     "kind": "files",
+     "label": "Screenshots of the current process in Notes and the PLA Planner, with student details covered",
+     "why": "Faculty want an upgrade, not a change of habits: we keep what they rely on and remove the extra steps.",
+     "accept": [
+      "png",
+      "jpg",
+      "jpeg",
+      "pdf",
+      "docx",
+      "pptx"
+     ]
+    },
+    {
+     "id": "entra",
+     "kind": "text",
+     "label": "Who in IT can register the app for Microsoft sign-in?",
+     "why": "Sign-in needs one app registration in your Microsoft tenant.",
+     "default": "The person who sent this page; we will send the request to them."
+    },
+    {
+     "id": "sign-in",
+     "kind": "confirm",
+     "label": "Staff, faculty and students sign in with Microsoft Entra ID, using the accounts they already have.",
+     "why": "So nobody needs a new password and access ends when someone leaves.",
+     "default": true,
+     "from": "options.connect.identity = entra-id"
+    },
+    {
+     "id": "notices",
+     "kind": "confirm",
+     "label": "Work notices (a request to review, a decision made) can also go to Microsoft Teams.",
+     "why": "So people hear about work where they already are, as well as by email.",
+     "default": true,
+     "from": "options.connect.chat = teams"
+    },
+    {
+     "id": "needs-quiet-hours-and-each-person-s-time-zone",
+     "kind": "longtext",
+     "label": "Quiet hours and each person's time zone",
+     "why": "The tool depends on it; without it this part is built on a guess.",
+     "default": "No messages between 9 pm and 8 am Eastern time, except to staff who choose otherwise.",
+     "from": "statement contacts-people.p2 (rule: contacts-people)"
+    },
+    {
+     "id": "needs-access-to-the-outside-service-under-its-own-cred",
+     "kind": "longtext",
+     "label": "Access to the outside service, under its own credentials, never in the app",
+     "why": "The tool depends on it; without it this part is built on a guess.",
+     "default": "The outside service is Banner. IT provides a service account when the Banner connection is turned on; until then the tool produces the registrar’s form.",
+     "from": "statement outside-service.p1 (rule: outside-service)"
+    }
+   ]
+  },
+  {
+   "id": "access",
+   "title": "Accessibility",
+   "who": "Accessibility services",
+   "intro": "How people really use it, so every screen works for them.",
+   "items": [
+    {
+     "id": "access-policy",
+     "kind": "files",
+     "label": "Your accessibility policy, or the requirements you give vendors (for example a VPAT template)",
+     "why": "We test every screen against them as well as against WCAG.",
+     "accept": [
+      "pdf",
+      "docx",
+      "doc",
+      "rtf",
+      "odt",
+      "txt",
+      "md",
+      "html",
+      "pptx"
+     ]
+    },
+    {
+     "id": "wcag",
+     "kind": "confirm",
+     "label": "Every screen and every form the tool produces meets WCAG 2.1 AA, ahead of the 26 April 2027 ADA Title II date.",
+     "why": "So nobody is shut out, and the university meets the new federal rule.",
+     "default": true
+    },
+    {
+     "id": "people-students",
+     "kind": "confirm",
+     "label": "Students use it mostly on a phone, some in Spanish, some with low vision, usually just once.",
+     "why": "We test every screen the way these people will really use it.",
+     "default": true,
+     "from": "people.tune[\"students\"]"
+    },
+    {
+     "id": "people-faculty-evaluators-and-the-faculty-academic-revi",
+     "kind": "confirm",
+     "label": "Faculty evaluators and the faculty academic review committee use it mostly on a laptop, some with a screen reader, weekly.",
+     "why": "We test every screen the way these people will really use it.",
+     "default": true,
+     "from": "people.tune[\"faculty evaluators and the faculty academic review committee\"]"
+    },
+    {
+     "id": "people-faculty-mentors",
+     "kind": "confirm",
+     "label": "Faculty mentors use it on a phone or a laptop, daily.",
+     "why": "We test every screen the way these people will really use it.",
+     "default": true,
+     "from": "people.tune[\"faculty mentors\"]"
+    },
+    {
+     "id": "meant-constraints-easy-read-as-one-main-action-on-each",
+     "kind": "confirm",
+     "label": "Where the request says “easy”, we read it as: one main action on each screen, plain words, and nothing shown that is not needed now.",
+     "why": "This is how we read “easy” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L1 (lexicon: simple)"
+    },
+    {
+     "id": "meant-constraints-human-read-as-plain-warm-words-that",
+     "kind": "confirm",
+     "label": "Where the request says “human”, we read it as: plain, warm words that never scold, and a next step with every problem.",
+     "why": "This is how we read “human” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L2 (lexicon: friendly)"
+    },
+    {
+     "id": "meant-constraints-on-a-phone-read-as-works-one-handed",
+     "kind": "confirm",
+     "label": "Where the request says “on a phone”, we read it as: works one-handed on a small phone screen, on a slow connection.",
+     "why": "This is how we read “on a phone” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L3 (lexicon: on a phone)"
+    },
+    {
+     "id": "meant-measures-a-first-time-person-finishes-the-main-t",
+     "kind": "confirm",
+     "label": "We will check “simple” by measuring: a first-time person finishes the main task without help.",
+     "why": "This is how we read “simple” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L1.1 (lexicon: simple)"
+    },
+    {
+     "id": "meant-measures-messages-that-pass-the-tone-check",
+     "kind": "confirm",
+     "label": "We will check “friendly” by measuring: messages that pass the tone check.",
+     "why": "This is how we read “friendly” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L2.1 (lexicon: friendly)"
+    },
+    {
+     "id": "meant-measures-works-on-a-screen-320-pixels-wide",
+     "kind": "confirm",
+     "label": "We will check “on a phone” by measuring: works on a screen 320 pixels wide.",
+     "why": "This is how we read “on a phone” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L3.1 (lexicon: on a phone)"
+    },
+    {
+     "id": "meant-measures-usable-on-a-slow-connection",
+     "kind": "confirm",
+     "label": "We will check “on a phone” by measuring: usable on a slow connection.",
+     "why": "This is how we read “on a phone” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L3.2 (lexicon: on a phone)"
+    }
+   ]
+  },
+  {
+   "id": "security",
+   "title": "Privacy, FERPA and security",
+   "who": "Information security and the FERPA officer",
+   "intro": "Who may see what, the laws it lives under, and what must never happen.",
+   "items": [
+    {
+     "id": "ferpa-agreement",
+     "kind": "files",
+     "label": "Your agreement template for outside services that handle student records (school official / FERPA terms)",
+     "why": "Every model provider and host signs it before any request is read.",
+     "accept": [
+      "pdf",
+      "docx",
+      "doc",
+      "rtf",
+      "odt",
+      "txt",
+      "md",
+      "html",
+      "pptx"
+     ]
+    },
+    {
+     "id": "ai-policy",
+     "kind": "files",
+     "label": "SUNY Empire’s AI policy or its current draft, and any AI review checklist",
+     "why": "The AI review is built to pass your own review under SUNY’s AI policy.",
+     "accept": [
+      "pdf",
+      "docx",
+      "doc",
+      "rtf",
+      "odt",
+      "txt",
+      "md",
+      "html",
+      "pptx"
+     ]
+    },
+    {
+     "id": "retention",
+     "kind": "longtext",
+     "label": "How long should prior learning records be kept?",
+     "why": "The tool keeps every version and decision; it needs to know when it may let them go.",
+     "default": "As long as the student’s academic record, the same as other academic records."
+    },
+    {
+     "id": "classification",
+     "kind": "confirm",
+     "label": "Learning descriptions and evaluator reports are FERPA education records, classified as confidential.",
+     "why": "It decides who can see them, and how they are stored and logged.",
+     "default": true
+    },
+    {
+     "id": "rules",
+     "kind": "choices",
+     "label": "The laws and standards the tool must meet",
+     "why": "Each one adds specific protections and the evidence your auditors will ask for.",
+     "options": [
+      "SOC 2",
+      "HIPAA Security Rule",
+      "FERPA",
+      "PCI DSS",
+      "GLBA Safeguards Rule",
+      "NIST SP 800-171 (CMMC Level 2)",
+      "NIST SP 800-53 (FedRAMP Moderate)",
+      "Section 508 (WCAG 2.2 AA)"
+     ],
+     "default": [
+      "FERPA",
+      "GLBA Safeguards Rule",
+      "Section 508 (WCAG 2.2 AA)"
+     ],
+     "from": "options.compliance = ferpa, glba, section-508"
+    },
+    {
+     "id": "never",
+     "kind": "choices",
+     "label": "Things the tool must never allow (untick any that should be allowed)",
+     "why": "Each one becomes a test that tries to make it happen and must fail.",
+     "options": [
+      "The AI review awards credit, or any award is made without a person deciding it.",
+      "Evaluators pull up a student they are not assigned to.",
+      "Office of Prior Learning staff change an evaluator's scores or a committee decision.",
+      "Continuing education program staff see an essay outside their own program.",
+      "The registrar records credit the committee has not awarded.",
+      "Auditors change any record they review.",
+      "Information technology staff read essays or evidence while moving records.",
+      "Staff who see this information see a request they are not assigned to.",
+      "Faculty staff see a student's identity before their blind score is recorded.",
+      "A message is sent during quiet hours",
+      "A message is sent to someone who has not agreed to be contacted",
+      "Financial details are shown to anyone the person has not allowed",
+      "Staff see anything the person has not chosen to share",
+      "Something that cannot be undone happens without the person confirming it",
+      "A recommendation, or any version of one, is deleted"
+     ],
+     "default": [
+      "The AI review awards credit, or any award is made without a person deciding it.",
+      "Evaluators pull up a student they are not assigned to.",
+      "Office of Prior Learning staff change an evaluator's scores or a committee decision.",
+      "Continuing education program staff see an essay outside their own program.",
+      "The registrar records credit the committee has not awarded.",
+      "Auditors change any record they review.",
+      "Information technology staff read essays or evidence while moving records.",
+      "Staff who see this information see a request they are not assigned to.",
+      "Faculty staff see a student's identity before their blind score is recorded.",
+      "A message is sent during quiet hours",
+      "A message is sent to someone who has not agreed to be contacted",
+      "Financial details are shown to anyone the person has not allowed",
+      "Staff see anything the person has not chosen to share",
+      "Something that cannot be undone happens without the person confirming it",
+      "A recommendation, or any version of one, is deleted"
+     ],
+     "from": "statements: constraints, never"
+    },
+    {
+     "id": "needs-a-way-to-reach-each-person-and-their-consent-to",
+     "kind": "longtext",
+     "label": "A way to reach each person, and their consent to be contacted",
+     "why": "The tool depends on it; without it this part is built on a guess.",
+     "default": "Use university email addresses from sign-in; students choose in their settings whether they also get Teams or text messages.",
+     "from": "statement contacts-people.p1 (rule: contacts-people)"
+    },
+    {
+     "id": "needs-which-staff-and-which-people-each-may-see",
+     "kind": "longtext",
+     "label": "Which staff, and which people each may see",
+     "why": "The tool depends on it; without it this part is built on a guess.",
+     "default": "Evaluators see only the requests assigned to them; the Office of Prior Learning sees all requests; the committee sees the reports sent to it; the registrar sees awarded credit; auditors can read everything and change nothing.",
+     "from": "statement staff-view.p1 (rule: staff-view)"
+    }
+   ]
+  }
+ ]
+}

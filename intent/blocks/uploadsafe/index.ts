@@ -92,3 +92,42 @@ export function inspect(name: string, head: Uint8Array): Finding {
   const executable = actual === 'application/x-msdownload' || actual === 'application/x-executable';
   return { actual, mismatch: !!sig && !sig.ext.includes(ext), executable };
 }
+
+/**
+ * Signs that text identifies a student, for files that should reach staff with student details removed: course
+ * documents, forms and sample work. Each kind of sign is counted, never quoted, so the result is safe to show and
+ * to log. A sign is not proof (a sample form can carry a made-up number), so the caller asks the person to look
+ * before refusing anything; but a file with no sign is not proof of the opposite either, only that none of these
+ * patterns matched.
+ */
+export type Sign = 'ssn' | 'student id' | 'student name' | 'birth date' | 'grade';
+
+export interface Screen {
+  /** True when any sign was found. */
+  readonly flagged: boolean;
+  /** How many times each sign was found; signs not found are absent. */
+  readonly signs: Readonly<Partial<Record<Sign, number>>>;
+}
+
+const SIGNS: readonly (readonly [Sign, RegExp, ((m: RegExpExecArray) => boolean)?])[] = [
+  // A US Social Security number, written 123-45-6789 or 123 45 6789.
+  ['ssn', /(?<![\d-])\d{3}([- ])\d{2}\1\d{4}(?![\d-])/g],
+  // A labelled student or Banner id, or an id shaped like Banner's: A or @ and eight digits.
+  ['student id', /\b(?:student|banner|suny|empl)\s*(?:id|#|number|no\.?)\s*[:#.]?\s*[A-Z@]?\d{5,}|(?<![\w@])[A@]\d{8}(?!\w)/gi],
+  // "Student: Ana", "Student name - Ana", "student's full name: Ana": the label in any case, then a name that starts
+  // with a capital letter followed by a small one.
+  ['student name', /\bstudent(?:'s|’s)?(?:\s+(?:full\s+)?name)?\s*[:\-–]\s*(\p{L}\p{L})/giu, (m) => /\p{Lu}\p{Ll}/u.test(m[1]!)],
+  ['birth date', /\b(?:date\s+of\s+birth|birth\s*date|d\.?o\.?b\.?)\s*[:\-–]?\s*\d/gi],
+  // A labelled grade beside a person, as a transcript or grade roster has it.
+  ['grade', /\b(?:final\s+grade|grade\s+awarded|gpa)\s*[:\-–]\s*(?:[A-DF][+-]?(?![\w+-])|\d)/gi],
+];
+
+/** Looks for signs of student-identifying details in text; nothing found is not a promise there are none. */
+export function screen(text: string): Screen {
+  const signs: Partial<Record<Sign, number>> = {};
+  for (const [sign, re, accept] of SIGNS) {
+    const n = [...text.matchAll(re)].filter((m) => !accept || accept(m)).length;
+    if (n > 0) signs[sign] = n;
+  }
+  return { flagged: Object.keys(signs).length > 0, signs };
+}
