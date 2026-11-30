@@ -305,7 +305,7 @@ test('a source file says when no files came, when one did, and who will send the
   assert.ok(toSource(def, sub({ replies: { fields: { state: 'ask', name: 'Reg', email: 'r@e.edu', note: 'has\nthem' } } }), 't').includes('To be sent by Reg <r@e.edu> (has / them).'));
   assert.ok(toSource(def, sub({ replies: { office: { state: 'ask', name: 'Pat', email: 'p@e.edu' } } }), 't').includes('- Office name: not answered yet; to be asked of Pat <p@e.edu>.\n'));
   assert.ok(toSource(def, sub(), 't').includes('- Approved credit is posted to Banner by the registrar: yes (the factory’s recommendation; not confirmed by Cheryl: an assumption).'));
-  assert.ok(toSource(def, sub(), 't').endsWith('(the factory’s recommendation, accepted).\n'));
+  assert.ok(toSource(def, sub(), 't').endsWith('(the factory’s recommendation; not confirmed by Cheryl: an assumption).\n'));
   const odd = { ...def, sections: [{ ...def.sections[1]!, items: [{ id: 'n', kind: 'longtext', label: 'N', why: 'w', default: '' } as Item] }] };
   assert.ok(toSource(odd, sub({ replies: { n: { state: 'given', value: 'new' } } }), 't').includes('- N: new (corrected; the factory had recommended “”).'));
   const nodefault = { ...def, sections: [{ ...def.sections[1]!, items: [{ id: 'n', kind: 'text', label: 'N', why: 'w' } as Item] }] };
