@@ -3,6 +3,7 @@
  * failure; for the product in the studio, the same. Nothing is inferred: with no build published there are no returns
  * to show, and the page says so.
  */
+import './sections.ts';
 import { loadFeed } from './feed.ts';
 import { flowInFocus, handoff, paintLine } from './line.ts';
 import { factoryFlows, studioFlow, type Flow } from './pipeline.ts';
@@ -32,7 +33,7 @@ async function start() {
   const flows = [...(feed ? factoryFlows(feed) : []), ...(s ? [s] : [])];
   paintLine(flowInFocus(flows));
   const ref = flows.filter((f) => f.source !== 'studio');
-  $('rework-live').innerHTML = `<section class="sheet" aria-labelledby="h-now"><h2 id="h-now">Returns open now</h2>${
+  $('rework-live').innerHTML = `<section class="sheet" aria-labelledby="h-now" data-tab="Open now"><h2 id="h-now">Returns open now</h2>${
     feed
       ? `<p class="small muted">From build <code>${esc(feed.commit.slice(0, 7))}</code>, ${esc(when(feed.builtAt))}: each journey that fails is returned with the evidence of its failure, and QA inspects the whole product again once it is fixed.</p>${ref.map(returns).join('') || '<p class="muted">The build lists no journeys.</p>'}`
       : '<p><strong>The factory has not published its feed yet.</strong> The returns of the reference product show here once it does; until then none is shown, and none is implied.</p>'

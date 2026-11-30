@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { lineBar, type Dept } from '../src/console/line.ts';
 import { AREAS, area, standingOf, type AreaKey } from '../src/console/plant-model.ts';
-import { evidenceFor, standingPanel } from './area-pages.ts';
+import { evidenceFor, stateLine, standingPanel } from './area-pages.ts';
 import { plantFacts } from './plant-facts.ts';
 import { plantPage } from './plant-page.ts';
 import { sitePages } from './docs.ts';
@@ -89,6 +89,9 @@ writeFileSync(join(OUT, 'engineering/index.html'), gate(withLine(eng, 'design'))
 // Every other page is a template under site/, with the bar, the repository's evidence and the area's standing written in.
 const withEvidence = (html: string, key: AreaKey, pageName: string) => {
   let out = html.replace('<!--standing-->', standingPanel(key, standing[key], facts));
+  // Where the area stands goes under the page's title too, so it is the first thing read after what the page is for.
+  out = out.replace(/(<div class="page-h"><div><h1>[\s\S]*?<\/p>)/, `$1${stateLine(key, standing[key])}`);
+  if (!out.includes('class="pstate"')) throw new Error(`the ${pageName} page has no line for where its area stands`);
   if (out.includes('<!--evidence-->')) out = out.replace('<!--evidence-->', evidenceFor(pageName, facts));
   if (out.includes('<!--standing-->') || out.includes('<!--evidence-->')) throw new Error(`the ${pageName} page left a marker unfilled`);
   if (!out.includes('id="h-needs"')) throw new Error(`the ${pageName} page has no place for what its area needs`);

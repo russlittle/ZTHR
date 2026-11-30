@@ -60,7 +60,7 @@ export function lineBar(current: Dept | 'plant' | null, docs = false): string {
   };
   const groups = GROUPS.map((g) => `<li class="zg" data-group="${g.key}"><span class="zg-h">${g.label}</span><ul class="zline">${DEPARTMENTS.filter((d) => d.group === g.key).map(item).join('')}</ul></li>`).join('');
   const page = current && current !== 'plant' ? area(current).page : '';
-  return `<header class="zbar"><a class="brand" href="/">ZTHR</a><a class="zl-plant" href="/plant/"${current === 'plant' ? ' aria-current="page"' : ''}>Plant</a><nav aria-label="Areas of the plant"><ul class="zgroups">${groups}</ul></nav><a class="zl-product" id="zl-product" href="/lines" hidden></a><a class="zl-docs" href="/line/${!docs && page ? `${page}/` : ''}"${docs && !current ? ' aria-current="page"' : ''}>How it works</a></header>`;
+  return `<header class="zbar"><a class="brand" href="/">ZTHR</a><a class="zl-plant" href="/plant/"${current === 'plant' ? ' aria-current="page"' : ''}>Plant</a><a class="zl-product" id="zl-product" href="/lines" hidden></a><a class="zl-docs" href="/line/${!docs && page ? `${page}/` : ''}"${docs && !current ? ' aria-current="page"' : ''}>How it works</a><nav aria-label="Areas of the plant"><ul class="zgroups">${groups}</ul></nav></header>`;
 }
 
 /** The one action that hands the work to the next area. */

@@ -3,6 +3,7 @@
  * intent at every station and the library they draw on; an intent shows its five stations and what was measured at
  * each; an item shows one journey's trail from intent to release.
  */
+import './sections.ts';
 import { loadFeed, type Feed } from './feed.ts';
 import { factoryFlows, library, studioFlow, type Flow, type StageKey } from './pipeline.ts';
 import { along, intent, platform, product, trail, waiting } from './missionViews.ts';
@@ -56,8 +57,9 @@ function waitingItems(): { what: string; href: string; act: string }[] {
 
 function front(): string {
   const ls = lines();
-  return `<section class="sheet" aria-labelledby="h-wait"><h2 id="h-wait">Waiting on you</h2>${waiting(waitingItems())}<p class="small muted">The factory's own decisions for a person (clarifications it may not make, production approvals, cases that stopped converging) are read with <code>intent agents proposals</code>.</p></section>
-<section class="sheet" aria-labelledby="h-along"><h2 id="h-along">Products along the line</h2><p class="muted">${ls.length ? `${ls.length} product line${ls.length === 1 ? '' : 's'}: ${ls.map((l) => esc(l.name)).join(', ')}. ` : ''}Each product, and where it stands in each area. Select a lamp to go to that area with the product in focus.</p>${along(flows, ls)}<p><a class="btn" href="/lines">Product lines</a></p></section>`;
+  const wait = waitingItems();
+  return `<section class="sheet" aria-labelledby="h-wait" data-count="${wait.length}" data-state="${wait.length ? 'red' : ''}"><h2 id="h-wait">Waiting on you</h2>${waiting(wait)}<p class="small muted">The factory's own decisions for a person (clarifications it may not make, production approvals, cases that stopped converging) are read with <code>intent agents proposals</code>.</p></section>
+<section class="sheet" aria-labelledby="h-along" data-tab="Products" data-count="${new Set(flows.map((f) => f.product)).size}"><h2 id="h-along">Products along the line</h2><p class="muted">${ls.length ? `${ls.length} product line${ls.length === 1 ? '' : 's'}: ${ls.map((l) => esc(l.name)).join(', ')}. ` : ''}Each product, and where it stands in each area. Select a lamp to go to that area with the product in focus.</p>${along(flows, ls)}<p><a class="btn" href="/lines">Product lines</a></p></section>`;
 }
 
 function render() {

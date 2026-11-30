@@ -18,7 +18,9 @@ const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const code = (t: string) => `<code>${esc(t)}</code>`;
 const table = (label: string, head: readonly string[], rows: readonly (readonly string[])[]) =>
   `<div class="tbl-wrap" tabindex="0" role="region" aria-label="${esc(label)}"><table class="swim"><thead><tr>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row">${c}</th>` : `<td>${c}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
-const sheet = (id: string, title: string, body: string) => `<section class="sheet" aria-labelledby="${id}"><h2 id="${id}">${esc(title)}</h2>\n${body}</section>`;
+/** The short name each sheet goes by on its page's tab. */
+const TAB: Record<string, string> = { 'h-bp': 'Build package', 'h-rt': 'Routing', 'h-gt': 'Gates', 'h-rc': 'Required checks', 'h-pc': 'Capability', 'h-lp': 'The loop', 'h-rf': 'A return', 'h-ev': 'Evidence', 'h-env': 'Environments', 'h-dp': 'Deploys', 'h-ota': 'Over the air', 'h-mon': 'Monitoring', 'h-rel': 'The release' };
+const sheet = (id: string, title: string, body: string) => `<section class="sheet" aria-labelledby="${id}"${TAB[id] ? ` data-tab="${TAB[id]}"` : ''}><h2 id="${id}">${esc(title)}</h2>\n${body}</section>`;
 
 /** A cron expression, in words, for the few shapes the workflows use. */
 export function cronWords(cron: string): string {
@@ -46,12 +48,20 @@ export function workflows(): { file: string; name: string; when: string | null }
 
 const lamp = (cls: 'pass' | 'unk', mark: string, word: string) => `<span class="lamp ${cls}" role="img" aria-label="${word}">${mark}</span>`;
 
+/** The line under a console page's title: where the area stands, in its own words, and the way to what it needs. */
+export function stateLine(key: AreaKey, st: Standing): string {
+  const a = area(key);
+  const met = st.met.filter(Boolean).length;
+  const all = met === a.needs.length;
+  return `<p class="pstate">${all ? lamp('pass', '✓', 'all needs met') : lamp('unk', '○', 'needs not all met')}<span>${esc(st.state)}</span><a href="#needs">${met} of ${a.needs.length} needs met</a></p>`;
+}
+
 /** The panel that closes a console page: the area's needs, which are met, and the figures behind them. */
 export function standingPanel(key: AreaKey, st: Standing, facts: Facts): string {
   const a = area(key);
   const revision = facts.asOf.revision ? `revision ${esc(facts.asOf.revision)}${facts.asOf.date ? ` of ${esc(facts.asOf.date)}` : ''}` : 'the checkout (no history to name a revision)';
   const unmet = st.met.filter((m) => !m).length;
-  return `<section class="sheet standing" aria-labelledby="h-needs"><h2 id="h-needs">What ${esc(a.label)} needs, and where it stands</h2>
+  return `<section class="sheet standing" id="needs" aria-labelledby="h-needs" data-tab="What it needs" data-slug="needs" data-count="${a.needs.length - unmet} of ${a.needs.length}" data-state="${unmet ? '' : 'ok'}"><h2 id="h-needs">What ${esc(a.label)} needs, and where it stands</h2>
 <p><strong>${esc(st.state)}</strong></p>
 <ul class="needs">${a.needs.map((n, i) => `<li>${st.met[i] ? lamp('pass', '✓', 'met') : lamp('unk', '○', 'not met yet')}<span>${esc(n)}<span class="small muted"> (${st.met[i] ? 'met' : 'not met yet'})</span></span></li>`).join('')}</ul>
 <dl class="facts-dl">${st.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>

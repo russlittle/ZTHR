@@ -3,6 +3,7 @@
  * each block's gauge scores, and what the work cost, read from the records the crew and the mutation runs write.
  * Until a shift has run, the page says so.
  */
+import './sections.ts';
 import { loadFeed } from './feed.ts';
 import { flowInFocus, paintLine } from './line.ts';
 import { emptyNight, loadNight, nightBody } from './night.ts';

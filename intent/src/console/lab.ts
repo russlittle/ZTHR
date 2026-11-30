@@ -168,9 +168,9 @@ export function auditPanel(): string {
 export function labBody(n: Night): string {
   const rulings = n.rulings.length ? `<ul class="jlist">${n.rulings.map((r) => `<li class="jrow">${lamp(r.verdict === 'equivalent' ? 'pass' : 'fail', r.verdict)}<span class="jgoal"><code>${esc(r.block)}</code> ${esc(r.mutant)}</span><span class="jmeta">claimed by ${esc(r.claimant)}, judged by ${esc(r.judge)}: ${esc(r.reasoning)}</span></li>`).join('')}</ul>` : '<p class="muted">No equivalence has been claimed yet.</p>';
   return `${labHeadline(n)}
-<section class="sheet" aria-labelledby="h-cert"><h2 id="h-cert">Calibration certificates</h2>${certTable(n)}<h3 class="sub-h">Equivalence rulings</h3>${rulings}</section>
-<section class="sheet" aria-labelledby="h-ms"><h2 id="h-ms">The measures QA uses</h2>${measuresTable()}</section>
-<section class="sheet" aria-labelledby="h-ref"><h2 id="h-ref">Reference standards</h2>${referencesTable()}</section>
-<section class="sheet" aria-labelledby="h-spc"><h2 id="h-spc">Control charts on the factory</h2>${chartsTable(n)}</section>
-<section class="sheet" aria-labelledby="h-aud"><h2 id="h-aud">Internal audit: the factory’s own claims</h2>${auditPanel()}</section>`;
+<section class="sheet" aria-labelledby="h-cert" data-tab="Certificates"><h2 id="h-cert">Calibration certificates</h2>${certTable(n)}<h3 class="sub-h">Equivalence rulings</h3>${rulings}</section>
+<section class="sheet" aria-labelledby="h-ms" data-tab="Measures"><h2 id="h-ms">The measures QA uses</h2>${measuresTable()}</section>
+<section class="sheet" aria-labelledby="h-ref" data-tab="References"><h2 id="h-ref">Reference standards</h2>${referencesTable()}</section>
+<section class="sheet" aria-labelledby="h-spc" data-tab="Control charts"><h2 id="h-spc">Control charts on the factory</h2>${chartsTable(n)}</section>
+<section class="sheet" aria-labelledby="h-aud" data-tab="Claims audit"><h2 id="h-aud">Internal audit: the factory’s own claims</h2>${auditPanel()}</section>`;
 }

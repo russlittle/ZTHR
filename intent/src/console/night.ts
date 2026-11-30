@@ -244,9 +244,9 @@ export function priceTable(t: PriceTable = PRICES): string {
 export function nightBody(n: Night): string {
   const unread = n.unread.length ? `<p class="small muted">${n.unread.length} file${n.unread.length === 1 ? '' : 's'} where the records live ${n.unread.length === 1 ? 'is' : 'are'} not in a form this page reads, and ${n.unread.length === 1 ? 'is' : 'are'} not counted: ${n.unread.slice(0, 4).map((u) => `<code>${esc(u)}</code>`).join(', ')}${n.unread.length > 4 ? ' and more' : ''}.</p>` : '';
   return `${headline(n)}
-<section class="sheet" aria-labelledby="h-rep"><h2 id="h-rep">The morning report</h2>${report(n)}</section>
-<section class="sheet" aria-labelledby="h-q"><h2 id="h-q">The list, by station and kind</h2>${queueTable(n)}${unread}</section>
-<section class="sheet" aria-labelledby="h-sc"><h2 id="h-sc">Gauge calibration: scores per block</h2>${scoresTable(n)}</section>
-<section class="sheet" aria-labelledby="h-crew"><h2 id="h-crew">The crew: cost and pass rates</h2>${crewTable(n)}<h3 class="sub-h">The price table the router reads</h3>${priceTable()}</section>
-<section class="sheet" aria-labelledby="h-run"><h2 id="h-run">Where the crew runs</h2><p>On the owner's Google Cloud project, through Workload Identity Federation: each run is given a short-lived identity, and no key is stored anywhere. ${n.runner === 'live' ? 'The runner is live.' : '<strong>The runner is not live yet.</strong> Until it is, no shift runs; the queue and the gauges above are read from the records the day shift writes.'}</p></section>`;
+<section class="sheet" aria-labelledby="h-rep" data-tab="Morning report"><h2 id="h-rep">The morning report</h2>${report(n)}</section>
+<section class="sheet" aria-labelledby="h-q" data-tab="The list"><h2 id="h-q">The list, by station and kind</h2>${queueTable(n)}${unread}</section>
+<section class="sheet" aria-labelledby="h-sc" data-tab="Gauge scores"><h2 id="h-sc">Gauge calibration: scores per block</h2>${scoresTable(n)}</section>
+<section class="sheet" aria-labelledby="h-crew" data-tab="The crew"><h2 id="h-crew">The crew: cost and pass rates</h2>${crewTable(n)}<h3 class="sub-h">The price table the router reads</h3>${priceTable()}</section>
+<section class="sheet" aria-labelledby="h-run" data-tab="Where it runs"><h2 id="h-run">Where the crew runs</h2><p>On the owner's Google Cloud project, through Workload Identity Federation: each run is given a short-lived identity, and no key is stored anywhere. ${n.runner === 'live' ? 'The runner is live.' : '<strong>The runner is not live yet.</strong> Until it is, no shift runs; the queue and the gauges above are read from the records the day shift writes.'}</p></section>`;
 }
