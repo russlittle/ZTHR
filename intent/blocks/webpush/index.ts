@@ -37,7 +37,9 @@ export interface VapidKeys {
 export function generateVapid(): VapidKeys {
   const e = createECDH('prime256v1');
   e.generateKeys();
-  return { publicKey: b64u(e.getPublicKey()), privateKey: b64u(e.getPrivateKey()) };
+  // The private key is a 32-byte scalar; Node drops its leading zero bytes, so it is padded back to full width.
+  const d = e.getPrivateKey();
+  return { publicKey: b64u(e.getPublicKey()), privateKey: b64u(Buffer.concat([Buffer.alloc(32 - d.length), d])) };
 }
 
 /** Seals the private key for storage; the public key stays in the clear. */
