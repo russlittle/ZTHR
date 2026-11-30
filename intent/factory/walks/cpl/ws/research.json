@@ -1,0 +1,767 @@
+{
+  "product": "Credit for Prior Learning at Empire State University (SUNY Empire)",
+  "intent": "intent/factory/walks/cpl/ws",
+  "date": "2026-11-29",
+  "by": "the researcher seat (anthropic family)",
+  "standards": [
+    {
+      "id": "empire-cpl-policy",
+      "name": "SUNY Empire Credit for Prior Learning Policy (No. 100.101)",
+      "source": {
+        "url": "https://sunyempire.edu/policies/credit-for-prior-learning-policy.html",
+        "title": "Credit for Prior Learning Policy",
+        "publisher": "Empire State University",
+        "read": "2026-11-29"
+      },
+      "says": "Effective 2 September 2025. Credit is for learning equivalent to a C or better (B or better for graduate), carries no grade and is not in the GPA, is awarded only once for the same learning within a degree, and may or may not transfer. Evaluators are subject matter experts credentialed to teach at the degree level, with no conflict of interest, and may not assess an excessive amount of credit for one student. Policies and fees are disclosed to students.",
+      "requires": [
+        {
+          "id": "empire-cpl-policy.load",
+          "slot": "constraints",
+          "text": "Assigning a request warns the Office of Prior Learning before one evaluator would assess more credit for one student than the limit the office sets",
+          "mark": "significant"
+        },
+        {
+          "id": "empire-cpl-policy.disclose",
+          "slot": "constraints",
+          "text": "Before a student submits, the tool shows the prior learning policies and the fee that applies to the request"
+        }
+      ]
+    },
+    {
+      "id": "empire-icpl",
+      "name": "SUNY Empire Individualized Credit for Prior Learning (iCPL) process",
+      "source": {
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "title": "Individualized Credit for Prior Learning (iCPL)",
+        "publisher": "Empire State University catalog",
+        "read": "2026-11-29"
+      },
+      "says": "The student and mentor write a learning description that identifies, describes and documents what the student knows. The mentor submits it in PLA Planner to the Office of Prior Learning, which accepts it, posts the fee and assigns an evaluator. The evaluator interviews the student; email is for first contact and follow-up only, not the interview. The evaluator may change the title and credits, and a faculty academic review committee reviews and approves the recommendation. Credit is not awarded for what has been done, however long or well.",
+      "requires": [
+        {
+          "id": "empire-icpl.interview",
+          "slot": "constraints",
+          "text": "The evaluator's report records that the interview was held in real time, by video, phone or in person; an exchange by email is recorded only as first contact or follow-up"
+        },
+        {
+          "id": "empire-icpl.fee-on-accept",
+          "slot": "constraints",
+          "text": "The assessment fee is posted to the student's account when the Office of Prior Learning accepts the request, not when it is submitted"
+        }
+      ]
+    },
+    {
+      "id": "suny-2023-8",
+      "name": "SUNY Policy 2023-8, Award of Academic Credit by Evaluation",
+      "source": {
+        "url": "https://system.suny.edu/academic-affairs/academic-policies/award-of-academic-credit-by-evaluation--cpl/",
+        "title": "Award of Academic Credit by Evaluation | CPL",
+        "publisher": "SUNY System Administration",
+        "read": "2026-11-29"
+      },
+      "says": "Campuses set local policy and procedure. Evaluated credit can meet SUNY General Education, Transfer Path and major requirements. Campuses, not students, carry the main duty to find credit to award. Each year campuses submit an inventory of credit awarded in the prior year, verified against pre-populated data (the next is due 15 January 2027 for 2025-2026). Fees reflect the service performed, never the credits awarded, and fee schedules go to SUNY's Office of Finance and Budget for approval each year.",
+      "requires": [
+        {
+          "id": "suny-2023-8.inventory",
+          "slot": "measures",
+          "text": "The yearly SUNY credit for prior learning inventory, exported from the tool, matches SUNY's pre-populated data for the year",
+          "tolerance": "every award reconciled; any difference explained before 15 January"
+        },
+        {
+          "id": "suny-2023-8.fee-schedule",
+          "slot": "constraints",
+          "text": "Fees come from the fee schedule SUNY's Office of Finance and Budget approved for the year, with the schedule's year kept on every fee record"
+        },
+        {
+          "id": "suny-2023-8.applies",
+          "slot": "constraints",
+          "text": "An award can be placed against a SUNY General Education area, a Transfer Path course or a major requirement, and the place is sent with the award"
+        }
+      ]
+    },
+    {
+      "id": "suny-ai-policy",
+      "name": "SUNY Systemwide Artificial Intelligence Policy",
+      "source": {
+        "url": "https://www.suny.edu/sunypp/documents.cfm?doc_id=933",
+        "title": "SUNY Policies and Procedures, document 933: Artificial Intelligence",
+        "publisher": "State University of New York",
+        "read": "2026-11-29"
+      },
+      "says": "Accountability for work done by or with AI rests with people. Systems that can control or meaningfully influence outcomes for people's rights or wellbeing warrant heightened scrutiny, which can include stricter approval, bias reviews and risk assessments. People affected by AI-driven processes are helped to understand how those processes affect decisions about them. Each SUNY institution publishes or updates its AI policy by 31 December 2026.",
+      "requires": [
+        {
+          "id": "suny-ai-policy.explain",
+          "slot": "constraints",
+          "text": "A student can see, for their own request, what the AI review recommended, the passages it cited and how the evaluator and committee used it"
+        },
+        {
+          "id": "suny-ai-policy.approval",
+          "slot": "constraints",
+          "text": "The AI review tier can be turned on only after SUNY Empire's AI policy review has approved it, and the approval is recorded with its date",
+          "mark": "critical"
+        }
+      ]
+    },
+    {
+      "id": "nys-ai",
+      "name": "NYS ITS Policy NYS-P24-001, Acceptable Use of Artificial Intelligence Technologies",
+      "source": {
+        "url": "https://its.ny.gov/system/files/documents/2026/01/nys-p24-001-acceptable-use-of-ai.pdf",
+        "title": "NYS-P24-001 Acceptable Use of Artificial Intelligence Technologies",
+        "publisher": "New York State Office of Information Technology Services",
+        "read": "2026-11-29"
+      },
+      "says": "Issued 8 January 2024, updated 11 March 2025, for State Entities; others are encouraged to adopt it. Automated final decision systems are not permitted, and decisions affecting the public are made by appropriate staff. A risk assessment is done for each AI system in scope, covering security, privacy, legal, reputational and competency risks, and AI systems are inventoried. Personally identifiable information is not put into an AI system that learns from it or may disclose it.",
+      "requires": [
+        {
+          "id": "nys-ai.no-final",
+          "slot": "constraints",
+          "text": "Every award, change or decline is made by a named person; no step of the tool turns an AI recommendation into a decision on its own",
+          "mark": "critical"
+        },
+        {
+          "id": "nys-ai.risk",
+          "slot": "constraints",
+          "text": "A risk assessment of the AI review tier, covering security, privacy, legal, reputational and competency risk, is kept with the tier's settings and renewed when a model seat changes"
+        }
+      ]
+    },
+    {
+      "id": "ferpa-school-official",
+      "name": "FERPA, the school official exception (34 CFR 99.31(a)(1)(i)(B))",
+      "source": {
+        "url": "https://studentprivacy.ed.gov/faq/who-school-official-under-ferpa",
+        "title": "Who is a \"school official\" under FERPA?",
+        "publisher": "U.S. Department of Education, Student Privacy Policy Office",
+        "read": "2026-11-29"
+      },
+      "says": "An outside party may be a school official when it performs a service the institution would otherwise use employees for, is under the institution's direct control for the use and maintenance of education records, uses them only for the purposes of the disclosure, and meets the criteria in the institution's annual FERPA notification.",
+      "requires": [
+        {
+          "id": "ferpa-school-official.notice",
+          "slot": "constraints",
+          "text": "Every outside service that receives essay text is one the university's annual FERPA notification counts as a school official, and the tool records which agreement covers each model seat"
+        }
+      ]
+    },
+    {
+      "id": "ada-title-ii",
+      "name": "ADA Title II web and mobile accessibility rule (28 CFR part 35, subpart H)",
+      "source": {
+        "url": "https://www.govinfo.gov/content/pkg/FR-2026-04-20/html/2026-07663.htm",
+        "title": "Federal Register, 20 April 2026: extension of compliance dates for the Title II web and mobile app accessibility rule",
+        "publisher": "U.S. Department of Justice",
+        "read": "2026-11-29"
+      },
+      "says": "The 2024 rule requires state and local government web content and mobile apps to meet WCAG 2.1 Level AA. The April 2026 interim final rule moved the compliance dates by a year and changed nothing else: 26 April 2027 for public entities serving 50,000 or more, 26 April 2028 for smaller ones.",
+      "requires": [
+        {
+          "id": "ada-title-ii.date",
+          "slot": "constraints",
+          "text": "Every screen, generated form and document meets WCAG 2.1 AA by 26 April 2027, the Title II date for large public entities",
+          "mark": "critical"
+        },
+        {
+          "id": "ada-title-ii.check",
+          "slot": "measures",
+          "text": "Automated and assistive-technology checks of every screen and generated form against WCAG 2.1 AA",
+          "tolerance": "no failure at level A or AA"
+        }
+      ]
+    }
+  ],
+  "governing": [
+    {
+      "id": "cael-standards",
+      "name": "CAEL Ten Standards for Assessing Learning",
+      "source": {
+        "url": "https://www.cael.org/10-standards-for-assessing-learning",
+        "title": "Ten Standards for Assessing Learning",
+        "publisher": "Council for Adult and Experiential Learning",
+        "read": "2026-11-29"
+      },
+      "says": "Credit for evidence of learning, not experience or time; assessment that fuels further learning; clear outcome criteria agreed and shared; awards decided by subject matter experts; equity and access; learner support; policy made by inclusive deliberation and shared; fees for the service, not the credits; trained practitioners; regular review of the whole program.",
+      "requires": [
+        {
+          "id": "cael-standards.criteria-first",
+          "slot": "constraints",
+          "text": "The student sees the outcomes and rubric criteria their learning will be judged against before they start writing"
+        },
+        {
+          "id": "cael-standards.trained",
+          "slot": "constraints",
+          "text": "Each evaluator's training is recorded with its date, and an evaluator whose training is not current cannot be assigned"
+        },
+        {
+          "id": "cael-standards.review",
+          "slot": "measures",
+          "text": "A yearly program review report from the tool: turnaround, award rates by student group, evaluator agreement and appeals",
+          "tolerance": "produced every academic year without hand assembly"
+        }
+      ]
+    },
+    {
+      "id": "msche-cpl",
+      "name": "Middle States: Transfer of Credit, Prior Learning, and Articulation Agreements Policy",
+      "source": {
+        "url": "https://msche.box.com/shared/static/iy7dxzso6x0pgk36yldowhzea2bkl48l.pdf",
+        "title": "Transfer of Credit, Prior Learning, and Articulation Agreements Policy (effective 1 July 2022)",
+        "publisher": "Middle States Commission on Higher Education",
+        "read": "2026-11-29"
+      },
+      "says": "SUNY Empire's accreditor holds institutions responsible for consistency, fairness and transparency in evaluating and accepting credit; policies must be clearly articulated, consistent and transparent, must address how credit for learning experiences is accepted or denied, and must seek to minimise the loss of credit for students wherever possible. Companion procedures and guidelines took effect the same day.",
+      "requires": [
+        {
+          "id": "msche-cpl.reasons",
+          "slot": "constraints",
+          "text": "Every credit decision is shown to the student with the criteria it was made against and the committee's reason"
+        },
+        {
+          "id": "msche-cpl.consistency",
+          "slot": "measures",
+          "text": "Evaluator recommendations on similar requests, compared each term",
+          "tolerance": "agreement within one credit and the same level on at least 80% of paired requests"
+        }
+      ]
+    },
+    {
+      "id": "msche-standards",
+      "name": "Middle States Standards for Accreditation and Requirements of Affiliation (fifteenth edition)",
+      "source": {
+        "url": "https://www.msche.org/standards/standards-15/",
+        "title": "Standards for Accreditation and Requirements of Affiliation, Fifteenth Edition",
+        "publisher": "Middle States Commission on Higher Education",
+        "read": "2026-11-29"
+      },
+      "says": "Effective 1 July 2026; institutions entering self-study from fall 2026 are reviewed against it. Standard 3 requires learning experiences to be designed, delivered and regularly assessed by qualified professionals, with assessment results analysed and followed up. Standard 4 asks for fair, transparent and publicly disclosed credit policies that minimise loss of credit, and (4.6.1.e) written criteria for awarding credit for prior learning experience. Assessment no longer sits in a Standard V, as it did in the fourteenth edition.",
+      "requires": [
+        {
+          "id": "msche-standards.evidence",
+          "slot": "constraints",
+          "text": "An accreditation evidence export gives, for any period, every award with its rubric, evaluator qualifications, committee decision and the improvement actions recorded"
+        },
+        {
+          "id": "msche-standards.criteria",
+          "slot": "constraints",
+          "text": "The written criteria for awarding credit for prior learning are published from the rubrics and settings the tool runs on, with their version and date"
+        }
+      ]
+    },
+    {
+      "id": "nysed-credit-experience",
+      "name": "NYSED expectations for credit for experience",
+      "source": {
+        "url": "https://www.nysed.gov/college-university-evaluation/department-expectations-admissions-academic-support-services-credit",
+        "title": "Department Expectations: Admissions, Academic Support Services, Credit for Experience (Application for Registration of a New Program, Task 2)",
+        "publisher": "New York State Education Department, Office of College and University Evaluation",
+        "read": "2026-11-29"
+      },
+      "says": "Credit for experience follows a written, defensible institutional policy, and a detailed written process for evaluation; credit is granted only for learning shown to be equivalent to the institution's curricula. Evaluators may be professionals in the field; evidence may be essays and other evidence of learning; data gathered is used to improve programs.",
+      "requires": [
+        {
+          "id": "nysed-credit-experience.written",
+          "slot": "constraints",
+          "text": "The written evaluation process published to students and evaluators is generated from the tool's own configuration, so the process people follow is the process written down"
+        }
+      ]
+    }
+  ],
+  "stakeholders": [
+    {
+      "id": "uup-contract",
+      "name": "UUP: the 2026-2031 agreement with New York State, Article 44 on Artificial Intelligence",
+      "source": {
+        "url": "https://uupinfo.org/contract/pdf/26-31/Agreement%20Summary.pdf",
+        "title": "2026-31 UUP/NYS Agreement Overview",
+        "publisher": "United University Professions",
+        "read": "2026-11-29"
+      },
+      "says": "Ratified in July 2026. Article 44 puts accountability for work done by or with AI on people, and keeps courses under the direction and responsibility of the assigned human instructor of record; UUP describes these as grievable AI protections.",
+      "requires": [
+        {
+          "id": "uup-contract.of-record",
+          "slot": "constraints",
+          "text": "Every recommendation names the faculty evaluator of record who is accountable for it, whether or not the AI review was used",
+          "mark": "significant"
+        }
+      ]
+    },
+    {
+      "id": "uup-principles",
+      "name": "UUP Statement of Principles on Artificial Intelligence",
+      "source": {
+        "url": "https://uupinfo.org/resources/pdf/UUPStatementPrinciplesAI.pdf",
+        "title": "UUP Statement of Principles on Artificial Intelligence (16 December 2024)",
+        "publisher": "United University Professions",
+        "read": "2026-11-29"
+      },
+      "says": "UUP will keep the most autonomy and discretion for members to do their jobs as they see fit, with or without AI, notes that members often decline to use these systems, and will retain every right to negotiate terms and conditions of employment as they relate to AI.",
+      "requires": [
+        {
+          "id": "uup-principles.choice",
+          "slot": "constraints",
+          "text": "An evaluator can turn the AI review off for their own requests, and the tool works the same for them without it"
+        }
+      ]
+    },
+    {
+      "id": "osc-ai-audit",
+      "name": "NYS Comptroller audit: Artificial Intelligence Governance at SUNY (Report 2024-S-33)",
+      "source": {
+        "url": "https://www.osc.ny.gov/state-agencies/audits/2026/08/11/artificial-intelligence-governance",
+        "title": "Artificial Intelligence Governance (State University of New York, Report 2024-S-33)",
+        "publisher": "Office of the New York State Comptroller",
+        "read": "2026-11-29"
+      },
+      "says": "Issued 11 August 2026. SUNY System Administration had no effective AI governance framework or inventory of systems with AI capabilities, and none of the four sampled campuses required or carried out procedures to test their AI systems for accuracy or bias. The audit recommends an effective AI governance structure.",
+      "requires": [
+        {
+          "id": "osc-ai-audit.tested",
+          "slot": "measures",
+          "text": "Accuracy and bias tests of the AI review tier, run each term on held-back requests with identities varied, with results kept",
+          "tolerance": "run every term; a failed test pauses the tier until a person signs it back on"
+        },
+        {
+          "id": "osc-ai-audit.inventory",
+          "slot": "constraints",
+          "text": "The AI review tier is entered in SUNY Empire's inventory of AI systems, with its model seats and providers, before it is turned on"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "suny-step",
+      "name": "SUNY Transfer Equivalency Platform (STEP)",
+      "source": {
+        "url": "https://transfer.suny.edu/faculty-staff/step/",
+        "title": "SUNY Transfer Equivalency Platform",
+        "publisher": "SUNY Transfer",
+        "read": "2026-11-29"
+      },
+      "says": "A central record of SUNY's transfer course equivalencies and transfer catalog data, system neutral so it works with several information systems; editor accounts on campus manage configuration, reporting and Transfer Path courses. No public API or bulk export is described.",
+      "requires": [
+        {
+          "id": "suny-step.source",
+          "slot": "constraints",
+          "text": "Course equivalencies and Transfer Path courses are read from STEP, with the date they were read, rather than kept by hand in the tool"
+        }
+      ]
+    },
+    {
+      "id": "suny-transfer-paths",
+      "name": "SUNY Transfer Paths",
+      "source": {
+        "url": "https://www.suny.edu/attend/Get-Started/Transfer-Students/SUNY-Transfer-Paths/",
+        "title": "SUNY Transfer Paths",
+        "publisher": "State University of New York",
+        "read": "2026-11-29"
+      },
+      "says": "Discipline-specific guides that summarise the common lower-division requirements shared by all SUNY campuses for similar majors; they guide course choice and guarantee neither admission nor transfer.",
+      "requires": []
+    },
+    {
+      "id": "suny-ge",
+      "name": "SUNY General Education Framework (SUNY GE)",
+      "source": {
+        "url": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/",
+        "title": "SUNY General Education Framework (SUNY GE)",
+        "publisher": "SUNY System Administration",
+        "read": "2026-11-29"
+      },
+      "says": "Ten knowledge and skills areas and three core competencies; the framework amended by Board resolution 2024-64 applies to students entering in or after fall 2026, with Information Literacy revised and Civic Discourse new from then.",
+      "requires": [
+        {
+          "id": "suny-ge.version",
+          "slot": "constraints",
+          "text": "General Education areas are kept by framework version, and each award records the version that applies to the student's entry term"
+        }
+      ]
+    },
+    {
+      "id": "banner-ethos",
+      "name": "Ellucian Banner through Ellucian Ethos",
+      "source": {
+        "url": "https://iit.edu/ots/software/ethos",
+        "title": "What is Ethos",
+        "publisher": "Illinois Institute of Technology, Office of Technology Services",
+        "read": "2026-11-29"
+      },
+      "says": "A Banner campus's description of Ethos: one data model over Banner that powers its APIs and integrations, maintained by central IT for the departments writing Banner integrations. It shows the integration layer a Banner campus expects new systems to use; SUNY Empire's own arrangement is an open question.",
+      "requires": [
+        {
+          "id": "banner-ethos.layer",
+          "slot": "constraints",
+          "text": "Awards go to Banner through the integration layer SUNY Empire's IT names, never by writing to Banner's tables directly"
+        }
+      ]
+    },
+    {
+      "id": "entra-oidc",
+      "name": "Microsoft Entra ID sign-in (OpenID Connect)",
+      "source": {
+        "url": "https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc",
+        "title": "OpenID Connect (OIDC) on the Microsoft identity platform",
+        "publisher": "Microsoft Learn",
+        "read": "2026-11-29"
+      },
+      "says": "Sign-in for Entra accounts through OpenID Connect, with endpoints discovered from each tenant's configuration document and ID tokens validated by signature, nonce and state.",
+      "requires": [
+        {
+          "id": "entra-oidc.discovery",
+          "slot": "constraints",
+          "text": "Sign-in reads the SUNY Empire tenant's OpenID configuration document and validates every ID token's signature, nonce and state"
+        }
+      ]
+    }
+  ],
+  "peers": [
+    {
+      "id": "pla-planner",
+      "name": "PLA Planner on Lotus Notes (SUNY Empire, the system being replaced)",
+      "source": {
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "title": "Individualized Credit for Prior Learning (iCPL)",
+        "publisher": "Empire State University catalog",
+        "read": "2026-11-29"
+      },
+      "says": "Where SUNY Empire's mentors review drafts and submit learning descriptions to the Office of Prior Learning today, with the evaluator and committee workflow on the same Domino servers.",
+      "well": [
+        "Carries the whole iCPL process the faculty know, in their words",
+        "Years of requests, reports and decisions are in it"
+      ],
+      "short": [
+        "Runs on Lotus Notes, the last process at SUNY Empire not moved off it",
+        "No side-by-side view of essay, evidence, degree plan and criteria; reports are typed from nothing",
+        "No blind scoring, no bias checks, no SUNY inventory export"
+      ],
+      "requires": []
+    },
+    {
+      "id": "tesu-pla",
+      "name": "Thomas Edison State University: portfolio assessment",
+      "source": {
+        "url": "https://www.tesu.edu/pla",
+        "title": "Prior Learning Assessment",
+        "publisher": "Thomas Edison State University",
+        "read": "2026-11-29"
+      },
+      "says": "Each portfolio is matched to a specific course: the office supplies that course's learning outcomes, the student shows their learning is equivalent, and a course (PLA-1010) teaches the method. Some course types cannot be earned by portfolio and are pointed to exams instead.",
+      "well": [
+        "Outcomes are given to the student before they write",
+        "A course teaches how to write a portfolio",
+        "Clear about which courses a portfolio cannot earn"
+      ],
+      "short": [
+        "Learning must fit one existing course; learning that spans courses is split or lost",
+        "No blind scoring of the portfolio"
+      ],
+      "requires": []
+    },
+    {
+      "id": "charter-oak-portfolio",
+      "name": "Charter Oak State College: portfolio assessment",
+      "source": {
+        "url": "https://www.charteroak.edu/catalog/current/sources_credit/portfolio_assessment.php",
+        "title": "Portfolio Assessment",
+        "publisher": "Charter Oak State College catalog",
+        "read": "2026-11-29"
+      },
+      "says": "A portfolio names a specific credit-bearing course and shows the learning with a narrative and documents, after a required eight-week course (IDS 102) passed with a C or better. Faculty recommend credit, ask for more within 30 days, or decline; one resubmission is allowed. Credit shows as P on the transcript; graduate CPL is capped at six credits.",
+      "well": [
+        "The first portfolio is included with the portfolio course",
+        "Faculty can ask for more evidence, with a deadline, before deciding",
+        "Rules on resubmission and caps are explicit"
+      ],
+      "short": [
+        "A course match is required",
+        "A three-credit course stands between the student and their first request"
+      ],
+      "requires": []
+    },
+    {
+      "id": "learningcounts",
+      "name": "CAEL LearningCounts",
+      "source": {
+        "url": "https://www.cael.org/hubfs/2017-Learning%20Counts%20Report.pdf",
+        "title": "What Happens When Learning Counts? Measuring the Benefits of Prior Learning Assessment for the Adult Learner (September 2017)",
+        "publisher": "Council for Adult and Experiential Learning",
+        "read": "2026-11-29"
+      },
+      "says": "A national online portfolio service run by CAEL for partner institutions: a portfolio course, then course-match portfolios assessed by CAEL-trained faculty with disciplinary credentials, whose credit recommendations partners have agreed to accept. In the study, portfolio credit earners completed degrees at 64% against 35% for those without (a correlation, not a cause).",
+      "well": [
+        "Trained, credentialed assessors at national scale",
+        "Standardised portfolios and recommendations",
+        "Evidence that earning portfolio credit goes with completing a degree"
+      ],
+      "short": [
+        "The assessor is outside the university, so the award rests on an outside recommendation rather than on the university's own faculty",
+        "Course-match only",
+        "Fees and data leave the university"
+      ],
+      "requires": []
+    },
+    {
+      "id": "excelsior-cpl",
+      "name": "Excelsior University: transfer and evaluated credit",
+      "source": {
+        "url": "https://www.excelsior.edu/policy/transfer-credit-sources/",
+        "title": "Transfer and Evaluated Credit Sources",
+        "publisher": "Excelsior University",
+        "read": "2026-11-29"
+      },
+      "says": "Credit for prior learning from elsewhere is accepted only when transcribed as course analogs with specific course titles, and block credit is not accepted except for law enforcement block credit.",
+      "well": [
+        "Credit that names course analogs moves cleanly into a degree audit"
+      ],
+      "short": [
+        "What does not fit a course analog does not move",
+        "The page says nothing of how its own assessments are made"
+      ],
+      "requires": [
+        {
+          "id": "excelsior-cpl.analog",
+          "slot": "constraints",
+          "text": "Where an award meets a specific course, the award record names the course, so another institution can read it as a course analog"
+        }
+      ]
+    }
+  ],
+  "fit": [
+    {
+      "id": "fit.keep-icpl",
+      "choice": "Keep SUNY Empire's iCPL process as it is, and move it off Notes",
+      "why": "The process is SUNY Empire's policy (100.101) and the one its accreditor has seen; the faculty who run it do not want to switch, so the tool must be an upgrade to the same process, not a new one.",
+      "adopted": [
+        {
+          "from": "empire-icpl",
+          "what": "mentor, Office of Prior Learning, evaluator with a real-time interview, faculty committee and registrar, in that order and in those words",
+          "why": "faculty keep every step they know; nothing has to be re-approved by governance"
+        },
+        {
+          "from": "pla-planner",
+          "what": "every open request, report and decision, with its history",
+          "why": "nothing in Notes is lost when it is retired"
+        }
+      ],
+      "different": [
+        {
+          "from": "pla-planner",
+          "what": "essay, evidence, degree plan and criteria side by side, and the evaluator's report pre-filled from the request and the rubric",
+          "why": "less typing and fewer steps is what makes it an upgrade rather than a lateral move"
+        }
+      ],
+      "traces": [
+        "empire-icpl",
+        "Nothing a faculty member can do in Notes today is lost",
+        "Every open request, past report and committee decision in Lotus Notes is carried over"
+      ]
+    },
+    {
+      "id": "fit.outcomes-not-courses",
+      "choice": "Judge learning against program and course outcomes as a framework, not against one required course",
+      "why": "SUNY Empire does not require a course equivalent to allow or refuse a request, and adult learning from work rarely fits one course; the mapping layer shows how the same learning meets several courses or programs.",
+      "adopted": [
+        {
+          "from": "tesu-pla",
+          "what": "the outcomes the learning will be judged against, given to the student before they write",
+          "why": "CAEL's clear-outcomes standard, and the strongest practice among the peers"
+        },
+        {
+          "from": "excelsior-cpl",
+          "what": "naming the course where an award does meet one",
+          "why": "so the credit reads as a course analog when the student moves on"
+        }
+      ],
+      "different": [
+        {
+          "from": "tesu-pla",
+          "what": "no required course match",
+          "why": "a course-match rule would refuse learning SUNY Empire's own policy accepts"
+        },
+        {
+          "from": "charter-oak-portfolio",
+          "what": "no required portfolio course before the first request",
+          "why": "the mentor already guides the learning description at SUNY Empire; a three-credit course would add cost and time the process does not need"
+        }
+      ],
+      "traces": [
+        "Course equivalents are a framework",
+        "cael-standards.criteria-first",
+        "excelsior-cpl.analog",
+        "A mapping layer lines up the learning"
+      ]
+    },
+    {
+      "id": "fit.own-faculty",
+      "choice": "SUNY Empire's own faculty assess and award, rather than an outside assessment service",
+      "why": "SUNY Policy 2023-8 keeps academic standards with campus faculty, UUP's contract keeps a human of record accountable, and Middle States expects learning assessed by qualified professionals the university answers for.",
+      "adopted": [
+        {
+          "from": "learningcounts",
+          "what": "trained, credentialed assessors, with training recorded",
+          "why": "CAEL's trained-practitioners standard, which LearningCounts shows can be held at scale"
+        }
+      ],
+      "different": [
+        {
+          "from": "learningcounts",
+          "what": "no outside assessor and no outside recommendation the university has agreed in advance to accept",
+          "why": "the award must rest on the faculty committee's own decision, and the essay and fee stay with the university"
+        }
+      ],
+      "traces": [
+        "Only the faculty committee awards credit",
+        "uup-contract.of-record",
+        "cael-standards.trained"
+      ]
+    },
+    {
+      "id": "fit.blind",
+      "choice": "Score blind first, and reveal identity only after the score is recorded",
+      "why": "No peer removes identity before scoring; CAEL's equity standard and the SUNY and State AI policies' bias reviews ask for exactly what blind scoring makes measurable: whether the same learning gets the same score whoever wrote it.",
+      "adopted": [
+        {
+          "from": "cael-standards",
+          "what": "assessment that advances equity and access",
+          "why": "the standard SUNY Empire's own policy cites"
+        }
+      ],
+      "different": [
+        {
+          "from": "tesu-pla",
+          "what": "the assessor never sees the student's name, employer or demographics before scoring",
+          "why": "removes the chance for cultural or racial bias to enter the score, and lets the tool show it did"
+        }
+      ],
+      "traces": [
+        "Reviewers never see student identity before their blind score is recorded",
+        "empire-icpl.interview"
+      ]
+    },
+    {
+      "id": "fit.ai-sandwich",
+      "choice": "An optional AI review: three model families inside a deterministic sandwich, seen by the evaluator after their own score",
+      "why": "It gives evaluators a cited starting point without deciding anything: the State forbids automated final decisions, SUNY puts accountability on people and asks for bias review and explanation, the Comptroller found no SUNY campus testing AI for accuracy or bias, and UUP keeps the choice with faculty.",
+      "adopted": [
+        {
+          "from": "nys-ai",
+          "what": "no automated final decision, and a risk assessment before use",
+          "why": "the State's rule, and the safest reading for SUNY whether or not it is formally in scope"
+        },
+        {
+          "from": "osc-ai-audit",
+          "what": "accuracy and bias tests every term, kept with the tier",
+          "why": "what the audit found missing at every campus it sampled"
+        }
+      ],
+      "different": [
+        {
+          "from": "learningcounts",
+          "what": "the machine reads the essay with no identity and only recommends, with every claim citing the passages it rests on",
+          "why": "a recommendation from outside the university is what SUNY Empire is not adopting; a cited, checkable recommendation inside it is different in kind"
+        },
+        {
+          "from": "uup-principles",
+          "what": "the tier is off for any evaluator who does not want it",
+          "why": "faculty autonomy with or without AI is UUP's first principle"
+        }
+      ],
+      "traces": [
+        "The AI tier recommends; it never awards credit",
+        "An evaluator can score before seeing the AI review",
+        "nys-ai.no-final",
+        "osc-ai-audit.tested",
+        "uup-principles.choice",
+        "suny-ai-policy"
+      ]
+    },
+    {
+      "id": "fit.build-on",
+      "choice": "Build on SUNY's shared catalogue data, Banner's integration layer and Entra sign-in, rather than rebuilding them",
+      "why": "STEP, Transfer Paths and SUNY GE are where course equivalencies, shared lower-division requirements and General Education areas already live; Banner and Entra are what SUNY Empire runs. Copying them into the tool would drift from the source of truth.",
+      "adopted": [
+        {
+          "from": "suny-step",
+          "what": "course equivalencies and Transfer Path courses as the framework the mapping layer shows",
+          "why": "one SUNY-wide source, kept by campus editors"
+        },
+        {
+          "from": "suny-ge",
+          "what": "General Education areas by framework version",
+          "why": "the fall 2026 framework changes two competencies; awards must carry the version that applies"
+        }
+      ],
+      "different": [
+        {
+          "from": "banner-ethos",
+          "what": "the tool sends awards through the integration SUNY Empire's IT names, and never writes Banner's tables",
+          "why": "the registrar's record stays the registrar's"
+        }
+      ],
+      "traces": [
+        "suny-step.source",
+        "suny-ge.version",
+        "banner-ethos.layer",
+        "entra-oidc.discovery",
+        "Sign in with SUNY Empire accounts"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q.nys-scope",
+      "text": "Does NYS-P24-001 apply to SUNY Empire as a State Entity, or does the SUNY Systemwide AI Policy govern it alone?",
+      "why": "If it applies, the risk assessment and the AI inventory entry are required, not only prudent; the design meets both either way.",
+      "from": [
+        "nys-ai",
+        "suny-ai-policy"
+      ]
+    },
+    {
+      "id": "q.campus-ai-policy",
+      "text": "Has SUNY Empire published its campus AI policy (due 31 December 2026), and what review does it require before the AI tier is turned on?",
+      "why": "It sets who approves the tier and what the approval record must hold.",
+      "from": [
+        "suny-ai-policy",
+        "osc-ai-audit"
+      ]
+    },
+    {
+      "id": "q.load-limit",
+      "text": "What limit does the Office of Prior Learning set on the credit one evaluator may assess for one student?",
+      "why": "It is the number the assignment warning checks against.",
+      "from": [
+        "empire-cpl-policy"
+      ]
+    },
+    {
+      "id": "q.banner-path",
+      "text": "Which Banner integration does SUNY Empire's IT allow for awards: Ethos APIs, another API, or a file the registrar loads?",
+      "why": "It decides the outbound connector and how an award is confirmed back.",
+      "from": [
+        "banner-ethos"
+      ]
+    },
+    {
+      "id": "q.step-data",
+      "text": "Can SUNY Empire's STEP editors export course equivalencies and Transfer Path courses, and how often?",
+      "why": "STEP describes no public API; the mapping layer needs a dated feed.",
+      "from": [
+        "suny-step",
+        "suny-transfer-paths"
+      ]
+    },
+    {
+      "id": "q.uup-review",
+      "text": "When should the UUP chapter and the faculty senate see the design: before a pilot, or before the AI tier is turned on?",
+      "why": "Changes to faculty terms of work are bargained; seeing the design early avoids a grievance after launch.",
+      "from": [
+        "uup-contract",
+        "uup-principles"
+      ]
+    }
+  ]
+}

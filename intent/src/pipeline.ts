@@ -16,6 +16,7 @@ import { shaped } from './questions.ts';
 import { detectDomain, loadRoles, primaryPeople, staffBranch, type Roles } from './roles.ts';
 import { hitStatements, loadLexicon, resolveTerms, type Lexicon } from './lexicon.ts';
 import type { IntentModel } from './model.ts';
+import { readResearch, type Research } from './research.ts';
 
 /** The defaults every application starts from, before the audience profile or the person's words change them. */
 export const TITLE_DEFAULTS: Readonly<Record<string, string>> = {
@@ -46,6 +47,8 @@ export interface Prepared {
   readonly people: People;
   /** The factory spec sheet, every choice filled in. */
   readonly options: Settled;
+  /** What R&D found, when a research brief was given: the brief, or why it does not count, and where its requirements landed. */
+  readonly research?: Research;
 }
 
 /** A balloon key that survives rewording of case and punctuation, so numbers stay put across revisions. */
@@ -142,6 +145,8 @@ export interface Input {
   readonly people?: People;
   /** The factory spec sheet: which interfaces are switched on. */
   readonly options?: Options;
+  /** The research brief R&D gathered for this intent, as given; it is checked against the schema before anything counts. */
+  readonly research?: unknown;
 }
 
 /** How one person who will use the software is tuned: what they need for a journey to count as walked by them. */
@@ -215,6 +220,7 @@ export function prepare(input: Input): Prepared {
 
   // Prerequisites, implications and the other side, by rule.
   statements.push(...derive([...model.context, ...model.requirements.map((r) => r.text), ...model.examples.map((e) => `${e.given} ${e.when} ${e.then}`)]));
+
 
   // Who is involved, offered from the kind of work: the primary people, and a branch of taps for any staff.
   const roles = input.roles ?? loadRoles();
@@ -354,9 +360,14 @@ export function prepare(input: Input): Prepared {
     return v ? v.replace(/ \(for "[^"]+"\)$/, '') : undefined;
   };
 
+  // What R&D found, last, once every answer is in: each requirement the holder has not already written goes on the
+  // schematic, supplied by research with its source, for the holder to confirm or change.
+  const research = input.research === undefined ? undefined : readResearch(input.research, statements);
+  if (research) statements.push(...research.statements);
+
   const untied = model.context.filter((t) => !hits.some((h) => t.includes(h.words)));
   const finalModel = end === model.end ? model : { ...model, end };
-  return { model: finalModel, title: resolveClashes(titleBlock(hits.map((h) => ({ term: h.term.term, choices: h.term.choices }))), asks, clashChoice), statements: assignBalloons(statements.map(fromFactory), input.prior), questions: shaped(remaining), unread, untied, instruments: { design: lexicon.version, roles: roles.version ?? 'unversioned' }, journeys: { accepted: [...(input.journeys?.accepted ?? [])].sort(), own: input.journeys?.own ?? [] }, people: input.people ?? {}, options: settleSheet(input.options) };
+  return { model: finalModel, title: resolveClashes(titleBlock(hits.map((h) => ({ term: h.term.term, choices: h.term.choices }))), asks, clashChoice), statements: assignBalloons(statements.map(fromFactory), input.prior), questions: shaped(remaining), unread, untied, instruments: { design: lexicon.version, roles: roles.version ?? 'unversioned' }, journeys: { accepted: [...(input.journeys?.accepted ?? [])].sort(), own: input.journeys?.own ?? [] }, people: input.people ?? {}, options: settleSheet(input.options), ...(research ? { research: research.research } : {}) };
 }
 
 /**

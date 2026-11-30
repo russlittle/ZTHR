@@ -14,7 +14,17 @@ export type Supplier =
   | { readonly kind: 'parse'; readonly families: readonly string[] }
   | { readonly kind: 'lexicon'; readonly term: string }
   | { readonly kind: 'derived'; readonly rule: string }
-  | { readonly kind: 'part'; readonly part: string };
+  | { readonly kind: 'part'; readonly part: string }
+  | { readonly kind: 'research'; readonly finding: string; readonly source: Cited };
+
+/** Where a finding was read: the address, its title, and the day it was read. */
+export interface Cited {
+  readonly url: string;
+  readonly title: string;
+  /** The day it was read, as YYYY-MM-DD. */
+  readonly read: string;
+  readonly publisher?: string;
+}
 
 export interface Statement {
   readonly id: string;
