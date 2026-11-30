@@ -94,17 +94,16 @@ interface State {
   /** When this work last changed, so the newer of this browser's copy and the workspace's is the one kept. */
   savedAt?: string;
 }
-type View = 'map' | 'review' | 'hire' | 'outcomes' | 'information' | 'compliance' | 'operations' | 'structure' | 'plan' | 'build' | 'preview' | 'parts';
+type View = 'map' | 'review' | 'outcomes' | 'information' | 'compliance' | 'operations' | 'structure' | 'plan' | 'build' | 'preview' | 'parts';
 /** The studio serves two departments from one state: the intent studio says what it must do, engineering specifies it. */
 const DEPT: 'intent' | 'engineering' = document.body.dataset['dept'] === 'engineering' ? 'engineering' : 'intent';
 const DEPT_VIEWS: Record<typeof DEPT, readonly View[]> = {
-  intent: ['map', 'review', 'hire', 'parts', 'structure'],
+  intent: ['map', 'review', 'parts', 'structure'],
   engineering: ['outcomes', 'information', 'compliance', 'operations', 'plan', 'build', 'preview'],
 };
 const ALL_VIEWS: readonly { key: View; label: string; ico: string }[] = [
   { key: 'map', label: 'Intent map', ico: 'end' },
   { key: 'review', label: 'Review', ico: 'scenario' },
-  { key: 'hire', label: 'The hire', ico: 'doc' },
   { key: 'outcomes', label: 'Outcomes', ico: 'gauge' },
   { key: 'information', label: 'Information', ico: 'group' },
   { key: 'compliance', label: 'Compliance', ico: 'control' },
@@ -928,8 +927,6 @@ function viewBody(p: Prepared, parts: string): string {
       return inspectionPlan(g, suggestJourneys(p), new Set(state.journeys.accepted), state.planFilter, people(p));
     case 'review':
       return reviewView(lastReview!, state.holder, state.tune, trailOf(p), state.product);
-    case 'hire':
-      return `<div class="view-bar"><p class="view-lede">The same schematic, in the terms a leader uses for any hire: the job, how you would know it is done well, and what would make it a good hire a year from now.</p></div>${hireCard(p)}`;
     case 'compliance':
       return complianceView(p, schemaOf(p));
     case 'operations':
@@ -1085,24 +1082,6 @@ function setView(v: View, focusTab = true) {
   scheduleSave();
   render();
   if (focusTab) document.getElementById(`tab-${v}`)?.focus();
-}
-
-/**
- * The hire: Christensen's questions, answered from the frame. What job is this hired for; how would you know
- * it is doing a good job; at the end of the year, what says it was a good hire. Empty answers show as gaps.
- */
-function hireCard(p: Prepared): string {
-  const of = (slot: Slot) => p.statements.filter((s) => s.slot === slot);
-  const job = [...of('problem'), ...of('outcome')];
-  const good = of('measures');
-  const year = p.model.end ? [p.model.end] : of('why').map((s) => s.text);
-  const list = (xs: string[], gap: string) =>
-    xs.length ? `<ul>${xs.slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${xs.length > 3 ? `<p class="more">and ${xs.length - 3} more on the schematic</p>` : ''}` : `<p class="gap">${gap}</p>`;
-  return `<section class="hire" aria-labelledby="h-hire"><h3 id="h-hire">If this were a hire</h3><div class="hire-grid">
-<div><h4>The job it is hired for</h4>${list(job.map((s) => s.text), 'Not said yet: what goes wrong today, and what will be true when it is fixed?')}</div>
-<div><h4>How you would know it is doing a good job</h4>${list(good.map((s) => `${s.text}${s.tolerance && s.tolerance !== 'exactly as stated' ? `, held to ${s.tolerance}` : ''}`), 'Not said yet: what would you check, and how close is close enough?')}</div>
-<div><h4>At the end of the year, a good hire if</h4>${list(year, 'Not said yet: what is all this ultimately for?')}</div>
-</div><p class="credit">These are Clayton M. Christensen's hiring questions, from his jobs-to-be-done theory: <cite>Competing Against Luck</cite> (Christensen, Hall, Dillon and Duncan, HarperBusiness, 2016) and "Know Your Customers' Jobs to Be Done" (<cite>Harvard Business Review</cite>, September 2016).</p></section>`;
 }
 
 function titleBlock(p: Prepared): string {
@@ -2089,6 +2068,8 @@ function start() {
   try {
     const saved = localStorage.getItem(LOCAL);
     if (saved) state = { ...empty(), ...(JSON.parse(saved) as State) };
+    // A view that has since moved (the hire is now the product's, on its line) opens the map instead.
+    if (!ALL_VIEWS.some((v) => v.key === state.view)) state.view = 'map';
   } catch {
     /* nothing kept in this browser */
   }

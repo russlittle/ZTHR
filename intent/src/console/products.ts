@@ -9,6 +9,7 @@
  * works out what is different about it. A built-in example opened in the studio and left as it came is not one of the
  * person's products: it is neither listed nor kept here.
  */
+import { draftHire, hireLines, recommendedHire, withHire, type HireAnswers } from '../hire.ts';
 import type { Options } from '../interfaces.ts';
 import { untouchedCopyOf } from '../studio/examples.ts';
 
@@ -23,6 +24,8 @@ export interface Line {
   /** The end every product in the line serves. */
   readonly end: string;
   readonly defaults: Options;
+  /** The hire every product in the line starts from: the job, and how anyone would know it is done well. */
+  readonly hire?: HireAnswers;
   readonly products: readonly string[];
   readonly at: string;
 }
@@ -53,7 +56,7 @@ export const saveLines = (ls: readonly Line[]) => put(LINES, { lines: ls });
 export function saveLine(l: Omit<Line, 'id' | 'at' | 'products'> & { id?: string }): Line {
   const all = lines();
   const was = l.id ? all.find((x) => x.id === l.id) : undefined;
-  const line: Line = { id: was?.id ?? `line-${Date.now().toString(36)}`, at: was?.at ?? new Date().toISOString(), products: was?.products ?? [], name: l.name, serves: l.serves, end: l.end, defaults: l.defaults };
+  const line: Line = { id: was?.id ?? `line-${Date.now().toString(36)}`, at: was?.at ?? new Date().toISOString(), products: was?.products ?? [], name: l.name, serves: l.serves, end: l.end, defaults: l.defaults, ...(l.hire ? { hire: l.hire } : {}) };
   saveLines([...all.filter((x) => x.id !== line.id), line]);
   return line;
 }
@@ -119,7 +122,9 @@ export function openProduct(name: string): void {
 /** Start a product in a line: its spec sheet begins from the line's choices, its schematic from the line's end. */
 export function startProduct(name: string, line: Line): void {
   stash();
-  const words = `# ${name}\n\n## The end in mind\n\n${line.end}\n\n## What it should do\n\n- \n`;
+  // The product's hire comes from the line; a line that never chose one gives its recommended answers.
+  const d = draftHire(line.serves, line.end);
+  const words = withHire(`# ${name}\n\n## The end in mind\n\n${line.end}\n\n## What it should do\n\n- \n`, hireLines(d, line.hire ?? recommendedHire(d)));
   put(CURRENT, { v: 1, path: `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`, words, product: name, options: line.defaults, view: 'map' });
   saveLines(lines().map((l) => (l.id === line.id ? { ...l, products: [...new Set([...l.products, name])] } : l)));
 }

@@ -311,3 +311,12 @@ footer.foot { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14
   .ptabs-wrap { margin-top: 14px; }
 }
 #lines-status:empty { position: absolute; }
+
+/* The line's hire: drafted answers, recommended ones ticked, each with where it comes from. */
+.hire-set { border-top: 1px solid var(--field); padding-top: 12px; }
+.hire-set h3 { margin: 0 0 4px; }
+.hire-q .opts { display: grid; gap: 4px; }
+.hire-q .chk { align-items: flex-start; flex-wrap: wrap; }
+.hire-q .chk input { margin-top: 3px; }
+.hire-q .src-tag { flex-basis: 100%; margin-left: 24px; font-size: .85em; }
+.hire-sum ul { margin: 6px 0 0; }

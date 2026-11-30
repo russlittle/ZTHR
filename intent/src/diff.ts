@@ -2,6 +2,7 @@
  * The structural diff: two independent readings of the same intent, compared field by field. What both say is
  * kept; every difference becomes one question showing both readings. No model judges whether they agree.
  */
+import { rangeOf } from './tolerance.ts';
 import type { Consequence, Question, Reading, Slot, Statement } from './frame.ts';
 
 const STOP = new Set(['a', 'an', 'the', 'to', 'of', 'and', 'or', 'for', 'in', 'on', 'is', 'are', 'be', 'it', 'that', 'their', 'they', 'with', 'so', 'not', 'get', 'getting']);
@@ -67,8 +68,22 @@ export function diffReadings(a: Reading, b: Reading): DiffResult {
   const agreed: Statement[] = [];
   const questions: Question[] = [];
   let n = 0;
-  // Where the readings split, nothing is recommended: each family's answer is shown beside the other.
-  const split = (x: string, y: string) => ({ picks: [], why: `The readings differ: ${a.family} says one thing, ${b.family} another. Only you know which you meant.`, from: { [x]: [a.family], [y]: [b.family] } });
+  // Where the readings split, each family's answer is shown beside the other, and the fuller one is recommended:
+  // it keeps more of what the person said, and pressing on with it never loses a part of their meaning.
+  const fuller = (x: string, y: string) => (words(y).size > words(x).size ? y : x);
+  const split = (x: string, y: string) => ({ picks: [fuller(x, y)], why: `The readings differ: ${a.family} says one thing, ${b.family} another. The fuller one is recommended, as it keeps more of what you said; pick the other if that is what you meant.`, from: { [x]: [a.family], [y]: [b.family] } });
+  // A tolerance the readings disagree on: the stricter is recommended. It can be loosened on evidence; a loose one hides failure.
+  const stricter = (x: string, y: string) => {
+    const r = (t: string) => rangeOf(t);
+    const [p, q] = [r(x), r(y)];
+    if (p.kind === 'rate' && q.kind === 'rate') return q.min > p.min ? y : x;
+    if (p.kind === 'time' && q.kind === 'time') return q.maxMs < p.maxMs ? y : x;
+    if (p.kind === 'count' && q.kind === 'count') return q.max < p.max ? y : x;
+    return p.kind === 'unread' && q.kind !== 'unread' ? y : x;
+  };
+  const strict = (x: string, y: string) => ({ picks: [stricter(x, y)], why: `The readings differ: ${a.family} says one thing, ${b.family} another. The stricter is recommended, since it can be loosened once there is evidence and a loose one hides failure.`, from: { [x]: [a.family], [y]: [b.family] } });
+  // Items only one reading found were still found in the person's words: keeping them is the expected answer.
+  const keepAll = (xs: readonly string[], said: Record<string, string[]>) => ({ picks: [...xs], why: 'Each was found in your words by one of the two readings; which one is shown beside it. They are kept unless you untick one that is wrong.', from: said });
   const ask = (slot: Slot, text: string, choices: string[]) => questions.push({ id: `D${++n}`, origin: 'diff', slot, text, choices, protects: PROTECTS[slot], consequence: WEIGHT[slot], ...(choices.length === 2 ? { suggest: split(choices[0]!, choices[1]!) } : {}) });
   const keep = (slot: Slot, text: string, tolerance?: string) =>
     agreed.push({ id: `P${agreed.length + 1}`, slot, text, state: 'assumed', supplied: { kind: 'parse', families }, ...(tolerance === undefined ? {} : { tolerance }) });
@@ -103,7 +118,7 @@ export function diffReadings(a: Reading, b: Reading): DiffResult {
       }
     });
     if (only.length)
-      questions.push({ id: `D${++n}`, origin: 'diff', slot, text: `Which of these are ${noun}? Pick any that apply.`, choices: only, answer: { kind: 'multi', options: only, other: true }, protects: PROTECTS[slot], consequence: WEIGHT[slot], suggest: { picks: [], why: 'Only one of the two readings found each of these; which reading is shown beside it.', from: said } });
+      questions.push({ id: `D${++n}`, origin: 'diff', slot, text: `Which of these are ${noun}? Pick any that apply.`, choices: only, answer: { kind: 'multi', options: only, other: true }, protects: PROTECTS[slot], consequence: WEIGHT[slot], suggest: keepAll(only, said) });
   };
   lists('outcome', a.outcomes, b.outcomes, 'outcomes');
   lists('constraints', a.constraints, b.constraints, 'things that must always or never happen');
@@ -129,7 +144,7 @@ export function diffReadings(a: Reading, b: Reading): DiffResult {
     used.add(j);
     const other = b.measures[j]!;
     if (same(m.tolerance, other.tolerance, 0.99)) keep('measures', m.text, m.tolerance);
-    else questions.push({ id: `D${++n}`, origin: 'diff', slot: 'measures', text: `How strict should "${m.text}" be?`, choices: [m.tolerance, other.tolerance], tolerates: m.text, protects: PROTECTS.measures, consequence: WEIGHT.measures, suggest: split(m.tolerance, other.tolerance) });
+    else questions.push({ id: `D${++n}`, origin: 'diff', slot: 'measures', text: `How strict should "${m.text}" be?`, choices: [m.tolerance, other.tolerance], tolerates: m.text, protects: PROTECTS.measures, consequence: WEIGHT.measures, suggest: strict(m.tolerance, other.tolerance) });
   }
   b.measures.forEach((m, k) => {
     if (!used.has(k)) {
@@ -138,7 +153,7 @@ export function diffReadings(a: Reading, b: Reading): DiffResult {
     }
   });
   if (onlyMeasures.length)
-    questions.push({ id: `D${++n}`, origin: 'diff', slot: 'measures', text: 'Which of these should measure success? Pick any that apply.', choices: onlyMeasures, answer: { kind: 'multi', options: onlyMeasures, other: true }, protects: PROTECTS.measures, consequence: WEIGHT.measures, suggest: { picks: [], why: 'Only one of the two readings found each of these; which reading is shown beside it.', from: measuredBy } });
+    questions.push({ id: `D${++n}`, origin: 'diff', slot: 'measures', text: 'Which of these should measure success? Pick any that apply.', choices: onlyMeasures, answer: { kind: 'multi', options: onlyMeasures, other: true }, protects: PROTECTS.measures, consequence: WEIGHT.measures, suggest: keepAll(onlyMeasures, measuredBy) });
 
   return { agreed, questions };
 }

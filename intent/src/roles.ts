@@ -74,7 +74,8 @@ export function staffBranch(roles: Roles, d: Domain, about: string): Question {
     origin: 'missing',
     slot: 'people',
     text: `Which ${i === 0 ? 'offices' : 'services'}? Pick any that apply.`,
-    answer: { kind: 'multi', options: o.units, other: true },
+    // The office the person's own sentence names is recommended; with none named, the first, the usual one.
+    answer: { kind: 'multi', options: o.units, other: true, recommended: likeliest(o.units, about) },
     means: Object.fromEntries(o.units.map((u) => [u, { slot: 'people' as const, text: `${u} staff, ${o.name.toLowerCase().replace(/^at /, 'at ').replace(/^in /, 'in ')} (on the other side)` }])),
     protects: 'exactly who sees it',
     consequence: 'high',
@@ -84,12 +85,19 @@ export function staffBranch(roles: Roles, d: Domain, about: string): Question {
     origin: 'missing',
     slot: 'people',
     text: `"${about}": where do these staff work? Pick any that apply.`,
-    answer: { kind: 'multi', options: d.organisations.map((o) => o.name), other: true },
+    answer: { kind: 'multi', options: d.organisations.map((o) => o.name), other: true, recommended: d.organisations[0]!.name },
     means: Object.fromEntries(d.organisations.map((o) => [o.name, { slot: 'assumptions' as const, text: `staff ${o.name.toLowerCase()} are involved` }])),
     follow: { ...Object.fromEntries(d.organisations.map((o, i) => [o.name, [units(o, i)]])), __any__: [access] },
     protects: `who outside the ${person} sees this, and from where`,
     consequence: 'high',
   };
+}
+
+/** The option sharing most words with what was said; the first, the usual one, when none does. */
+function likeliest(options: readonly string[], said: string): string {
+  const ws = new Set(said.toLowerCase().match(/[a-z]{3,}/g) ?? []);
+  const score = (o: string) => (o.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => ws.has(w) || ws.has(`${w}s`) || ws.has(w.replace(/s$/, ''))).length;
+  return options.reduce((best, o) => (score(o) > score(best) ? o : best), options[0]!);
 }
 
 function rec(options: readonly Choice[], fill: (s: string) => string): { recommended?: string } {
