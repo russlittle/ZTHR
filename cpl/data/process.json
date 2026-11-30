@@ -1,0 +1,1100 @@
+{
+  "retrieved": "2026-11-30",
+  "institution": "SUNY Empire State University",
+  "terminology": {
+    "text": "Current catalog and policy say 'Individualized Credit for Prior Learning (iCPL)'; evaluator pages, the student guide and policy keywords still say 'iPLA'. The office is the 'Office of Prior Learning (OPL)' in the catalog, 'Center Office of Academic Review (COAR)' and 'Office of Collegewide Academic Review (OCAR)' on the older evaluator pages. The online tool is 'PLA Planner' (the catalog also calls it 'CPL Planner').",
+    "sources": [
+      {
+        "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Credit for Prior Learning Policy (100.101, effective 9/2/2025)",
+        "url": "https://sunyempire.edu/policies/credit-for-prior-learning-policy.html",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Participants Involved in the iPLA Process",
+        "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/participants/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "cplTypes": {
+    "items": [
+      "Transfer credit (official transcript)",
+      "Standardized exams (CLEP, DANTES, DSST)",
+      "Pre-evaluated training, credentials, certificates and licenses (Empire State University, ACE, National CCRS)",
+      "Military training and occupations (ACE)",
+      "Individualized CPL (iCPL)"
+    ],
+    "sources": [
+      {
+        "title": "Credit for Prior Learning - Undergraduate Catalog",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Credit for Prior Learning Policy (100.101, effective 9/2/2025)",
+        "url": "https://sunyempire.edu/policies/credit-for-prior-learning-policy.html",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "eligibleSourcesOfLearning": {
+    "items": [
+      "Workplace training and experience",
+      "Licenses, certifications and credentials not evaluated by ACE, NCCRS, or the university",
+      "Continuing professional education, including some CEU-bearing training",
+      "Open educational resources such as MOOCs",
+      "Community volunteer work",
+      "Hobbies and recreational activities involving substantial learning",
+      "Independent reading and research",
+      "Study at licensed but unaccredited postsecondary or proprietary schools"
+    ],
+    "alsoListedOnMarketingPage": [
+      "Noncredit courses",
+      "Seminars and in-service training",
+      "Military training not evaluated by ACE"
+    ],
+    "sources": [
+      {
+        "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Get Credit with Individualized Prior Learning Assessment (iPLA)",
+        "url": "https://sunyempire.edu/get-credit/ipla-credit/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "principles": {
+    "items": [
+      "Credit is awarded for verifiable college-level learning however acquired, not for experience: 'Credit is not awarded for what has been done, even if it has been done for a long time and done well.'",
+      "Credit is awarded only once for the same learning within a student's overall degree.",
+      "Course catalog equivalents do not automatically allow or exclude a request; decisions are case by case.",
+      "Prior-learning credit may apply to any part of an undergraduate degree unless the catalog states otherwise (introductory or advanced, liberal arts or not, concentration or general learning, GE or not).",
+      "Credit is awarded for learning equivalent to C or better (undergraduate), B or better (graduate).",
+      "No grades are assigned for CPL; not included in the SUNY Empire GPA.",
+      "Students must be advised that CPL credit may or may not transfer to other institutions.",
+      "Evaluation happens within the student's degree program, not in isolation."
+    ],
+    "sources": [
+      {
+        "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Credit for Prior Learning Policy (100.101, effective 9/2/2025)",
+        "url": "https://sunyempire.edu/policies/credit-for-prior-learning-policy.html",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Credit for Prior Learning Policy - catalog PDF, Last Generated 06/02/26",
+        "url": "https://catalog.sunyempire.edu/undergraduate/academic-policies-procedures/credit-prior-learning/credit-prior-learning.pdf",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "CAEL Standards in Action at Empire State University",
+        "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/cael-standards/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Degree Program Plans (evaluator resources)",
+        "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/gathering-information/degree-program-plans/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "collegeLevelLearningCriteria": {
+    "items": [
+      "Acquiring new information",
+      "Engaging critical inquiry",
+      "Analyzing, synthesizing, and integrating the information",
+      "Situating the knowledge within a broader context",
+      "Demonstrating the ability to apply the learning"
+    ],
+    "catalogAdds": [
+      "Learning must be both theoretical and practical",
+      "Student must be able to identify the underlying principles",
+      "An expert evaluator must judge it college-level",
+      "Examples that do not qualify: maintaining a family budget, building bookshelves, buying a house, surviving a serious illness"
+    ],
+    "sources": [
+      {
+        "title": "College-level Learning",
+        "url": "https://sunyempire.edu/degree-planning-academic-review/evaluator-resources/assessing-learning/college-level-learning/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Credit for Prior Learning - Undergraduate Catalog",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "levelDefinitions": {
+    "introductory": "Beginning, foundational learning (undergraduate) / lower-level study.",
+    "advanced": "Study that builds on introductory learning, with higher abstraction, more extensive knowledge, complex content, and greater methodological sophistication; usually junior- or senior-level; marked with '+' on the degree program plan.",
+    "liberalArtsAndSciences": "Strong theoretical content, generally from the humanities, natural sciences, mathematics, and social sciences; policy references NYSED guidance. Evaluator page frames credit type as liberal arts and sciences vs applied learning.",
+    "whoDecides": "Evaluators recommend; faculty (assessment committee) determine level, liberal arts status, GE status and placement in concentration or general learning.",
+    "notPublished": "No operational rubric distinguishing introductory from advanced, or liberal from applied, is published.",
+    "sources": [
+      {
+        "title": "Credit for Prior Learning Policy - catalog PDF, Last Generated 06/02/26",
+        "url": "https://catalog.sunyempire.edu/undergraduate/academic-policies-procedures/credit-prior-learning/credit-prior-learning.pdf",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Evaluator resources glossary",
+        "url": "https://sunyempire.edu/degree-planning-academic-review/evaluator-resources/glossary/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Degree Design - catalog",
+        "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Degree Program Plans (evaluator resources)",
+        "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/gathering-information/degree-program-plans/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "CAEL Standards in Action at Empire State University",
+        "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/cael-standards/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Recommending College Credit",
+        "url": "https://sunyempire.edu/degree-planning-academic-review/evaluator-resources/recommending-college-credit/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "roles": [
+    {
+      "role": "Student",
+      "duties": [
+        "Develops the request with the mentor, usually during educational planning",
+        "Writes a college-level learning description (usually an essay) per request",
+        "Proposes title, credit amount, level, and liberal arts and/or SUNY GE designations",
+        "Supplies a draft degree plan reviewed by the mentor and a list of supporting materials",
+        "Submits the request in PLA Planner",
+        "Contacts the evaluator to schedule the interview; provides additional materials if asked",
+        "Follows academic integrity expectations"
+      ],
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+          "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Participants Involved in the iPLA Process",
+          "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/participants/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "role": "Mentor (primary mentor / faculty advisor)",
+      "duties": [
+        "Guides form, content and length of the learning description, amount of credit to request, fit with the degree program, and supporting evidence",
+        "Sets realistic expectations (credit for learning, not experience; estimates are only estimates)",
+        "Reviews drafts and submits the final request to OPL",
+        "Reconciles differences between the original request and the final version"
+      ],
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+          "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Participants Involved in the iPLA Process",
+          "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/participants/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "role": "Office of Prior Learning (OPL) / assessment specialists",
+      "duties": [
+        "Review requests, may give feedback, accept requests (which triggers the fee)",
+        "Assign a qualified, conflict-free evaluator; confirm qualifications of student-suggested evaluators",
+        "Track timelines; accept or return recommendation reports and help revise them",
+        "Hire, train and work with evaluators; initiate evaluator payment",
+        "Contact: OPL@sunyempire.edu (catalog); plaoffice@sunyempire.edu (older PDF)"
+      ],
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Individualized Prior Learning Assessment (iPLA) - catalog PDF, Last Generated 07/23/24",
+          "url": "https://catalog.sunyempire.edu/undergraduate/pla/ipla/ipla.pdf",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Participants Involved in the iPLA Process",
+          "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/participants/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+          "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "role": "Director of Academic Review",
+      "duties": [
+        "May require further development of a request before placement",
+        "Reviews recommendations against quality criteria; may return or reassign",
+        "Coordinates faculty review committees"
+      ],
+      "note": "Role named in the 2007 procedures and older evaluator pages; current catalog does not name it.",
+      "sources": [
+        {
+          "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+          "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Participants Involved in the iPLA Process",
+          "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/participants/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "role": "Evaluator",
+      "duties": [
+        "Accepts or rejects the assignment in PLA Planner",
+        "Reviews learning description, supporting materials and degree plan (for overlap)",
+        "Interviews the student in real time",
+        "May request additional documentation",
+        "Writes and submits the credit recommendation report in PLA Planner",
+        "May recommend more, less or no credit and change title, level, description or designations"
+      ],
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Participants Involved in the iPLA Process",
+          "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/participants/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+          "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Interviewing Students",
+          "url": "https://sunyempire.edu/degree-planning-academic-review/evaluator-resources/gathering-information/interviewing-students/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "role": "Faculty academic review committee (Faculty Assessment Committee)",
+      "duties": [
+        "Reviews and approves evaluator recommendations for undergraduates",
+        "Determines level, liberal arts, GE status and placement",
+        "Reviews degree program plans"
+      ],
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Participants Involved in the iPLA Process",
+          "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/participants/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "CAEL Standards in Action at Empire State University",
+          "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/cael-standards/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "role": "Office of the Registrar",
+      "duties": [
+        "Adds approved credits to the official record",
+        "Final university-level policy review and concurrence of the degree program"
+      ],
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Individualized Degree Design - catalog",
+          "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+          "read": "2026-11-30"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "actor": "Student + Mentor",
+      "step": "Develop the iCPL request: identify, describe and document the knowledge.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "actor": "Student",
+      "step": "Create and submit the request to the mentor in PLA Planner.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "actor": "Mentor + Student",
+      "step": "Mentor gives feedback; student revises.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "actor": "Mentor",
+      "step": "Mentor submits the final draft to OPL.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "actor": "OPL",
+      "step": "OPL reviews and accepts the request; the ICPL fee posts to the student's account on acceptance.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Tuition and Fees (Undergraduate) - catalog",
+          "url": "https://catalog.sunyempire.edu/undergraduate/tuition-fees/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "actor": "OPL",
+      "step": "OPL assigns a qualified evaluator; the student is emailed the evaluator's contact information.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "actor": "Student + Evaluator",
+      "step": "Student schedules the real-time interview and provides requested materials.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        },
+        {
+          "title": "Interviewing Students",
+          "url": "https://sunyempire.edu/degree-planning-academic-review/evaluator-resources/gathering-information/interviewing-students/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "actor": "Evaluator",
+      "step": "Evaluator writes and submits the credit recommendation report.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "actor": "Faculty committee",
+      "step": "Faculty committee reviews and approves the recommendation.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "n": 10,
+      "actor": "Registrar",
+      "step": "Approved credits are added to the student record. Student can track progress in PLA Planner.",
+      "sources": [
+        {
+          "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+          "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+          "read": "2026-11-30"
+        }
+      ]
+    }
+  ],
+  "requestContents": {
+    "items": [
+      "Written request, usually an essay (learning description), describing the learning and how it was acquired",
+      "Proposed title",
+      "Proposed credit amount",
+      "Proposed level",
+      "Proposed liberal arts and sciences and/or SUNY GE designations",
+      "Draft degree plan reviewed by the mentor",
+      "Optional degree program rationale essay",
+      "List of supporting materials"
+    ],
+    "guidelines": [
+      "The description must clearly explain what the student knows, with enough detail for OPL to find an evaluator and for the evaluator to prepare for the interview.",
+      "Requests must meet college-level writing standards.",
+      "Closely related components may be grouped.",
+      "Titles must describe the learning, not the experience, training, job or program."
+    ],
+    "notPublished": "Length, format, structure and prompts for the learning description are in the login-only Credit for Prior Learning / ICPL webpages and the PLA Planner guides, not the public site.",
+    "sources": [
+      {
+        "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+        "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Prior Learning Assessment (iPLA) - catalog PDF, Last Generated 07/23/24",
+        "url": "https://catalog.sunyempire.edu/undergraduate/pla/ipla/ipla.pdf",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Evaluator Recommendation Report",
+        "url": "https://sunyempire.edu/degree-planning-academic-review/prior-learning-assessment/individualized-prior-learning-assessment/evaluator-recommendation/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "evidence": {
+    "items": [
+      "Supporting materials submitted with the request",
+      "Additional documentation the evaluator requests, e.g. portfolios, bibliographies, essays, case analyses, recordings, grant proposals, work products",
+      "Official documentation must come directly from the issuing agency or organization (for documented credentials)"
+    ],
+    "notPublished": "No public evidence standard or accepted-evidence checklist for iCPL.",
+    "sources": [
+      {
+        "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+        "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Assessing Student Learning",
+        "url": "https://www.sunyempire.edu/degree-planning-academic-review/evaluator-resources/assessing-learning/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Credit for Prior Learning - Undergraduate Catalog",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "interview": {
+    "rules": [
+      "Required for every student; 'the most important part of the evaluation process'",
+      "Real time: in person, phone, video/web software; email only for initial contact and follow-up",
+      "In person only at the college or a public setting, never either party's home",
+      "Plan at least one hour per topic",
+      "No preset questions; evaluator writes their own from the submission and field expectations",
+      "Ask how the learning was acquired and how it has been used (solving problems, new methods, teaching others); use probing follow-ups",
+      "Outcome: depth, breadth and level of learning, and placement in credit designations"
+    ],
+    "sources": [
+      {
+        "title": "Interviewing Students",
+        "url": "https://sunyempire.edu/degree-planning-academic-review/evaluator-resources/gathering-information/interviewing-students/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "evaluatorReport": {
+    "requiredSections": [
+      "Evaluation methods used",
+      "Source of the learning",
+      "Specific elements / college-level knowledge demonstrated",
+      "Level: introductory or advanced (justify advanced)",
+      "Liberal arts and sciences placement (justify when necessary)",
+      "SUNY General Education fit, full or partial (justify when necessary)",
+      "Redundancy or duplication with other degree plan components (when necessary)",
+      "Title describing the learning",
+      "Recommended semester-hour credit award, with justification of credits and designations",
+      "Evaluator qualifications (if the center requests them)"
+    ],
+    "rules": [
+      "Recommendation must be consistent with the standards of an accredited, respected collegiate institution",
+      "A recommendation is not an award of credit",
+      "No formula (e.g. contact hours per credit) is published"
+    ],
+    "sources": [
+      {
+        "title": "Evaluator Recommendation Report",
+        "url": "https://sunyempire.edu/degree-planning-academic-review/prior-learning-assessment/individualized-prior-learning-assessment/evaluator-recommendation/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Recommending College Credit",
+        "url": "https://sunyempire.edu/degree-planning-academic-review/evaluator-resources/recommending-college-credit/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+        "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "evaluators": {
+    "qualifications": [
+      "Master's degree or equivalent credentials from the field",
+      "Relevant subject expertise; credentials to teach at the degree level",
+      "SUNY Empire faculty or external experts with qualifications equivalent to SUNY Empire adjunct faculty",
+      "Apply with resume, degree documentation and HR forms to the center assessment specialist; listed in a collegewide database with specializations"
+    ],
+    "employment": "Independent contractors, hired as needed. Pay depends on size and complexity of the request (number of credits and/or components requested), not on credit recommended.",
+    "conflictOfInterest": [
+      "Evaluators must have no conflict of interest",
+      "Staff check student-suggested evaluators for qualifications and conflicts",
+      "Primary mentors normally do not evaluate their own mentees (may decline if asked)",
+      "Director of academic review normally does not evaluate students in their home center",
+      "No single evaluator assesses too much credit for one student"
+    ],
+    "training": "Systematic, periodic training by assessment office staff and OCAR with center faculty, the Mentoring Institute and/or Academic Affairs. Assessment specialist reviews each report and gives feedback. Curriculum not published.",
+    "sources": [
+      {
+        "title": "Becoming an iPLA Evaluator",
+        "url": "https://www.sunyempire.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/evaluator/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+        "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Credit for Prior Learning Policy - catalog PDF, Last Generated 06/02/26",
+        "url": "https://catalog.sunyempire.edu/undergraduate/academic-policies-procedures/credit-prior-learning/credit-prior-learning.pdf",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "CAEL Standards in Action at Empire State University",
+        "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/cael-standards/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Participants Involved in the iPLA Process",
+        "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/participants/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "limits": {
+    "items": [
+      {
+        "rule": "Up to 20 credits per student assigned to one evaluator; larger requests split or assigned to a team; director may exceed with documented rationale",
+        "status": "Published in the 2007 procedures; the 2025 policy keeps only 'does not assess too much credit for one student' without a number. Current status unconfirmed.",
+        "sources": [
+          {
+            "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+            "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "Credit for Prior Learning Policy (100.101, effective 9/2/2025)",
+            "url": "https://sunyempire.edu/policies/credit-for-prior-learning-policy.html",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "No numeric cap on total iCPL credit in the current policy",
+        "sources": [
+          {
+            "title": "Credit for Prior Learning Policy (100.101, effective 9/2/2025)",
+            "url": "https://sunyempire.edu/policies/credit-for-prior-learning-policy.html",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "Advanced standing (transfer + prior learning) maximum: 40 credits associate, 94 credits bachelor's",
+        "sources": [
+          {
+            "title": "Individualized Degree Design - catalog",
+            "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "Minimum SUNY Empire credits: 24 associate, 30 bachelor's",
+        "sources": [
+          {
+            "title": "Individualized Degree Design - catalog",
+            "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "Degree program may be approved with up to 16 outstanding iCPL credits",
+        "sources": [
+          {
+            "title": "Individualized Degree Design - catalog",
+            "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "Individual Degree Program Design, Review, and Approval (effective September 1, 2024)",
+            "url": "https://catalog.sunyempire.edu/undergraduate/academic-policies-procedures/individual-degree-approval-policy/",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "NURS 4020 cannot be met through transfer credit or prior learning assessment",
+        "sources": [
+          {
+            "title": "Nursing: B.S.N.",
+            "url": "https://catalog.sunyempire.edu/undergraduate/areas-study-degrees-certificates/nursing-bsn/",
+            "read": "2026-11-30"
+          }
+        ]
+      }
+    ]
+  },
+  "timelines": {
+    "items": [
+      {
+        "rule": "Placement with an evaluator normally within 30 days of a request being ready",
+        "sources": [
+          {
+            "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+            "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "Evaluator: whole process from accepting the assignment to submitting the report no more than 45 calendar days; clock starts when the assignment is received in PLA Planner",
+        "sources": [
+          {
+            "title": "Interviewing Students",
+            "url": "https://sunyempire.edu/degree-planning-academic-review/evaluator-resources/gathering-information/interviewing-students/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+            "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "If the student has not contacted the evaluator within 14 calendar days, the evaluator contacts the assessment specialist",
+        "sources": [
+          {
+            "title": "Interviewing Students",
+            "url": "https://sunyempire.edu/degree-planning-academic-review/evaluator-resources/gathering-information/interviewing-students/",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "Technical review responds within 30 days (2007 procedures); registrar informs academic review office of issues within 30 days (current degree design page)",
+        "sources": [
+          {
+            "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+            "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "Individualized Degree Design - catalog",
+            "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "Degree program proposal due no later than the end of the term the student earns the 24th SUNY Empire credit",
+        "sources": [
+          {
+            "title": "Individualized Degree Design - catalog",
+            "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "Individual Degree Program Design, Review, and Approval (effective September 1, 2024)",
+            "url": "https://catalog.sunyempire.edu/undergraduate/academic-policies-procedures/individual-degree-approval-policy/",
+            "read": "2026-11-30"
+          }
+        ]
+      }
+    ]
+  },
+  "fees": {
+    "items": [
+      {
+        "fee": "Individualized Credit for Prior Learning (ICPL) fee",
+        "amount": "$700 flat",
+        "when": "Charged when the office of academic review (catalog fees page) / OPL (iCPL page) accepts the request",
+        "refund": "Nonrefundable once accepted",
+        "exemptions": "Students who paid any amount under the previous tiered structure (e.g. $350 for 8 credits) or the previous Individual Evaluation Fee (IEF) are not charged again; other grandfathering by matriculation date discontinued",
+        "sources": [
+          {
+            "title": "Tuition and Fees (Undergraduate) - catalog",
+            "url": "https://catalog.sunyempire.edu/undergraduate/tuition-fees/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+            "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "fee": "Portfolio (assessment) fee",
+        "amount": "$315 one time at initial undergraduate matriculated enrollment",
+        "note": "Not explicitly tied to CPL on the page",
+        "sources": [
+          {
+            "title": "Tuition and Fees (Undergraduate) - catalog",
+            "url": "https://catalog.sunyempire.edu/undergraduate/tuition-fees/",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "rule": "Fees are for assessment services, not the amount of credit awarded (CAEL standard VIII; SUNY Policy 2023-8)",
+        "sources": [
+          {
+            "title": "CAEL Standards in Action at Empire State University",
+            "url": "https://www.esc.edu/degree-planning-academic-review/evaluator-resources/esc-ipla/cael-standards/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "Award of Academic Credit by Evaluation | CPL (SUNY System)",
+            "url": "https://system.suny.edu/academic-affairs/academic-policies/award-of-academic-credit-by-evaluation--cpl/",
+            "read": "2026-11-30"
+          }
+        ]
+      }
+    ]
+  },
+  "appeals": {
+    "text": "Students may appeal committee decisions under the Academic Appeals Policy and Procedures in the undergraduate catalog. The current CPL policy only cross-references the Student Academic Appeals Policy; no CPL-specific appeal steps are published.",
+    "sources": [
+      {
+        "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+        "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Credit for Prior Learning Policy (100.101, effective 9/2/2025)",
+        "url": "https://sunyempire.edu/policies/credit-for-prior-learning-policy.html",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "transcription": {
+    "text": "Approved credits go to the Registrar and become part of the student record; once approved by faculty, credit is official and counts toward the degree. No grade; not in GPA. SUNY GE: the transcript, including any GE addendum, must show the credits awarded and the categories satisfied. No public description of transcript notation format.",
+    "sources": [
+      {
+        "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Degree Design - catalog",
+        "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Credit for Prior Learning Policy (100.101, effective 9/2/2025)",
+        "url": "https://sunyempire.edu/policies/credit-for-prior-learning-policy.html",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "SUNY General Education Framework (SUNY GE)",
+        "url": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "degreePlanning": {
+    "items": [
+      "Educational planning course: at least 4 credits (bachelor's), 2 (associate); max 8 EDPL credits count toward the degree",
+      "Proposal = degree program plan + rationale essay + general education document + iCPL evaluations (if any) + memo describing each planned iCPL request's attributes (incl. whether it meets GE or area of study requirements) + official transcripts",
+      "Review: mentor submits via DP Planner -> academic review technical review -> faculty committee -> Registrar policy review -> concurrence -> program moves to Degree Works",
+      "Bachelor's: 124 credits min (120 for BME), 45 advanced, 24 advanced in the concentration, LAS min 94 B.A. / 62 B.S. / 32 B.P.S. (catalog grid); the policy page states 120 / 90 / 60 / 30",
+      "30 SUNY GE credits; framework depends on matriculation date",
+      "Concentration designed with five frameworks (disciplinary, interdisciplinary, problem oriented, professional/vocational, thematic); area of study guidelines are authoritative but not fixed course lists",
+      "NYS law bars individualized concentration titles tied to licensed professions (Nursing, Psychology, Social Work, Engineering, Pharmacy, etc.)"
+    ],
+    "sources": [
+      {
+        "title": "Individualized Degree Design - catalog",
+        "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individual Degree Program Design, Review, and Approval (effective September 1, 2024)",
+        "url": "https://catalog.sunyempire.edu/undergraduate/academic-policies-procedures/individual-degree-approval-policy/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Area of Study Guidelines (policy 100.110), Last Generated 08/09/23",
+        "url": "https://catalog.sunyempire.edu/undergraduate/academic-policies-procedures/area-of-study-guidelines/area-of-study-guidelines.pdf",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "forms": {
+    "public": [
+      "PLA Planner / CPL Planner (online, login)",
+      "DP Planner (online, login)",
+      "Degree Works (audit)",
+      "Accounting / education certification disclaimer forms (online, login)",
+      "Credit for Prior Learning and ICPL webpages with PLA Planner quick guide and full feature guide (login)",
+      "iPLA guide (PDF, referenced, not linked publicly)",
+      "Student Degree Planning Guide (referenced)"
+    ],
+    "sources": [
+      {
+        "title": "Individualized Credit for Prior Learning (iCPL) - Undergraduate Catalog 2026-2027",
+        "url": "https://catalog.sunyempire.edu/undergraduate/cpl/icpl/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Degree Design - catalog",
+        "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/indivdegreedesign/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Prior Learning Assessment (iPLA) - student guide page",
+        "url": "https://sunyempire.edu/degree-planning-academic-review/prior-learning-assessment/student-guide/",
+        "read": "2026-11-30"
+      },
+      {
+        "title": "Individualized Prior Learning Assessment Policy and Procedures (100.101, effective 07/01/2007)",
+        "url": "https://www.sunyempire.edu/policies/individualized-prior-learning-assessment-policy-and-procedures.html",
+        "read": "2026-11-30"
+      }
+    ]
+  },
+  "sunySystem": {
+    "items": [
+      {
+        "topic": "SUNY Policy 2023-8, Award of Academic Credit by Evaluation",
+        "facts": [
+          "Revision of 1976 policy; campuses must adopt local CPL policies and a Campus Action Plan endorsed by the president",
+          "Recognized CPL: standardized exams, military education and training, professional/industry certifications and licenses, non-credit and continuing education, on-the-job training, work experience",
+          "CPL may fulfill major courses, SUNY GE, Transfer Path courses, applied learning, microcredentials",
+          "Campus sets how many CPL credits apply, consistent with residency",
+          "Fees must reflect services and actual costs, not credits awarded; fee schedules submitted annually for CFO approval",
+          "Campus, not student, has primary responsibility to identify CPL opportunities"
+        ],
+        "sources": [
+          {
+            "title": "Award of Academic Credit by Evaluation | CPL (SUNY System)",
+            "url": "https://system.suny.edu/academic-affairs/academic-policies/award-of-academic-credit-by-evaluation--cpl/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "MTP Vol. 26 No. 3, Guidance: Award of Academic Credit by Evaluation (July 21, 2026)",
+            "url": "https://transfer.suny.edu/media/transfer/documents/MTP_CPL_Vol-26-03.pdf",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "topic": "CPL inventory reporting",
+        "facts": [
+          "Annual inventory of CPL awarded in the prior year, by category; 2025-26 template pre-populated with 2023-24 and 2024-25 data; third year of reporting",
+          "Narrative with trend analysis and explanations",
+          "Status report, updated Campus Action Plan, CPL inventory and presidential attestation due January 15, 2027",
+          "Measurable three-year CPL goals start 2027-2028"
+        ],
+        "sources": [
+          {
+            "title": "Award of Academic Credit by Evaluation | CPL (SUNY System)",
+            "url": "https://system.suny.edu/academic-affairs/academic-policies/award-of-academic-credit-by-evaluation--cpl/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "MTP Vol. 26 No. 3, Guidance: Award of Academic Credit by Evaluation (July 21, 2026)",
+            "url": "https://transfer.suny.edu/media/transfer/documents/MTP_CPL_Vol-26-03.pdf",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "topic": "SUNY GE framework",
+        "facts": [
+          "Resolution 2024-64 amended 2021-48; amended framework for first-time students from fall 2026; 2021 framework for fall 2023-fall 2025 entrants",
+          "B.A./B.S.: 30 credits, 7 of 10 knowledge and skills areas, 3 core competencies",
+          "Required areas: Communication (Written and Oral); Diversity: Equity, Inclusion, and Social Justice; Mathematics; Natural Sciences",
+          "Core competencies: Critical Thinking and Reasoning; Information Literacy; Civic Discourse (fall 2026)",
+          "GE categories may be satisfied through credit by evaluation / CPL, determined by faculty; transcript must show categories satisfied"
+        ],
+        "sources": [
+          {
+            "title": "SUNY General Education Framework (SUNY GE)",
+            "url": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "General Education - Undergraduate Catalog",
+            "url": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "topic": "Seamless Transfer",
+        "facts": [
+          "Board of Trustees Resolution 2012-089 (December 17, 2012); guidance MTP 13-3 (June 14, 2013)",
+          "Public policy page does not address CPL transfer between campuses"
+        ],
+        "sources": [
+          {
+            "title": "Transfer Policy - SUNY Transfer Pathways",
+            "url": "https://transfer.suny.edu/faculty-staff/policy/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "MTP Vol. 26 No. 3, Guidance: Award of Academic Credit by Evaluation (July 21, 2026)",
+            "url": "https://transfer.suny.edu/media/transfer/documents/MTP_CPL_Vol-26-03.pdf",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "topic": "Transfer Paths",
+        "facts": [
+          "Summarize common lower-division requirements shared by SUNY campuses within most majors; Transfer Path Core Courses guaranteed accepted in aligned majors; cover the first 60 credits",
+          "SUNY Empire's mapping page lists 12 areas of study with no path names under them; all paths can be completed via Interdisciplinary Studies"
+        ],
+        "sources": [
+          {
+            "title": "Transfer Paths - SUNY Transfer Pathways",
+            "url": "https://transfer.suny.edu/paths/",
+            "read": "2026-11-30"
+          },
+          {
+            "title": "SUNY Transfer Paths and Empire State College Areas of Study",
+            "url": "https://sunyempire.edu/suny-transfer-students/undergraduate-areas/",
+            "read": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "topic": "STEP (SUNY Transfer Equivalency Platform)",
+        "facts": [
+          "Centralized record source of SUNY transfer course equivalencies and transfer catalog data; system neutral; built in phases",
+          "No mention of CPL equivalencies or a public API/data export"
+        ],
+        "sources": [
+          {
+            "title": "Equivalency Platform (STEP) - SUNY Transfer Pathways",
+            "url": "https://transfer.suny.edu/faculty-staff/step/",
+            "read": "2026-11-30"
+          }
+        ]
+      }
+    ]
+  },
+  "conflictsBetweenSources": [
+    "Two policy documents both numbered 100.101: the 2007 'Individualized Prior Learning Assessment Policy and Procedures' (20-credit evaluator limit, 30/45-day timelines, center committees) is still online next to the 2025 'Credit for Prior Learning Policy', which drops the numbers.",
+    "Fee trigger: OPL acceptance (iCPL catalog) vs 'office of academic review' acceptance (fees page).",
+    "Bachelor's minimums: 124 credits and LAS 94/62/32 (degree design grid) vs 120 and 90/60/30 (degree program policy, effective 9/1/2024).",
+    "Office names: OPL vs COAR/OCAR/OCAS across page generations."
+  ]
+}

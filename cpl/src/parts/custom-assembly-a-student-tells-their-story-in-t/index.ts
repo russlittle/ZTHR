@@ -33,7 +33,7 @@ export interface Draft {
 /** What is still missing before it can go to the mentor; empty when ready. */
 export function missing(d: Draft): string[] {
   const out: string[] = [];
-  if (d.words < 150) out.push(`your learning description (${d.words} of at least 150 words)`);
+  if (d.words < 100) out.push(`your learning description (${d.words} of at least 100 words)`);
   if (!d.evidence) out.push('at least one piece of evidence');
   if (!d.courses) out.push('a course or area of learning it might count toward');
   if (!d.title.trim()) out.push('a title for the learning');

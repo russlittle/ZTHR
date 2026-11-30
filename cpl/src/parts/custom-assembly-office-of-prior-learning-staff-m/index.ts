@@ -5,6 +5,7 @@
  * conflict of interest, and not already holding too much credit for this student.
  */
 import type { Level } from '../custom-assembly-the-curricular-map-is-the-source/index.ts';
+import { FEE, PER_EVALUATOR_PER_STUDENT } from '../custom-assembly-follows-suny-policy-2023-8-cael-/index.ts';
 
 export interface Evaluator {
   readonly id: string;
@@ -32,7 +33,7 @@ export interface Completeness {
 
 export function checkComplete(r: { essayWords: number; evidence: number; courses: number; mentorApproved: boolean; title: string }): Completeness {
   const items = [
-    { label: 'The learning description is written (at least 150 words)', ok: r.essayWords >= 150 },
+    { label: 'The learning description is written (at least 100 words)', ok: r.essayWords >= 100 },
     { label: 'At least one piece of evidence is attached', ok: r.evidence > 0 },
     { label: 'At least one course or area of learning is named', ok: r.courses > 0 },
     { label: 'A title is proposed', ok: r.title.trim().length > 0 },
@@ -41,8 +42,8 @@ export function checkComplete(r: { essayWords: number; evidence: number; courses
   return { ok: items.every((i) => i.ok), items };
 }
 
-/** The flat assessment fee: never per credit. */
-export const ASSESSMENT_FEE = 350;
+/** The flat iCPL fee, charged when the request is accepted, nonrefundable once accepted: never per credit. */
+export const ASSESSMENT_FEE = FEE.value;
 
 export function postFee(at: Date, amount = ASSESSMENT_FEE): Fee {
   return { amount, postedAt: at.toISOString(), paid: false };
@@ -76,7 +77,7 @@ export interface MatchInput {
 /** Evaluators ranked for one request: the ineligible last, each with the reasons. */
 export function rankEvaluators(evaluators: readonly Evaluator[], m: MatchInput): Candidate[] {
   const maxLoad = m.maxLoad ?? 8;
-  const maxCredit = m.maxCreditPerStudent ?? 16;
+  const maxCredit = m.maxCreditPerStudent ?? PER_EVALUATOR_PER_STUDENT.value;
   const ranked = evaluators.map((e) => {
     const reasons: string[] = [];
     let eligible = true;

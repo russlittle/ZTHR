@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { rubricFor, sampleMap } from '../custom-assembly-the-curricular-map-is-the-source/index.ts';
 import { aiBarrier, assertBlind, identityBarrier, recordBlind, Refused } from './index.ts';
 
-const rubric = rubricFor(sampleMap, 'BME-2240');
+const rubric = rubricFor(sampleMap, 'HRMS 4015');
 const at = new Date('2026-10-09T00:00:00Z');
 const all = (v: number) => Object.fromEntries(rubric.criteria.map((c) => [c.id, v]));
 const prop = { credits: 3, level: 'introductory' as const, liberalArts: false };

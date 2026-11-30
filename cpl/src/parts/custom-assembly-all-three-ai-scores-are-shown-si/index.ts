@@ -79,7 +79,7 @@ export function sampleAnswer(profile: SeatProfile, map: CurricularMap, r: SeatRe
     const s = support.get(c.id) ?? 0;
     scores[c.id] = s === 0 ? 0 : s < profile.shownAt ? 1 : s < profile.shownAt + 1.5 ? 2 : 3;
   }
-  const courses = [...new Set(input.rubric.criteria.map((c) => byId.get(c.id)?.course).filter((c) => c !== undefined))];
+  const courses = [...new Map(input.rubric.criteria.map((c) => byId.get(c.id)?.course).filter((c) => c !== undefined).map((c) => [c.code, c])).values()];
   const credited = courses.filter((c) => {
     const ids = c.outcomes.map((o) => o.id);
     return ids.filter((id) => (scores[id] ?? 0) >= 2).length * 2 >= ids.length;

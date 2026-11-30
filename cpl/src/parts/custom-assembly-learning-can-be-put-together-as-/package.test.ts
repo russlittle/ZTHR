@@ -8,19 +8,19 @@ const p = (n: number, text: string, tag: TaggedPassage['tag'] = 'learning'): Tag
 
 test('each passage is credited to one course only, and a course needs half its outcomes', () => {
   const passages = [
-    p(1, 'I learned to diagnose problems by isolating one layer, and kept a record of every outage to set priorities.'),
-    p(2, 'I compared cost and risk of two mail systems.'),
-    p(3, 'I planned the cutover, tested it with a pilot group, and trained 30 staff.'),
-    p(4, 'I coordinated stakeholders and kept the team informed on the schedule.'),
+    p(1, 'I learned to evaluate business problems with information systems and data.'),
+    p(2, 'I managed the project and analyzed the data quantitatively.'),
+    p(3, 'I communicate clear, professional messages to stakeholders as the organization goes through change.'),
+    p(4, 'I learned to analyze workplace behavior of individuals and groups.'),
     p(5, 'For six years I worked the help desk.', 'experience'),
   ];
-  const pkg = buildPackage(sampleMap, ['BME-2105', 'BME-3120', 'BME-2240'], passages);
+  const pkg = buildPackage(sampleMap, ['BUSN 3122', 'MGMT 4030', 'HRMS 4015'], passages);
   assertOnce(pkg);
   const all = pkg.parts.flatMap((x) => x.passages);
   assert.equal(new Set(all).size, all.length, 'no passage placed twice');
   assert.ok(pkg.unused.includes(5), 'experience is never credited');
-  const ism = pkg.parts.find((x) => x.code === 'BME-2105')!;
-  assert.equal(ism.included, true);
+  assert.ok(pkg.parts.find((x) => x.code === 'BUSN 3122')!.included);
+  assert.ok(pkg.parts.find((x) => x.code === 'HRMS 4015')!.included);
   assert.equal(pkg.credits, pkg.parts.filter((x) => x.included).reduce((t, x) => t + x.credits, 0));
 });
 

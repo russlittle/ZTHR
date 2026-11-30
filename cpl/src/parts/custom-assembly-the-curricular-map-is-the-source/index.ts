@@ -1,9 +1,9 @@
 /**
  * The curricular map: the one source of truth matching learns from. Programs hold courses; a course holds its
  * learning outcomes, level, credits, liberal arts status and General Education category. The map is versioned, and
- * every rubric is built from it: one criterion per course outcome, with the same four levels for every reader (the
- * evaluator and the AI review use the same rubric). The map here is sample data, marked to be imported from the
- * SUNY Empire catalog and the SUNY Transfer Equivalency Platform.
+ * every rubric is built from it: one criterion per outcome a course is judged by, with the same four levels for every reader (the
+ * evaluator and the AI review use the same rubric). The map here is built from a public snapshot of the SUNY Empire catalog
+ * (cpl/data/curricular-map.json), each value with its source; course outcomes are to be imported from SUNY Empire.
  *
  * ```mermaid
  * erDiagram
@@ -19,12 +19,14 @@
  *   CRITERION { string id string label int min int max }
  * ```
  */
+import catalog from '../../../data/curricular-map.json' with { type: 'json' };
 
 export type Level = 'introductory' | 'advanced';
 
 export interface Outcome {
   readonly id: string;
   readonly text: string;
+  readonly source?: string;
   /** Word stems that show the outcome in a passage of learning. */
   readonly keywords: readonly string[];
 }
@@ -38,12 +40,16 @@ export interface Course {
   readonly genEd?: string;
   readonly discipline: string;
   readonly outcomes: readonly Outcome[];
+  readonly levelNote?: string;
+  readonly liberalArtsNote?: string;
+  readonly source?: string;
 }
 
 export interface Program {
   readonly id: string;
   readonly name: string;
   readonly level: 'undergraduate' | 'graduate';
+  readonly url?: string;
   readonly courses: readonly Course[];
 }
 
@@ -71,83 +77,94 @@ export interface Rubric {
 /** The four levels of every criterion, in the words faculty use. */
 export const LEVELS = ['Not shown', 'Partly', 'Shown', 'Advanced'] as const;
 
-const o = (id: string, text: string, ...keywords: string[]): Outcome => ({ id, text, keywords });
+export interface Source {
+  readonly title?: string;
+  readonly url: string;
+  readonly read?: string;
+}
 
-export const sampleMap: CurricularMap = {
-  version: 'sample-2026.3',
-  source: 'Sample data, to be imported from the SUNY Empire catalog and the SUNY Transfer Equivalency Platform',
-  sample: true,
-  programs: [
-    {
-      id: 'BME-BS',
-      name: 'BS, Business, Management and Economics',
-      level: 'undergraduate',
-      courses: [
-        { code: 'BME-2105', title: 'Information Systems Management', credits: 4, level: 'introductory', liberalArts: false, discipline: 'information systems', outcomes: [
-          o('BME-2105.1', 'Diagnoses systems problems with a systematic method', 'diagnos', 'troubleshoot', 'isolat', 'root cause', 'triage'),
-          o('BME-2105.2', 'Evaluates options on cost, risk and value', 'cost', 'risk', 'compar', 'trade-off', 'tradeoff'),
-          o('BME-2105.3', 'Plans and tests a change to a system', 'plan', 'pilot', 'cutover', 'migrat', 'test'),
-          o('BME-2105.4', 'Uses records and data to set priorities', 'record', 'data', 'priorit', 'log', 'metric'),
-          o('BME-2105.5', 'Builds and defends an IT budget', 'budget', 'forecast', 'spend'),
-        ] },
-        { code: 'BME-3120', title: 'Project Management', credits: 4, level: 'advanced', liberalArts: false, discipline: 'management', outcomes: [
-          o('BME-3120.1', 'Defines scope, schedule and milestones', 'scope', 'schedul', 'milestone', 'timeline', 'plan'),
-          o('BME-3120.2', 'Coordinates people and stakeholders through a change', 'stakeholder', 'coordinat', 'communicat', 'team'),
-          o('BME-3120.3', 'Tests and reviews work before release', 'pilot', 'test', 'review', 'lessons'),
-          o('BME-3120.4', 'Keeps a risk register and plans responses', 'risk register', 'contingenc', 'mitigat'),
-        ] },
-        { code: 'BME-2240', title: 'Training and Development', credits: 3, level: 'introductory', liberalArts: false, discipline: 'management', outcomes: [
-          o('BME-2240.1', 'Designs instruction for adult learners', 'train', 'teach', 'guide', 'instruct', 'workshop'),
-          o('BME-2240.2', 'Analyses training needs', 'needs analysis', 'needs assessment', 'gap'),
-          o('BME-2240.3', 'Evaluates the results of training', 'evaluat', 'feedback', 'measur', 'assess'),
-          o('BME-2240.4', 'Writes job aids and procedures', 'guide', 'procedure', 'checklist', 'manual', 'wrote'),
-        ] },
-        { code: 'BME-3315', title: 'Nonprofit Fundraising', credits: 4, level: 'advanced', liberalArts: true, genEd: 'Social Sciences', discipline: 'nonprofit management', outcomes: [
-          o('BME-3315.1', 'Plans a fundraising campaign', 'campaign', 'appeal', 'fundrais'),
-          o('BME-3315.2', 'Cultivates and stewards donors', 'donor', 'steward', 'cultivat'),
-          o('BME-3315.3', 'Writes grant proposals', 'grant', 'proposal'),
-          o('BME-3315.4', 'Reports results to funders and boards', 'report', 'board', 'funder'),
-        ] },
-      ],
-    },
-    {
-      id: 'HD-BA',
-      name: 'BA, Human Development',
-      level: 'undergraduate',
-      courses: [
-        { code: 'HD-3010', title: 'Early Childhood Curriculum', credits: 4, level: 'advanced', liberalArts: true, genEd: 'Social Sciences', discipline: 'early childhood education', outcomes: [
-          o('HD-3010.1', 'Designs developmentally appropriate activities', 'activit', 'developmental', 'play', 'lesson'),
-          o('HD-3010.2', 'Observes and documents children\'s learning', 'observ', 'document', 'portfolio', 'assess'),
-          o('HD-3010.3', 'Works with families as partners', 'famil', 'parent', 'partner'),
-          o('HD-3010.4', 'Adapts curriculum for children with different needs', 'adapt', 'inclus', 'special needs', 'individual'),
-        ] },
-        { code: 'HD-2020', title: 'Child Development', credits: 4, level: 'introductory', liberalArts: true, genEd: 'Social Sciences', discipline: 'early childhood education', outcomes: [
-          o('HD-2020.1', 'Explains stages of child development', 'stage', 'development', 'milestone'),
-          o('HD-2020.2', 'Relates theory to observed behaviour', 'theory', 'piaget', 'vygotsky', 'behavio'),
-          o('HD-2020.3', 'Recognises signs that a child needs support', 'sign', 'delay', 'refer', 'screen'),
-        ] },
-      ],
-    },
-    {
-      id: 'PA-BS',
-      name: 'BS, Public Affairs',
-      level: 'undergraduate',
-      courses: [
-        { code: 'PA-3205', title: 'Emergency Management', credits: 4, level: 'advanced', liberalArts: false, discipline: 'public administration', outcomes: [
-          o('PA-3205.1', 'Assesses hazards and community risk', 'hazard', 'risk', 'vulnerab'),
-          o('PA-3205.2', 'Writes and exercises emergency plans', 'plan', 'drill', 'exercise', 'tabletop'),
-          o('PA-3205.3', 'Coordinates agencies under an incident command system', 'incident command', 'coordinat', 'agenc'),
-          o('PA-3205.4', 'Leads recovery and reviews after an event', 'recover', 'after-action', 'review', 'lessons'),
-        ] },
-        { code: 'PA-3410', title: 'Nonprofit Governance', credits: 4, level: 'advanced', liberalArts: true, genEd: 'Social Sciences', discipline: 'nonprofit management', outcomes: [
-          o('PA-3410.1', 'Explains board roles and fiduciary duty', 'board', 'fiduciar', 'governance'),
-          o('PA-3410.2', 'Reads and explains nonprofit financial statements', 'financial', 'audit', '990', 'statement'),
-          o('PA-3410.3', 'Writes policy and bylaws', 'policy', 'policies', 'bylaw'),
-        ] },
-      ],
-    },
-  ],
+/** The catalog snapshot's shape (cpl/data/curricular-map.json): programs, their verbatim outcomes and courses. */
+export interface CatalogSnapshot {
+  readonly source: string;
+  readonly retrieved: string;
+  readonly programs: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly url: string;
+    readonly programOutcomes: readonly string[];
+    readonly courses: readonly { readonly code: string; readonly title: string; readonly credits: string; readonly level: string; readonly liberalArts: boolean | null; readonly genEd: readonly string[]; readonly foundations: readonly string[]; readonly url: string }[];
+  }[];
+}
+
+const STOP = new Set('students student will able that with their within using from into such which what this these those other related fundamental specific appropriate various including field chosen order proposed among across about based field introductory introduction advanced'.split(' '));
+
+/** Word stems that show an outcome or a title in a passage: the first six letters of each content word. */
+export function stems(text: string): string[] {
+  const words = text.toLowerCase().replace(/^(?:foundation\s*)?f?\d+[a-z]?\s*[:.]?\s*/, '').match(/[a-z]{4,}/g) ?? [];
+  return [...new Set(words.filter((w) => !STOP.has(w)).map((w) => w.slice(0, 6)))];
+}
+
+const DISCIPLINE: Record<string, string> = { bme: 'business', paff: 'public affairs', chs: 'human services', smt: 'computer science', edst: 'education', nurs: 'nursing' };
+
+/** The foundation a program outcome belongs to (F1, F2 ...), read from its wording. */
+export const foundationOf = (outcome: string): string | null => {
+  const m = /^(?:Foundation\s*|F)?(\d+)\b/.exec(outcome.trim());
+  return m ? `F${m[1]}` : null;
 };
+
+/**
+ * The curricular map from a catalog snapshot. Course-level outcomes are not published, so each course is judged by
+ * its program's verbatim outcomes for the foundations the course maps to, plus its own title; course outcomes are
+ * to be imported from SUNY Empire. A level the catalog does not state is inferred from the course number (3000 and
+ * above: advanced), and marked unconfirmed.
+ */
+export function fromCatalog(c: CatalogSnapshot): CurricularMap {
+  const seen = new Set<string>();
+  return {
+    version: `catalog-${c.retrieved}`,
+    source: `${c.source}; public-data snapshot of ${c.retrieved}. Course outcomes to be imported from SUNY Empire.`,
+    sample: true,
+    programs: c.programs.map((p) => ({
+      id: p.id,
+      name: p.name,
+      level: 'undergraduate' as const,
+      url: p.url,
+      courses: p.courses.flatMap((k) => {
+        if (seen.has(`${p.id}|${k.code}`)) return [];
+        seen.add(`${p.id}|${k.code}`);
+        const n = Number(/\d{4}/.exec(k.code)?.[0] ?? 0);
+        const fs = p.programOutcomes.map((text, i) => ({ text, f: foundationOf(text), i }));
+        const mine = fs.filter((x) => !x.f || k.foundations.includes(x.f));
+        const counts = new Map<string, number>();
+        const outcomes: Outcome[] = mine.map((x) => {
+          const f = x.f ?? `P${x.i + 1}`;
+          const k2 = (counts.get(f) ?? 0) + 1;
+          counts.set(f, k2);
+          return { id: `${k.code} ${f}${String.fromCharCode(96 + k2)}`, text: x.text, keywords: stems(x.text), source: p.url };
+        });
+        if (stems(k.title).length) outcomes.push({ id: `${k.code} T`, text: `Shows the learning the course title names: ${k.title}`, keywords: stems(k.title), source: k.url });
+        const level: Level = k.level === 'advanced' || (!k.level && n >= 3000) ? 'advanced' : 'introductory';
+        return [{
+          code: k.code,
+          title: k.title,
+          credits: Number(k.credits) || 4,
+          level,
+          levelNote: k.level ? 'as stated in the catalog' : 'inferred from the course number (unconfirmed: the catalog publishes no number-to-level rule)',
+          liberalArts: k.liberalArts === true,
+          liberalArtsNote: k.liberalArts === true ? 'Liberal attribute printed in the catalog' : 'no Liberal attribute printed (not asserted to mean not liberal arts)',
+          ...(k.genEd[0] ? { genEd: k.genEd[0] } : {}),
+          discipline: DISCIPLINE[p.id] ?? p.id,
+          outcomes,
+          source: k.url,
+        }];
+      }),
+    })),
+  };
+}
+
+
+/** The UAT's map: the public catalog snapshot, sample data until SUNY Empire's own import replaces it. */
+export const sampleMap: CurricularMap = fromCatalog(catalog as unknown as CatalogSnapshot);
 
 export const programOf = (map: CurricularMap, id: string): Program | undefined => map.programs.find((p) => p.id === id);
 

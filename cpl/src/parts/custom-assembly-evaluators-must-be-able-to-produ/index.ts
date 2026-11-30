@@ -8,16 +8,23 @@
 import { docxWrite, type Block } from '../../../../intent/blocks/docx-write/index.ts';
 import type { RegistrarForm } from '../../../../intent/blocks/sis-connector/index.ts';
 
+/** The evaluator report's required sections, as SUNY Empire publishes them (see the policy part for the sources). */
 export interface ReportSections {
   readonly request: string;
   readonly title: string;
   readonly methods: string;
+  readonly source: string;
   readonly elements: readonly string[];
   readonly credits: number;
+  readonly creditsWhy: string;
   readonly level: string;
   readonly levelWhy: string;
   readonly liberalArts: boolean;
   readonly liberalArtsWhy: string;
+  readonly genEd: string;
+  readonly genEdWhy: string;
+  readonly redundancy: string;
+  readonly qualifications: string;
   readonly interview: string;
   readonly evaluator: string;
   readonly scores: readonly { readonly criterion: string; readonly level: string; readonly passages: string }[];
@@ -26,13 +33,15 @@ export interface ReportSections {
 /** The required sections still empty; a report with any is not ready to send. */
 export function missingSections(r: ReportSections): string[] {
   const out: string[] = [];
-  if (!r.title.trim()) out.push('title');
-  if (!r.methods.trim()) out.push('methods used');
-  if (!r.elements.length) out.push('elements of learning');
-  if (!(r.credits >= 0)) out.push('credits');
+  if (!r.methods.trim()) out.push('evaluation methods used');
+  if (!r.source.trim()) out.push('source of the learning');
+  if (!r.elements.length) out.push('specific elements of college-level knowledge');
   if (r.level === 'advanced' && !r.levelWhy.trim()) out.push('justification for advanced level');
-  if (r.liberalArts && !r.liberalArtsWhy.trim()) out.push('justification for liberal arts status');
-  if (!r.interview.trim()) out.push('interview notes');
+  if (r.liberalArts && !r.liberalArtsWhy.trim()) out.push('justification for liberal arts and sciences placement');
+  if (r.genEd.trim() && !r.genEdWhy.trim()) out.push('justification for SUNY General Education fit');
+  if (!r.title.trim()) out.push('title describing the learning');
+  if (!(r.credits >= 0) || !r.creditsWhy.trim()) out.push('recommended credit with its justification');
+  if (!r.interview.trim()) out.push('the real-time interview');
   return out;
 }
 
@@ -44,15 +53,21 @@ export function recommendationReport(r: ReportSections, at: Date): Uint8Array {
   const blocks: Block[] = [
     { h: 'Credit recommendation report' },
     { p: [{ text: 'Request ', bold: true }, r.request, '  ·  sample data, UAT'] },
-    { h: 'Title', level: 2 }, { p: r.title },
-    { h: 'Methods used', level: 2 }, { p: r.methods },
-    { h: 'Elements of learning', level: 2 }, { list: [...r.elements] },
+    { h: 'Title describing the learning', level: 2 }, { p: r.title },
+    { h: 'Evaluation methods used', level: 2 }, { p: r.methods },
+    { h: 'Source of the learning', level: 2 }, { p: r.source },
+    { h: 'Specific elements of college-level knowledge demonstrated', level: 2 }, { list: [...r.elements] },
     { h: 'Rubric scores', level: 2 },
     { table: [['Criterion', 'Level', 'Passages'], ...r.scores.map((s) => [s.criterion, s.level, s.passages])], header: true, caption: 'Blind score, recorded before the student was identified' },
-    { h: 'Credit', level: 2 }, { field: 'Credits', value: String(r.credits) }, { field: 'Level', value: r.level },
+    { h: 'Level', level: 2 }, { field: 'Level', value: r.level },
     ...(r.levelWhy ? [{ p: `Why this level: ${r.levelWhy}` }] : []),
-    { field: 'Liberal arts and sciences', value: r.liberalArts ? 'Yes' : 'No' },
+    { h: 'Liberal arts and sciences placement', level: 2 }, { field: 'Liberal arts and sciences', value: r.liberalArts ? 'Yes' : 'No' },
     ...(r.liberalArtsWhy ? [{ p: `Why: ${r.liberalArtsWhy}` }] : []),
+    { h: 'SUNY General Education fit', level: 2 }, { field: 'General Education', value: r.genEd || 'None' },
+    ...(r.genEdWhy ? [{ p: `Why: ${r.genEdWhy}` }] : []),
+    { h: 'Redundancy with other degree plan components', level: 2 }, { p: r.redundancy || 'None found' },
+    { h: 'Recommended credit', level: 2 }, { field: 'Semester-hour credits', value: String(r.credits) }, { p: `Justification: ${r.creditsWhy}` },
+    ...(r.qualifications ? [{ h: 'Evaluator qualifications', level: 2 }, { p: r.qualifications }] : []),
     { h: 'Interview', level: 2 }, { p: r.interview },
     { field: 'Evaluator', value: r.evaluator }, { field: 'Signature and date', lines: 1 },
   ];

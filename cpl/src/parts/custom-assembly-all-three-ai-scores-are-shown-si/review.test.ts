@@ -6,12 +6,12 @@ import { panelRecommendation, review, SAMPLE_SEATS, sampleSeats, seatRows } from
 
 const passages = [
   { n: 1, text: 'For six years I have run the help desk for a 400-person county agency.' },
-  { n: 2, text: 'I learned to diagnose network and account problems by isolating one layer at a time.' },
-  { n: 3, text: 'I compared cost and risk of keeping the old mail server over three years.' },
-  { n: 4, text: 'I planned the cutover and tested it with a pilot group.' },
+  { n: 2, text: 'I learned to evaluate business problems by isolating one layer at a time, using information systems and analytical tools.' },
+  { n: 3, text: 'I compared cost and risk of keeping the old mail server, using data to develop a solution.' },
+  { n: 4, text: 'I managed the cutover and tested it with a pilot group.' },
   { n: 5, text: 'I keep a record of every outage and use the data to set priorities.' },
 ];
-const rubric = rubricForCourses(sampleMap, ['BME-2105']);
+const rubric = rubricForCourses(sampleMap, ['BUSN 3122']);
 let t = 0;
 const now = () => ++t;
 
@@ -31,7 +31,7 @@ test('three families score side by side; every claim cites passages that exist; 
 
 test('a seat that cites a passage that does not exist is rejected by plain code', async () => {
   const seats = sampleSeats(sampleMap);
-  seats[2] = { ...seats[2]!, call: async () => JSON.stringify({ claims: [{ text: 'x', kind: 'learning', passages: [99], targets: ['BME-2105.1'] }], scores: Object.fromEntries(rubric.criteria.map((c) => [c.id, 1])), recommendation: { credits: 4, level: 'introductory', liberalArts: false } }) };
+  seats[2] = { ...seats[2]!, call: async () => JSON.stringify({ claims: [{ text: 'x', kind: 'learning', passages: [99], targets: ['BUSN 3122 T'] }], scores: Object.fromEntries(rubric.criteria.map((c) => [c.id, 1])), recommendation: { credits: 4, level: 'introductory', liberalArts: false } }) };
   const r = await review(sampleMap, passages, rubric, { seats, now });
   assert.equal(r.status, 'incomplete');
   assert.match(seatRows(r)[2]!.problems.join(' '), /passage 99 does not exist/);
@@ -39,7 +39,7 @@ test('a seat that cites a passage that does not exist is rejected by plain code'
 
 test('seats that keep disagreeing rerun, then show as split', async () => {
   const seats = sampleSeats(sampleMap);
-  seats[2] = { ...seats[2]!, call: async () => JSON.stringify({ claims: [], scores: Object.fromEntries(rubric.criteria.map((c) => [c.id, 3])), recommendation: { credits: 4, level: 'introductory', liberalArts: false } }) };
+  seats[2] = { ...seats[2]!, call: async () => JSON.stringify({ claims: [], scores: Object.fromEntries(rubric.criteria.map((c) => [c.id, 0])), recommendation: { credits: 4, level: 'introductory', liberalArts: false } }) };
   const r = await review(sampleMap, passages, rubric, { seats, now });
   assert.equal(r.status, 'split');
   assert.equal(r.rounds.length, 2, 'reran once');
