@@ -6,6 +6,7 @@
  *   sources/            the person's own files, as given
  *   readings/           readings from model families, one file each
  *   answers.json        every answer so far; a later answer to the same question replaces the earlier one
+ *   research.json       the research brief R&D gathered for this intent (src/research.ts), when there is one
  *   releases/rev-N/     each issued revision, and rev-N.zip beside it
  *   history.jsonl       one line per revision: its number, package hash, reason, readiness, and the agents'
  *                       ledger head at that moment (an anchor for the log)
@@ -14,7 +15,11 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { basename, dirname, join } from 'node:path';
 import { prepare, type Given, type Prepared } from './pipeline.ts';
 import { release, type Release } from './release.ts';
+import { checkBrief, type ResearchBrief } from './research.ts';
 import { zip } from './zip.ts';
+
+/** Where a workspace keeps its research brief. */
+export const RESEARCH = 'research.json';
 
 export interface Workspace {
   readonly dir: string;
@@ -32,6 +37,14 @@ const list = (dir: string) => (existsSync(dir) ? readdirSync(dir).filter((f) => 
 
 export function addReading(ws: Workspace, file: string): void {
   copyFileSync(file, join(ws.dir, 'readings', basename(file)));
+}
+
+/** Keep a research brief with the intent. Only a brief that matches the schema is kept; otherwise every reason is given. */
+export function addResearch(ws: Workspace, file: string): ResearchBrief {
+  const c = checkBrief(JSON.parse(readFileSync(file, 'utf8')) as unknown);
+  if (!c.ok) throw new Error(`not a research brief: ${c.problems.join('; ')}`);
+  writeFileSync(join(ws.dir, RESEARCH), `${JSON.stringify(c.brief, null, 2)}\n`);
+  return c.brief;
 }
 
 export function answer(ws: Workspace, given: Readonly<Record<string, Given>>): Record<string, Given> {
@@ -61,9 +74,11 @@ export function load(ws: Workspace): Prepared {
   const files = list(join(ws.dir, 'sources')).map((f) => ({ path: f, text: readFileSync(join(ws.dir, 'sources', f), 'utf8') }));
   const readings = list(join(ws.dir, 'readings')).map((f) => JSON.parse(readFileSync(join(ws.dir, 'readings', f), 'utf8')) as unknown);
   const answers = JSON.parse(readFileSync(join(ws.dir, 'answers.json'), 'utf8')) as Record<string, Given>;
+  const brief = join(ws.dir, RESEARCH);
+  const research = existsSync(brief) ? (JSON.parse(readFileSync(brief, 'utf8')) as unknown) : undefined;
   const last = history(ws).at(-1);
   const prior = last ? (JSON.parse(readFileSync(join(ws.dir, 'releases', `rev-${last.revision}`, 'balloons.json'), 'utf8')) as Record<string, number>) : undefined;
-  return prepare({ files, readings, answers, ...(prior ? { prior } : {}) });
+  return prepare({ files, readings, answers, ...(prior ? { prior } : {}), ...(research === undefined ? {} : { research }) });
 }
 
 /** Issue the next revision. After the first, a reason is required; the release is refused without one. */

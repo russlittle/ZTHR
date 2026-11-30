@@ -790,6 +790,8 @@ function source(s: Ballooned): string {
       return `follows from "${s.words ?? ''}"`;
     case 'part':
       return `the ${s.supplied.part} part`;
+    case 'research':
+      return `research: ${s.supplied.source.title}, read ${s.supplied.source.read}`;
   }
 }
 

@@ -539,7 +539,7 @@ export function detail(g: Graph, id: string, files: Readonly<Record<string, stri
   if (s) {
     rows.push(['What it is', esc(n.sub)]);
     rows.push(['State', `<span class="state ${s.state}">${s.state === 'confirmed' ? 'yours, confirmed' : s.state === 'assumed' ? 'read from your words: confirm or correct' : s.state === 'default' ? 'a default' : 'open'}</span>`]);
-    rows.push(['Came from', esc(s.supplied.kind === 'person' ? (s.supplied.origin ? `your words, line ${s.supplied.origin.line}` : 'your answer') : s.supplied.kind === 'parse' ? `both readings: ${s.supplied.families.join(' and ')}` : s.supplied.kind === 'lexicon' ? `your word "${s.supplied.term}"` : s.supplied.kind === 'derived' ? `the rule "${s.supplied.rule}"` : `the ${s.supplied.part} part`)]);
+    rows.push(['Came from', esc(s.supplied.kind === 'person' ? (s.supplied.origin ? `your words, line ${s.supplied.origin.line}` : 'your answer') : s.supplied.kind === 'parse' ? `both readings: ${s.supplied.families.join(' and ')}` : s.supplied.kind === 'lexicon' ? `your word "${s.supplied.term}"` : s.supplied.kind === 'derived' ? `the rule "${s.supplied.rule}"` : s.supplied.kind === 'research' ? `research: ${s.supplied.source.title}, read ${s.supplied.source.read}` : `the ${s.supplied.part} part`)]);
     if (s.words && s.words !== s.text) rows.push(['Your words', `“${esc(s.words)}”`]);
     if (s.tolerance) rows.push(['Held to', esc(s.tolerance)]);
     if (n.range) rows.push(['Working range', esc(n.range.kind === 'time' ? `at most ${n.range.maxMs} ms` : n.range.kind === 'rate' ? `at least ${Math.round(n.range.min * 1000) / 10}% of runs` : n.range.kind === 'count' ? `at most ${n.range.max}` : n.range.kind === 'relative' ? `${n.range.direction === 'down' ? 'lower' : 'higher'} than ${n.range.against}` : n.range.kind === 'exact' ? 'exactly as stated' : n.range.why)]);
@@ -897,9 +897,11 @@ export function lineDetail(m: Manifest, find: number): { title: string; html: st
 
 
 const fixAttrs = (f?: Fix) =>
-  !f ? '' : f.kind === 'balloon' ? `data-node="b${f.balloon}"` : f.kind === 'question' ? `data-answer="${esc(f.id)}"` : f.kind === 'view' ? `data-view="${f.view}"` : `data-add-words="${esc(f.add)}"`;
-const fixLabel = (f?: Fix) => (!f ? '' : f.kind === 'balloon' ? 'Show it' : f.kind === 'question' ? 'Answer it' : f.kind === 'view' ? (f.view === 'plan' ? 'Add journeys' : f.view === 'build' ? 'See the manifest' : f.view === 'outcomes' ? 'See the outcomes' : f.view === 'information' ? 'Open the data sheets' : 'Open it') : 'Add it to your words');
-const checkRow = (c: Check) => `<li class="ck ${c.holds ? 'ok' : 'no'}"><span class="ck-m" aria-hidden="true">${c.holds ? '✓' : '✕'}</span><div><span class="ck-t">${esc(c.text)}</span>${c.holds ? '' : `<span class="ck-why">${esc(c.why)}</span>`}</div>${!c.holds && c.fix ? `<button type="button" class="btn quiet ck-fix" ${fixAttrs(c.fix)}>${fixLabel(c.fix)}</button>` : ''}</li>`;
+  !f ? '' : f.kind === 'balloon' ? `data-node="b${f.balloon}"` : f.kind === 'question' ? `data-answer="${esc(f.id)}"` : f.kind === 'view' ? `data-view="${f.view}"` : f.kind === 'words' ? `data-add-words="${esc(f.add)}"` : '';
+const fixLabel = (f?: Fix) => (!f ? '' : f.kind === 'balloon' ? 'Show it' : f.kind === 'question' ? 'Answer it' : f.kind === 'view' ? (f.view === 'plan' ? 'Add journeys' : f.view === 'build' ? 'See the manifest' : f.view === 'outcomes' ? 'See the outcomes' : f.view === 'information' ? 'Open the data sheets' : 'Open it') : f.kind === 'words' ? 'Add it to your words' : 'Open R&D');
+// The research brief is kept by R&D, on its own page: that fix is a link there, not a control in the studio.
+const fixButton = (f: Fix) => (f.kind === 'research' ? `<a class="btn quiet ck-fix" href="/research">Open R&amp;D</a>` : `<button type="button" class="btn quiet ck-fix" ${fixAttrs(f)}>${fixLabel(f)}</button>`);
+const checkRow = (c: Check) => `<li class="ck ${c.holds ? 'ok' : 'no'}"><span class="ck-m" aria-hidden="true">${c.holds ? '✓' : '✕'}</span><div><span class="ck-t">${esc(c.text)}</span>${c.holds ? '' : `<span class="ck-why">${esc(c.why)}</span>`}</div>${!c.holds && c.fix ? fixButton(c.fix) : ''}</li>`;
 const gradeCls = (g: string) => (g.startsWith('A') ? 'ga' : g.startsWith('B') ? 'gb' : g.startsWith('C') ? 'gc' : 'gd');
 
 export interface TrailStep {

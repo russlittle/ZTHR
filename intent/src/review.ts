@@ -2,7 +2,7 @@
  * The review: raters that grade a schematic before it is signed, by rule, so no model is opened to find what a rule
  * can show. Two kinds. The people the software is for, derived from the schematic itself, each checked against the
  * journeys that will judge it: does every person reach their goals, are they protected, can they get in, and does the
- * schematic actually mean them. Then a panel for product, engineering, QA, design and access, and security and
+ * schematic actually mean them. Then a panel for product, R&D, engineering, QA, design and access, and security and
  * privacy, each a short list of checks with the place each one is fixed.
  *
  * A grade is the share of a rater's checks that hold, as a letter; every check says why and where to fix it.
@@ -15,9 +15,10 @@ import { chosenJourneys, neededKinds, suggestJourneys } from './journeys.ts';
 import { manifest } from './manifest.ts';
 import type { Prepared } from './pipeline.ts';
 import { outcomeGauges, type Gauge } from './release.ts';
+import { findingsOf, STALE_DAYS, staleSources, traceFit, type Research } from './research.ts';
 
-/** Where a finding is fixed: a balloon, a question, a view, or your words. */
-export type Fix = { kind: 'balloon'; balloon: number } | { kind: 'question'; id: string } | { kind: 'view'; view: 'plan' | 'build' | 'map' | 'hire' | 'outcomes' | 'information' | 'compliance' } | { kind: 'words'; add: string };
+/** Where a finding is fixed: a balloon, a question, a view, your words, or the research brief R&D keeps. */
+export type Fix = { kind: 'balloon'; balloon: number } | { kind: 'question'; id: string } | { kind: 'view'; view: 'plan' | 'build' | 'map' | 'hire' | 'outcomes' | 'information' | 'compliance' } | { kind: 'words'; add: string } | { kind: 'research' };
 
 export interface Check {
   readonly id: string;
@@ -76,6 +77,38 @@ const mentions = (text: string, who: string) => {
   const head = stem(who.split(/[ ,]/)[0]!);
   return head.length > 2 && new RegExp(`\\b${head.replace(/[^a-z]/g, '')}`).test(t);
 };
+
+const R: Fix = { kind: 'research' };
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * R&D: has the world the product will live in been looked at, and does the design answer to it? A brief must exist and
+ * be valid; cover the standards and law, the governing bodies, the people with a stake, what exists to build on and
+ * the peers; make the case that the design is fit for purpose, adopting from peers and differing from them on
+ * purpose; and every claim in that case must reach a balloon, so it is part of what is built and signed.
+ */
+export function researchRater(r: Research | undefined, st: readonly Ballooned[]): Rater {
+  const b = r?.brief ?? null;
+  const c = (id: string, holds: boolean, yes: string, no: string, why: string): Check => ({ id, holds, text: holds ? yes : no, why, ...(holds ? {} : { fix: R }) });
+  const has = (k: 'standards' | 'governing' | 'stakeholders' | 'resources', what: string, why: string) => c(k, !!b && b[k].length > 0, `${plural(b?.[k].length ?? 0, 'finding')} on ${what}`, b ? `Nothing on ${what}` : `No research on ${what}`, why);
+  const silent = b ? [...b.standards, ...b.governing].filter((f) => !f.requires.length) : [];
+  const traced = b ? traceFit(r!, st) : [];
+  const loose = traced.filter((t) => !t.balloons.length || t.loose.length);
+  const stale = b ? staleSources(b) : [];
+  const checks: Check[] = [
+    c('brief', !!b, `A research brief: ${b ? `${findingsOf(b).length} findings, each with its source` : ''}`, r?.problems.length ? `The research brief does not count: ${r.problems.slice(0, 2).join('; ')}${r.problems.length > 2 ? '…' : ''}` : 'No research brief: nothing says what standards, peers or existing systems this answers to', 'A product designed without looking at its world is a guess, or a copy of the first example to hand.'),
+    has('standards', 'the standards, law and regulation that apply', 'What applies is cheapest to meet when it is designed in, and dearest when an audit finds it.'),
+    has('governing', 'the accrediting and governing bodies', 'Whoever accredits or governs the organisation decides what evidence the product must keep.'),
+    has('stakeholders', 'the people and organisations with a stake', 'A union, a senate or a regulator that was not consulted can stop a finished product.'),
+    has('resources', 'existing resources to build on', 'What already exists, and works, is built on rather than built again.'),
+    c('peers', !!b && b.peers.length >= 2, `${plural(b?.peers.length ?? 0, 'peer')} compared, each with what it does well and where it falls short`, `${b ? plural(b.peers.length, 'peer') : 'No peer'} compared; two or more are needed to see what the best do`, 'One example is a template; two or more show what is common and what is a choice.'),
+    c('requires', !!b && !silent.length, 'Every standard and governing body says what it requires of the product', b ? `${plural(silent.length, 'standard or body', 'standards or bodies')} require${silent.length === 1 ? 's' : ''} nothing of it: ${silent.slice(0, 2).map((f) => f.name).join('; ')}` : 'No requirement is drawn from research', 'A source that requires nothing of the product is reading, not research.'),
+    c('fit', !!b && b.fit.length > 0 && b.fit.some((x) => x.adopted.length) && b.fit.some((x) => x.different.length), `Fit for purpose: ${plural(b?.fit.length ?? 0, 'choice')}, adopting from peers and differing on purpose`, b?.fit.length ? 'The fit-for-purpose case adopts nothing from peers, or differs from them in nothing' : 'No fit-for-purpose case: nothing says why this design, and not a copy of a peer', 'A design that adopts nothing has ignored the field; one that differs in nothing is a clone.'),
+    c('traced', !!b && b.fit.length > 0 && !loose.length, `Every fit-for-purpose claim reaches the schematic (${traced.reduce((n, t) => n + t.balloons.length, 0)} balloons)`, b?.fit.length ? `${plural(loose.length, 'claim')} reach${loose.length === 1 ? 'es' : ''} no balloon: ${loose.slice(0, 2).map((t) => t.loose[0] ?? t.choice).join('; ')}` : 'No fit-for-purpose claim to trace', 'A reason that is not on the schematic is not built, signed or tested.'),
+    c('current', !!b && !stale.length, `Every source read within ${STALE_DAYS} days of the brief`, b ? `${plural(stale.length, 'source')} read more than ${STALE_DAYS} days before the brief` : 'No sources to date', 'Law, policy and contracts move; a stale source is a requirement that may no longer hold.'),
+  ];
+  return { id: 'research', name: 'R&D', asks: 'Does it answer to the standards, the people with a stake, what already exists and the best of its peers, and is it fit for this purpose rather than a copy?', checks, grade: '' };
+}
 
 export function review(p: Prepared): Review {
   const st = p.statements;
@@ -167,6 +200,7 @@ export function review(p: Prepared): Review {
       ],
       grade: '',
     },
+    researchRater(p.research, st),
     {
       id: 'engineering',
       name: 'Engineering',

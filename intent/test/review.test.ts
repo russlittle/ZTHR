@@ -13,7 +13,7 @@ test('the review is by rule: the same schematic gets the same grades, and every 
   const a = review(prepare({ files, readings }));
   assert.deepEqual(review(prepare({ files, readings })), a);
   for (const r of [...a.panel, ...a.people]) for (const c of r.checks) if (!c.holds) assert.ok(c.why.length > 10, `${c.id} says why`);
-  assert.deepEqual(a.panel.map((r) => r.id), ['product', 'engineering', 'qa', 'design', 'security']);
+  assert.deepEqual(a.panel.map((r) => r.id), ['product', 'research', 'engineering', 'qa', 'design', 'security']);
 });
 
 test('adding the journeys the raters ask for raises QA and design, and the people walk their own journeys', () => {

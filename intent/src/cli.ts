@@ -9,6 +9,7 @@
  *   intent init <files...> --workspace dir      start one, from the person's files
  *   intent reading r.json --workspace dir       add a reading from a model family
  *   intent answer a.json --workspace dir        add answers; later answers replace earlier ones
+ *   intent research [brief.json] --workspace dir keep a research brief with the intent, then print it and R&D's check
  *   intent status --workspace dir               where it is in the process
  *   intent readback|questions --workspace dir   as above, from the workspace
  *   intent release --workspace dir [--reason t] issue the next revision, with its zip
@@ -20,7 +21,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { release } from './release.ts';
 import { zip } from './zip.ts';
-import { addReading, answer as addAnswers, history, init, issue, load } from './workspace.ts';
+import { addReading, addResearch, answer as addAnswers, history, init, issue, load } from './workspace.ts';
+import { renderBrief } from './research.ts';
+import { researchRater } from './review.ts';
 import { STAGES, stageOf } from './progress.ts';
 import { questionsPage } from './form.ts';
 import { prepare } from './pipeline.ts';
@@ -55,7 +58,7 @@ for (let i = 0; i < rest.length; i++) {
   else if (a === '--reason') reason = rest[++i]!;
   else if (a === '--zip') zipTo = rest[++i]!;
   else if (a === '--workspace') ws = rest[++i]!;
-  else files.push({ path: a, text: cmd === 'init' || cmd === 'reading' || cmd === 'answer' ? '' : readFileSync(a, 'utf8') });
+  else files.push({ path: a, text: cmd === 'init' || cmd === 'reading' || cmd === 'answer' || cmd === 'research' ? '' : readFileSync(a, 'utf8') });
 }
 if (ws) {
   const w = { dir: ws };
@@ -63,7 +66,19 @@ if (ws) {
   if (cmd === 'init') init(ws, paths);
   else if (cmd === 'reading') paths.forEach((f) => addReading(w, f));
   else if (cmd === 'answer') paths.forEach((f) => addAnswers(w, JSON.parse(readFileSync(f, 'utf8'))));
-  else if (cmd === 'readback') process.stdout.write(readBack(load(w), budget));
+  else if (cmd === 'research') {
+    try {
+      paths.forEach((f) => addResearch(w, f));
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exit(1);
+    }
+    const p = load(w);
+    if (p.research?.brief) process.stdout.write(`${renderBrief(p.research.brief)}\n`);
+    const r = researchRater(p.research, p.statements);
+    console.log(`R&D: ${r.checks.filter((c) => c.holds).length} of ${r.checks.length} checks hold`);
+    for (const c of r.checks) console.log(`${c.holds ? '✓' : '✕'} ${c.text}`);
+  } else if (cmd === 'readback') process.stdout.write(readBack(load(w), budget));
   else if (cmd === 'questions') process.stdout.write(questionsPage(load(w), budget));
   else if (cmd === 'release') {
     try {
