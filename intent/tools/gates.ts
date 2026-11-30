@@ -29,6 +29,7 @@ export const GATES: readonly Gate[] = [
   { id: 'ledger', what: 'The ledger is keyed, and checked against its published anchors', proof: { file: 'test/ledger-anchors.test.ts', pattern: '^planted', min: 3 } },
   { id: 'goalposts', what: 'Locked intent, people and floors change only in a commit a person signed; fails closed', proof: { file: 'test/goalposts.test.ts', pattern: '^planted', min: 5 } },
   { id: 'live-rules', what: 'GitHub’s live branch rules match the committed expectation', proof: { file: 'test/live-rules.test.ts', pattern: '^planted', min: 3 } },
+  { id: 'gauge', what: 'No change weakens a measure, or moves one with what it measures, unless a person signed it; the measure set is worked out from the tree', proof: { file: 'test/gauge-audit.test.ts', pattern: '^planted', min: 12 } },
   { id: 'stop-the-line', what: 'A red required check stops new work on its branch until the fix names it', proof: { file: 'test/stop-line.test.ts', pattern: '^planted', min: 1 } },
 ];
 
