@@ -30,7 +30,8 @@ flowchart LR
 | Product engineering | Working in the studio | The engineering studio works out the build manifest for any product: each part standard as is, standard extended, catalogued or new, with its balloons and journeys | — | No product spec beyond the manifest: roles, states and settings are read from the package by the builder |
 | Manufacturing engineering | Not started | — | — | Same: shows the reference build's gates and ratchets, not a build package for a new product |
 | Plant on GitHub | Blocked on the holder | The Plant workflow starts, checks the workspace and asks for Google credentials | — | Google Cloud has never been connected to this repository: `GCP_WIF_PROVIDER` and the other variables are unset, so no seat, crew work order or three-family review has ever reached a model on GitHub. The reviewer workflow says so in its summary and passes; nothing failed loudly. The owner's setup in `tools/crew/README.md` is the fix. The first run also showed the plant did not install its own dependencies (fixed) |
-| Plant on Cloud Build | Wired | `cloudbuild.yaml` at the repository root wakes the seats on every push to a branch other than `main`, through the `zthr-factory` trigger in `zthr-ai`, as the build's own service account: the token comes from the metadata server, so no key and no GitHub credential is stored. Each run keeps the workspace files the seats changed in `gs://zthr-ai-evidence/seats/runs/<build>/` (and `seats/latest/`), prints them between `BEGIN`/`END ZTHR SEATS RESULT` markers in the build log, and carries the day's spend across builds in `seats/spend.jsonl` so the cost meter's daily ceiling holds. The check on GitHub reads success when a family other than Anthropic has read the intent, cancelled when Vertex refused the service account, failure otherwise | Bringing a run's readings into the repository: the build cannot write to GitHub, so a person with the bucket or the log copies `workspace-changes.tgz` into the workspace and commits it | The build's service account needs `roles/aiplatform.user` to call a model; a GitHub-side path (Workload Identity Federation, the Plant on GitHub row) would let the plant commit its own results |
+| Plant on Cloud Build | Wired | `cloudbuild.yaml` at the repository root wakes the seats on a push to a branch named `seats…` or `plant…` (any other branch passes at once and spends nothing), through the `zthr-factory` trigger in `zthr-ai`, as the build's own service account: the token comes from the metadata server, so no key and no GitHub credential is stored. Each run keeps the workspace files the seats changed in `gs://zthr-ai-evidence/seats/runs/<build>/` (and `seats/latest/`), prints them between `BEGIN`/`END ZTHR SEATS RESULT` markers in the build log, and carries the day's spend across builds in `seats/spend.jsonl` so the cost meter's daily ceiling holds. The check on GitHub reads success when a family other than Anthropic has read the intent, cancelled when Vertex refused the service account, failure otherwise | Bringing a run's readings into the repository: the build cannot write to GitHub, so a person with the bucket or the log copies `workspace-changes.tgz` into the workspace and commits it | The build's service account needs `roles/aiplatform.user` to call a model; a GitHub-side path (Workload Identity Federation, the Plant on GitHub row) would let the plant commit its own results |
+| Plant from Cloud Shell | Ready for the holder's run | `bash intent/tools/seats.sh` runs the seats as the person in Cloud Shell: three families on Vertex (DeepSeek, OpenAI's open-weights gpt-oss and Gemini) each read the de-identified intent once, every family past the first two votes on where the first two split, and the steward drafts what the sources settle. The workspace comes back on a `plant-…` branch | — | Only de-identified passages reach a model: `reading_context` removes the names the workspace knows and refuses the call if the leak check finds one. A model the project has not enabled in Model Garden passes its seat to the next family, and the script prints the page to enable it |
 | Factory floor | Planned, as a pilot | `intent floor plan --workspace` worked the package out without issuing it and wrote 215 work orders in build order: 97 to wire, 34 block extensions, 6 catalogued blocks, 78 custom parts. `intent floor run` hands each ready order to any coding agent and accepts it only on its commands | — | Journeys in the package are skeletons, so QA has nothing to run until each is implemented; no app harness runs a journey against a built product yet. Builder seats need model access (the Plant on GitHub row) |
 | QA, Shipping, Fleet | Not started | — | — | The reference product's evidence is shown; a new product has no path into them |
 
@@ -73,7 +74,26 @@ Defects found and left for a decision:
 ## Running the plant
 
 The intent, the first reading and the workspace are in [cpl/](cpl/): `intent.md` is the holder's words as entered in
-the studio, `reading-claude.json` the first reading, and `ws/` the workspace the seats work on. The plant runs on
+the studio, `reading-claude.json` the first reading, and `ws/` the workspace the seats work on. From Cloud Shell, one command
+runs the seats on it and brings what they wrote back to GitHub on a branch:
+
+```sh
+cd ~/ZTHR && git pull && bash intent/tools/seats.sh
+```
+
+```mermaid
+flowchart LR
+  src["Intent sources"] --> deid["De-identified passages<br><small>names the workspace knows removed; leak check</small>"]
+  deid --> r1["DeepSeek reads"]
+  deid --> r2["gpt-oss reads"]
+  deid --> r3["Gemini reads"]
+  r1 --> cmp["Readings compared<br><small>diff of two; every further family votes</small>"]
+  r2 --> cmp
+  r3 --> cmp
+  cmp --> steward["Steward drafts what the sources settle"]
+  steward --> person["The holder confirms and signs"]
+```
+ The plant runs on
 GitHub through the Plant workflow (`.github/workflows/plant.yml`), on the owner's Vertex project through Workload
 Identity Federation, so the seats run without anyone's laptop and without stored keys. The holder's acts (signing,
 the budget, delegation) stay with the holder's own key.

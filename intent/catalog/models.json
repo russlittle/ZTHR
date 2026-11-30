@@ -27,6 +27,18 @@
       },
       "for": "every review-type call, readings, triage and operation"
     },
+    "gpt-oss": {
+      "provider": "vertex",
+      "model": "openai/gpt-oss-120b-maas",
+      "region": "global",
+      "family": "openai",
+      "price": {
+        "in": 0.09,
+        "cachedIn": 0.09,
+        "out": 0.36
+      },
+      "for": "the third reading: an open-weights model from a third family, on Vertex, so three families read with no machine of your own"
+    },
     "ollama-qwen": {
       "provider": "ollama",
       "model": "qwen3-coder",
@@ -57,6 +69,7 @@
     "reader": [
       "deepseek-flash",
       "ollama-llama",
+      "gpt-oss",
       "hydrogen"
     ],
     "builder": [
@@ -80,7 +93,7 @@
   "limits": {
     "maxOutputTokens": {
       "steward": 4000,
-      "reader": 2000,
+      "reader": 8000,
       "builder": 8000,
       "reviewer": 1500,
       "operator": 800,

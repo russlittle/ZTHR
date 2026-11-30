@@ -4,7 +4,8 @@
  */
 import type { IntentModel } from './model.ts';
 
-export function readingPrompt(model: IntentModel, family: string): string {
+/** `clean` sees only the person's description, never the schema around it: de-identification is applied there. */
+export function readingPrompt(model: IntentModel, family: string, clean: (text: string) => string = (t) => t): string {
   const text = [
     model.end ? `End in mind: ${model.end}` : '',
     ...model.context,
@@ -13,7 +14,7 @@ export function readingPrompt(model: IntentModel, family: string): string {
   ]
     .filter(Boolean)
     .join('\n');
-  return `You are one of two independent readers of a person's rough description of software they want. Read it as they mean it: generously, metaphors included, never pedantically. Do not add features they did not ask for.
+  return `You are one of several independent readers of a person's rough description of software they want. Read it as they mean it: generously, metaphors included, never pedantically. Do not add features they did not ask for.
 
 Return only one JSON object, with exactly these fields and nothing else:
 {
@@ -30,6 +31,6 @@ Use empty strings or empty lists where the description says nothing. Keep their 
 
 The description:
 """
-${text}
+${clean(text)}
 """`;
 }

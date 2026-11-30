@@ -8,7 +8,7 @@ import { settle as settleSheet, type Options, type Settled } from './interfaces.
 import type { OwnJourney } from './journeys.ts';
 import { sha256 } from './hash.ts';
 import { derive } from './derive.ts';
-import { diffReadings, same, words } from './diff.ts';
+import { corroborate, diffReadings, same, words } from './diff.ts';
 import { checkReading, SLOTS, type Ballooned, type Question, type Reading, type Statement, type TitleBlock } from './frame.ts';
 import { checkPairings } from './gaps.ts';
 import { intake } from './intake/index.ts';
@@ -205,7 +205,8 @@ export function prepare(input: Input): Prepared {
     const b = valid.find((r) => r.family === families[1])!;
     const d = diffReadings(a, b);
     statements.push(...d.agreed);
-    questions.push(...d.questions);
+    // Every family past the first two votes on what the first two split on: the synthesis of all the readings.
+    questions.push(...corroborate(d.questions, families.slice(2).map((f) => valid.find((r) => r.family === f)!)));
   }
 
   // Human terms, resolved without a model.
