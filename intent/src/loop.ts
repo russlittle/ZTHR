@@ -104,6 +104,12 @@ export function keep(before: { p: Prepared; r: Review }, after: { p: Prepared; r
   const a = grades(after.r);
   const dropped = [...b].filter(([n, g]) => a.has(n) && rank(a.get(n)!) > rank(g)).map(([n]) => n);
   if (dropped.length) return { keep: false, why: `worse for ${dropped.join(', ')}` };
+  // Losing something a person comes to do is worse off, whatever it saves: a cut never takes the point of the product.
+  const goals = new Map(after.r.people.map((x) => [x.name, new Set(x.comesTo)]));
+  const lost = before.r.people.flatMap((x) => (goals.has(x.name) ? x.comesTo.filter((g) => !goals.get(x.name)!.has(g)).map((g) => `${x.name}: ${g}`) : []));
+  if (lost.length) return { keep: false, why: `takes away what people come to do (${lost.slice(0, 3).join('; ')}${lost.length > 3 ? '; …' : ''})` };
+  const gone = before.r.people.filter((x) => !after.r.people.some((y) => y.name === x.name) && x.comesTo.length).map((x) => x.name);
+  if (gone.length) return { keep: false, why: `leaves out ${gone.join(', ')}, who came to do something` };
   if (rank(after.r.overall) > rank(before.r.overall)) return { keep: false, why: `the review fell from ${before.r.overall} to ${after.r.overall}` };
   const raised = [...b].filter(([n, g]) => a.has(n) && rank(a.get(n)!) < rank(g)).map(([n]) => n);
   // Scope is what has to be built and proven: parts made new for it, and outcomes each walked by journeys.

@@ -96,7 +96,10 @@ export function review(p: Prepared): Review {
     const name = nameOf(pe);
     const primary = /who it is for/.test(pe.text) || (!/other side/.test(pe.text) && i === 0);
     const theirs = all.filter((g) => mentions(g.persona, name) || (primary && !people.some((x) => x !== pe && mentions(g.persona, nameOf(x)))));
-    const goals = primary ? outcomes.map((o) => o.text) : st.filter((s) => s.slot === 'constraints' && !/^never/i.test(s.text) && mentions(s.text, name)).map((s) => s.text);
+    // What a person comes to do: for the people it is for, every outcome and every line of their own that names them;
+    // for anyone else, what the schematic says they do.
+    const theirLines = st.filter((s) => s.slot === 'constraints' && !/^never/i.test(s.text) && mentions(s.text, name));
+    const goals = primary ? [...outcomes.map((o) => o.text), ...theirLines.filter((s) => s.supplied.kind === 'person').map((s) => s.text)] : theirLines.map((s) => s.text);
     const guards = nevers.filter((n) => primary ? /\b(person|student|patient|client|they|someone)\b/i.test(n.text) || mentions(n.text, name) : mentions(n.text, name));
     const variant = (k: string) => kinds.has(k as never);
     const checks: Check[] = [

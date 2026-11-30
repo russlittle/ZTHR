@@ -4,7 +4,7 @@
  * test that proves it holds. A person is not a role here: what only a person does has no tool at all.
  */
 
-export type Role = 'reader' | 'steward' | 'builder' | 'reviewer' | 'operator' | 'triager' | 'pipeline';
+export type Role = 'reader' | 'steward' | 'advocate' | 'builder' | 'reviewer' | 'operator' | 'triager' | 'pipeline';
 
 export interface Duty {
   readonly role: Role;
@@ -32,6 +32,16 @@ export const DUTIES: readonly Duty[] = [
       { what: 'signing the schematic, a gauge or a journey', provenBy: T },
       { what: 'issuing a revision after the first without saying why', provenBy: T },
       { what: 'issuing a clarification that changes what the person signed (Class I), or any without their standing delegation', provenBy: T },
+    ],
+  },
+  {
+    role: 'advocate',
+    does: 'Argues one side of a friction edge in the maturity loop, with a concrete proposal: cut, merge, simplify or change the solution.',
+    denied: [
+      { what: 'arguing both sides of one edge, or an edge twice, for its family', provenBy: T },
+      { what: "seeing another family's argument on an edge before its own is in", provenBy: T },
+      { what: "changing the person's words: a kept proposal is a recommended redline for the holder", provenBy: T },
+      { what: 'deciding whether its proposal is kept: the gauge walks both and decides', provenBy: T },
     ],
   },
   {
