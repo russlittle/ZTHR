@@ -50,7 +50,7 @@ const gate = (html: string) => {
 };
 
 const withLine = (html: string, d: Dept) => {
-  const out = html.replace(/<header class="zbar">[\s\S]*?<\/header>/, lineBar(d));
+  const out = html.replace(/<header class="zbar">[\s\S]*?<\/header>/, lineBar(d)).replace('</body>', '<script src="/console/tour.js" defer></script>\n</body>');
   if (!out.includes('class="zgroups"')) throw new Error(`the ${d} page did not take the bar`);
   return out;
 };
@@ -66,6 +66,7 @@ async function bundle(entry: string, out: string) {
 for (const d of [...PAGES, 'console']) mkdirSync(join(OUT, d), { recursive: true });
 await bundle('src/studio/app.ts', 'intent/app.js');
 await bundle('src/gate.ts', 'console/gate.js');
+await bundle('src/tour.ts', 'console/tour.js');
 for (const [src, dir] of [['mission', 'mission'], ['factory', 'factory'], ['lines', 'lines'], ['shipping', 'shipping'], ['fleet', 'fleet'], ['metrology', 'metrology'], ['maintenance', 'maintenance'], ['process', 'process'], ['rework', 'rework'], ['deployment', 'deployment']] as const) await bundle(`src/console/${src}.ts`, `${dir}/app.js`);
 // The calibration certificates and the night shift's records, as this commit holds them: metrology and maintenance
 // read them, and say so when there are none.
