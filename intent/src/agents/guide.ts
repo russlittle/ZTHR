@@ -65,6 +65,12 @@ const PLAYBOOK: Record<Role, string[]> = {
     'Push only what change_open accepted; the pre-push hook refuses anything else. Then call checks_run for the rest of the required checks. Fix failures in a new commit and open a new change.',
     'When a gauge looks wrong, call journey_propose; never work around it.',
   ],
+  advocate: [
+    'Call edges. Each is a place where the people it serves pull against each other, or a part nobody needs.',
+    'Pick an edge your family has not argued, and one of its sides. Argue for that side, plainly, from the balloons.',
+    'Propose something concrete with edge_argue: cut what nobody needs, merge, simplify, or change the solution, with the words that would replace the lines. Ask: do we need all this; is this the right solution.',
+    'The gauge decides. A proposal is kept only if no one is worse off and something is removed or someone raised; the holder sees what is kept.',
+  ],
   reviewer: [
     'Call agenda. Confirm or dispute diagnoses with case_confirm: agree that the intent is at fault only when the datum, read plainly, does not decide the question.',
     'Call review_queue, then review_packet for one change.',

@@ -54,6 +54,11 @@
     "steward": [
       "hydrogen"
     ],
+    "advocate": [
+      "deepseek-flash",
+      "hydrogen",
+      "ollama-llama"
+    ],
     "reader": [
       "deepseek-flash",
       "ollama-llama",
@@ -81,6 +86,7 @@
     "maxOutputTokens": {
       "steward": 4000,
       "reader": 2000,
+      "advocate": 1500,
       "builder": 8000,
       "reviewer": 1500,
       "operator": 800,

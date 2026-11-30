@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -595,4 +595,29 @@ test('the builder runs the existing tests on the base, then on its commit, befor
   const tree = (s: string) => x.f.git('rev-parse', `${s}^{tree}`);
   assert.deepEqual(prepushGaps(x.ledger, [{ sha, tree: tree(sha) }]), [], 'a commit the API saw pass may be pushed');
   assert.match(prepushGaps(x.ledger, [{ sha: red, tree: tree(red) }]).join(), /typecheck has not passed/, 'a red one may not');
+});
+
+test('advocates argue one side of one edge, once per family, see the other side only after their own, and the gauge decides', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'zthr-advocates-'));
+  const ex = new URL('../examples/clinic-appointment-reminders/', import.meta.url).pathname;
+  init(ws, [join(ex, 'intent.md')]);
+  const readings = JSON.parse(readFileSync(join(ex, 'sample-readings.json'), 'utf8')) as { family: string }[];
+  for (const r of readings) writeFileSync(join(ws, 'readings', `${r.family}.json`), JSON.stringify(r));
+  const ledger = ledgerOf(ws, clock);
+  const as = (role: Session['role'], family: string): Context => ({ workspace: ws, ledger, session: { role, family, agent: `${role}-${family}` } });
+  const a = as('advocate', 'deepseek');
+  const words = () => JSON.stringify(readdirSync(join(ws, 'sources')).map((f) => readFileSync(join(ws, 'sources', f), 'utf8')));
+  const before = words();
+  const listed = v(call(a, 'edges', {})) as { edges: { id: string; sides: string[]; balloons: number[]; arguments?: unknown[] }[] };
+  const e = listed.edges.find((x) => x.sides.length === 2)!;
+  assert.ok(e, 'the clinic has a reach edge');
+  refusedWith(call(as('builder', 'deepseek'), 'edge_argue', { edge: e.id, side: e.sides[0], argument: 'x', proposal: { kind: 'cut', balloons: e.balloons } }), /builder does not edge_argue/);
+  const r = call(a, 'edge_argue', { edge: e.id, side: e.sides[0], argument: 'They need only today’s list to do their part.', proposal: { kind: 'simplify', balloons: [e.balloons[0]], words: 'Front desk staff see only who has not confirmed today' } });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(typeof (v(r) as { kept: boolean }).kept, 'boolean', 'the gauge, not the advocate, says whether it is kept');
+  refusedWith(call(a, 'edge_argue', { edge: e.id, side: e.sides[1], argument: 'y', proposal: { kind: 'cut', balloons: [e.balloons[0]] } }), /already argued this edge/);
+  const other = as('advocate', 'google');
+  assert.equal((v(call(other, 'edges', {})) as typeof listed).edges.find((x) => x.id === e.id)!.arguments, undefined, "another family's argument is not shown before its own is in");
+  assert.equal((v(call(a, 'edges', {})) as typeof listed).edges.find((x) => x.id === e.id)!.arguments!.length, 1);
+  assert.equal(words(), before, "the person's words are never changed by an argument");
 });

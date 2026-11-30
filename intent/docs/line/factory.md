@@ -37,7 +37,8 @@ The operator agent is the one seat that sees a product from the build package to
 | Role | Does | Tools |
 | --- | --- | --- |
 | reader | Reads the person's rough intent into the reading schema, independently of every other reader. | 8 |
-| steward | Keeps the intent moving: ranks the questions, drafts answers for the person to confirm, issues revisions, proposes journeys. | 13 |
+| steward | Keeps the intent moving: ranks the questions, drafts answers for the person to confirm, issues revisions, proposes journeys. | 14 |
+| advocate | Argues one side of a friction edge in the maturity loop, with a concrete proposal: cut, merge, simplify or change the solution. | 8 |
 | builder | Builds to the released package: opens changes, runs the required checks, proposes journeys, takes defects. | 15 |
 | reviewer | Reviews changes from other families, and says what it checked as well as what it found. | 14 |
 | operator | Moves an admitted revision through delivery stage by stage, watches service levels, rolls back. | 12 |
@@ -166,6 +167,7 @@ The fixture judges the work, not the model, so each seat runs the cheapest model
 | Seat | Models, cheapest that fits first |
 | --- | --- |
 | steward | hydrogen (google) |
+| advocate | deepseek-flash (deepseek), hydrogen (google), ollama-llama (llama) |
 | reader | deepseek-flash (deepseek), ollama-llama (llama), hydrogen (google) |
 | builder | ollama-qwen (qwen), deepseek-flash (deepseek) |
 | reviewer | deepseek-flash (deepseek), ollama-llama (llama), ollama-qwen (qwen), hydrogen (google) |

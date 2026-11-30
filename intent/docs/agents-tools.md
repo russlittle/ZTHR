@@ -2,43 +2,45 @@
 
 Generated from the registry the API serves (`src/agents/tools.ts`). A role sees only its own tools.
 
-| Tool | Kind | Phase | reader | steward | builder | reviewer | operator | triager | pipeline |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `guide` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `status` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `log` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `reading_context` | read | intent | ✓ |  |  |  |  |  |  |
-| `reading_submit` | act | intent | ✓ |  |  |  |  |  |  |
-| `schematic` | read | intent |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |
-| `questions` | read | intent |  | ✓ |  |  |  |  |  |
-| `answer_suggest` | propose | intent |  | ✓ |  |  |  |  |  |
-| `review` | read | intent |  | ✓ |  | ✓ |  |  |  |
-| `release_issue` | act | intent |  | ✓ |  |  |  |  |  |
-| `journey_propose` | propose | intent |  | ✓ | ✓ |  |  |  |  |
-| `build_plan` | read | build |  |  | ✓ | ✓ |  |  |  |
-| `path_tier` | read | build |  |  | ✓ | ✓ |  |  |  |
-| `change_open` | act | build |  |  | ✓ |  |  |  |  |
-| `checks_run` | act | build |  |  | ✓ |  |  |  |  |
-| `defects` | read | build |  |  | ✓ |  |  |  |  |
-| `review_queue` | read | review |  |  |  | ✓ |  |  |  |
-| `review_packet` | read | review |  |  |  | ✓ |  |  |  |
-| `review_submit` | act | review |  |  |  | ✓ |  |  |  |
-| `admission` | read | review | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `deploy_plan` | read | deliver |  |  |  |  | ✓ |  | ✓ |
-| `deploy_advance` | act | deliver |  |  |  |  | ✓ |  |  |
-| `production_request` | propose | deliver |  |  |  |  | ✓ |  |  |
-| `deploy_rollback` | act | operate |  |  |  |  | ✓ |  |  |
-| `stage_record` | act | deliver |  |  |  |  |  |  | ✓ |
-| `watch` | read | operate |  |  |  |  | ✓ |  |  |
-| `tickets_list` | read | operate |  |  | ✓ |  |  | ✓ |  |
-| `ticket_triage` | act | operate |  |  |  |  |  | ✓ |  |
-| `ticket_defect` | act | operate |  |  |  |  |  | ✓ |  |
-| `ticket_idea` | propose | operate |  |  |  |  |  | ✓ |  |
-| `agenda` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `cases` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `case_diagnose` | act | build |  |  | ✓ |  |  |  |  |
-| `case_confirm` | act | review |  |  |  | ✓ |  |  |  |
-| `clarify` | act | intent |  | ✓ |  |  |  |  |  |
+| Tool | Kind | Phase | reader | steward | advocate | builder | reviewer | operator | triager | pipeline |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `guide` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `status` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `log` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `reading_context` | read | intent | ✓ |  |  |  |  |  |  |  |
+| `reading_submit` | act | intent | ✓ |  |  |  |  |  |  |  |
+| `edges` | read | intent |  | ✓ | ✓ |  |  |  |  |  |
+| `edge_argue` | act | intent |  |  | ✓ |  |  |  |  |  |
+| `schematic` | read | intent |  | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |
+| `questions` | read | intent |  | ✓ |  |  |  |  |  |  |
+| `answer_suggest` | propose | intent |  | ✓ |  |  |  |  |  |  |
+| `review` | read | intent |  | ✓ |  |  | ✓ |  |  |  |
+| `release_issue` | act | intent |  | ✓ |  |  |  |  |  |  |
+| `journey_propose` | propose | intent |  | ✓ |  | ✓ |  |  |  |  |
+| `build_plan` | read | build |  |  |  | ✓ | ✓ |  |  |  |
+| `path_tier` | read | build |  |  |  | ✓ | ✓ |  |  |  |
+| `change_open` | act | build |  |  |  | ✓ |  |  |  |  |
+| `checks_run` | act | build |  |  |  | ✓ |  |  |  |  |
+| `defects` | read | build |  |  |  | ✓ |  |  |  |  |
+| `review_queue` | read | review |  |  |  |  | ✓ |  |  |  |
+| `review_packet` | read | review |  |  |  |  | ✓ |  |  |  |
+| `review_submit` | act | review |  |  |  |  | ✓ |  |  |  |
+| `admission` | read | review | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `deploy_plan` | read | deliver |  |  |  |  |  | ✓ |  | ✓ |
+| `deploy_advance` | act | deliver |  |  |  |  |  | ✓ |  |  |
+| `production_request` | propose | deliver |  |  |  |  |  | ✓ |  |  |
+| `deploy_rollback` | act | operate |  |  |  |  |  | ✓ |  |  |
+| `stage_record` | act | deliver |  |  |  |  |  |  |  | ✓ |
+| `watch` | read | operate |  |  |  |  |  | ✓ |  |  |
+| `tickets_list` | read | operate |  |  |  | ✓ |  |  | ✓ |  |
+| `ticket_triage` | act | operate |  |  |  |  |  |  | ✓ |  |
+| `ticket_defect` | act | operate |  |  |  |  |  |  | ✓ |  |
+| `ticket_idea` | propose | operate |  |  |  |  |  |  | ✓ |  |
+| `agenda` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `cases` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `case_diagnose` | act | build |  |  |  | ✓ |  |  |  |  |
+| `case_confirm` | act | review |  |  |  |  | ✓ |  |  |  |
+| `clarify` | act | intent |  | ✓ |  |  |  |  |  |  |
 
 ## `guide`
 
@@ -83,6 +85,27 @@ Submit your reading. It must match the schema exactly and carry your own family;
 | Input | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `reading` | object | yes | The reading, in the schema reading_context gives. |
+
+## `edges`
+
+This round's friction edges: where what one person comes to do touches what protects another, a part nobody needs, a strict measure someone else must meet, or a person served less well. Arguments on an edge are shown only once your family has argued it.
+
+**Then:** Argue one side of an edge your family has not argued, with edge_argue.
+
+_No input._
+
+## `edge_argue`
+
+Argue one side of one edge, once for your family, with a concrete proposal. The gauge applies it to a copy of the person's words, walks both, and keeps it only if no one is worse off and something is removed or someone raised.
+
+**Then:** The gauge has decided. Kept proposals go to the holder as recommended redlines; argue another edge, or stop.
+
+| Input | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `edge` | string | yes | The edge id, from edges. |
+| `side` | string | yes | The person whose side you argue, as the edge names them; any for an edge with no sides. |
+| `argument` | string | yes | Why, from the balloons: what this side needs, and what it costs the other. |
+| `proposal` | object | yes |  |
 
 ## `schematic`
 
