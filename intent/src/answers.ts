@@ -126,7 +126,18 @@ const contains = (seq: readonly string[], phrase: readonly string[]) => phrase.l
  * The blocks that answer a need, best first, each with the answer the need says most of. Only blocks at or above
  * the candidate line are returned; ties fall to the block's name, so the order never changes for the same need.
  */
+const found = new WeakMap<readonly LibraryBlock[], Map<string, Match[]>>();
 export function answering(need: string, lib: readonly LibraryBlock[] = LIBRARY): Match[] {
+  const memo = found.get(lib) ?? new Map<string, Match[]>();
+  found.set(lib, memo);
+  const hit = memo.get(need);
+  if (hit) return hit.map((m) => ({ ...m }));
+  const out = search(need, lib);
+  memo.set(need, out);
+  return out.map((m) => ({ ...m }));
+}
+
+function search(need: string, lib: readonly LibraryBlock[]): Match[] {
   const b = build(lib);
   const q = expand(need);
   if (!q.said.size) return [];

@@ -423,7 +423,13 @@
       "home": "intent/blocks/grants",
       "answers": [
         "link passwords hashed and throttled",
-        "grants: one person gives another person, a group, or anyone holding a link, a stated set of permissions on one resource and everything under it"
+        "grants: one person gives another person, a group, or anyone holding a link, a stated set of permissions on one resource and everything under it",
+        "a person withdraws the permission they gave at any time, and the other side stops seeing it at once"
+      ],
+      "asks": [
+        "withdraw permission",
+        "revoke access",
+        "take back permission"
       ]
     },
     {
@@ -661,7 +667,13 @@
       "answers": [
         "attributes and stable percentage rollouts",
         "a list of flags past their removal date",
-        "feature flags: a flag is off, on, on for named people or groups, or on for a stable percentage of people (the same person always lands the same side, and raising the percentage only ever adds people)"
+        "feature flags: a flag is off, on, on for named people or groups, or on for a stable percentage of people (the same person always lands the same side, and raising the percentage only ever adds people)",
+        "an admin pauses a feature or switches it off at once for everyone, and on again"
+      ],
+      "asks": [
+        "kill switch",
+        "pause the",
+        "switched off at once"
       ]
     },
     {
@@ -815,7 +827,13 @@
       "home": "intent/blocks/reports",
       "answers": [
         "parameterised templates and scheduled delivery with a log",
-        "reports from rows: a report names its filters, the dimensions to group by, and measures (count, sum, average, min, max, distinct count), and comes back as a table with a totals row, or pivoted with one dimension across the columns"
+        "reports from rows: a report names its filters, the dimensions to group by, and measures (count, sum, average, min, max, distinct count), and comes back as a table with a totals row, or pivoted with one dimension across the columns",
+        "people run the standard reports and export them"
+      ],
+      "asks": [
+        "standard reports",
+        "run reports",
+        "export reports"
       ]
     },
     {
@@ -900,7 +918,12 @@
       "answers": [
         "consent-gated product analytics with pseudonymous ids and allow-listed properties",
         "ordered funnels within a time limit",
-        "product analytics that respects consent"
+        "product analytics that respects consent",
+        "a funnel of how many people reach each step, by group"
+      ],
+      "asks": [
+        "participation funnel",
+        "conversion funnel"
       ]
     },
     {
@@ -4422,7 +4445,9 @@
         "text file",
         "rich text",
         "OpenDocument",
-        "shown back exactly as received"
+        "shown back exactly as received",
+        "kept unchanged",
+        "as received is kept"
       ]
     },
     {

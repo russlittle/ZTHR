@@ -94,8 +94,12 @@ test('the library is searched for every need: what the rules leave to be made is
     assert.deepEqual(l.library.map((b) => b.name), [l.from]);
   }
   // A custom assembly is made from the blocks that answer its balloons.
-  const essay = m.lines.find((l) => l.source === 'make: new' && /uploads any standard text file/.test(l.part))!;
-  assert.ok(essay.uses.some((f) => m.lines[f - 1]!.from === 'textfile'));
+  const blind = m.lines.find((l) => l.source === 'make: new' && /^Custom assembly: Blind matching/.test(l.part))!;
+  assert.ok(blind.uses.some((f) => m.lines[f - 1]!.from === 'deidentify'));
+  // A need the library answers in full is built by the blocks that answer it, not made again by hand.
+  const essay = m.trace.find((t) => /uploads any standard text file/.test(t.text))!;
+  assert.ok(!m.lines.some((l) => l.source === 'make: new' && /uploads any standard text file/.test(l.part)));
+  assert.ok(essay.by.some((f) => m.lines[f - 1]!.from === 'textfile'));
   // What answers part of a need is decided by the factory, never left for a person: each is extended (a line of its
   // own, or a reason on the line already carrying the block) or the part is made, with the measures that decided it.
   const made = [...m.lines.flatMap((l) => l.weighed), ...m.trace.flatMap((t) => t.weighed)];
@@ -168,7 +172,7 @@ test('planted: drop what the library search added, and the custom assemblies it 
   const stripped = m.lines.filter((l) => !l.part.startsWith('Library block: ')).map((l) => ({ ...l, why: l.why.filter((w) => !w.text.startsWith('The library answers this: ')), balloons: l.balloons }));
   const found = unanswered({ lines: stripped, denied: m.denied });
   assert.ok(found.length > 5);
-  assert.ok(found.some((f) => f.block === 'textfile'));
+  assert.ok(found.some((f) => f.block === 'deidentify'));
   for (const f of found) assert.equal(stripped.find((l) => l.find === f.find)!.source, 'make: new');
 });
 

@@ -90,6 +90,11 @@ export interface Manifest {
   readonly maintained: Record<Maintainer, number>;
   readonly baseline: { readonly name: string; readonly what: string; readonly count: number };
   readonly gaps: readonly { balloon: number; text: string; why: string }[];
+  /**
+   * Statements the person wrote that are not made as custom assemblies, each with why: a rule, content or standard
+   * held by the lines that enforce or show it, or a part the library answers in full, built by the blocks that answer it.
+   */
+  readonly held: readonly { balloon: number; text: string; kind: Kind | 'answered'; by: readonly number[]; blocks: readonly string[] }[];
   /** What the intent says is not done here, and the parts and blocks that therefore stay off the manifest. */
   readonly denied: readonly (Denial & { parts: readonly string[]; blocks: readonly string[]; rules: readonly string[] })[];
 }
@@ -414,6 +419,28 @@ export function refusals(rulings: readonly Denial[]): {
   return { calls, parts, blocks, by };
 }
 
+/**
+ * What kind of thing a statement the person wrote is, decided by rule before anything is made for it. Only a part
+ * becomes an assembly. A rule ("only the faculty committee awards credit", "fees are for the service, never per
+ * credit") is enforced by the blocks that do the work and proved by a refusal journey; content ("students are told
+ * credit may not transfer") is copy a part shows; a standard ("follows CAEL's Ten Standards and SUNY Policy 2023-8")
+ * is a checklist the evidence must satisfy.
+ */
+export type Kind = 'part' | 'rule' | 'content' | 'standard';
+const STANDARD_NAMES = /\b(CAEL|Middle States|NYSED|FERPA|GDPR|HIPAA|PCI DSS|WCAG|Section 508|ADA Title|Title (?:II|IV|IX)|NIST|CMMC|SOC 2|ISO \d{4,5}|[A-Z]{2,} Policy|Policy \d{4}-\d+|Standards? for)\b/g;
+const CAPABILITY = /\b(can (?:see|run|pause|withdraw|attach|enter|upload|produce|pull|check|score|export|find|search|switch|choose|follow|sign)|must be able to|(?:is|are) shown|shows?\b|produces?\b|sends?\b|runs?\b|enters?\b|uploads?\b|attach(?:es)?\b|view:|screen|front end|a list for|reports?\b|exports?\b|matched to|lines up|picks?\b|interviews?\b|cites?\b|rejects?\b|reruns?\b)/i;
+export function classify(text: string): Kind {
+  const t = text.trim();
+  const named = t.match(STANDARD_NAMES)?.length ?? 0;
+  if (/^(follows|meets|complies with|federal law|suny:|middle states|cael|nysed|accreditation)\b/i.test(t) || (named >= 2 && !CAPABILITY.test(t.replace(/\([^)]*\)/g, '')))) return 'standard';
+  if (/\b(?:are|is|get|gets) (?:told|informed)\b|\bcan appeal\b|\bare given notice\b/i.test(t)) return 'content';
+  // A rule limits what happens, in a sentence or two; a named feature ("A precedent library: …") or a long
+  // description of what the app does is a part, whatever limits it also carries.
+  const named2 = /^[^:]{3,60}:\s/.test(t);
+  if (!named2 && t.split(/\s+/).length <= 30 && /\b(never|only|no|not|nothing|nobody|none)\b/i.test(t) && !CAPABILITY.test(t)) return 'rule';
+  return 'part';
+}
+
 /** Balloons nothing builds on purpose, or that every part serves: never searched for. */
 const NOT_BUILT = new Set(['nonGoals', 'assumptions', 'why', 'problem', 'people']);
 
@@ -497,8 +524,28 @@ export function manifest(p: Prepared): Manifest {
     const w = words(o.text);
     return st.filter((s) => s !== o && (s.slot === 'measures' || (s.slot === 'constraints' && s.supplied.kind !== 'lexicon')) && [...words(s.text)].some((x) => w.has(x)));
   };
-  const asked = st.filter((s) => s.slot === 'constraints' && s.supplied.kind === 'person' && !/^(never|must not)\b/i.test(s.text) && !children(s).some((c) => c.supplied.kind === 'lexicon'));
-  const features: Omit<Line, 'find'>[] = [...outcomes, ...asked].map((o) => {
+  const said = st.filter((s) => s.slot === 'constraints' && s.supplied.kind === 'person' && !/^(never|must not)\b/i.test(s.text) && !children(s).some((c) => c.supplied.kind === 'lexicon'));
+  // Each statement is classified first: only a part is made. A part every sentence of which a library block answers
+  // is built by those blocks, and is not made again.
+  const kindOf = new Map(said.map((s) => [s.balloon, classify(s.text)] as const));
+  const answeredBy = (text: string): string[] | null => {
+    const out: string[] = [];
+    for (const x of sentences(text)) {
+      const m = answering(x).find((a) => a.confidence >= MODIFY && !deniedBlocks.has(a.block));
+      if (!m) return null;
+      if (!out.includes(m.block)) out.push(m.block);
+    }
+    return out.length ? out : null;
+  };
+  const libraryFor = new Map<number, string[]>();
+  for (const s of [...outcomes, ...said]) {
+    const b = answeredBy(s.text);
+    if (b) libraryFor.set(s.balloon, b);
+  }
+  const asked = said.filter((s) => kindOf.get(s.balloon) === 'part' && !libraryFor.has(s.balloon));
+  const madeOutcomes = outcomes.filter((o) => !libraryFor.has(o.balloon));
+  const unansweredOf = (text: string) => sentences(text).filter((x) => !answering(x).some((a) => a.confidence >= MODIFY && !deniedBlocks.has(a.block)));
+  const features: Omit<Line, 'find'>[] = [...madeOutcomes, ...asked].map((o) => {
     const held = holds(o);
     const kids = children(o);
     const gid = slug(o.text);
@@ -513,7 +560,7 @@ export function manifest(p: Prepared): Manifest {
       library: [],
       why: [
         ...(apiOn(ctx.p.options, featureId(o.text)) ? [{ text: 'Spec sheet: its API is switched on', balloons: [] as number[] }] : []),
-        { text: o.slot === 'outcome' ? 'An outcome on the schematic; no library or catalogue part does it' : 'You asked for it in your own words; no library or catalogue part does it', balloons: [o.balloon] },
+        { text: `${o.slot === 'outcome' ? 'An outcome on the schematic' : 'You asked for it in your own words'}; no library block answers ${unansweredOf(o.text).length === sentences(o.text).length ? 'it' : `"${unansweredOf(o.text).map((x) => x.replace(/[.;]$/, '')).join('"; "')}"`}`, balloons: [o.balloon] },
         ...(held.length ? [{ text: 'Held to these measures and rules', balloons: held.map((h) => h.balloon) }] : []),
         ...(kids.length ? [{ text: 'With what follows from it', balloons: kids.map((k) => k.balloon) }] : []),
       ],
@@ -524,7 +571,7 @@ export function manifest(p: Prepared): Manifest {
       weighed: [],
     };
   });
-  const sources = new Map([...outcomes, ...asked].map((o, i) => [o.balloon, i]));
+  const sources = new Map([...madeOutcomes, ...asked].map((o, i) => [o.balloon, i]));
 
   // The library, searched by meaning for everything the rules left to be made: every balloon no standard assembly
   // builds yet, and every custom assembly. A block that answers the need joins the manifest with the answer as its
@@ -616,20 +663,43 @@ export function manifest(p: Prepared): Manifest {
 
   // The schematic, balloon by balloon, against what builds it.
   const note = (s: Ballooned): string | null =>
-    s.slot === 'nonGoals' ? 'Left out on purpose: nothing builds it, and a journey checks it stays out' : s.slot === 'assumptions' ? 'Taken as given: nothing builds it; it is checked when it stops being true' : s.slot === 'why' || s.slot === 'problem' ? 'Served by every part; measured through the outcomes' : null;
+    heldOf.has(s.balloon) ? HELD_NOTE[heldOf.get(s.balloon)!.kind] : s.slot === 'nonGoals' ? 'Left out on purpose: nothing builds it, and a journey checks it stays out' : s.slot === 'assumptions' ? 'Taken as given: nothing builds it; it is checked when it stops being true' : s.slot === 'why' || s.slot === 'problem' ? 'Served by every part; measured through the outcomes' : null;
   const builders = (s: Ballooned) => assembled.filter((l) => l.balloons.includes(s.balloon)).map((l) => l.find);
+  // A rule, content or standard is held by the lines that carry the blocks its words call on; a part the library
+  // answers in full, by the lines of the blocks that answer it.
+  const carrying = (blocks: readonly string[]) => assembled.filter((l) => l.library.some((b) => blocks.includes(b.name))).map((l) => l.find);
+  const held = [...outcomes, ...said]
+    .filter((s) => libraryFor.has(s.balloon) || (kindOf.get(s.balloon) ?? 'part') !== 'part')
+    .map((s) => {
+      const lib = libraryFor.get(s.balloon);
+      const kind: Kind | 'answered' = lib && (s.slot === 'outcome' || kindOf.get(s.balloon) === 'part') ? 'answered' : (kindOf.get(s.balloon) ?? 'part');
+      const blocks = lib ?? [...new Set(sentences(s.text).flatMap((x) => answering(x).filter((a) => a.confidence >= CANDIDATE && !deniedBlocks.has(a.block)).map((a) => a.block)))].sort();
+      const by = [...new Set([...builders(s), ...carrying(blocks)])].sort((a, b) => a - b);
+      return { balloon: s.balloon, text: s.text, kind, by, blocks };
+    });
+  const heldOf = new Map(held.map((h) => [h.balloon, h]));
+  const HELD_NOTE: Record<Kind | 'answered', string> = {
+    answered: 'A part the library answers in full: built by the blocks that answer it, not made again',
+    rule: 'A rule: enforced by the lines that do the work, and proved by a refusal journey',
+    content: 'Content: copy a part shows, checked on the journey that shows it',
+    standard: 'A standard: a checklist the release evidence must satisfy',
+    part: '',
+  };
   // A line of the person's that only says how it should feel is built by whatever builds the feel it names.
   const trace = st.map((s) => {
     const by = builders(s);
-    const via = by.length ? by : [...new Set(children(s).flatMap(builders))].sort((a, b) => a - b);
-    return { balloon: s.balloon, text: s.text, slot: s.slot, by: via, note: note(s), weighed: onFeature.has(s.balloon) ? [] : (noted.get(s.balloon) ?? []) };
+    // What follows from a held statement's words is built by what holds that statement.
+    const parents = () => [...new Set(held.filter((h) => children(st.find((x) => x.balloon === h.balloon)!).includes(s)).flatMap((h) => h.by))].sort((a, b) => a - b);
+    const kids = [...new Set(children(s).flatMap(builders))].sort((a, b) => a - b);
+    const via = by.length ? by : heldOf.get(s.balloon)?.by.length ? [...heldOf.get(s.balloon)!.by] : kids.length ? kids : parents();
+    return { balloon: s.balloon, text: s.text, slot: s.slot, by: via, note: note(s), weighed: onFeature.has(s.balloon) || heldOf.get(s.balloon)?.kind === 'answered' ? [] : (noted.get(s.balloon) ?? []) };
   });
   const gaps = trace.filter((t) => !t.by.length && !t.note).map((t) => ({ balloon: t.balloon, text: t.text, why: t.slot === 'people' ? 'nobody signs in as this person yet' : t.slot === 'prerequisites' ? 'no part supplies this input' : 'no part on the manifest builds it' }));
   const counts: Record<Source, number> = { stock: 0, modify: 0, 'make: catalogued': 0, 'make: new': 0 };
   for (const l of assembled) counts[l.source]++;
   const maintained: Record<Maintainer, number> = { fleet: 0, local: 0 };
   for (const l of assembled) maintained[l.maintainedBy]++;
-  return { lines: assembled, trace, counts, maintained, baseline: { name: BASELINE.name, what: BASELINE.what, count: assembled.filter((l) => l.floor).length }, gaps, denied };
+  return { lines: assembled, trace, counts, maintained, baseline: { name: BASELINE.name, what: BASELINE.what, count: assembled.filter((l) => l.floor).length }, gaps, held, denied };
 }
 
 /**
