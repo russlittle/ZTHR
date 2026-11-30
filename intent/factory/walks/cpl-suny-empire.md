@@ -1,0 +1,86 @@
+# Factory walk: Credit for Prior Learning, SUNY Empire State University
+
+A real product taken through the plant, station by station, to find out whether the factory can carry a new product from
+a person's words to a running app. The product is the fixture; the factory is what is under test. Each station records
+what the factory did itself, what a person or an agent had to do by hand, and the work that would let the factory do
+it next time.
+
+Holder: Russ Little. Requested by an IT leader at SUNY Empire as a candidate to replace the last process still on Lotus
+Notes. Intent text: entered in the Intent studio under the holder's account.
+
+```mermaid
+flowchart LR
+  i["Intent studio"] --> d["Product engineering"] --> p["Manufacturing engineering"] --> f["Factory floor"] --> q["QA"] --> s["Shipping"] --> fl["Fleet"]
+  classDef done fill:#dfe9dc,stroke:#4c6b46
+  classDef partial fill:#f3e7c9,stroke:#8a6d1f
+  classDef blocked fill:#f1d6d2,stroke:#8f3b2f
+  class i partial
+  class d,p,f,q,s,fl blocked
+```
+
+## Station status
+
+| Station | State | Done by the factory | Done by hand | Gap to close |
+| --- | --- | --- | --- | --- |
+| Sign-in to the plant | Working | Google sign-in, invitation check, Firestore rules | Firestore database created, rules published, invitation added, OAuth redirect and authorized domain set, all in the console | A one-step plant setup that creates the database, publishes `firestore.rules` from the repository on every deploy, and registers the OAuth redirect; the deploy publishes hosting only today |
+| Intent studio: rough intent | Working | Took 15,000 characters of intent, numbered statements, autosaved to the workspace | Research for the intent (SUNY Empire process, SUNY policy, CAEL, Middle States, NYSED, UUP, FERPA, ADA) was done outside the studio | A research step in the studio that gathers the standards and sources a product must meet and cites them in the intent |
+| Intent studio: rule reading | Weak | Schematic drawn before any model reading | — | The rule reading put a personal-finance template on a credit-for-prior-learning intent ("financial details are shown only to…", "where the amounts and due dates come from"); the defaults it draws on are not chosen by the subject of the intent |
+| Intent studio: readings | Partial | Accepted a reading as JSON and turned it into redlines; the plant's reader seats (DeepSeek and Gemini on Vertex) read the same intent through the Plant workflow | The first reading was written by one family and pasted into the studio | The studio on zthr.ai cannot call the reader seats itself ("Read with Claude" is hidden outside an artifact), and the studio's workspace in the browser and the plant's workspace in the repository are two copies with no sync |
+| Intent studio: redlines, sign | Waiting on the holder | Nine redlines generated | — | — |
+| Product engineering | Not started | — | — | Today the page shows the reference product's spec; there is no path from a signed package of a new product to its product spec |
+| Manufacturing engineering | Not started | — | — | Same: shows the reference build's gates and ratchets, not a build package for a new product |
+| Factory floor | Not started | The maintenance crew exists for block mutations only | — | No station builds a new product from a build package. The crew failed on every GitHub run because its own preflight test counted the `GITHUB_ACTIONS` flag as a leaked credential (fixed, 214ed0b) |
+| QA, Shipping, Fleet | Not started | — | — | The reference product's evidence is shown; a new product has no path into them |
+
+## Running the plant
+
+The intent, the first reading and the workspace are in [cpl/](cpl/): `intent.md` is the holder's words as entered in
+the studio, `reading-claude.json` the first reading, and `ws/` the workspace the seats work on. The plant runs on
+GitHub through the Plant workflow (`.github/workflows/plant.yml`), on the owner's Vertex project through Workload
+Identity Federation, so the seats run without anyone's laptop and without stored keys. The holder's acts (signing,
+the budget, delegation) stay with the holder's own key.
+
+## What a hand build showed
+
+An agent started building the product outside the factory before the walk was redirected. It got as far as the data
+model and the settings model, and its notes are the starting inventory for product engineering.
+
+How the blocks it reached for fit:
+
+| Block | Fit | Gap |
+| --- | --- | --- |
+| json-schema | Fits | Which field names the failing location was unclear from the API |
+| audit | Fits | No conditional append: two instances of a scaled-out service can fork the hash chain |
+| llm-provider | Fits; the injected transport handles Azure keys and Vertex tokens | No Gemini or Vertex adapter, no Anthropic-on-Vertex variant |
+| oidc | Fits | No discovery of a provider's endpoints, no Entra ID or Google presets |
+| docparse | Reads .docx | Cannot read .odt, .rtf or .pdf |
+| pdf | Fits generated forms | Characters outside basic Latin print as "?"; no tagged structure, so forms fall short of WCAG 2.1 AA |
+| outbound | Good gate for the student information system calls | Blocks cloud metadata addresses by design, so cloud credentials need their own declared path |
+| zip-write, idempotency, html-sanitize | Fit | — |
+
+Blocks the product needs that the library lacks: cloud credentials (Google default credentials, Azure managed
+identity); store adapters (Firestore, Postgres, file); object storage (Cloud Storage, Azure Blob); text from PDF, RTF
+and ODT; a Word writer; tagged accessible PDF; de-identification with a leak check against the person's known
+identifiers; Gemini and Vertex model adapters; a multi-model panel (seats, strict schema, citation checks, agreement,
+rerun, split); email and Teams transports (SMTP, Microsoft Graph, Teams webhook); a student information system
+connector (Ellucian Ethos, signed webhook, file export, mock receiver); a hash-chained audit store with a conditional
+append.
+
+What the factory needs to do this step itself:
+
+- The intent turned into a structured spec: roles, states, rules, settings and a check for each measure.
+- A block catalog that can be searched, with a short summary of each block's API.
+- A dated source of current model identifiers and prices on each cloud.
+- Deploy templates that stage a product together with the blocks it imports.
+- A format for journey cards that run as checks in a browser.
+
+```mermaid
+flowchart TB
+  intent["Signed intent package"] --> spec["Product spec"]
+  spec --> have["Blocks the library has<br><small>11 used, 7 with gaps</small>"]
+  spec --> need["Blocks the library lacks<br><small>12</small>"]
+  need --> build["New blocks, built and gauged like any other"]
+  have --> fix["Gaps fixed in place"]
+  build --> pkg["Build package"]
+  fix --> pkg
+```

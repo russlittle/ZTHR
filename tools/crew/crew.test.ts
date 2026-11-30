@@ -508,7 +508,7 @@ test('no task is handed out after the deadline', async () => {
 test('the gate runs as tools/mutation/accept.ts on the task, under the prefix, with credentials scrubbed', () => {
   const dir = mkdtempSync(join(tmpdir(), 'prefix-'));
   const spy = join(dir, 'spy.mjs');
-  writeFileSync(spy, "console.log(JSON.stringify({ outcome: 'pass', argv: process.argv.slice(2), env: Object.keys(process.env).filter((k) => /GOOGLE|ACTIONS|CREW|GITHUB_TOKEN/.test(k)) }));");
+  writeFileSync(spy, "console.log(JSON.stringify({ outcome: 'pass', argv: process.argv.slice(2), env: Object.keys(process.env).filter((k) => /^(GOOGLE|ACTIONS_|CREW|GITHUB_TOKEN)/.test(k)) }));");
   const saved = { ...process.env };
   Object.assign(process.env, { GOOGLE_APPLICATION_CREDENTIALS: '/c.json', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 't', CREW_ACCEPT_PREFIX: 'ignored-when-given' });
   try {
