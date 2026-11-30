@@ -2,7 +2,7 @@
   "name": "zthr-cpl",
   "version": "0.1.0",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "FSL-1.1-ALv2",
   "description": "Credit for prior learning for SUNY Empire State University, built by the ZTHR factory on its standard blocks.",
   "type": "module",
   "engines": { "node": ">=22.18" },
