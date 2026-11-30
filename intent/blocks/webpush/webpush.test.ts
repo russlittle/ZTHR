@@ -628,3 +628,7 @@ test('the sender aborts a slow push service at its timeout, and not before, and 
   await new Promise((r) => setTimeout(r, 500));
   assert.equal(sig2!.aborted, false, 'the timer is cleared once the answer is in');
 });
+
+test('generated VAPID private keys are always 32 bytes, including the one in 256 that starts with a zero byte', () => {
+  for (let i = 0; i < 2000; i++) assert.equal(Buffer.from(generateVapid().privateKey, 'base64url').length, 32);
+});
