@@ -280,7 +280,7 @@ Note from Cheryl: Two things / to add
 ## Registrar and Banner
 
 - Approved credit is posted to Banner by the registrar: no (corrected; the factory had recommended “yes”).
-- Where is the fee charged?: In Banner (the factory’s recommendation, accepted).
+- Where is the fee charged?: In Banner (the factory’s recommendation; not confirmed by Cheryl: an assumption).
 - Banner field list: 3 files sent.
   - fields.xlsx (application/zip, 2 KB, sha256 aaaaaaaaaaaaaaaa, key ${key(1)})
   - map.pdf (application/pdf, 3.0 MB, sha256 aaaaaaaaaaaaaaaa, key ${key(2)}), checked by the sender for student details
@@ -360,4 +360,18 @@ test('what the factory proposed and the person accepted is confirmed by id, not 
   const noted = toSource(drawnDef, sub({ replies: { fee: { state: 'given', value: 'In Banner', note: 'via the bursar' } } }), 't');
   assert.ok(noted.includes('- Confirmed as the factory proposed: posts.\n- Where is the fee charged?: In Banner (the factory’s recommendation, accepted). Note: via the bursar'), noted);
   assert.ok(!toSource(drawnDef, sub({ replies: { posts: { state: 'ask', name: 'P', email: 'p@e.edu' }, fee: { state: 'given', value: 'In the tool' } } }), 't').includes('Confirmed as'));
+});
+
+test('a recommendation the sender never touched is written as an assumption, never as their answer', () => {
+  const md = toSource(def, sub(), 't');
+  assert.ok(!/accepted|confirmed as/i.test(md.replace(/not confirmed by Cheryl/g, '')), md);
+  for (const label of ['Approved credit is posted to Banner by the registrar', 'Where is the fee charged?', 'Languages students write in', 'Anything about the rubric', 'Office name']) {
+    assert.ok(md.includes(`- ${label}: `) && md.split(`- ${label}: `)[1]!.split('\n')[0]!.endsWith('(the factory’s recommendation; not confirmed by Cheryl: an assumption).'), `${label}\n${md}`);
+  }
+});
+
+test('a recommendation the sender chose explicitly is written as confirmed by them', () => {
+  const md = toSource(def, sub({ replies: { fee: { state: 'given', value: 'In Banner' } } }), 't');
+  assert.ok(md.includes('- Where is the fee charged?: In Banner (the factory’s recommendation, confirmed by Cheryl).'), md);
+  assert.ok(md.includes('- Office name: Office of Prior Learning (the factory’s recommendation; not confirmed by Cheryl: an assumption).'), md);
 });
