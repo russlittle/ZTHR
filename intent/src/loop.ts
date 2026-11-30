@@ -1,0 +1,110 @@
+/**
+ * The maturity loop. A design gets better in rounds: walk it as a person who takes every default would, find
+ * where the people it serves pull against each other, argue those trade-offs from each side, and keep only the
+ * changes the gauge says made it better for everyone. A round that keeps nothing is the fixed point: as mature as
+ * this revision gets.
+ *
+ * The edges are found in code, never by impression, and the debate happens only at them. Each side is argued by a
+ * seat from a different model family, independently. Neither seat decides: a proposal is kept only if no person's
+ * grade drops and it either removes something or raises someone. Kept proposals go to the holder as recommended
+ * redlines; nothing changes their words without them.
+ */
+import type { Ballooned } from './frame.ts';
+import { manifest } from './manifest.ts';
+import type { Prepared } from './pipeline.ts';
+import type { Review } from './review.ts';
+import { words } from './diff.ts';
+
+export type EdgeKind = 'reach' | 'unneeded' | 'strictness' | 'behind';
+
+/** A place the people it serves pull against each other, or the design carries something no one needs. */
+export interface Edge {
+  readonly id: string;
+  readonly kind: EdgeKind;
+  /** The people on each side; one side for a part nobody needs. */
+  readonly sides: readonly string[];
+  readonly balloons: readonly number[];
+  /** What the advocates are asked to settle. */
+  readonly ask: string;
+}
+
+const ASK: Record<EdgeKind, string> = {
+  reach: 'One person needs this to do their part; another is protected from it. Argue for the narrowest reach that still lets the work be done, or a different way to do the work.',
+  unneeded: 'No person comes to do this. Argue whether it is needed at all, or what person and outcome it serves that the schematic does not say.',
+  strictness: 'This measure is held to the strictest tolerance, and the people who must meet it are not the people it serves. Argue whether the strictness is worth what it costs them, or how to make it cheap to meet.',
+  behind: 'This person is served less well than the others. Argue what would bring them up without taking from anyone else.',
+};
+
+const ORDER = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F'];
+const rank = (g: string) => (ORDER.includes(g) ? ORDER.indexOf(g) : ORDER.length);
+const head = (n: string) => n.split(/[ ,]/)[0]!.toLowerCase().replace(/(ies)$/, 'y').replace(/(?<!s)s$/, '').replace(/[^a-z]/g, '');
+const mentions = (text: string, who: string) => head(who).length > 2 && new RegExp(`\\b${head(who)}`).test(text.toLowerCase());
+const overlap = (a: string, b: string) => {
+  const x = words(a);
+  return [...words(b)].filter((w) => x.has(w)).length;
+};
+
+/** The friction edges of one walked design. */
+export function edges(p: Prepared, r: Review): Edge[] {
+  const out: Edge[] = [];
+  const st = p.statements;
+  const nevers = st.filter((s) => s.slot === 'constraints' && /^never\b/i.test(s.text));
+  const does = st.filter((s) => s.slot === 'constraints' && !/^never\b/i.test(s.text));
+  const people = r.people.filter((x) => x.side !== 'variant');
+  const primary = people.find((x) => x.side === 'primary');
+
+  // Reach: what one person comes to do touches what protects another. A name is matched on its own first word, and
+  // a generic one ("staff", "people") names no one in particular, so it is not matched at all. One edge per pair.
+  const GENERIC = new Set(['staff', 'people', 'user', 'person', 'team', 'member', 'other', 'anyone']);
+  const named = (who: string) => !GENERIC.has(head(who)) && head(who).length > 2;
+  const reach = new Map<string, { a: string; b: string; balloons: Set<number> }>();
+  for (const a of people.filter((x) => named(x.name)))
+    for (const d of does.filter((s) => mentions(s.text, a.name)))
+      for (const b of people.filter((x) => x !== a && head(x.name) !== head(a.name))) {
+        const protects = (n: Ballooned) => (named(b.name) && mentions(n.text, b.name)) || (b === primary && !people.some((x) => x !== b && named(x.name) && mentions(n.text, x.name)));
+        for (const g of nevers.filter((n) => protects(n) && overlap(d.text, n.text.replace(/^never:?\s*/i, '')) >= 2)) {
+          const k = [a.name, b.name].sort().join('|');
+          const e = reach.get(k) ?? { a: a.name, b: b.name, balloons: new Set<number>() };
+          e.balloons.add(d.balloon).add(g.balloon);
+          reach.set(k, e);
+        }
+      }
+  for (const [k, e] of reach) out.push({ id: `reach:${k}`, kind: 'reach', sides: [e.a, e.b], balloons: [...e.balloons].sort((x, y) => x - y), ask: ASK.reach });
+
+  // Unneeded: a part made new for this product that no journey walks.
+  for (const l of manifest(p).lines.filter((x) => x.source === 'make: new' && !x.journeys.length))
+    out.push({ id: `unneeded:${l.part}`, kind: 'unneeded', sides: [], balloons: [...l.balloons], ask: ASK.unneeded });
+
+  // Strictness: a measure held to every time, that names someone other than the people it serves.
+  for (const m of st.filter((s): s is Ballooned => s.slot === 'measures' && /^(every time|always|every one)$/i.test(s.tolerance ?? '')))
+    for (const o of people.filter((x) => x.side === 'other' && mentions(m.text, x.name)))
+      out.push({ id: `strictness:${m.balloon}:${head(o.name)}`, kind: 'strictness', sides: [o.name, primary?.name ?? 'the people it serves'], balloons: [m.balloon], ask: ASK.strictness });
+
+  // Behind: anyone graded below the best-served person.
+  const best = Math.min(...people.map((x) => rank(x.grade)));
+  for (const x of people.filter((y) => rank(y.grade) > best)) out.push({ id: `behind:${head(x.name)}`, kind: 'behind', sides: [x.name], balloons: x.balloon ? [x.balloon] : [], ask: ASK.behind });
+
+  return [...new Map(out.map((e) => [e.id, e])).values()];
+}
+
+/** The gauge: a proposal is kept only if no one is worse off and it removes something or raises someone. */
+export function keep(before: { p: Prepared; r: Review }, after: { p: Prepared; r: Review }): { keep: boolean; why: string } {
+  const grades = (r: Review) => new Map(r.people.map((x) => [x.name, x.grade]));
+  const b = grades(before.r);
+  const a = grades(after.r);
+  const dropped = [...b].filter(([n, g]) => a.has(n) && rank(a.get(n)!) > rank(g)).map(([n]) => n);
+  if (dropped.length) return { keep: false, why: `worse for ${dropped.join(', ')}` };
+  if (rank(after.r.overall) > rank(before.r.overall)) return { keep: false, why: `the review fell from ${before.r.overall} to ${after.r.overall}` };
+  const raised = [...b].filter(([n, g]) => a.has(n) && rank(a.get(n)!) < rank(g)).map(([n]) => n);
+  // Scope is what has to be built and proven: parts made new for it, and outcomes each walked by journeys.
+  const parts = (p: Prepared) => manifest(p).lines.filter((l) => l.source === 'make: new').length;
+  const outcomes = (p: Prepared) => p.statements.filter((s) => s.slot === 'outcome').length;
+  const fewer = parts(after.p) < parts(before.p);
+  const less = !fewer && parts(after.p) <= parts(before.p) && outcomes(after.p) < outcomes(before.p);
+  const calmer = edges(after.p, after.r).length < edges(before.p, before.r).length;
+  if (raised.length) return { keep: true, why: `better for ${raised.join(', ')}, and no one worse off` };
+  if (fewer) return { keep: true, why: `${parts(before.p) - parts(after.p)} fewer parts to make, and no one worse off` };
+  if (less) return { keep: true, why: `${outcomes(before.p) - outcomes(after.p)} fewer outcome${outcomes(before.p) - outcomes(after.p) === 1 ? '' : 's'} to build and prove, and no one worse off` };
+  if (calmer) return { keep: true, why: 'fewer places where the people it serves pull against each other, and no one worse off' };
+  return { keep: false, why: 'changes nothing the gauge can see: kept as it was' };
+}

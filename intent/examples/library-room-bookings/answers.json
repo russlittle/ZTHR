@@ -1,3 +1,11 @@
 {
-  "pair:achieved:P3": { "pick": "nine in ten people" }
+  "pair:achieved:P3": {
+    "pick": "nine in ten people"
+  },
+  "pair:never:P7": {
+    "picks": [
+      "Never: library staff see more about community groups than their part needs",
+      "Never: library staff change or delete what community groups gave"
+    ]
+  }
 }

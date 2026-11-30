@@ -134,6 +134,34 @@ export function checkPairings(statements: readonly Statement[]): Question[] {
     if (!statements.some((s) => s.slot === 'measures' && s.text === achievedText(o.text)))
       out.push({ id: `pair:achieved:${o.id}`, origin: 'pairing', slot: 'measures', text: `For "${o.text}": what share of the people it serves must achieve it, for it to count as working?`, tolerates: achievedText(o.text), answer: { kind: 'single', options: ['every one', 'nine in ten people', 'eight in ten people'], other: true, recommended: 'nine in ten people' }, protects: 'that the outcome is judged against a target set before it is built, not after', consequence: 'high' });
   for (const i of statements.filter((s) => s.slot === 'implications' && s.supplied.kind === 'derived' && s.supplied.rule === 'irreversible'))
-    out.push({ id: `pair:confirm:${i.id}`, origin: 'pairing', slot: 'constraints', text: `Before "${i.words ?? 'this'}" happens, who confirms it?`, protects: 'that nothing irreversible happens by accident', consequence: 'high' });
+  {
+    // Whoever it happens to confirms it: the expected answer, and the one that keeps the person in control.
+    const what = i.words ?? 'this';
+    const who = ['the person it happens to', 'a member of staff', 'both, the person and then staff'];
+    out.push({ id: `pair:confirm:${i.id}`, origin: 'pairing', slot: 'constraints', text: `Before "${what}" happens, who confirms it?`, answer: { kind: 'single', options: who, other: true, recommended: who[0]! }, means: Object.fromEntries(who.map((w) => [w, { slot: 'constraints' as const, text: `before "${what}" happens, ${w} confirms it`, mark: 'critical' as const }])), protects: 'that nothing irreversible happens by accident', consequence: 'high' });
+  }
+  // Everyone on the other side comes to do something and is held to a limit. Pressing on gives each the usual
+  // pair, written with their name so the schematic says it of them: their part, and never more than their part.
+  const people = statements.filter((s) => s.slot === 'people');
+  const primary = people.find((s) => /who it is for/.test(s.text)) ?? people.find((s) => !/other side/.test(s.text));
+  const nameOf = (s: Statement) => s.text.replace(/\s*\(.*\)$/, '').trim();
+  const head = (n: string) => n.split(/[ ,]/)[0]!.toLowerCase().replace(/(ies)$/, 'y').replace(/(?<!s)s$/, '').replace(/[^a-z]/g, '');
+  const said = (n: string, never: boolean) => {
+    const h = head(n);
+    return h.length > 2 && statements.some((s) => s.slot === 'constraints' && /^never\b/i.test(s.text) === never && new RegExp(`\\b${h}`).test(s.text.toLowerCase()));
+  };
+  const them = primary ? nameOf(primary) : 'the people it serves';
+  for (const o of people.filter((s) => s !== primary)) {
+    const n = nameOf(o);
+    if (head(n).length <= 2) continue;
+    if (!said(n, false)) {
+      const does = [`${n} see what they need for their part, and act on it`, `${n} are told only when something needs them`, `${n} take part only when asked`];
+      out.push({ id: `pair:does:${o.id}`, origin: 'pairing', slot: 'constraints', text: `What do ${n} come to do?`, answer: { kind: 'single', options: does, other: true, recommended: does[0]! }, protects: 'that everyone it names is there for a reason', consequence: 'medium' });
+    }
+    if (!said(n, true)) {
+      const never = [`Never: ${n} see more about ${them} than their part needs`, `Never: ${n} change or delete what ${them} gave`];
+      out.push({ id: `pair:never:${o.id}`, origin: 'pairing', slot: 'constraints', text: `What must ${n} never do?`, answer: { kind: 'multi', options: never, other: true }, suggest: { picks: never, why: 'The usual limits for anyone on the other side: their part, and nothing more.' }, protects: `${them}, from anyone with more reach than their part`, consequence: 'high' });
+    }
+  }
   return out;
 }

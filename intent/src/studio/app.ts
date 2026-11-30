@@ -30,6 +30,7 @@ import housekeepingData from '../../catalog/housekeeping.json' with { type: 'jso
 const HOUSEKEEPING = new Set((housekeepingData as { parts: { name: string }[] }).parts.map((x) => x.name));
 import { studioFlow } from '../console/pipeline.ts';
 import { openProduct, stash } from '../console/products.ts';
+import { intentTitle } from '../title.ts';
 import { untouchedExample } from './example.ts';
 import { exampleBySlug, exampleCopy, examplePicker, openedMessage } from './examples.ts';
 import { studioStage } from './stage.ts';
@@ -94,17 +95,16 @@ interface State {
   /** When this work last changed, so the newer of this browser's copy and the workspace's is the one kept. */
   savedAt?: string;
 }
-type View = 'map' | 'review' | 'hire' | 'outcomes' | 'information' | 'compliance' | 'operations' | 'structure' | 'plan' | 'build' | 'preview' | 'parts';
+type View = 'map' | 'review' | 'outcomes' | 'information' | 'compliance' | 'operations' | 'structure' | 'plan' | 'build' | 'preview' | 'parts';
 /** The studio serves two departments from one state: the intent studio says what it must do, engineering specifies it. */
 const DEPT: 'intent' | 'engineering' = document.body.dataset['dept'] === 'engineering' ? 'engineering' : 'intent';
 const DEPT_VIEWS: Record<typeof DEPT, readonly View[]> = {
-  intent: ['map', 'review', 'hire', 'parts', 'structure'],
+  intent: ['map', 'review', 'parts', 'structure'],
   engineering: ['outcomes', 'information', 'compliance', 'operations', 'plan', 'build', 'preview'],
 };
 const ALL_VIEWS: readonly { key: View; label: string; ico: string }[] = [
   { key: 'map', label: 'Intent map', ico: 'end' },
   { key: 'review', label: 'Review', ico: 'scenario' },
-  { key: 'hire', label: 'The hire', ico: 'doc' },
   { key: 'outcomes', label: 'Outcomes', ico: 'gauge' },
   { key: 'information', label: 'Information', ico: 'group' },
   { key: 'compliance', label: 'Compliance', ico: 'control' },
@@ -269,7 +269,7 @@ function render(fromAnswer = false) {
   renderHandoff(prepared);
 }
 
-const productTitle = (p: Prepared) => (p.model.title && p.model.title !== state.path ? p.model.title : 'Untitled intent');
+const productTitle = (p: Prepared) => intentTitle({ heading: p.model.title, path: state.path, product: state.product, end: p.model.end, words: state.words });
 
 /** The one action that sends the work on: from the studio to engineering once signed, from engineering to the factory once released. */
 function renderHandoff(p: Prepared) {
@@ -812,7 +812,7 @@ function renderSheet(p: Prepared) {
         .map((r) => `<tr><td>${r.revision}</td><td>${esc(r.reason ?? 'First release')}</td><td>${r.ready ? 'released' : 'draft'}</td></tr>`)
         .join('')
     : '<tr><td colspan="3">Not released yet</td></tr>';
-  const head = `<div class="sheet-head"><div><h2 id="sheet-title"><span class="proc" data-step="4">4</span>${esc(p.model.title && p.model.title !== state.path ? p.model.title : 'Untitled intent')}</h2>${p.model.end ? `<p class="end"><strong>To what end:</strong> ${esc(p.model.end)}</p>` : ''}</div><div class="revblock"><table><thead><tr><th>Rev</th><th>Why</th><th>Status</th></tr></thead><tbody>${revs}</tbody></table></div></div>`;
+  const head = `<div class="sheet-head"><div><h2 id="sheet-title"><span class="proc" data-step="4">4</span>${esc(productTitle(p))}</h2>${p.model.end ? `<p class="end"><strong>To what end:</strong> ${esc(p.model.end)}</p>` : ''}</div><div class="revblock"><table><thead><tr><th>Rev</th><th>Why</th><th>Status</th></tr></thead><tbody>${revs}</tbody></table></div></div>`;
   if (!state.words.trim()) {
     sheet.innerHTML = `${zones}${head}<p class="empty">The schematic fills in here as you write: every statement numbered, with where it came from. Start with a few rough lines, or try an example.</p>${titleBlock(p)}`;
     return;
@@ -928,8 +928,6 @@ function viewBody(p: Prepared, parts: string): string {
       return inspectionPlan(g, suggestJourneys(p), new Set(state.journeys.accepted), state.planFilter, people(p));
     case 'review':
       return reviewView(lastReview!, state.holder, state.tune, trailOf(p), state.product);
-    case 'hire':
-      return `<div class="view-bar"><p class="view-lede">The same schematic, in the terms a leader uses for any hire: the job, how you would know it is done well, and what would make it a good hire a year from now.</p></div>${hireCard(p)}`;
     case 'compliance':
       return complianceView(p, schemaOf(p));
     case 'operations':
@@ -1087,28 +1085,10 @@ function setView(v: View, focusTab = true) {
   if (focusTab) document.getElementById(`tab-${v}`)?.focus();
 }
 
-/**
- * The hire: Christensen's questions, answered from the frame. What job is this hired for; how would you know
- * it is doing a good job; at the end of the year, what says it was a good hire. Empty answers show as gaps.
- */
-function hireCard(p: Prepared): string {
-  const of = (slot: Slot) => p.statements.filter((s) => s.slot === slot);
-  const job = [...of('problem'), ...of('outcome')];
-  const good = of('measures');
-  const year = p.model.end ? [p.model.end] : of('why').map((s) => s.text);
-  const list = (xs: string[], gap: string) =>
-    xs.length ? `<ul>${xs.slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${xs.length > 3 ? `<p class="more">and ${xs.length - 3} more on the schematic</p>` : ''}` : `<p class="gap">${gap}</p>`;
-  return `<section class="hire" aria-labelledby="h-hire"><h3 id="h-hire">If this were a hire</h3><div class="hire-grid">
-<div><h4>The job it is hired for</h4>${list(job.map((s) => s.text), 'Not said yet: what goes wrong today, and what will be true when it is fixed?')}</div>
-<div><h4>How you would know it is doing a good job</h4>${list(good.map((s) => `${s.text}${s.tolerance && s.tolerance !== 'exactly as stated' ? `, held to ${s.tolerance}` : ''}`), 'Not said yet: what would you check, and how close is close enough?')}</div>
-<div><h4>At the end of the year, a good hire if</h4>${list(year, 'Not said yet: what is all this ultimately for?')}</div>
-</div><p class="credit">These are Clayton M. Christensen's hiring questions, from his jobs-to-be-done theory: <cite>Competing Against Luck</cite> (Christensen, Hall, Dillon and Duncan, HarperBusiness, 2016) and "Know Your Customers' Jobs to Be Done" (<cite>Harvard Business Review</cite>, September 2016).</p></section>`;
-}
-
 function titleBlock(p: Prepared): string {
   const last = state.releases.at(-1);
   const s = STAGES.find((x) => x.key === stage(p))!;
-  return `<div class="titleblock" aria-label="Title block"><div class="wide"><span class="k">Title</span>${esc(p.model.title && p.model.title !== state.path ? p.model.title : 'Untitled intent')}</div><div><span class="k">Next revision</span>${(last?.revision ?? 0) + 1}</div><div><span class="k">Status</span>${esc(s.label)}</div><div><span class="k">Balloons</span>${p.statements.length}</div><div><span class="k">Open redlines</span>${state.words.trim() ? p.questions.length : 0}</div><div class="wide"><span class="k">Signed</span>${isSigned(p) ? `by you, ${esc(new Date(state.signed!.at).toLocaleString())}` : 'not yet'}</div><div class="wide"><span class="k">Last package</span><span class="hash">${last ? esc(last.package.slice(0, 16)) : 'none yet'}</span></div></div>`;
+  return `<div class="titleblock" aria-label="Title block"><div class="wide"><span class="k">Title</span>${esc(productTitle(p))}</div><div><span class="k">Next revision</span>${(last?.revision ?? 0) + 1}</div><div><span class="k">Status</span>${esc(s.label)}</div><div><span class="k">Balloons</span>${p.statements.length}</div><div><span class="k">Open redlines</span>${state.words.trim() ? p.questions.length : 0}</div><div class="wide"><span class="k">Signed</span>${isSigned(p) ? `by you, ${esc(new Date(state.signed!.at).toLocaleString())}` : 'not yet'}</div><div class="wide"><span class="k">Last package</span><span class="hash">${last ? esc(last.package.slice(0, 16)) : 'none yet'}</span></div></div>`;
 }
 
 /**
@@ -2089,6 +2069,8 @@ function start() {
   try {
     const saved = localStorage.getItem(LOCAL);
     if (saved) state = { ...empty(), ...(JSON.parse(saved) as State) };
+    // A view that has since moved (the hire is now the product's, on its line) opens the map instead.
+    if (!ALL_VIEWS.some((v) => v.key === state.view)) state.view = 'map';
   } catch {
     /* nothing kept in this browser */
   }

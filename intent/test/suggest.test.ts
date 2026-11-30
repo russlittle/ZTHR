@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diffReadings } from '../src/diff.ts';
+import { diffReadings, words as meaning } from '../src/diff.ts';
 import type { Reading } from '../src/frame.ts';
 import { prepare } from '../src/pipeline.ts';
 import { shaped } from '../src/questions.ts';
@@ -44,15 +44,17 @@ test('planted: a recommendation is never the person’s answer; only what they c
   assert.ok(!none.statements.some((s) => s.slot === 'outcome' && claude.outcomes.includes(s.text)), 'and nothing recommended goes on the schematic with it');
 });
 
-test('two readings that split: nothing is recommended, and each family’s answer is shown beside the other', () => {
+test('two readings that split: the fuller is recommended, items one reading found are kept, and each family’s answer is shown beside the other', () => {
   const deepseek: Reading = { ...claude, family: 'deepseek', problem: 'the college cannot see who is behind on bills', outcomes: ['no shut-off from a missed due date', 'bills are paid by the college'] };
   const r = diffReadings(claude, deepseek);
   const problem = r.questions.find((q) => q.slot === 'problem')!;
-  assert.deepEqual(problem.suggest?.picks, []);
+  const fuller = [claude.problem, deepseek.problem].sort((a, b) => meaning(b).size - meaning(a).size)[0]!;
+  assert.deepEqual(problem.suggest?.picks, [fuller], 'the wording that keeps more of what was said');
+  assert.match(problem.suggest!.why, /readings differ/, 'the split is said, not hidden');
   assert.deepEqual(problem.suggest?.from, { [claude.problem]: ['claude'], [deepseek.problem]: ['deepseek'] });
   const outcomes = r.questions.find((q) => q.slot === 'outcome')!;
   assert.deepEqual(outcomes.suggest?.from?.['bills are paid by the college'], ['deepseek']);
-  assert.deepEqual(outcomes.suggest?.from?.['students pay on time'], ['claude']);
+  assert.deepEqual(outcomes.suggest?.from?.['students pay on time'], ['claude']);  assert.deepEqual([...outcomes.suggest!.picks].sort(), [...(outcomes.answer as unknown as { options: string[] }).options].sort(), 'each was found in the words by one reading: kept unless unticked');
 });
 
 test('a rule table’s recommended option becomes the recommendation, with why', () => {
