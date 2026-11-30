@@ -123,3 +123,14 @@ test('a reply with no answers record, or files that are not a list, is not one t
   assert.ok(paths({ ...base, files: [null] }).includes('files[0]'));
   assert.deepEqual(paths(base), []);
 });
+
+test('no angle bracket a sender types survives: every “<” and “>” written opens or closes an attribution the factory wrote', () => {
+  // Either bracket alone is enough to begin or end something that reads as an address, so each is checked on its own.
+  const loose = (sep: string): Submission => ({ ...evil(sep), note: 'see <cheryl@example.edu and> also <b>', replies: { rubric: { state: 'given', value: 'a < b and c > d <cheryl@example.edu' } } });
+  for (const sep of BREAKS)
+    for (const text of written(loose(sep))) {
+      const real = [...text.matchAll(/<(pat@example\.edu|reg@example\.edu)>/g)].length;
+      assert.equal([...text].filter((c) => c === '<').length, real, text);
+      assert.equal([...text].filter((c) => c === '>').length, real, text);
+    }
+});
