@@ -83,3 +83,29 @@ test('planning a package puts its journeys in the product, where the orders are 
   assert.equal(readFileSync(join(dir, 'build', 'tests', 'journeys', 'each-request-is-matched.ts'), 'utf8'), '// skeleton\n');
   assert.ok(orders.every((o) => !o.mayEdit.some((m) => m.startsWith('tests/'))));
 });
+
+test('a journey counts as implemented in the product: same name under src/journeys, exported from its index; the package skeleton stays untouched', async () => {
+  const { journeyImplemented } = await import('../src/floor.ts');
+  const dir = mkdtempSync(join(tmpdir(), 'floor-j-'));
+  mkdirSync(join(dir, 'tests', 'journeys'), { recursive: true });
+  mkdirSync(join(dir, 'src', 'journeys'), { recursive: true });
+  writeFileSync(join(dir, 'tests', 'journeys', 'walk.ts'), '// export async function walk(app, ctx) {}\n');
+  writeFileSync(join(dir, 'src', 'journeys', 'index.ts'), 'export const journeys = {};\n');
+  assert.equal(journeyImplemented(dir, 'tests/journeys/walk.ts'), false, 'a skeleton alone');
+  writeFileSync(join(dir, 'src', 'journeys', 'walk.ts'), '// export async function walk() {}\n');
+  writeFileSync(join(dir, 'src', 'journeys', 'index.ts'), "export { walk } from './walk.ts';\n");
+  assert.equal(journeyImplemented(dir, 'tests/journeys/walk.ts'), false, 'an implementation that is itself a skeleton');
+  writeFileSync(join(dir, 'src', 'journeys', 'walk.ts'), 'export async function walk() {}\n');
+  writeFileSync(join(dir, 'src', 'journeys', 'index.ts'), "// export { walk } from './walk.ts';\nexport const journeys = {};\n");
+  assert.equal(journeyImplemented(dir, 'tests/journeys/walk.ts'), false, 'implemented but not exported from the index');
+  writeFileSync(join(dir, 'src', 'journeys', 'index.ts'), "export { walk } from './walk.ts';\n");
+  assert.equal(journeyImplemented(dir, 'tests/journeys/walk.ts'), true);
+  assert.equal(journeyImplemented(dir, 'tests/journeys/other.ts'), false, 'another journey is not');
+});
+
+test('an acceptance command that starts with intent runs the factory command line, wherever it is installed', async () => {
+  const { withIntent } = await import('../src/floor.ts');
+  assert.equal(withIntent('intent floor journey tests/journeys/x.ts', '/f/cli.ts'), 'node "/f/cli.ts" floor journey tests/journeys/x.ts');
+  assert.equal(withIntent('npx --prefix ../intent tsc --noEmit -p .', '/f/cli.ts'), 'npx --prefix ../intent tsc --noEmit -p .');
+  assert.equal(withIntent('intentional', '/f/cli.ts'), 'intentional');
+});
