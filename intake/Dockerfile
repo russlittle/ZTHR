@@ -9,7 +9,7 @@ COPY files/src/gcs.ts files/src/gcs.ts
 COPY intake/package.json intake/LICENSE intake/
 COPY intake/src/ intake/src/
 # Only the intake definitions travel with the image, never a workspace.
-RUN mkdir -p intent/factory/walks && cd /tmp/walks && for d in */; do if [ -f "$d/intake/form.json" ]; then mkdir -p "/app/intent/factory/walks/$d/intake" && cp "$d/intake/form.json" "/app/intent/factory/walks/$d/intake/"; fi; done && rm -rf /tmp/walks \
+RUN mkdir -p intent/factory/walks && cd /tmp/walks && for d in */; do if [ -f "$d/intake/form.json" ]; then mkdir -p "/app/intent/factory/walks/$d/intake" && cp "$d/intake/form.json" "/app/intent/factory/walks/$d/intake/"; fi; done && cd /app && rm -rf /tmp/walks \
   && find intent/blocks -name '*.test.ts' -delete && chown -R node:node /app
 USER node
 EXPOSE 8080

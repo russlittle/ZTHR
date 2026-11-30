@@ -12,3 +12,4 @@ substitutions:
   _IMAGE: us-central1-docker.pkg.dev/${PROJECT_ID}/zthr/intake:latest
 options:
   machineType: E2_MEDIUM
+  dynamicSubstitutions: true
