@@ -90,6 +90,55 @@ flowchart LR
   c8 --> c9
 ```
 
+### Work orders from a build package
+
+The floor turns a build package into work orders, one per line of its bill of materials, in build order: every part a line uses is built before it. Each order says what to build, which balloons it answers, which library blocks to build from, the only paths the worker may change, and the commands that decide whether it is done. Any coding agent can work an order. Its say-so is never evidence: only the acceptance commands are.
+
+```mermaid
+flowchart LR
+  pkg["Build package<br><small>build-manifest.json</small>"] --> plan["intent floor plan"]
+  plan --> wire["Wire<br><small>standard assembly, as is</small>"]
+  plan --> ext["Extend a block<br><small>back to the library</small>"]
+  plan --> mk["Make a block<br><small>catalogued, once</small>"]
+  plan --> part["Make a part<br><small>custom, in the product</small>"]
+  ext --> lib["Block library<br><small>tests and a mutation floor</small>"]
+  mk --> lib
+  lib --> part
+  wire --> part
+  part --> acc["Acceptance<br><small>typecheck, tests, journeys implemented</small>"]
+  acc --> qa["QA runs the journeys"]
+```
+
+| Kind | From the bill of materials | May change | Accepted when |
+| --- | --- | --- | --- |
+| wire | Standard assembly, as is | the product's wiring | it typechecks and its journeys are implemented |
+| extend-block | Standard assembly, extended | that block in the library | the block's tests pass and its mutation run is recorded |
+| make-block | Catalogued part, to make | the new block in the library | the same, for the new block |
+| make-part | Custom assembly, new | that part in the product | its tests pass and its journeys are implemented |
+
+The journeys and gauges come from the package, and no order may change them. A journey skeleton exports nothing, so it is reported as not implemented, never as passed. QA runs the journeys themselves.
+
+```sh
+# A build package, issued as a revision once signed
+intent floor plan --package releases/rev-1 --into build/my-product
+# A pilot from a workspace that is not signed yet: nothing is issued, and nothing built from it ships
+intent floor plan --workspace my-workspace --into build/my-product
+# Work every order that is ready, through any coding agent; {order} is the order file
+intent floor run --orders build/my-product/orders --into build/my-product --worker "my-agent --task {order}"
+```
+
+Every attempt is logged in `floor.log.jsonl`. An accepted order is never run again, and an order waits until everything it uses is accepted.
+
+### The maturity loop
+
+A design improves in rounds. `intent walk --workspace <dir>` runs one: it takes every default, as a person who presses next, next, next would, and reports what that leaves.
+
+- **Stops:** questions that offered nothing to take. Each one is a place where the studio has not done its job yet.
+- **Pedantic questions:** questions whose every answer builds the same thing. These are not asked.
+- **Friction edges:** where what one person comes to do touches what protects another, a part no journey walks, a strict measure met by someone other than the people it serves, and anyone served less well than the rest.
+
+Model seats from different families argue each edge from its sides. The gauge decides, not the seats: a change is kept only if no one is worse off and it removes parts or outcomes, raises someone, or calms an edge. A round that keeps nothing is the fixed point for that revision.
+
 ### Correction without asking
 
 A failure opens a case. The builder diagnoses it: a **bug** (the work misses a clear datum) is fixed, test first, with nobody asked. **Intent**, **infeasible** or **factory** must name the balloons and be confirmed by a reviewer of another family. A confirmed intent case is clarified with examples and notes; the API compares the draft with the signed revision, and a Class II clarification is issued by the factory under the holder's delegation. A case goes to a person when the intent cannot be met, a change would be Class I, three attempts in a row fail no better, or it passes its spending ceiling.

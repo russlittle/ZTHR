@@ -93,7 +93,9 @@ export function outcomeGauges(p: Prepared): Gauge[] {
   const who = singular(primary?.text ?? 'person');
   // Each thing that must never happen, once: two phrasings of the same outcome are one forbidden outcome.
   const forbidden: string[] = [];
-  const nevers = st.filter((x) => x.slot === 'constraints' && /^never\b|must not|never /i.test(x.text));
+  // A forbidden outcome is a rule that is itself a never: it starts with never, or it is one short sentence saying something
+  // must not happen. A policy paragraph that mentions "never" in passing is a constraint to build to, not an outcome to check.
+  const nevers = st.filter((x) => x.slot === 'constraints' && (/^never\b/i.test(x.text) || (/\bmust not\b/i.test(x.text) && x.text.length <= 160 && !/[.;]\s+\S/.test(x.text))));
   // Rule-derived outcomes come first: they are already phrased as something that happens, which a gauge checks.
   nevers.sort((a, b) => Number(b.supplied.kind === 'derived') - Number(a.supplied.kind === 'derived'));
   for (const s of nevers) {

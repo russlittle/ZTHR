@@ -12,14 +12,23 @@ const walk = (slug: string, extra = '') => {
   return { p: w.prepared, r: w.review };
 };
 
-test('the friction edges are where the people it serves pull against each other, one per pair, and never between generic names', () => {
-  const { p, r } = walk('food-pantry-volunteers');
-  const e = edges(p, r);
-  assert.deepEqual(e.map((x) => x.kind), ['reach']);
-  assert.deepEqual([...e[0]!.sides].sort(), ['coordinator', 'volunteers']);
-  assert.ok(e[0]!.balloons.length >= 2, 'the edge names the balloons on each side');
+test('the friction edges are the sharp ones: one per pair, scored by how much of the protecting rule the other side touches, never between generic names', () => {
   const clinic = walk('clinic-appointment-reminders');
-  assert.ok(edges(clinic.p, clinic.r).every((x) => !x.sides.some((s) => /^staff\b/.test(s))), '"staff who see this" names no one in particular');
+  const e = edges(clinic.p, clinic.r);
+  assert.deepEqual(e.map((x) => x.kind), ['reach']);
+  assert.deepEqual([...e[0]!.sides].sort(), ['Care coordination staff, in the care team', 'patients']);
+  assert.ok(e[0]!.balloons.length >= 2, 'the edge names the balloons on each side');
+  assert.ok(e.every((x) => !x.sides.some((s) => /^staff\b/.test(s))), '"staff who see this" names no one in particular');
+  const pantry = walk('food-pantry-volunteers');
+  assert.deepEqual(edges(pantry.p, pantry.r), [], 'two words in common with a long rule is a brush, not an edge');
+});
+
+test('planted: a name is known by the word that names it, never by an article', async () => {
+  const { nameHead } = await import('../src/names.ts');
+  assert.equal(nameHead('the outside service and its owner'), 'outside');
+  assert.equal(nameHead('Faculty mentors'), 'faculty');
+  assert.equal(nameHead('libraries'), 'library');
+  assert.equal(nameHead('the'), '');
 });
 
 test('a part no journey walks is an edge: is it needed at all?', () => {

@@ -7,6 +7,7 @@
  *
  * A grade is the share of a rater's checks that hold, as a letter; every check says why and where to fix it.
  */
+import { nameHead } from './names.ts';
 import { framework } from './outcomes.ts';
 import { schemaOf } from './schema.ts';
 import { FRAMEWORKS, forbiddenFields, scopeOf } from './compliance.ts';
@@ -71,10 +72,9 @@ export const letterOf = (share: number) => LETTERS.find(([min]) => share >= min)
 const gradeOf = (cs: readonly Check[]) => letterOf(cs.length ? cs.filter((c) => c.holds).length / cs.length : 0);
 
 const nameOf = (s: Ballooned) => s.text.replace(/\s*\(.*\)$/, '').trim();
-const stem = (w: string) => w.toLowerCase().replace(/(ies)$/, 'y').replace(/(?<!s)s$/, '');
 const mentions = (text: string, who: string) => {
   const t = text.toLowerCase();
-  const head = stem(who.split(/[ ,]/)[0]!);
+  const head = nameHead(who);
   return head.length > 2 && new RegExp(`\\b${head.replace(/[^a-z]/g, '')}`).test(t);
 };
 
