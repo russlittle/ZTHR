@@ -30,6 +30,8 @@ import housekeepingData from '../../catalog/housekeeping.json' with { type: 'jso
 const HOUSEKEEPING = new Set((housekeepingData as { parts: { name: string }[] }).parts.map((x) => x.name));
 import { studioFlow } from '../console/pipeline.ts';
 import { openProduct, stash } from '../console/products.ts';
+import { EXAMPLE, EXAMPLE_HOLDER, EXAMPLE_PATH, EXAMPLE_PRODUCT, exampleReadings, untouchedExample } from './example.ts';
+import { pickCopy } from './sync.ts';
 
 // ---------------------------------------------------------------- platform capabilities, each optional
 
@@ -87,6 +89,8 @@ interface State {
   record?: string | null;
   /** A schema the team already has, brought in as a Prisma file: kept as provided. */
   provided?: { path: string; text: string } | null;
+  /** When this work last changed, so the newer of this browser's copy and the workspace's is the one kept. */
+  savedAt?: string;
 }
 type View = 'map' | 'review' | 'hire' | 'outcomes' | 'information' | 'compliance' | 'operations' | 'structure' | 'plan' | 'build' | 'preview' | 'parts';
 /** The studio serves two departments from one state: the intent studio says what it must do, engineering specifies it. */
@@ -135,6 +139,7 @@ let pending = false;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 function scheduleSave() {
+  state.savedAt = new Date().toISOString();
   try {
     localStorage.setItem(LOCAL, JSON.stringify(state));
   } catch {
@@ -1031,41 +1036,6 @@ interface Dictation {
 let dictation: Dictation | null = null;
 let listening = false;
 
-// ---------------------------------------------------------------- the example
-
-const EXAMPLE = `# Student bill reminders
-
-## The end in mind
-
-Students stay housed and in school, because a missed bill never becomes a shut-off.
-
-## What I want
-
-I want students to stop getting their power shut off. Make it feel calm, not scary.
-
-- Remind students before bills are due
-- It should be snappy on a phone
-- When a bill is paid then reminders stop
-- Staff should see who is struggling
-
-## The information
-
-- A bill has an amount, a due date, a provider and who it is for.
-- A bill can be open, paid or overdue.
-- A reminder belongs to one bill.
-- A student has a preferred language and a phone.
-- The amount is private to the student and their advisor.
-- Keep bills for 7 years.
-
-## Engineering notes
-
-- Use the student records already in place, until the new records system is live
-`;
-const EXAMPLE_READINGS = [
-  { family: 'sample-a', problem: 'students get their power shut off after missing bills', why: 'stay housed and in school', outcomes: ['no shut-off from a missed due date'], people: [{ name: 'students', side: 'primary' }, { name: 'advisor', side: 'other' }], measures: [{ text: 'shut-offs avoided', tolerance: 'none in a term' }], constraints: ['never message during quiet hours'], nonGoals: ['paying bills for students'] },
-  { family: 'sample-b', problem: 'students getting their power shut off after missed bills', why: 'avoid late fees', outcomes: ['no shut-off from a missed due date', 'a warning when money will be short'], people: [{ name: 'students', side: 'primary' }], measures: [{ text: 'shut-offs avoided', tolerance: 'fewer than last term' }], constraints: ['never message during quiet hours'], nonGoals: ['paying bills for students'] },
-];
-
 // ---------------------------------------------------------------- wiring
 
 function setWords(text: string, path = 'intent.md') {
@@ -1143,17 +1113,19 @@ function wire() {
   $('glossary-open').addEventListener('click', () => openGlossary());
   $('example').addEventListener('click', () => {
     if (state.words.trim() && !confirmReplace()) return;
-    state = { ...empty(), readings: EXAMPLE_READINGS };
+    // A fresh copy every time: nothing done to the last example is carried into this one.
+    state = { ...empty(), readings: exampleReadings() };
     lastBalloons = new Set();
-    state.holder = { name: 'Denise Harper (an example)', role: 'Director of Student Success' };
-    state.product = 'Student success';
-    setWords(EXAMPLE, 'student-bill-reminders.md');
+    state.holder = { ...EXAMPLE_HOLDER };
+    state.product = EXAMPLE_PRODUCT;
+    setWords(EXAMPLE, EXAMPLE_PATH);
     say('words-status', 'Loaded an example. Its two readings, sample-a and sample-b, were written by hand for this example to stand in for two model families, so you can see agreement and redlines without calling a model.');
     wordsOpenedByPerson = false;
   });
   $('start-new').addEventListener('click', () => {
-    if (state.words.trim()) {
+    if (state.words.trim() && !untouchedExample(state)) {
       // Nothing is lost: this product is kept whole in the library, ready to open again from Product lines.
+      // An example nobody changed is not the person's product, so it is not kept as one.
       scheduleSave();
       stash();
     }
@@ -1161,6 +1133,9 @@ function wire() {
     lastBalloons = new Set();
     packages.clear();
     setWords('');
+    // Saved to the workspace at once, so a page opened next does not find the one before and bring it back.
+    clearTimeout(saveTimer);
+    void flush();
     say('words-status', 'Started a new intent. The one before is kept in Product lines.');
     ($('words') as HTMLTextAreaElement).focus();
   });
@@ -1542,13 +1517,29 @@ function confirmReplace(): boolean {
 async function attach(r: NonNullable<typeof remote>) {
   remote = r;
   const snap = await remote.get();
-  const saved = snap.exists ? (snap.data()?.['json'] as string | undefined) : undefined;
-  if (saved && !state.words.trim()) {
+  const data = snap.exists ? snap.data() : undefined;
+  const saved = typeof data?.['json'] === 'string' ? (data['json'] as string) : null;
+  let savedAt: string | null = typeof data?.['at'] === 'string' ? (data['at'] as string) : null;
+  try {
+    const own = saved ? (JSON.parse(saved) as { savedAt?: unknown }).savedAt : undefined;
+    if (typeof own === 'string') savedAt = own;
+  } catch {
+    /* an unreadable copy is treated as undated */
+  }
+  const choice = pickCopy({ json: JSON.stringify(state), at: state.savedAt ?? null }, { json: saved, at: savedAt });
+  if (choice === 'remote' && saved) {
     state = { ...empty(), ...(JSON.parse(saved) as State) };
     ($('words') as HTMLTextAreaElement).value = state.words;
     lastBalloons = new Set();
+    packages.clear();
+    // The other pages read this browser's copy: give them the one now open, not the one it replaced.
+    try {
+      localStorage.setItem(LOCAL, JSON.stringify(state));
+    } catch {
+      /* a browser that keeps nothing still works for this visit */
+    }
     say('words-status', 'Picked up where you left off.');
-  } else if (state.words.trim()) void flush();
+  } else if (choice === 'local') void flush();
 }
 function onAccess() {
   const a = (window as { zthrAccess?: { workspace: NonNullable<typeof remote> } }).zthrAccess;

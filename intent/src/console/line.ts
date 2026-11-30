@@ -132,9 +132,14 @@ export function productFlow(flows: readonly Flow[], product: string): Flow | nul
   return { ...mine[0]!, stages: mine[0]!.stages.map((st) => ({ ...st, light: mine.map((f) => f.stages.find((x) => x.key === st.key)!.light).sort((a, b) => RANK[b] - RANK[a])[0]! })) };
 }
 
-/** The product in focus: the one last worked on, or the studio's own, or the first there is. */
+/**
+ * The product in focus: the one last worked on, or the studio's own, or, for someone who has worked on nothing yet,
+ * the first there is. A person whose own product has nothing to show yet (a new intent, still blank) sees no product,
+ * never the reference line's lamps standing in for theirs.
+ */
 export function flowInFocus(flows: readonly Flow[]): Flow | null {
   const want = focusProduct();
-  const name = flows.some((f) => f.product === want) ? want! : (flows.find((f) => f.source === 'studio') ?? flows[0])?.product;
+  const studio = flows.find((f) => f.source === 'studio');
+  const name = flows.some((f) => f.product === want) ? want! : studio ? studio.product : want ? null : flows[0]?.product;
   return name ? productFlow(flows, name) : null;
 }
