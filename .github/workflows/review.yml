@@ -9,6 +9,8 @@ on:
   push:
     branches: [intent-surface]
     paths-ignore: ['intent/factory/reviews/**']
+  pull_request:
+    branches: [main]
   workflow_call:
     inputs:
       base:
@@ -41,9 +43,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      # A reviewer that did not run has approved nothing: this path reports NOT RUN and fails, never success.
       - run: |
-          echo '### Review is not live yet' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Google Cloud is not set up for this repository (GCP_WIF_PROVIDER is unset), so no reviewer ran and no verdict was recorded. See tools/crew/README.md.' >> "$GITHUB_STEP_SUMMARY"
+          echo '### Review: NOT RUN' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Google Cloud is not set up for this repository (GCP_WIF_PROVIDER is unset), so no reviewer ran and no verdict was recorded. Nothing was reviewed, so nothing is approved. See tools/crew/README.md.' >> "$GITHUB_STEP_SUMMARY"
+          echo '::error::Review NOT RUN: no model family reviewed this change.'
+          exit 1
   review:
     if: vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
@@ -56,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: intent-surface
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'intent-surface' }}
           fetch-depth: 0
       - name: Which commits, and the reviewer pinned to the base
         id: range
@@ -66,10 +71,12 @@ jobs:
           IN_BASE: ${{ inputs.base }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_SHA: ${{ github.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = push ]; then head="$PUSH_SHA"; base="$PUSH_BEFORE"; else head="${IN_HEAD:-$(git rev-parse HEAD)}"; base="${IN_BASE:-}"; fi
+          if [ "$EVENT" = push ]; then head="$PUSH_SHA"; base="$PUSH_BEFORE"; elif [ "$EVENT" = pull_request ]; then head="$PR_HEAD"; base="$PR_BASE"; else head="${IN_HEAD:-$(git rev-parse HEAD)}"; base="${IN_BASE:-}"; fi
           if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then base=$(git rev-parse "$head~1"); fi
           pinned=true
           reviewer="$base"
@@ -118,7 +125,7 @@ jobs:
           path: intent/factory/reviews/${{ steps.range.outputs.head }}.json
           if-no-files-found: warn
       - name: Commit the review record
-        if: always() && steps.range.outputs.head != ''
+        if: always() && steps.range.outputs.head != '' && github.event_name != 'pull_request'
         shell: bash
         env:
           HEAD_SHA: ${{ steps.range.outputs.head }}

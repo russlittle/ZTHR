@@ -19,7 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type OrderKind = 'scaffold' | 'wire' | 'extend-block' | 'make-block' | 'make-part';
+export type OrderKind = 'scaffold' | 'wire' | 'extend-block' | 'make-block' | 'make-part' | 'remediate';
 
 export interface BomLine {
   readonly find: number;
@@ -63,6 +63,7 @@ const WHAT: Record<OrderKind, string> = {
   'extend-block': 'Extend the library block so it does what this part needs, without changing what it already does. The extension goes back to the library: its tests and its mutation floor come with it.',
   'make-block': 'Make the catalogued part once, to the catalogue’s spec, as a library block with its tests, held to a mutation floor. Every later product gets it.',
   'make-part': 'Make the custom assembly for this product from the library blocks listed, and nothing the library already does by hand.',
+  remediate: 'Remediate a gap the walk found in the factory itself (src/remediate.ts): change only what the order allows, never a measure, until the walk no longer finds it.',
 };
 
 /** The work orders for one build manifest, in build order. */

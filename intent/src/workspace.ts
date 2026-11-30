@@ -9,6 +9,8 @@
  *   options.json        (optional) the spec sheet's choices: sign-in, connections, compliance, where it runs
  *   journeys.json       (optional) the journeys chosen: suggestions by id, and the holder's own
  *   people.json         (optional) who holds it, and how each person it serves is tuned
+ *   confirmed.json      (optional) statement ids the holder confirmed as they stand; everything the factory filled
+ *                       in and nobody confirmed leaves the grade provisional
  *   releases/rev-N/     each issued revision, and rev-N.zip beside it
  *   history.jsonl       one line per revision: its number, package hash, reason, readiness, and the agents'
  *                       ledger head at that moment (an anchor for the log)
@@ -17,6 +19,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { basename, dirname, join } from 'node:path';
 import { prepare, type Given, type Prepared } from './pipeline.ts';
 import { release, type Release } from './release.ts';
+import { workspaceReview } from './admission.ts';
+import { provisional } from './provenance.ts';
 import { zip } from './zip.ts';
 
 export interface Workspace {
@@ -69,7 +73,8 @@ export function input(dir: string): Parameters<typeof prepare>[0] {
   const options = optional<NonNullable<Parameters<typeof prepare>[0]['options']>>('options.json');
   const journeys = optional<NonNullable<Parameters<typeof prepare>[0]['journeys']>>('journeys.json');
   const people = optional<NonNullable<Parameters<typeof prepare>[0]['people']>>('people.json');
-  return { files, readings, answers, ...(options ? { options } : {}), ...(journeys ? { journeys } : {}), ...(people ? { people } : {}) };
+  const confirmed = optional<string[]>('confirmed.json');
+  return { files, readings, answers, ...(options ? { options } : {}), ...(journeys ? { journeys } : {}), ...(people ? { people } : {}), ...(confirmed ? { confirmed } : {}) };
 }
 
 export function load(ws: Workspace): Prepared {
@@ -83,7 +88,8 @@ export function load(ws: Workspace): Prepared {
   const options = optional<NonNullable<Parameters<typeof prepare>[0]['options']>>('options.json');
   const journeys = optional<NonNullable<Parameters<typeof prepare>[0]['journeys']>>('journeys.json');
   const people = optional<NonNullable<Parameters<typeof prepare>[0]['people']>>('people.json');
-  return prepare({ files, readings, answers, ...(prior ? { prior } : {}), ...(options ? { options } : {}), ...(journeys ? { journeys } : {}), ...(people ? { people } : {}) });
+  const confirmed = optional<string[]>('confirmed.json');
+  return prepare({ files, readings, answers, ...(prior ? { prior } : {}), ...(options ? { options } : {}), ...(journeys ? { journeys } : {}), ...(people ? { people } : {}), ...(confirmed ? { confirmed } : {}) });
 }
 
 /** Issue the next revision. After the first, a reason is required; the release is refused without one. */
@@ -92,7 +98,9 @@ export function issue(ws: Workspace, reason?: string, ledger?: History['ledger']
   const last = history(ws).at(-1);
   const revision = (last?.revision ?? 0) + 1;
   const priorDatum = last ? JSON.parse(readFileSync(join(ws.dir, 'releases', `rev-${last.revision}`, 'datum.json'), 'utf8')) : undefined;
-  const r = release(p, { revision, ...(priorDatum ? { prior: { revision: last!.revision, datum: priorDatum } } : {}), ...(reason ? { reason } : {}) });
+  // The review is a required input: what the seats' families made of it, and whether its grade rests on defaults.
+  const g = provisional(p);
+  const r = release(p, { revision, ...(priorDatum ? { prior: { revision: last!.revision, datum: priorDatum } } : {}), ...(reason ? { reason } : {}), review: workspaceReview(ws.dir), grade: { overall: g.overall, provisional: g.provisional, resting: g.resting } });
   const refused = r.problems.filter((x) => /must say why|must come after/.test(x));
   if (refused.length) throw new Error(refused.join('; '));
   const path = join(ws.dir, 'releases', `rev-${revision}`);

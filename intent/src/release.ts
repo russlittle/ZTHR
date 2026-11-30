@@ -18,6 +18,7 @@
  *
  * The same input always gives the same bytes. Nothing here reads the clock.
  */
+import { admits, NOT_RUN, type ReviewOutcome } from './admission.ts';
 import { sha256 } from './hash.ts';
 import { chosenJourneys } from './journeys.ts';
 import { manifest, manifestFiles } from './manifest.ts';
@@ -198,6 +199,32 @@ export interface ReleaseInput {
   readonly reason?: string;
   /** Which intents this revision serves; defaults to the end in mind. */
   readonly effectivity?: string;
+  /**
+   * The multi-model review this revision had. Absent is NOT RUN: a release with no review is recorded as such and is
+   * never releasable. Only an admitted review (three families) lets it be.
+   */
+  readonly review?: ReviewOutcome;
+  /** The review's grade, and whether it rests on statements the factory filled in that nobody has confirmed. */
+  readonly grade?: Graded;
+}
+
+/** A grade as release records it: provisional while it rests on unconfirmed defaults. */
+export interface Graded {
+  readonly overall: string;
+  readonly provisional: boolean;
+  /** The checks that hold only because of statements nobody confirmed. */
+  readonly resting: readonly string[];
+}
+
+/** Whether a release may be called releasable, and every reason it may not. */
+export function releasable(ready: boolean, review: ReviewOutcome | undefined, grade: Graded | undefined): { releasable: boolean; why: string[] } {
+  const why: string[] = [];
+  if (!ready) why.push('the intent is not ready to sign');
+  const r = review ?? NOT_RUN;
+  if (!admits(r)) why.push(`the multi-model review is ${r.status}${r.why.length ? `: ${r.why.join('; ')}` : ''}`);
+  if (!grade) why.push('no grade was recorded');
+  else if (grade.provisional) why.push(`the grade ${grade.overall} is provisional: ${grade.resting.length} check${grade.resting.length === 1 ? '' : 's'} hold only on defaults nobody confirmed (${grade.resting.slice(0, 5).join(', ')}${grade.resting.length > 5 ? ', …' : ''})`);
+  return { releasable: why.length === 0, why };
 }
 
 export function release(p: Prepared, r: ReleaseInput): Release {
@@ -289,6 +316,12 @@ export function release(p: Prepared, r: ReleaseInput): Release {
     instruments: p.instruments,
     openQuestions: open,
     ready: problems.length === 0 && open === 0,
+    review: r.review ?? NOT_RUN,
+    grade: r.grade ?? null,
+    ...(() => {
+      const v = releasable(problems.length === 0 && open === 0, r.review, r.grade);
+      return { releasable: v.releasable, notReleasable: v.why };
+    })(),
     files: hashes,
     package: sha(JSON.stringify(hashes)),
   };

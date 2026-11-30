@@ -70,23 +70,40 @@ if (cmd === 'floor') {
   process.exit(2);
 }
 if (cmd === 'walk') {
-  // One round of the maturity loop on a workspace: take every default, then report stops, pedantic questions and friction edges.
-  const { nextNextNext, pedantic } = await import('./defaults.ts');
-  const { edges } = await import('./loop.ts');
+  // Every walk runs the whole loop: next, next, next, pedantry, the edges, the debate at each edge, the grade's
+  // provenance and the seats' reading. Each finding is a gap the floor works (src/remediate.ts).
+  const { nextNextNext } = await import('./defaults.ts');
+  const { walk, gapId } = await import('./remediate.ts');
+  const { provisional } = await import('./provenance.ts');
   const i = rest.indexOf('--workspace');
   if (i < 0 || !rest[i + 1]) {
-    process.stderr.write('usage: intent walk --workspace <dir>\n');
+    process.stderr.write('usage: intent walk --workspace <dir> [--gap <id>]\n');
     process.exit(2);
   }
+  const dir = rest[i + 1]!;
   const { input } = await import('./workspace.ts');
-  const inp = input(rest[i + 1]!);
+  const inp = input(dir);
+  const found = walk(inp as never, dir);
+  const g = rest.indexOf('--gap');
+  if (g >= 0) {
+    // The proving command of a remediation order: exit 0 only when the walk no longer finds the gap.
+    const still = found.some((f) => gapId(dir, f) === rest[g + 1]);
+    process.stdout.write(`${still ? 'still found' : 'no longer found'}: gap ${rest[g + 1]}\n`);
+    process.exit(still ? 1 : 0);
+  }
   const w = nextNextNext(inp as never);
+  const pv = provisional(w.prepared, w.review);
+  const by = (k: string) => found.filter((f) => f.kind === k);
   const out = [
-    `Next, next, next: overall ${w.review.overall}; ${w.review.panel.map((r) => `${r.name} ${r.grade}`).join(', ')}`,
+    `Next, next, next: overall ${w.review.overall}${pv.provisional ? ` (provisional: ${pv.resting.length} checks rest on defaults nobody confirmed; on what the holder confirmed alone, ${pv.confirmedOverall})` : ''}; ${w.review.panel.map((r) => `${r.name} ${r.grade}`).join(', ')}`,
     `People: ${w.review.people.map((x) => `${x.name} ${x.grade}`).join('; ')}`,
     `Stops (questions with nothing to take): ${w.stops.length}${w.stops.map((q) => `\n  - ${q.text}`).join('')}`,
-    `Pedantic questions (no answer changes the build): ${pedantic(inp as never, w).map((q) => `\n  - ${q.text}`).join('') || 'none'}`,
-    `Friction edges: ${edges(w.prepared, w.review).map((e) => `\n  - ${e.kind}: ${e.sides.join(' vs ') || e.id} (balloons ${e.balloons.join(', ') || 'none'})`).join('') || 'none'}`,
+    `Pedantic questions (no answer changes the build): ${by('pedantic').map((f) => `\n  - ${f.what}`).join('') || 'none'}`,
+    `Friction edges: ${by('edge').map((f) => `\n  - ${f.what} (${f.where})`).join('') || 'none'}`,
+    `Debate: ${by('debate').map((f) => `\n  - ${f.what}`).join('') || 'argued at every edge'}`,
+    `Redlines for the holder: ${by('redline').map((f) => `\n  - ${f.what}`).join('') || 'none'}`,
+    `Multi-model reading: ${by('review').map((f) => `${f.what} (${f.evidence})`).join('') || 'ADMITTED'}`,
+    `Gaps: ${found.length} (${found.filter((f) => f.worker === 'floor').length} for the floor, ${found.filter((f) => f.worker === 'seats').length} for the seats, ${found.filter((f) => f.worker === 'holder').length} for the holder)`,
   ];
   process.stdout.write(`${out.join('\n')}\n`);
   process.exit(w.stops.length ? 1 : 0);
@@ -128,6 +145,8 @@ if (ws) {
       const m = JSON.parse(r.release.files['manifest.json']!);
       console.log(`revision ${r.revision} issued: ${r.path} and ${r.zipPath}, package ${m.package.slice(0, 12)}`);
       console.log(m.ready ? 'ready for a person to sign the gauges' : `not ready to sign: ${[...r.release.problems, `${m.openQuestions} open question(s)`].join('; ')}`);
+      console.log(`multi-model review: ${m.review.status}${m.grade ? `; grade ${m.grade.overall}${m.grade.provisional ? ' (provisional: rests on defaults nobody confirmed)' : ''}` : ''}`);
+      console.log(m.releasable ? 'releasable' : `not releasable: ${m.notReleasable.join('; ')}`);
     } catch (e) {
       console.error((e as Error).message);
       process.exit(1);
@@ -165,4 +184,5 @@ else {
   const m = JSON.parse(r.files['manifest.json']!);
   console.log(`revision ${rev} issued to ${to}: ${Object.keys(r.files).length} files, package ${m.package.slice(0, 12)}`);
   console.log(m.ready ? 'ready for a person to sign the gauges' : `not ready to sign: ${[...r.problems, `${m.openQuestions} open question(s)`].join('; ')}`);
+  console.log(`multi-model review: ${m.review.status}; not releasable: ${m.notReleasable.join('; ')}`);
 }

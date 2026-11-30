@@ -58,7 +58,8 @@ export function nextNextNext(input: Input, rounds = 25): Walked {
       if (answers[q.id] || stops.has(q.id)) continue;
       const g = defaultAnswer(q);
       if (g) {
-        answers[q.id] = g;
+        // Pressed on in the person's place: what it becomes is a default until the holder answers it themselves.
+        answers[q.id] = { ...g, by: 'default' };
         changed = true;
       } else stops.set(q.id, q);
     }

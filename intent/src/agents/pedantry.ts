@@ -29,3 +29,26 @@ export function pedantic(g: { readonly rule?: string | undefined; readonly harm?
   if (restates(g as Grounds)) return 'the harm restates the rule: say what would go wrong here, for whom';
   return null;
 }
+
+/**
+ * The same gauge on the builder's side. A claim that work is done, accepted or fixed counts only on evidence the
+ * claimant does not control: the command that judged it, its exit status, and the tree it ran on. A claim with no
+ * evidence is refused just as a block with no harm is.
+ */
+export interface Evidence {
+  /** The command that judged the work, run by the factory, not the worker. */
+  readonly command: string;
+  readonly exit: number;
+  /** The tree hash the command ran on. */
+  readonly tree: string;
+}
+
+/** Why a builder's claim does not stand, or null when it does. */
+export function unsupported(c: { readonly claim?: string | undefined; readonly evidence?: Partial<Evidence> | undefined }): string | null {
+  if (!c.claim?.trim()) return 'a claim says what is done';
+  const e = c.evidence;
+  if (!e || !e.command?.trim()) return 'a claim names the command that judged it: the worker saying so is not evidence';
+  if (e.exit !== 0) return `the command that judged it exited ${String(e.exit ?? 'nothing')}, not 0`;
+  if (!e.tree || !/^[0-9a-f]{40,64}$/.test(e.tree)) return 'a claim names the tree the judging command ran on';
+  return null;
+}

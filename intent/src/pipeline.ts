@@ -89,12 +89,17 @@ export interface Given {
   readonly picks?: readonly string[];
   readonly yes?: boolean;
   readonly other?: string;
+  /**
+   * Who gave it. Absent is the person. 'default' is the factory pressing on in their place (next, next, next): what
+   * it becomes is labelled a default, never confirmed, until the holder (or the intake page's reply) answers it.
+   */
+  readonly by?: 'default';
 }
 
-const personSays = (slot: Statement['slot'], text: string, question: string): Statement => {
+const personSays = (slot: Statement['slot'], text: string, question: string, by?: Given['by']): Statement => {
   // A measure picked as "what (how close)" keeps its tolerance apart, so it becomes a working range.
   const m = slot === 'measures' ? /^(.*\S)\s+\(([^()]+)\)$/.exec(text) : null;
-  return { id: `A:${question}:${text.slice(0, 24)}`, slot, text: m ? m[1]! : text, words: text, state: 'confirmed', supplied: { kind: 'person' }, ...(m ? { tolerance: m[2]! } : {}) };
+  return { id: `A:${question}:${text.slice(0, 24)}`, slot, text: m ? m[1]! : text, words: text, state: by === 'default' ? 'default' : 'confirmed', supplied: { kind: 'person' }, ...(m ? { tolerance: m[2]! } : {}) };
 };
 
 /** A single reading as quick confirmations: each slot a yes or a pick-any, labelled as one model's reading. */
@@ -142,6 +147,8 @@ export interface Input {
   readonly people?: People;
   /** The factory spec sheet: which interfaces are switched on. */
   readonly options?: Options;
+  /** Statement ids the holder has confirmed as they stand: a default or an assumption they read and agreed to. */
+  readonly confirmed?: readonly string[];
 }
 
 /** How one person who will use the software is tuned: what they need for a journey to count as walked by them. */
@@ -247,7 +254,7 @@ export function prepare(input: Input): Prepared {
     for (const q of questions) {
       if (q.origin !== 'diff' || !q.choices?.length) continue;
       const hit = q.choices.find((c) => model.end!.toLowerCase().includes(c.toLowerCase()) || same(c, model.end!, 0.6));
-      if (hit) byOwnWords[q.id] = { pick: hit };
+      if (hit) byOwnWords[q.id] = { pick: hit, by: 'default' };
     }
   // Answers the person has already given are applied before anything is asked again.
   const answers: Record<string, Given> = { ...byOwnWords, ...(input.answers ?? {}) };
@@ -263,8 +270,8 @@ export function prepare(input: Input): Prepared {
     if (!v) return;
     const target = q.id.startsWith('pair:tolerance:') ? q.id.slice('pair:tolerance:'.length) : null;
     const i = target ? statements.findIndex((s) => s.id === target) : -1;
-    if (i >= 0) statements[i] = { ...statements[i]!, tolerance: v, state: 'confirmed' };
-    else statements.push({ ...personSays('measures', q.tolerates!, q.id), tolerance: v });
+    if (i >= 0) statements[i] = { ...statements[i]!, tolerance: v, state: answers[q.id]?.by === 'default' ? 'default' : 'confirmed' };
+    else statements.push({ ...personSays('measures', q.tolerates!, q.id, answers[q.id]?.by), tolerance: v });
   };
   const byId = (id: string) => asked.find((q) => q.id === id);
   // A branch: each pick becomes what it means, and the questions it opens are settled the same way or asked.
@@ -277,7 +284,7 @@ export function prepare(input: Input): Prepared {
     }
     for (const v of values) {
       const m = q.means?.[v];
-      statements.push(m ? { ...personSays(m.slot, m.text, q.id), ...(m.mark ? { mark: m.mark } : {}) } : personSays(q.slot ?? 'assumptions', v, q.id));
+      statements.push(m ? { ...personSays(m.slot, m.text, q.id, answers[q.id]?.by), ...(m.mark ? { mark: m.mark } : {}) } : personSays(q.slot ?? 'assumptions', v, q.id, answers[q.id]?.by));
     }
     const next = [...values.flatMap((v) => q.follow?.[v] ?? []), ...(q.follow?.['__any__'] ?? [])];
     for (const f of next) settle(f);
@@ -297,9 +304,9 @@ export function prepare(input: Input): Prepared {
     }
     if (q.answer?.kind === 'confirm' || (q.choices?.length === 1 && !q.answer)) {
       const v = yes ? (q.choices?.[0] ?? '') : values[0];
-      if (v && q.slot) statements.push(personSays(q.slot, v, id));
-    } else if (q.slot && values.length) for (const v of values) statements.push(personSays(q.slot, v, id));
-    else if (values.length) statements.push(personSays('assumptions', `${q.text} ${values.join('; ')}`, id));
+      if (v && q.slot) statements.push(personSays(q.slot, v, id, answers[id]?.by));
+    } else if (q.slot && values.length) for (const v of values) statements.push(personSays(q.slot, v, id, answers[id]?.by));
+    else if (values.length) statements.push(personSays('assumptions', `${q.text} ${values.join('; ')}`, id, answers[id]?.by));
   }
   const end = answers['end'] ? (answers['end'].yes ? offered ?? null : said('end')[0] ?? null) : model.end;
 
@@ -330,8 +337,8 @@ export function prepare(input: Input): Prepared {
     }
     const v = answers[q.id]?.yes ? q.choices?.[0] : said(q.id)[0];
     const m = v ? q.means?.[v] : undefined;
-    if (m) statements.push({ ...personSays(m.slot, m.text, q.id), ...(m.mark ? { mark: m.mark } : {}) });
-    else if (v && q.slot) statements.push(personSays(q.slot, v, q.id));
+    if (m) statements.push({ ...personSays(m.slot, m.text, q.id, answers[q.id]?.by), ...(m.mark ? { mark: m.mark } : {}) });
+    else if (v && q.slot) statements.push(personSays(q.slot, v, q.id, answers[q.id]?.by));
   }
   // A gap already offered as one reading's proposal is not asked a second time from nothing.
   const proposed = new Set(questions.filter((q) => q.id.startsWith('one:')).map((q) => q.slot));
@@ -356,7 +363,7 @@ export function prepare(input: Input): Prepared {
 
   const untied = model.context.filter((t) => !hits.some((h) => t.includes(h.words)));
   const finalModel = end === model.end ? model : { ...model, end };
-  return { model: finalModel, title: resolveClashes(titleBlock(hits.map((h) => ({ term: h.term.term, choices: h.term.choices }))), asks, clashChoice), statements: assignBalloons(statements.map(fromFactory), input.prior), questions: shaped(remaining), unread, untied, instruments: { design: lexicon.version, roles: roles.version ?? 'unversioned' }, journeys: { accepted: [...(input.journeys?.accepted ?? [])].sort(), own: input.journeys?.own ?? [] }, people: input.people ?? {}, options: settleSheet(input.options) };
+  return { model: finalModel, title: resolveClashes(titleBlock(hits.map((h) => ({ term: h.term.term, choices: h.term.choices }))), asks, clashChoice), statements: assignBalloons(statements.map(fromFactory).map((s) => (input.confirmed?.includes(s.id) && s.state !== 'confirmed' ? { ...s, state: 'confirmed' as const } : s)), input.prior), questions: shaped(remaining), unread, untied, instruments: { design: lexicon.version, roles: roles.version ?? 'unversioned' }, journeys: { accepted: [...(input.journeys?.accepted ?? [])].sort(), own: input.journeys?.own ?? [] }, people: input.people ?? {}, options: settleSheet(input.options) };
 }
 
 /**
