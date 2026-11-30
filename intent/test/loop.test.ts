@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { nextNextNext } from '../src/defaults.ts';
+import { edges, keep } from '../src/loop.ts';
+
+const DIR = join(import.meta.dirname, '..', 'examples');
+const walk = (slug: string, extra = '') => {
+  const raw = JSON.parse(readFileSync(join(DIR, slug, 'sample-readings.json'), 'utf8'));
+  const w = nextNextNext({ files: [{ path: 'intent.md', text: readFileSync(join(DIR, slug, 'intent.md'), 'utf8').replace(/\n/, `\n${extra}`) }], readings: Array.isArray(raw) ? raw : [raw] });
+  return { p: w.prepared, r: w.review };
+};
+
+test('the friction edges are where the people it serves pull against each other, one per pair, and never between generic names', () => {
+  const { p, r } = walk('food-pantry-volunteers');
+  const e = edges(p, r);
+  assert.deepEqual(e.map((x) => x.kind), ['reach']);
+  assert.deepEqual([...e[0]!.sides].sort(), ['coordinator', 'volunteers']);
+  assert.ok(e[0]!.balloons.length >= 2, 'the edge names the balloons on each side');
+  const clinic = walk('clinic-appointment-reminders');
+  assert.ok(edges(clinic.p, clinic.r).every((x) => !x.sides.some((s) => /^staff\b/.test(s))), '"staff who see this" names no one in particular');
+});
+
+test('a part no journey walks is an edge: is it needed at all?', () => {
+  const { p, r } = walk('garden-tool-swap');
+  assert.ok(edges(p, r).some((x) => x.kind === 'unneeded'));
+});
+
+test('the gauge keeps a change only when no one is worse off and something is removed or someone raised', () => {
+  const plain = walk('food-pantry-volunteers');
+  const more = walk('food-pantry-volunteers', '\nIt works when: the coordinator sees a weekly chart of every shift, every volunteer and every hour\n');
+  assert.equal(keep(more, plain).keep, true, 'taking out a part nobody needed is kept');
+  assert.match(keep(more, plain).why, /fewer parts|fewer outcome|fewer places|better for/);
+  assert.equal(keep(plain, plain).keep, false, 'a change the gauge cannot see is not kept');
+  assert.equal(keep(plain, more).keep, false, 'adding a part that raises no one is not kept');
+});
+
+test('planted: a change that leaves anyone worse off is never kept, whatever else it improves', () => {
+  const good = walk('food-pantry-volunteers');
+  const worse = { ...good, r: { ...good.r, people: good.r.people.map((x, i) => (i === 0 ? { ...x, grade: 'C' } : x)) } };
+  const v = keep(good, worse);
+  assert.equal(v.keep, false);
+  assert.match(v.why, /worse for/);
+});

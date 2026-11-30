@@ -67,3 +67,34 @@ export function nextNextNext(input: Input, rounds = 25): Walked {
   }
   return { prepared: p, review: review(p), answers, accepted, stops: [...stops.values()].filter((q) => p.questions.some((x) => x.id === q.id)) };
 }
+
+/**
+ * A pedantic question: one no answer would change. Every option is tried in the person's place, and when each
+ * leaves the schematic exactly as the others do, asking it costs them a step and protects nothing.
+ */
+export function pedantic(input: Input, w: Walked): Question[] {
+  const sig = (p: Prepared) =>
+    p.statements
+      .map((s) => `${s.slot}|${s.text}|${s.tolerance ?? ''}|${s.mark ?? ''}`)
+      .sort()
+      .join('\n');
+  const asked = new Map<string, Question>();
+  // Every question asked along the way, including those a later answer settled.
+  const all = (answers: Record<string, Given>) => prepare({ ...input, answers, journeys: { accepted: [...w.accepted], own: input.journeys?.own ?? [] } });
+  for (const id of Object.keys(w.answers)) {
+    const without = { ...w.answers };
+    delete without[id];
+    const q = all(without).questions.find((x) => x.id === id);
+    if (q) asked.set(id, q);
+  }
+  const out: Question[] = [];
+  for (const q of asked.values()) {
+    const a = q.answer;
+    if (!a || (a.kind !== 'single' && a.kind !== 'multi') || a.options.length < 2) continue;
+    if (changesNothing(a.options, (o) => sig(all({ ...w.answers, [q.id]: a.kind === 'single' ? { pick: o } : { picks: [o] } })))) out.push(q);
+  }
+  return out;
+}
+
+/** Whether every option leads to the same result: the test that makes a question pedantic. */
+export const changesNothing = (options: readonly string[], result: (o: string) => string): boolean => options.length >= 2 && new Set(options.map(result)).size === 1;
