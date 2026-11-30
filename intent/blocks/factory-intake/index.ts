@@ -174,6 +174,8 @@ export interface Settled {
   readonly ask?: { readonly name: string; readonly email: string; readonly note?: string };
   /** What the person added to an answer, such as what is right when a statement is not. */
   readonly note?: string;
+  /** Whether the person chose this answer themselves; an untouched recommendation is an assumption, never their answer. */
+  readonly touched: boolean;
 }
 
 /** What each item comes to: no reply is the recommendation taken, so an untouched page is a whole answer. */
@@ -181,10 +183,10 @@ export function settle(def: IntakeDef, replies: Readonly<Record<string, Reply>>)
   return items(def).map(({ item, section }) => {
     const r = replies[item.id];
     const d = item.default ?? null;
-    if (r?.state === 'ask') return { item, section, state: 'ask', value: null, ask: { name: r.name, email: r.email, ...(r.note ? { note: r.note } : {}) } };
+    if (r?.state === 'ask') return { item, section, state: 'ask', value: null, touched: true, ask: { name: r.name, email: r.email, ...(r.note ? { note: r.note } : {}) } };
     const note = r?.state === 'given' && r.note?.trim() ? { note: r.note.trim() } : {};
-    if (r?.state === 'given' && !same(r.value, d ?? undefined)) return { item, section, state: 'changed', value: r.value, ...note };
-    return { item, section, state: 'taken', value: d, ...note };
+    if (r?.state === 'given' && !same(r.value, d ?? undefined)) return { item, section, state: 'changed', value: r.value, touched: true, ...note };
+    return { item, section, state: 'taken', value: d, touched: r?.state === 'given', ...note };
   });
 }
 
@@ -295,18 +297,32 @@ const oneLine = (s: string) => s.replace(/\s*\n\s*/g, ' / ').trim();
  * line saying whether it is the recommendation taken, a correction, or still to be asked of a named person, and the
  * files sent, each tied to its bytes by checksum. The walk reads it beside the intent.
  */
-export function toSource(def: IntakeDef, sub: Submission, receivedAt: string): string {
+/**
+ * The reply as a source file the factory reads. An answer the sender chose is theirs; a recommendation nobody touched is
+ * written as an assumption, never as their answer. `who` names the sender of each item when replies from several people
+ * are merged; without it, every answer is the one sender's.
+ */
+export function toSource(def: IntakeDef, sub: Submission, receivedAt: string, who?: Readonly<Record<string, Person>>, senders?: readonly { readonly from: Person; readonly receivedAt: string }[]): string {
   const s = settle(def, sub.replies);
-  const lines = [`# What ${def.for} told the factory`, '', `Reply to "${def.title}" (form ${def.id}, version ${def.version}) from ${sub.from.name} <${sub.from.email}>, received ${receivedAt}.`, ''];
+  const person = (p: Person) => `${p.name} <${p.email}>`;
+  const all = senders ?? [{ from: sub.from, receivedAt }];
+  const nobody = all.map((x) => x.from.name).filter((n, i, a) => a.indexOf(n) === i).join(' or ');
+  const by = (id: string) => (who?.[id] ? ` (from ${person(who[id]!)})` : '');
+  const lines = [`# What ${def.for} told the factory`, ''];
+  if (senders) lines.push(`Replies to "${def.title}" (form ${def.id}, version ${def.version}): ${senders.map((x) => `${person(x.from)}, received ${x.receivedAt}`).join('; ')}.`, '');
+  else lines.push(`Reply to "${def.title}" (form ${def.id}, version ${def.version}) from ${person(sub.from)}, received ${receivedAt}.`, '');
   if (sub.note?.trim()) lines.push(`Note from ${sub.from.name}: ${oneLine(sub.note)}`, '');
   for (const sec of def.sections) {
     lines.push(`## ${sec.title}`, '');
     const here = s.filter((x) => x.section.id === sec.id);
-    // What the factory itself proposed and the person accepted adds nothing new: it is confirmed by id, so the walk
-    // does not read its own words back as if the institution had written them.
-    const confirmed = here.filter((x) => x.item.from !== undefined && x.state === 'taken' && !x.note);
-    if (confirmed.length) lines.push(`- Confirmed as the factory proposed: ${confirmed.map((x) => x.item.id).join(', ')}.`);
-    for (const x of here.filter((x) => !confirmed.includes(x))) {
+    // What the factory itself proposed is listed by id, so the walk does not read its own words back as the
+    // institution's. Only what the sender chose is confirmed; what nobody touched stays an assumption.
+    const proposed = here.filter((x) => x.item.from !== undefined && x.state === 'taken' && !x.note);
+    const confirmed = proposed.filter((x) => x.touched);
+    const assumed = proposed.filter((x) => !x.touched);
+    if (confirmed.length) lines.push(`- Confirmed as the factory proposed: ${confirmed.map((x) => `${x.item.id} (by ${who?.[x.item.id]?.name ?? sub.from.name})`).join(', ')}.`);
+    if (assumed.length) lines.push(`- Not confirmed by ${nobody}; the factory's proposals stand as assumptions: ${assumed.map((x) => x.item.id).join(', ')}.`);
+    for (const x of here.filter((x) => !proposed.includes(x))) {
       if (x.item.kind === 'files') {
         const fs = sub.files.filter((f) => f.item === x.item.id);
         const asked = x.state === 'ask' ? ` To be sent by ${x.ask!.name} <${x.ask!.email}>${x.ask!.note ? ` (${oneLine(x.ask!.note)})` : ''}.` : '';
@@ -314,8 +330,16 @@ export function toSource(def: IntakeDef, sub: Submission, receivedAt: string): s
         for (const f of fs) lines.push(`  - ${f.name} (${f.type}, ${kb(f.size)}, sha256 ${f.sha256.slice(0, 16)}, key ${f.key})${f.confirmed ? ', checked by the sender for student details' : ''}`);
         continue;
       }
-      if (x.state === 'ask') lines.push(`- ${x.item.label}: not answered yet; to be asked of ${x.ask!.name} <${x.ask!.email}>${x.ask!.note ? ` (${oneLine(x.ask!.note)})` : ''}.`);
-      else lines.push(`- ${x.item.label}: ${oneLine(show(x.value)) || '(left blank)'} (${x.state === 'taken' ? 'the factory’s recommendation, accepted' : `corrected; the factory had recommended “${oneLine(show(x.item.default ?? null))}”`}).${x.note ? ` Note: ${oneLine(x.note)}` : ''}`);
+      if (x.state === 'ask') lines.push(`- ${x.item.label}: not answered yet; to be asked of ${x.ask!.name} <${x.ask!.email}>${x.ask!.note ? ` (${oneLine(x.ask!.note)})` : ''}.${by(x.item.id)}`);
+      else {
+        const how =
+          x.state === 'changed'
+            ? `corrected; the factory had recommended “${oneLine(show(x.item.default ?? null))}”`
+            : x.touched
+              ? `the factory’s recommendation, confirmed by ${who?.[x.item.id]?.name ?? sub.from.name}`
+              : `the factory’s recommendation; not confirmed by ${nobody}: an assumption`;
+        lines.push(`- ${x.item.label}: ${oneLine(show(x.value)) || '(left blank)'} (${how}).${x.note ? ` Note: ${oneLine(x.note)}` : ''}${by(x.item.id)}`);
+      }
     }
     lines.push('');
   }

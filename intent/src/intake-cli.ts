@@ -11,7 +11,7 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkSubmission, toSource, type IntakeDef, type Submission } from '../blocks/factory-intake/index.ts';
+import { checkSubmission, toSource, type IntakeDef, type Person, type Submission } from '../blocks/factory-intake/index.ts';
 import { nextNextNext, type Walked } from './defaults.ts';
 import { askFromWalk, type Overlay } from './intake-ask.ts';
 
@@ -46,29 +46,45 @@ export interface Kept {
   readonly receivedAt: string;
 }
 
-/** The latest reply the receiver kept that the definition accepts, written into the workspace. */
-export function applyReply(dir: string, from: string, def: IntakeDef): { source: string; files: number; kept: Kept } {
+/**
+ * Every reply the receiver kept that the definition accepts, merged in the order received: a later reply changes only
+ * the items it answered, so a reply on one section never erases another's corrections. Each answer names who gave it.
+ */
+export function applyReply(dir: string, from: string, def: IntakeDef): { source: string; files: number; kept: Kept; all: Kept[] } {
   const subs = existsSync(join(from, 'replies')) ? readdirSync(join(from, 'replies')).filter((f) => !f.startsWith('.')) : [];
-  const kept = subs
+  const all = subs
     .map((f) => json<Kept>(join(from, 'replies', f)))
     .filter((k) => k.submission?.form === def.id && checkSubmission(def, k.submission).length === 0)
-    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
-    .at(-1);
+    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+  const kept = all.at(-1);
   if (!kept) throw new Error(`no accepted reply for "${def.id}" in ${from}`);
+  const replies: Record<string, Submission['replies'][string]> = {};
+  const who: Record<string, Person> = {};
+  const fileRefs = new Map<string, Submission['files'][number]>();
+  for (const k of all) {
+    for (const [id, r] of Object.entries(k.submission.replies)) {
+      replies[id] = r;
+      who[id] = k.submission.from;
+    }
+    for (const f of k.submission.files) fileRefs.set(f.key, f);
+  }
+  const notes = all.map((k) => k.submission.note?.trim()).filter(Boolean);
+  const merged: Submission = { ...kept.submission, replies, files: [...fileRefs.values()], ...(notes.length ? { note: notes.join('\n') } : {}) };
   const source = join(dir, 'sources', `intake-${def.id}.md`);
-  writeFileSync(source, toSource(def, kept.submission, kept.receivedAt));
+  writeFileSync(source, toSource(def, merged, kept.receivedAt, who, all.map((k) => ({ from: k.submission.from, receivedAt: k.receivedAt }))));
   const out = join(dir, 'intake', def.id);
   mkdirSync(join(out, 'files'), { recursive: true });
   let files = 0;
-  for (const f of kept.submission.files) {
+  for (const f of merged.files) {
     const bytes = join(from, 'files', f.key);
     if (!existsSync(bytes)) throw new Error(`the file "${f.name}" (${f.key}) is listed but was not copied from the receiver`);
     // Keys are the receiver's; the name is only a label after it, made safe for any file system.
     copyFileSync(bytes, join(out, 'files', `${f.key}-${f.name.replace(/[^\w.-]+/g, '_').slice(0, 120)}`));
     files++;
   }
+  writeFileSync(join(out, 'submissions.json'), `${JSON.stringify(all, null, 1)}\n`);
   writeFileSync(join(out, 'submission.json'), `${JSON.stringify(kept, null, 1)}\n`);
-  return { source, files, kept };
+  return { source, files, kept, all };
 }
 
 export function intakeCli(args: readonly string[]): number {
