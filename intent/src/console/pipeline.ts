@@ -224,6 +224,7 @@ interface Saved {
   tune?: Record<string, Record<string, string>>;
   options?: Record<string, unknown>;
   provided?: { path: string; text: string } | null;
+  research?: unknown;
 }
 
 /** The studio's saved work, prepared exactly as the studio prepares it. Null when there is nothing written yet. */
@@ -236,7 +237,7 @@ export function preparedFrom(raw: string | null): { s: Saved; p: ReturnType<type
     return null;
   }
   if (!s.words?.trim()) return null;
-  const p = prepare({ files: [{ path: s.path ?? 'intent.md', text: s.words }, ...(s.provided ? [s.provided] : [])], readings: s.readings ?? [], answers: s.answers ?? {}, ...(s.journeys ? { journeys: s.journeys } : {}), ...(s.options ? { options: s.options as never } : {}), people: { ...(s.holder?.name ? { holder: s.holder } : {}), tune: (s.tune ?? {}) as never } });
+  const p = prepare({ files: [{ path: s.path ?? 'intent.md', text: s.words }, ...(s.provided ? [s.provided] : [])], readings: s.readings ?? [], answers: s.answers ?? {}, ...(s.journeys ? { journeys: s.journeys } : {}), ...(s.options ? { options: s.options as never } : {}), people: { ...(s.holder?.name ? { holder: s.holder } : {}), tune: (s.tune ?? {}) as never }, ...(s.research == null ? {} : { research: s.research }) });
   return { s, p };
 }
 

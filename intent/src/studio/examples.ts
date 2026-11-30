@@ -39,6 +39,8 @@ export interface ExampleSource {
   readonly readings: readonly unknown[];
   readonly answers: Readonly<Record<string, Given>>;
   readonly schema?: { readonly path: string; readonly text: string };
+  /** The research brief R&D gathered for it, as a workspace keeps research.json; checked by the engine like any other. */
+  readonly research?: unknown;
   readonly revisions: readonly { readonly words?: string; readonly answers?: Readonly<Record<string, Given>>; readonly reason: string | null }[];
 }
 
@@ -67,6 +69,8 @@ export interface ExampleCopy {
   options: Options;
   journeys: { accepted: string[]; own: OwnJourney[] };
   provided: { path: string; text: string } | null;
+  /** The research brief the example carries, or null. */
+  research: unknown;
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -78,6 +82,7 @@ interface Fixed {
   holder: { name: string; role: string };
   options: Options;
   provided: { path: string; text: string } | null;
+  research: unknown;
 }
 
 /** Exactly as the studio prepares its work on every change. */
@@ -90,6 +95,7 @@ function prep(f: Fixed, words: string, answers: Record<string, Given>, releases:
     journeys: { accepted: [], own: [] },
     people: { holder: f.holder, tune: {} },
     options: f.options,
+    ...(f.research === null ? {} : { research: f.research }),
     ...(last ? { prior: last.balloons } : {}),
   });
 }
@@ -116,7 +122,7 @@ export function exampleCopy(slug: string): ExampleCopy {
   const ex = exampleBySlug(slug);
   if (!ex) throw new ExampleError(`no example called ${slug}`);
   const m = ex.meta;
-  const f: Fixed = { path: `${slug}.md`, readings: clone([...ex.readings]), holder: { ...m.holder }, options: clone(m.options ?? {}), provided: ex.schema ? { ...ex.schema } : null };
+  const f: Fixed = { path: `${slug}.md`, readings: clone([...ex.readings]), holder: { ...m.holder }, options: clone(m.options ?? {}), provided: ex.schema ? { ...ex.schema } : null, research: ex.research === undefined ? null : clone(ex.research) };
   const at = m.signedAt ?? SIGNED_AT;
   const sign = (p: Prepared, releases: readonly Issued[]) => ({ datum: datumHash(p, releases), at, by: m.holder.name });
   const releases: ExampleIssued[] = [];
@@ -139,7 +145,7 @@ export function exampleCopy(slug: string): ExampleCopy {
         ready: true,
         datum: JSON.parse(r.files['datum.json']!),
         balloons: JSON.parse(r.files['balloons.json']!),
-        inputs: { path: f.path, words, readings: clone(f.readings), answers: clone(answers), journeys: { accepted: [], own: [] }, options: clone(f.options), ...(f.provided ? { provided: { ...f.provided } } : {}), people: { holder: { ...f.holder }, tune: {} } },
+        inputs: { path: f.path, words, readings: clone(f.readings), answers: clone(answers), journeys: { accepted: [], own: [] }, options: clone(f.options), ...(f.provided ? { provided: { ...f.provided } } : {}), ...(f.research === null ? {} : { research: clone(f.research) }), people: { holder: { ...f.holder }, tune: {} } },
       });
     }
   }
@@ -164,6 +170,7 @@ export function exampleCopy(slug: string): ExampleCopy {
     options: f.options,
     journeys: { accepted: [], own: [] },
     provided: f.provided,
+    research: f.research,
   };
   const reached = studioStage(p, copy);
   if (reached !== m.state) throw new ExampleError(`${slug} declares ${m.state} but the engine puts it at ${reached}`);
@@ -205,6 +212,7 @@ interface Shape {
   journeys?: { accepted?: readonly unknown[]; own?: readonly unknown[] };
   options?: unknown;
   provided?: unknown;
+  research?: unknown;
   tune?: Record<string, unknown>;
 }
 
@@ -242,6 +250,7 @@ export function untouchedCopyOf(s: Shape): string | null {
       (s.journeys?.own ?? []).length === 0 &&
       same(s.options ?? {}, c.options) &&
       same(s.provided ?? null, c.provided) &&
+      same(s.research ?? null, c.research) &&
       Object.keys(s.tune ?? {}).length === 0
     )
       return e.slug;

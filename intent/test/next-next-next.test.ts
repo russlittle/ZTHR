@@ -4,7 +4,7 @@
  * journey, and none may stop the person to type, or land below the floor.
  */
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { defaultAnswer, nextNextNext } from '../src/defaults.ts';
@@ -14,6 +14,8 @@ const DIR = join(import.meta.dirname, '..', 'examples');
 const ORDER = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F'];
 const atLeast = (g: string, floor: string) => ORDER.indexOf(g) >= 0 && ORDER.indexOf(g) <= ORDER.indexOf(floor);
 const examples = readdirSync(DIR).filter((x) => !x.endsWith('.json'));
+/** The research brief an example carries, as a workspace carries research.json. */
+const researchOf = (slug: string) => (existsSync(join(DIR, slug, 'research.json')) ? { research: JSON.parse(readFileSync(join(DIR, slug, 'research.json'), 'utf8')) as unknown } : {});
 
 for (const slug of examples) {
   const words = readFileSync(join(DIR, slug, 'intent.md'), 'utf8');
@@ -25,7 +27,7 @@ for (const slug of examples) {
     ['started in its line', withHire(words, hireLines(draftHire(line.serves, line.end)))],
   ] as const)
     test(`next, next, next on ${slug}, ${how}: no stops, the review at A- or better, and every person at B or better`, () => {
-      const w = nextNextNext({ files: [{ path: 'intent.md', text }], readings });
+      const w = nextNextNext({ files: [{ path: 'intent.md', text }], readings, ...researchOf(slug) });
       assert.deepEqual(w.stops.map((q) => q.text), [], 'every question offers a default to take');
       assert.deepEqual(w.prepared.questions.filter((q) => !w.answers[q.id]).map((q) => q.text), [], 'nothing is left open');
       assert.ok(atLeast(w.review.overall, 'A-'), `overall ${w.review.overall}`);
@@ -53,7 +55,7 @@ import { changesNothing, pedantic } from '../src/defaults.ts';
 test('no example asks a pedantic question: every option of every question asked changes what is built', () => {
   for (const slug of examples) {
     const raw = JSON.parse(readFileSync(join(DIR, slug, 'sample-readings.json'), 'utf8'));
-    const input = { files: [{ path: 'intent.md', text: readFileSync(join(DIR, slug, 'intent.md'), 'utf8') }], readings: Array.isArray(raw) ? raw : [raw] };
+    const input = { files: [{ path: 'intent.md', text: readFileSync(join(DIR, slug, 'intent.md'), 'utf8') }], readings: Array.isArray(raw) ? raw : [raw], ...researchOf(slug) };
     assert.deepEqual(pedantic(input, nextNextNext(input)).map((q) => q.text), [], slug);
   }
 });

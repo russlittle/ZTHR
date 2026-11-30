@@ -54,7 +54,8 @@ test('two readings that split: the fuller is recommended, items one reading foun
   assert.deepEqual(problem.suggest?.from, { [claude.problem]: ['claude'], [deepseek.problem]: ['deepseek'] });
   const outcomes = r.questions.find((q) => q.slot === 'outcome')!;
   assert.deepEqual(outcomes.suggest?.from?.['bills are paid by the college'], ['deepseek']);
-  assert.deepEqual(outcomes.suggest?.from?.['students pay on time'], ['claude']);  assert.deepEqual([...outcomes.suggest!.picks].sort(), [...(outcomes.answer as { options: string[] }).options].sort(), 'each was found in the words by one reading: kept unless unticked');
+  assert.deepEqual(outcomes.suggest?.from?.['students pay on time'], ['claude']);
+  assert.deepEqual([...outcomes.suggest!.picks].sort(), [...(outcomes.answer as unknown as { options: string[] }).options].sort(), 'each was found in the words by one reading: kept unless unticked');
 });
 
 test('a rule table’s recommended option becomes the recommendation, with why', () => {

@@ -53,7 +53,7 @@ interface Issued {
   readonly datum: { revision: number; statements: Ballooned[] };
   readonly balloons: Record<string, number>;
   /** What it was built from, so the same bytes can be rebuilt on any later visit. */
-  readonly inputs?: { path: string; words: string; readings: unknown[]; answers: Record<string, Given>; journeys?: { accepted: string[]; own: OwnJourney[] }; options?: Options; provided?: { path: string; text: string }; people?: { holder?: { name: string; role: string }; tune?: Record<string, Tune> } };
+  readonly inputs?: { path: string; words: string; readings: unknown[]; answers: Record<string, Given>; journeys?: { accepted: string[]; own: OwnJourney[] }; options?: Options; provided?: { path: string; text: string }; research?: unknown; people?: { holder?: { name: string; role: string }; tune?: Record<string, Tune> } };
 }
 interface State {
   v: 1;
@@ -91,6 +91,8 @@ interface State {
   record?: string | null;
   /** A schema the team already has, brought in as a Prisma file: kept as provided. */
   provided?: { path: string; text: string } | null;
+  /** The research brief R&D gathered for this work (src/research.ts), when there is one. */
+  research?: unknown;
   /** When this work last changed, so the newer of this browser's copy and the workspace's is the one kept. */
   savedAt?: string;
 }
@@ -181,6 +183,7 @@ function compute(): Prepared {
     journeys: state.journeys,
     people: { ...(state.holder.name || state.holder.role ? { holder: state.holder } : {}), tune: state.tune },
     options: state.options,
+    ...(state.research == null ? {} : { research: state.research }),
     ...(last ? { prior: last.balloons } : {}),
   });
 }
@@ -1179,7 +1182,7 @@ function issue() {
   }
   const r = currentRelease(prepared, reason || undefined);
   const m = JSON.parse(r.files['manifest.json']!) as { package: string; ready: boolean; revision: number };
-  state.releases.push({ revision: m.revision, reason: reason || null, package: m.package, ready: m.ready && isSigned(prepared), datum: JSON.parse(r.files['datum.json']!), balloons: JSON.parse(r.files['balloons.json']!), inputs: { path: state.path, words: state.words, readings: JSON.parse(JSON.stringify(state.readings)), answers: JSON.parse(JSON.stringify(state.answers)), journeys: JSON.parse(JSON.stringify(state.journeys)), options: JSON.parse(JSON.stringify(state.options)), ...(state.provided ? { provided: state.provided } : {}), people: JSON.parse(JSON.stringify({ ...(state.holder.name || state.holder.role ? { holder: state.holder } : {}), tune: state.tune })) } });
+  state.releases.push({ revision: m.revision, reason: reason || null, package: m.package, ready: m.ready && isSigned(prepared), datum: JSON.parse(r.files['datum.json']!), balloons: JSON.parse(r.files['balloons.json']!), inputs: { path: state.path, words: state.words, readings: JSON.parse(JSON.stringify(state.readings)), answers: JSON.parse(JSON.stringify(state.answers)), journeys: JSON.parse(JSON.stringify(state.journeys)), options: JSON.parse(JSON.stringify(state.options)), ...(state.provided ? { provided: state.provided } : {}), ...(state.research == null ? {} : { research: JSON.parse(JSON.stringify(state.research)) }), people: JSON.parse(JSON.stringify({ ...(state.holder.name || state.holder.role ? { holder: state.holder } : {}), tune: state.tune })) } });
   packages.set(m.revision, r.files);
   scheduleSave();
   render();
@@ -1195,7 +1198,7 @@ function rebuild(rev: number): Readonly<Record<string, string>> | null {
   const r = state.releases[k];
   if (!r?.inputs) return null;
   const before = state.releases[k - 1];
-  const p = prepare({ files: [{ path: r.inputs.path, text: r.inputs.words }, ...(r.inputs.provided ? [r.inputs.provided] : [])], readings: r.inputs.readings, answers: r.inputs.answers, ...(r.inputs.journeys ? { journeys: r.inputs.journeys } : {}), ...(r.inputs.options ? { options: r.inputs.options } : {}), ...(r.inputs.people ? { people: r.inputs.people } : {}), ...(before ? { prior: before.balloons } : {}) });
+  const p = prepare({ files: [{ path: r.inputs.path, text: r.inputs.words }, ...(r.inputs.provided ? [r.inputs.provided] : [])], readings: r.inputs.readings, answers: r.inputs.answers, ...(r.inputs.journeys ? { journeys: r.inputs.journeys } : {}), ...(r.inputs.options ? { options: r.inputs.options } : {}), ...(r.inputs.people ? { people: r.inputs.people } : {}), ...(r.inputs.research == null ? {} : { research: r.inputs.research }), ...(before ? { prior: before.balloons } : {}) });
   const out = release(p, { revision: rev, ...(before ? { prior: { revision: before.revision, datum: before.datum }, reason: r.reason ?? '' } : {}) });
   if (JSON.parse(out.files['manifest.json']!).package !== r.package) return null;
   packages.set(rev, out.files);
@@ -1956,7 +1959,7 @@ function openExample(slug: string): boolean {
     scheduleSave();
     stash();
   }
-  state = { ...empty(), path: copy.path, readings: copy.readings, answers: copy.answers, asked: copy.asked, releases: copy.releases, signed: copy.signed, holder: copy.holder, product: copy.product, tune: copy.tune, options: copy.options, journeys: copy.journeys, provided: copy.provided };
+  state = { ...empty(), path: copy.path, readings: copy.readings, answers: copy.answers, asked: copy.asked, releases: copy.releases, signed: copy.signed, holder: copy.holder, product: copy.product, tune: copy.tune, options: copy.options, journeys: copy.journeys, provided: copy.provided, research: copy.research };
   lastBalloons = new Set();
   packages.clear();
   togglePicker(false);

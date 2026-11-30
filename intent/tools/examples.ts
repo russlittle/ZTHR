@@ -7,6 +7,7 @@
  *   sample-readings.json    two readings written by hand to stand in for two model families: samples, not a model's
  *   answers.json            the redlines the holder has settled, by question id
  *   schema.prisma           (optional) a schema the team already has, brought in as provided
+ *   research.json           (optional) the research brief R&D gathered for it (src/research.ts), as a workspace keeps one
  *   intent.rev-N.md and answers.rev-N.json   (optional) what an earlier revision was released from
  *
  * Nothing here is stored state: a signed or released example is worked out again, through the engine, every time it
@@ -43,6 +44,7 @@ export function gather(): string {
       readings: json(slug, 'sample-readings.json'),
       answers: existsSync(join(DIR, slug, 'answers.json')) ? json(slug, 'answers.json') : {},
       ...(schema ? { schema: { path: schema, text: read(slug, schema) } } : {}),
+      ...(existsSync(join(DIR, slug, 'research.json')) ? { research: json(slug, 'research.json') } : {}),
       revisions: (revisions ?? []).map((r) => ({
         ...(r.words ? { words: read(slug, r.words) } : {}),
         ...(r.answers ? { answers: json(slug, r.answers) } : {}),
