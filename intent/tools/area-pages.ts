@@ -5,12 +5,16 @@
  * counted from the repository at build time; where nothing exists the page says it is not measured yet.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REQUIRED_CHECKS } from '../src/agents/duties.ts';
 import { STAGES } from '../src/delivery.ts';
 import { area, docHref, standingOf, type AreaKey, type Facts, type Standing } from '../src/console/plant-model.ts';
 import { GATES } from './gates.ts';
+import { requirementBalloons, traceFit } from '../src/research.ts';
+import { letterOf, researchRater } from '../src/review.ts';
+import { keptBriefs, load } from '../src/workspace.ts';
+import type { BriefEntry } from '../src/console/rnd.ts';
 import { packageTop, FACTS } from './docs.ts';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -145,3 +149,24 @@ export function evidenceFor(page: string, f: Facts): string {
 }
 
 export const standings = (f: Facts) => standingOf(f);
+
+// ---------------------------------------------------------------- R&D: the briefs the repository keeps
+
+/** Every workspace under intent/factory that keeps a valid research brief, with R&D's check and where each requirement and claim lands. */
+export function researchEntries(): BriefEntry[] {
+  return keptBriefs(join(ROOT, 'intent/factory')).flatMap(({ dir }) => {
+    const p = load({ dir });
+    const r = p.research;
+    if (!r?.brief) return [];
+    const rater = researchRater(r, p.statements);
+    return [{
+      product: r.brief.product,
+      workspace: relative(ROOT, dir),
+      brief: r.brief,
+      grade: letterOf(rater.checks.filter((c) => c.holds).length / rater.checks.length),
+      checks: rater.checks,
+      requirements: requirementBalloons(r, p.statements).map((q) => ({ id: q.id, balloon: q.balloon, theirs: q.theirs })),
+      fit: traceFit(r, p.statements).map((t) => ({ id: t.id, balloons: t.balloons, loose: t.loose })),
+    }];
+  });
+}

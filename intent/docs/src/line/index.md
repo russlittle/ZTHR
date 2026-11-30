@@ -4,7 +4,7 @@
 
 ## TL;DR
 
-A person who knows the work says what software must do, in their own words. The plant turns that into software in service. The **front office** runs the plant: mission control sets priorities, gives approvals, stops the line when it must and holds the spend, and inside it each product line has its own intent studio where a product is defined. **Engineering** defines the product, then defines how to build it: product engineering writes the product spec, manufacturing engineering writes the build package. **The line** builds, inspects, reworks and ships: the factory floor, QA, rework and shipping. **The field** is the fleet, updated over the air. **Support** is three crews, each serving the areas it names: maintenance keeps the factory floor running, metrology keeps QA's gauges true, and deployment engineering keeps shipping and the fleet deploying and updated. Each area does one job, hands the next something it can check, and turns what it learns into fixtures every later product inherits. The first product through the plant is the expensive one. Each one after costs less, because most of it is already specified, built and proven.
+A person who knows the work says what software must do, in their own words. The plant turns that into software in service. The **front office** runs the plant: mission control sets priorities, gives approvals, stops the line when it must and holds the spend, and inside it each product line has its own intent studio where a product is defined. **Engineering** finds out what the product must answer to, defines the product, then defines how to build it: R&D researches the standards, the people with a stake, what already exists and the best peers, product engineering writes the product spec, manufacturing engineering writes the build package. **The line** builds, inspects, reworks and ships: the factory floor, QA, rework and shipping. **The field** is the fleet, updated over the air. **Support** is three crews, each serving the areas it names: maintenance keeps the factory floor running, metrology keeps QA's gauges true, and deployment engineering keeps shipping and the fleet deploying and updated. Each area does one job, hands the next something it can check, and turns what it learns into fixtures every later product inherits. The first product through the plant is the expensive one. Each one after costs less, because most of it is already specified, built and proven.
 
 {{diagram:plant-flow}}
 
@@ -17,6 +17,8 @@ The **front office** sees every order at once and runs the whole company. It dec
 The company makes **families** of shelves: shelves for schools, shelves for libraries. A school shelf always meets the same safety rules and comes in the same finishes. Defining the family once means a new school order only has to say what is different about it. That is a **product line**, and it sits inside the front office.
 
 The customer describes what they want in their own words: *tall, for picture books, low enough for small children to reach*. Someone reads it back to them, asks only the questions that change what gets built (*how low is low enough?*), and has them sign it. That is the **intent studio**, and each product line has its own.
+
+Before the order is signed, the **research office** goes out and looks: the safety rules for school furniture, what the school board expects, what the teachers' union has agreed about classrooms, the stock shelving the company could build on, and how the best makers of school shelves do it, what they get right and where they fall short. It writes down where it read each thing. What those rules require goes onto the order for the customer to see before they sign, and the office writes why this shelf is right for this school rather than a copy of someone else's. That is **R&D**.
 
 The **drafting office** turns the signed order into a full drawing: every dimension, its tolerance, which standard parts to use, how it will be inspected. That is **product engineering**, and the drawing is the product spec.
 
@@ -50,6 +52,7 @@ Every area is a page on zthr.ai with the same bar across the top: the areas of t
 
 Each area checks what it takes in before it goes on:
 
+- The research brief cites every finding with where it was read and when, and says what each requires of the product. Its requirements go onto the schematic before signing, and every fit-for-purpose claim must reach a balloon.
 - The signed intent package is signed by the person who holds the intent. The signature is bound to the exact content; one changed word needs signing again.
 - The product spec is a plain, hashed package. The manifest hashes every file, and manufacturing engineering builds only from a released revision.
 - The build package carries the routing, the fixtures, the gates and the required checks. A gate counts only after planted defects make it fail.

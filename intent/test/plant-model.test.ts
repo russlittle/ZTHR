@@ -16,7 +16,8 @@ test('every area belongs to a group, and every reference names an area that exis
 });
 
 test('work flows from the intent studio to the field without a gap, and what fails goes back for rework', () => {
-  const next = (k: string) => FLOWS.filter((f) => f.from === k && f.kind !== 'rework').map((f) => f.to);
+  // Work moves along the flows that carry it; rework is a loop and a report goes back, so neither is a next step.
+  const next = (k: string) => FLOWS.filter((f) => f.from === k && (f.kind === 'work' || f.kind === 'air')).map((f) => f.to);
   const path = ['intent'];
   for (let k = 'intent'; k !== 'fleet'; ) {
     const n = next(k).filter((x) => x !== 'rework');
@@ -25,10 +26,15 @@ test('work flows from the intent studio to the field without a gap, and what fai
     path.push(k);
     assert.ok(path.length < 12, 'the flow does not loop forever');
   }
-  assert.deepEqual(path, ['intent', 'design', 'process', 'factory', 'qa', 'shipping', 'fleet']);
+  assert.deepEqual(path, ['intent', 'research', 'design', 'process', 'factory', 'qa', 'shipping', 'fleet']);
   assert.ok(FLOWS.some((f) => f.from === 'qa' && f.to === 'rework' && f.kind === 'rework'), 'QA sends failures to rework');
   assert.ok(FLOWS.some((f) => f.from === 'rework' && f.to === 'qa'), 'rework goes back through QA');
   assert.ok(FLOWS.some((f) => f.from === 'fleet' && f.to === 'mission' && f.kind === 'report'), 'the field reports to the office');
+  assert.ok(FLOWS.some((f) => f.from === 'research' && f.to === 'intent' && f.kind === 'report'), 'R&D sends its requirements back to the studio, before signing');
+  assert.ok(FLOWS.some((f) => f.from === 'intent' && f.to === 'design' && f.carries === 'Signed intent package'), 'the signed intent package still goes to product engineering');
+  assert.ok(FLOWS.some((f) => f.from === 'research' && f.to === 'design' && f.carries === 'Research brief'), 'and the research brief beside it');
+  assert.equal(area('research').group, 'engineering');
+  assert.match(area('design').takes, /signed intent package and the research brief/);
 });
 
 test('mission control runs the plant rather than standing in the flow, and support crews serve their parts', () => {

@@ -140,3 +140,25 @@ test('the walk’s brief document is the brief rendered, and cites every source 
   for (const s of SECTIONS) assert.ok(md.includes(`## ${s.title}`), s.title);
   for (const f of [...b.standards, ...b.governing, ...b.stakeholders, ...b.resources, ...b.peers]) assert.ok(md.includes(`](${f.source.url})`) && md.includes(`read ${f.source.read}`), f.id);
 });
+
+test('the R&D page draws the brief for the product in focus: a tab for each part, where each requirement landed, and the check', async () => {
+  const { researchEntries } = await import('../tools/area-pages.ts');
+  const { briefBody, pickBrief } = await import('../src/console/rnd.ts');
+  const entries = researchEntries();
+  const cpl = entries.find((e) => /SUNY Empire/.test(e.product));
+  assert.ok(cpl, 'the CPL workspace’s brief is found');
+  assert.equal(cpl.grade, 'A');
+  assert.equal(cpl.workspace, 'intent/factory/walks/cpl/ws');
+  assert.ok(cpl.requirements.every((r) => r.balloon !== null), 'every requirement reaches a balloon');
+  const flow = { product: 'Credit for Prior Learning at Empire State University (SUNY Empire)', title: 'x' } as never;
+  assert.deepEqual(pickBrief(entries, flow), { entry: cpl, matched: true });
+  const other = pickBrief(entries, { product: 'Bills', title: 'Bills' } as never);
+  assert.equal(other.matched, false);
+  const html = briefBody(cpl, true, cpl.product, entries);
+  for (const s of SECTIONS) assert.match(html, new RegExp(`data-tab="${s.tab}" data-slug="${s.key}"`), `a tab for ${s.title}`);
+  assert.match(html, /data-tab="The R&amp;D check" data-slug="check" data-count="10 of 10" data-state="ok"/);
+  assert.match(html, /on the schematic as balloon <a class="balloon-ref" href="\/intent#b\d+"/);
+  assert.match(html, /https:\/\/www\.govinfo\.gov\/content\/pkg\/FR-2026-04-20\/html\/2026-07663\.htm/, 'sources are linked');
+  assert.match(briefBody(cpl, false, 'Bills', entries), /Bills has no research brief yet/);
+  assert.match(briefBody(null, false, null), /No research brief is on record yet/);
+});

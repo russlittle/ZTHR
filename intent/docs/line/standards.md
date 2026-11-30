@@ -6,14 +6,14 @@
 
 ## TL;DR
 
-The plant borrows from manufacturing only where manufacturing brings a method, a number or a standard. Every area of the plant is a manufacturing discipline that works to a standard, and the first table names them. The second lists each function (28 functions: 1 built and proven, 20 partial, 7 missing), grouped by the area that carries it out, what it is in the software factory, and the evidence for where it stands. It is the factory's own audit of itself against the plant it is modelled on, and it says plainly what is missing.
+The plant borrows from manufacturing only where manufacturing brings a method, a number or a standard. Every area of the plant is a manufacturing discipline that works to a standard, and the first table names them. The second lists each function (29 functions: 1 built and proven, 21 partial, 7 missing), grouped by the area that carries it out, what it is in the software factory, and the evidence for where it stands. It is the factory's own audit of itself against the plant it is modelled on, and it says plainly what is missing.
 
 ```mermaid
 xychart-beta
   title "The plant map: functions of a manufacturing plant, by where the software factory stands on each."
   x-axis ["Built and proven", "Partial", "Missing"]
   y-axis "functions" 0 --> 50
-  bar [1, 20, 7]
+  bar [1, 21, 7]
 ```
 
 ## Explain it simply
@@ -38,8 +38,9 @@ Each area is one discipline, worked to one standard. This table is drawn from th
 | --- | --- | --- | --- | --- | --- |
 | Mission control | Plant management and production control | ISA-95 level 4 | person and agent | Every area’s evidence feed, and reports from the field | Priorities, approvals and stop-the-line to every area |
 | Product lines | Product line management | APQP planning | person | The plant’s priorities | Products to define, each with its family’s defaults |
-| Intent studio | Voice of the customer | Quality function deployment | person and agent | A person’s own words about what the product must do | A signed intent package to product engineering |
-| Product engineering | Design engineering | Design FMEA and design review | agent | The signed intent package | The product spec to manufacturing engineering |
+| Intent studio | Voice of the customer | Quality function deployment | person and agent | A person’s own words about what the product must do, and the requirements R&D finds, each with its source | The read intent to R&D, and a signed intent package to product engineering |
+| R&D | Research and development | Benchmarking and standards survey | agent | The read intent, from the Intent studio | The research brief to product engineering, and its requirements, each with its source, back to the schematic |
+| Product engineering | Design engineering | Design FMEA and design review | agent | The signed intent package and the research brief | The product spec to manufacturing engineering |
 | Manufacturing engineering | Manufacturing engineering | Process FMEA, control plan, APQP | agent | The product spec | The build package to the line: routing, fixtures, gates and required checks |
 | Factory floor | Production | Work instructions under a control plan | agent | The build package, driven along the line by its operator agent | The built product, with its measurements, to QA |
 | QA | Quality control and inspection | First article inspection, AS9102 | agent | The built product | A pass to shipping, or a fail to rework with the failing evidence |
@@ -56,6 +57,7 @@ Each area is one discipline, worked to one standard. This table is drawn from th
 | --- | --- | --- | --- | --- | --- |
 | Mission control | Registrar audit | ISO 17021 certification audit | An outside party audits the factory against its own claims | missing | No outside audit has been made |
 | Intent studio | Engineering change control | AS9100 configuration management | The intent signed by its holder; every change to it a signed revision | partial | A signature is bound to the exact content by hash; the person-signed check holds what only a person changes, and main is protected as control/live-rules.json records, while intent-surface still takes direct pushes |
+| R&D | Research and development | Benchmarking and standards survey | R&D: the research brief, every finding cited with the day it was read, its requirements on the schematic and a fit-for-purpose case graded before signing | partial | The brief, its validator and the R&D rater are built and tested, and the first product has a brief; no model is seated as researcher, so briefs are gathered by hand |
 | Product engineering | FMEA | AIAG-VDA FMEA Handbook | Failure modes per block, ranked by severity, occurrence and detection, each with its preventive test | missing | No failure-mode analysis is recorded for any block |
 | Product engineering | Tool crib | Controlled, certified tooling | The block library, each block certified before a product uses it | partial | The library is catalogued and tested; blocks are not yet issued only on a certificate |
 | Manufacturing engineering | Document control | ISO 9001 clause 7.5; AS9100 | Journey cards locked by hash, the hash-chained ledger, signed provenance | partial | The ledger is hash-chained and journeys are locked by hash; main requires a pull request and refuses force-pushes and deletion (control/live-rules.json, compared with GitHub’s live rules by the Governance workflow), while intent-surface still takes direct pushes |

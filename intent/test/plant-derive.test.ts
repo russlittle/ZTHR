@@ -26,7 +26,8 @@ test('the bar is the model: every area, in the model’s order and groups, with 
     assert.equal(numbered ? Number(numbered[1]) : null, stepOf(a.key), `${a.key} carries its step from the model`);
     if (a.group === 'office' || a.group === 'support') assert.equal(stepOf(a.key), null, `${a.key} has no step`);
   }
-  assert.deepEqual(AREAS.filter((a) => stepOf(a.key) !== null).map((a) => a.key), ['design', 'process', 'factory', 'qa', 'shipping', 'fleet']);
+  assert.deepEqual(AREAS.filter((a) => stepOf(a.key) !== null).map((a) => a.key), ['research', 'design', 'process', 'factory', 'qa', 'shipping', 'fleet']);
+  assert.match(bar, /data-dept="research"[^>]*><span class="zl-n" aria-hidden="true">1<\/span><span class="zl-name">R&amp;D<\/span>/, 'R&D is step 1, its name escaped');
   assert.match(bar, /href="\/plant\/"/, 'the plant is one click from every page');
   assert.match(bar, /Plant<\/a>/);
   assert.doesNotMatch(bar, /beneath|serving every department|zl-beneath/);
@@ -48,7 +49,10 @@ test('the departments the code uses are the areas of the model, and handoffs fol
   assert.equal(nextDept('qa')?.key, 'shipping');
   assert.equal(nextDept('rework')?.key, 'qa', 'rework goes back through QA');
   assert.match(handoff('design', true, 'why'), /Next: Manufacturing engineering/);
-  assert.deepEqual(WORK_PATH, ['intent', 'design', 'process', 'factory', 'qa', 'shipping', 'fleet']);
+  assert.deepEqual(WORK_PATH, ['intent', 'research', 'design', 'process', 'factory', 'qa', 'shipping', 'fleet']);
+  assert.equal(nextDept('intent')?.key, 'research', 'the studio hands the read intent to R&D');
+  assert.equal(nextDept('research')?.key, 'design');
+  assert.match(handoff('research', true, 'why'), /Next: Product engineering/);
 });
 
 test('every area has a page, a doc source and a generated doc, and the docs are the areas', () => {
@@ -120,6 +124,10 @@ test('the site is built from the model: every page carries the bar the model dra
       assert.ok(existsSync(join(out, 'line', a.page === 'engineering' ? 'engineering' : a.page, 'index.html')), `/line/${a.page}/ is built`);
       if (!['intent', 'engineering'].includes(a.page)) assert.match(html, /id="h-needs"/, `/${a.page} ends with what the area needs`);
     }
+    const briefs = JSON.parse(readFileSync(join(out, 'research', 'briefs.json'), 'utf8')) as { product: string; grade: string }[];
+    assert.ok(briefs.some((b) => /SUNY Empire/.test(b.product) && b.grade === 'A'), '/research carries the CPL brief, graded');
+    assert.ok(existsSync(join(out, 'research', 'app.js')), '/research has its script');
+    assert.match(readFileSync(join(out, 'research', 'index.html'), 'utf8'), /class="pstate"/, '/research says where R&D stands under its title');
     for (const page of ['process', 'rework', 'deployment']) {
       const html = readFileSync(join(out, page, 'index.html'), 'utf8');
       assert.match(html, /not (?:measured|built) yet/i, `/${page} says what is not measured or built`);

@@ -37,6 +37,7 @@ The operator agent is the one seat that sees a product from the build package to
 | Role | Does | Tools |
 | --- | --- | --- |
 | reader | Reads the person's rough intent into the reading schema, independently of every other reader. | 8 |
+| researcher | Works for R&D: finds the standards, law, governing bodies, people with a stake, existing resources and peers the read intent answers to, cites each, says what each requires of the product, and makes the case that the design is fit for purpose. | 8 |
 | steward | Keeps the intent moving: ranks the questions, drafts answers for the person to confirm, issues revisions, proposes journeys. | 13 |
 | builder | Builds to the released package: opens changes, runs the required checks, proposes journeys, takes defects. | 15 |
 | reviewer | Reviews changes from other families, and says what it checked as well as what it found. | 14 |

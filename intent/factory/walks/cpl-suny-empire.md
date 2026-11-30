@@ -10,11 +10,11 @@ Notes. Intent text: entered in the Intent studio under the holder's account.
 
 ```mermaid
 flowchart LR
-  i["Intent studio"] --> d["Product engineering"] --> p["Manufacturing engineering"] --> f["Factory floor"] --> q["QA"] --> s["Shipping"] --> fl["Fleet"]
+  i["Intent studio"] --> r["R&D"] --> d["Product engineering"] --> p["Manufacturing engineering"] --> f["Factory floor"] --> q["QA"] --> s["Shipping"] --> fl["Fleet"]
   classDef done fill:#dfe9dc,stroke:#4c6b46
   classDef partial fill:#f3e7c9,stroke:#8a6d1f
   classDef blocked fill:#f1d6d2,stroke:#8f3b2f
-  class i partial
+  class i,r partial
   class d,p,f,q,s,fl blocked
 ```
 
@@ -23,7 +23,8 @@ flowchart LR
 | Station | State | Done by the factory | Done by hand | Gap to close |
 | --- | --- | --- | --- | --- |
 | Sign-in to the plant | Working | Google sign-in, invitation check, Firestore rules | Firestore database created, rules published, invitation added, OAuth redirect and authorized domain set, all in the console | A one-step plant setup that creates the database, publishes `firestore.rules` from the repository on every deploy, and registers the OAuth redirect; the deploy publishes hosting only today |
-| Intent studio: rough intent | Working | Took 15,000 characters of intent, numbered statements, autosaved to the workspace | Research for the intent (SUNY Empire process, SUNY policy, CAEL, Middle States, NYSED, UUP, FERPA, ADA) was done outside the studio | A research step in the studio that gathers the standards and sources a product must meet and cites them in the intent |
+| Intent studio: rough intent | Working | Took 15,000 characters of intent, numbered statements, autosaved to the workspace | — | — |
+| R&D | Partial | The research brief ([cpl/research-brief.md](cpl/research-brief.md), kept as `cpl/ws/research.json`): 24 findings, each cited with the day it was read, 31 requirements on the schematic as research, 5 peers, 6 fit-for-purpose choices and 6 open questions for the holder; R&D grades it A | The sources were found and read by an agent working outside the plant, and the brief added with `intent research` | No model is seated as researcher (`catalog/models.json`), because no seat has a tool to read the web; the holder has not yet confirmed the research statements or answered the open questions |
 | Intent studio: rule reading | Weak | Schematic drawn before any model reading | — | The rule reading put a personal-finance template on a credit-for-prior-learning intent ("financial details are shown only to…", "where the amounts and due dates come from"); the defaults it draws on are not chosen by the subject of the intent |
 | Intent studio: readings | Partial | Accepted a reading as JSON and turned it into redlines; the plant's reader seats (DeepSeek and Gemini on Vertex) read the same intent through the Plant workflow | The first reading was written by one family and pasted into the studio | The studio on zthr.ai cannot call the reader seats itself ("Read with Claude" is hidden outside an artifact), and the studio's workspace in the browser and the plant's workspace in the repository are two copies with no sync |
 | Intent studio: redlines, sign | Waiting on the holder | Nine redlines generated | — | — |
@@ -42,6 +43,7 @@ changed the intent in the holder's voice, and ran it again, until every rater an
 | --- | --- | --- |
 | Overall | C | A |
 | Product | A- | A |
+| R&D | F (no brief) | A |
 | Engineering | B | A |
 | QA | F | A |
 | Design and access | C+ | A |
