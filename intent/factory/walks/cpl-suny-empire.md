@@ -27,11 +27,47 @@ flowchart LR
 | Intent studio: rule reading | Weak | Schematic drawn before any model reading | — | The rule reading put a personal-finance template on a credit-for-prior-learning intent ("financial details are shown only to…", "where the amounts and due dates come from"); the defaults it draws on are not chosen by the subject of the intent |
 | Intent studio: readings | Partial | Accepted a reading as JSON and turned it into redlines; the plant's reader seats (DeepSeek and Gemini on Vertex) read the same intent through the Plant workflow | The first reading was written by one family and pasted into the studio | The studio on zthr.ai cannot call the reader seats itself ("Read with Claude" is hidden outside an artifact), and the studio's workspace in the browser and the plant's workspace in the repository are two copies with no sync |
 | Intent studio: redlines, sign | Waiting on the holder | Nine redlines generated | — | — |
-| Product engineering | Not started | — | — | Today the page shows the reference product's spec; there is no path from a signed package of a new product to its product spec |
+| Product engineering | Working in the studio | The engineering studio works out the build manifest for any product: each part standard as is, standard extended, catalogued or new, with its balloons and journeys | — | No product spec beyond the manifest: roles, states and settings are read from the package by the builder |
 | Manufacturing engineering | Not started | — | — | Same: shows the reference build's gates and ratchets, not a build package for a new product |
 | Plant on GitHub | Blocked on the holder | The Plant workflow starts, checks the workspace and asks for Google credentials | — | Google Cloud has never been connected to this repository: `GCP_WIF_PROVIDER` and the other variables are unset, so no seat, crew work order or three-family review has ever reached a model on GitHub. The reviewer workflow says so in its summary and passes; nothing failed loudly. The owner's setup in `tools/crew/README.md` is the fix. The first run also showed the plant did not install its own dependencies (fixed) |
-| Factory floor | Not started | The maintenance crew exists for block mutations only | — | No station builds a new product from a build package. The crew failed on every GitHub run because its own preflight test counted the `GITHUB_ACTIONS` flag as a leaked credential (fixed, 214ed0b) |
+| Factory floor | Planned, as a pilot | `intent floor plan --workspace` worked the package out without issuing it and wrote 215 work orders in build order: 97 to wire, 34 block extensions, 6 catalogued blocks, 78 custom parts. `intent floor run` hands each ready order to any coding agent and accepts it only on its commands | — | Journeys in the package are skeletons, so QA has nothing to run until each is implemented; no app harness runs a journey against a built product yet. Builder seats need model access (the Plant on GitHub row) |
 | QA, Shipping, Fleet | Not started | — | — | The reference product's evidence is shown; a new product has no path into them |
+
+## The design loop: C to A
+
+The review the studio runs before signing grades the intent by rule. The loop ran it against the engine directly,
+changed the intent in the holder's voice, and ran it again, until every rater and every person reached A.
+
+| Rater | First read | After the loop |
+| --- | --- | --- |
+| Overall | C | A |
+| Product | A- | A |
+| Engineering | B | A |
+| QA | F | A |
+| Design and access | C+ | A |
+| Security and privacy | B | A |
+
+What moved it: accepting the journeys the factory suggests; a goal and a limit in words for every person on the other
+side; the records described in the holder's words; how each person uses it (device, language, assistive technology,
+how often); the frameworks that apply named outright; and one rule reworded as a "never" so a journey tries to break it.
+
+Engine defects the loop found and fixed, each with a test that fails without the fix:
+
+- Outcomes were matched to their journeys by an id cut at three different lengths (48, 56 and 60 characters), so any
+  outcome longer than 48 characters never found its journey: the review asked for journeys that already existed, and
+  the first-time, returning, low vision and another-language journeys were tied to nothing, so no intent could ever
+  master the accessible, plain, recoverable or inclusive platform outcomes.
+
+Defects found and left for a decision:
+
+- The education role lexicon is the Student Advocate's: an intent that mentions students or a college is offered
+  counseling, case management, housing, utility, food and community health staff as people who may see its records.
+  Credit for prior learning has none of them. The lexicon needs domains by purpose, not one per sector.
+- The plant's workspace keeps the words, readings and answers but not the journeys accepted or how each person is
+  tuned; the studio keeps both. The same intent grades lower in the plant than in the studio. The tuning and staff
+  answers used in the loop are kept in `cpl/tuning-and-staff.json` until the workspace can hold them.
+- A typed answer in the studio has no confirm button; Enter adds a line, and the answer is kept only when focus leaves
+  the box.
 
 ## Running the plant
 
@@ -85,3 +121,10 @@ flowchart TB
   build --> pkg["Build package"]
   fix --> pkg
 ```
+
+## What the floor found
+
+- A journey file in the package is a skeleton in comments. A test run of it passes on nothing, so the floor's acceptance checks that it is implemented, and QA runs it.
+- Every journey listed every constraint that mentioned "never" as a forbidden outcome, policy paragraphs included: 30 per journey for this product. Forbidden outcomes are now only rules that are themselves a never: 15.
+- The rule that brings in staff who see information assumes the person chooses what to share. In this process, submitting a request is the choice; the rule's never still applies, and the holder may want to reword it.
+- Pressing on through the staff office question added "Faculty staff, at the college", a second name for the faculty evaluators the intent already names.
