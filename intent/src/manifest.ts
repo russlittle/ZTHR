@@ -21,6 +21,7 @@ import type { Prepared } from './pipeline.ts';
 import { outcomeGauges } from './release.ts';
 import { anyApi, anyTraining, apiOn, featureId } from './interfaces.ts';
 import { connector } from './connectors.ts';
+import { answering, sentences, CANDIDATE, MODIFY, STOCK, type Match } from './answers.ts';
 const toolName = (id: string) => connector(id)?.name ?? id;
 
 /** Make or buy: where a part on the manifest will come from. */
@@ -73,16 +74,20 @@ export interface Line {
   readonly uses: readonly number[];
   /** Inherited from the team's minimum starting point, whatever the intent says. */
   readonly floor: boolean;
+  /** Library blocks that may answer part of this line, below the line where one is added: for a person to look at. */
+  readonly candidates: readonly Match[];
 }
 
 export interface Manifest {
   readonly lines: readonly Line[];
   /** Balloons, and what builds each. A balloon nothing builds is a gap to close before the factory starts. */
-  readonly trace: readonly { balloon: number; text: string; slot: string; by: readonly number[]; note: string | null }[];
+  readonly trace: readonly { balloon: number; text: string; slot: string; by: readonly number[]; note: string | null; candidates: readonly Match[] }[];
   readonly counts: Record<Source, number>;
   readonly maintained: Record<Maintainer, number>;
   readonly baseline: { readonly name: string; readonly what: string; readonly count: number };
   readonly gaps: readonly { balloon: number; text: string; why: string }[];
+  /** What the intent says is not done here, and the parts and blocks that therefore stay off the manifest. */
+  readonly denied: readonly { id: string; text: string; balloons: readonly number[] }[];
 }
 
 interface Part {
@@ -110,7 +115,7 @@ const PARTS = (() => {
 })();
 
 /** The order foundations are laid: what records and decides first, what people see last, this intent's features on top. */
-export const BUILD_ORDER = ['Trust and evidence', 'Identity and access', 'Data', 'Work and integrations', 'Content', 'Experience', 'Appearance', 'Data movement and reporting', 'Intent', 'This intent'] as const;
+export const BUILD_ORDER = ['Trust and evidence', 'Identity and access', 'Data', 'Work and integrations', 'Content', 'Experience', 'Appearance', 'Data movement and reporting', 'Library', 'Intent', 'This intent'] as const;
 
 /** The library blocks a catalogue line names in its coverage note ("store and runtime: …"). */
 export function blocksIn(from: string | null): string[] {
@@ -127,8 +132,32 @@ interface Ctx {
 
 type When = (c: Ctx) => Reason | null;
 
+/**
+ * Whether words a rule matched sit in a clause that says the thing is not there: "no payments", "never takes a
+ * card", "payment details are never kept here". A rule fires on what the intent asks for, never on what it rules out.
+ */
+export function negated(text: string, at: number, length: number): boolean {
+  const stops = /[,;.:!?]/g;
+  let start = 0;
+  let end = text.length;
+  for (const m of text.matchAll(stops)) {
+    if (m.index < at) start = m.index + 1;
+    else if (m.index >= at + length) {
+      end = m.index;
+      break;
+    }
+  }
+  const before = text.slice(start, at);
+  const after = text.slice(at + length, end);
+  return /\b(no|never|not|without|nor)\s+((takes?|taking|handles?|accepts?|keeps?|stores?|process(es)?|collects?|any)\s+)?(\S+\s+)?$/i.test(before) || /^\W*(\S+\s+){0,2}(are|is|be)\s+(never|not)\s+(kept|stored|held|taken|handled|processed|collected|accepted)\b/i.test(after);
+}
+/** Whether a rule's words appear in a text other than where the text rules them out. */
+export function asks(re: RegExp, text: string): boolean {
+  const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+  return [...text.matchAll(g)].some((m) => !negated(text, m.index, m[0].length));
+}
 const said = (re: RegExp, text: string): When => (c) => {
-  const hits = c.st.filter((s) => re.test(s.text) || (s.words ? re.test(s.words) : false));
+  const hits = c.st.filter((s) => asks(re, s.text) || (s.words ? asks(re, s.words) : false));
   return hits.length ? { text, balloons: hits.map((s) => s.balloon) } : null;
 };
 const rule = (id: string, text: string): When => (c) => {
@@ -153,10 +182,29 @@ const sheet = (on: (c: Ctx) => boolean, text: (c: Ctx) => string): When => (c) =
 const reachText = (c: Ctx, what: string) => (c.p.options.api.reach === 'all' ? `${what} for every feature` : `${what} for ${c.p.options.api.features.length} feature${c.p.options.api.features.length === 1 ? '' : 's'}`);
 
 /**
+ * What the intent can say is not done here. When it says so, anywhere in its words, the rules marked with the denial
+ * do not fire and the library blocks it names are never added, whatever else the words seem to call for: a fee that
+ * is posted and paid somewhere else is not a payment the app takes.
+ */
+export const DENIALS: readonly { id: string; says: RegExp; text: string; blocks: readonly string[] }[] = [
+  {
+    id: 'payments-elsewhere',
+    says: /\b(payment|card|bank) (details|data|numbers?)\b[^.;]{0,30}\b(never|not)\b[^.;]{0,15}\b(kept|stored|held|taken|collected)\b|\b(never|not|no)\b[^.;]{0,30}\b(takes?|taking|handles?|process(es)?|keeps?|stores?|collects?)\b[^.;]{0,15}\b(payments?|card (details|numbers?))\b|\bseparate payment system\b|\bpayments? (are|is) (taken|handled|processed) (elsewhere|outside|by (a|the) separate)\b/i,
+    text: 'Payments are taken outside this app, so no part takes payments or calculates money',
+    blocks: ['payments', 'money'],
+  },
+];
+const deniedBy = (c: Ctx): { id: string; text: string; balloons: number[] }[] =>
+  DENIALS.flatMap((d) => {
+    const hits = c.st.filter((s) => d.says.test(s.text));
+    return hits.length || c.p.model.context.some((t) => d.says.test(t)) ? [{ id: d.id, text: d.text, balloons: hits.map((s) => s.balloon) }] : [];
+  });
+
+/**
  * What calls for each part. The floor is on every app's manifest: what the title block's defaults and the
  * factory's own evidence need. Everything else is called for by something on the schematic.
  */
-const CALLS: readonly { parts: readonly string[]; when: When }[] = [
+const CALLS: readonly { parts: readonly string[]; when: When; unless?: string }[] = [
   // People and who may see what.
   { parts: ['Authentication', 'User accounts'], when: slot('people', 'People use it, so each signs in to their own') },
   { parts: ['Authorization', 'Roles and permissions (RBAC)', 'Row-level security controls', 'Permission explainer'], when: other('More than one kind of person uses it, and each may see only their part') },
@@ -171,8 +219,8 @@ const CALLS: readonly { parts: readonly string[]; when: When }[] = [
   { parts: ['Calendar and booking', 'Find a time'], when: said(/\b(appointment|booking|book|meeting|calendar|schedule a)\b/i, 'People book time') },
   { parts: ['Notifications'], when: journey('by text', 'A journey is walked from the message alone') },
   // Money, irreversible acts and outside services.
-  { parts: ['Receipts', 'Independent second implementation', 'Decision tables'], when: rule('money', 'Money is involved: every amount is a critical calculation, written twice and compared') },
-  { parts: ['Payments'], when: said(/\b(pay online|charge|payment|refund|checkout)\b/i, 'People pay in the app') },
+  { parts: ['Receipts', 'Independent second implementation', 'Decision tables'], when: rule('money', 'Money is involved: every amount is a critical calculation, written twice and compared'), unless: 'payments-elsewhere' },
+  { parts: ['Payments'], when: said(/\b(pay online|(?<!\b(in|of|free of) )charges?|payments?|refunds?|checkout)\b/i, 'People pay in the app'), unless: 'payments-elsewhere' },
   { parts: ['Undo anything', 'Receipts'], when: rule('irreversible', 'Something cannot be undone once done, so everything else can be') },
   { parts: ['Outbound HTTP', 'Runs', 'Webhooks'], when: rule('outside-service', 'It calls a service outside the app') },
   // Data in and out.
@@ -219,8 +267,8 @@ const CALLS: readonly { parts: readonly string[]; when: When }[] = [
   { parts: ['Report a problem', 'Triage board', 'Defect from ticket', 'Feature flags', 'Notifications'], when: sheet((c) => c.p.options.feedback !== 'off', (c) => `Spec sheet: people can report a problem ${c.p.options.feedback === 'everywhere' ? 'in every environment' : 'in development, test and UAT'}, switchable at any time`) },
   { parts: ['Privacy: consent, export, erasure'], when: journey('take back', 'A journey takes permission back') },
   // Housekeeping that only some apps need, called for by what the schematic says.
-  { parts: ['Money and rounding'], when: rule('money', 'Money is involved: whole minor units, one rounding rule, splits that add back to the total') },
-  { parts: ['Money and rounding'], when: said(/\b(bill|fee|price|cost|balance|amount|dollars?|\$\d)/i, 'Amounts of money appear on screen and in records') },
+  { parts: ['Money and rounding'], when: rule('money', 'Money is involved: whole minor units, one rounding rule, splits that add back to the total'), unless: 'payments-elsewhere' },
+  { parts: ['Money and rounding'], when: said(/\b(bill|fee|price|cost|balance|amount|dollars?|\$\d)/i, 'Amounts of money appear on screen and in records'), unless: 'payments-elsewhere' },
   { parts: ['Names, addresses and phone numbers', 'Terms and consent versions'], when: slot('people', 'People give their names and contact details, and agree to terms') },
   { parts: ['Bounces and unsubscribes', 'Notification preferences and digests'], when: rule('contacts-people', 'It contacts people, who choose how often and can always stop it') },
   { parts: ['Notification preferences and digests'], when: said(/\b(remind|notify|alert|message|text|email)/i, 'It sends messages, so each person chooses how and how often') },
@@ -240,18 +288,24 @@ const CALLS: readonly { parts: readonly string[]; when: When }[] = [
   { parts: ['Is it me or is it down?'], when: journey('missing input', 'A journey is walked with an input missing or late') },
 ];
 
+/** Balloons nothing builds on purpose, or that every part serves: never searched for. */
+const NOT_BUILT = new Set(['nonGoals', 'assumptions', 'why', 'problem', 'people']);
+
 export function manifest(p: Prepared): Manifest {
   const st = p.statements;
   const chosen = chosenJourneys(p);
   const kinds = new Set(chosen.flatMap((j) => (j.from ? [j.from.kind] : [])));
   const ctx: Ctx = { p, st, kinds };
   const by = new Map<string, { why: Reason[]; floor: boolean }>();
+  const denied = deniedBy(ctx);
+  const refused = new Set(denied.map((d) => d.id));
   // The team's minimum starting point comes first: every app inherits it, whatever the intent says.
-  const calls: { parts: readonly string[]; when: When; floor?: true }[] = [
+  const calls: { parts: readonly string[]; when: When; floor?: true; unless?: string }[] = [
     ...BASELINE.parts.map((b) => ({ parts: [b.part], when: always(`${b.why} (inherited from the ${BASELINE.name})`), floor: true as const })),
     ...CALLS,
   ];
   for (const c of calls) {
+    if (c.unless && refused.has(c.unless)) continue;
     const r = c.when(ctx);
     if (!r) continue;
     for (const name of c.parts) {
@@ -268,6 +322,14 @@ export function manifest(p: Prepared): Manifest {
   const outcomes = st.filter((s) => s.slot === 'outcome');
   const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'item';
 
+  const journeysOf = (balloons: readonly number[], floor: boolean) =>
+    floor ? gaugeIds : chosen.filter((j) => j.from && j.from.balloons.some((b) => balloons.includes(b))).map((j) => j.card.id).concat(outcomeGauges(p).filter(() => balloons.length > 0).map((g) => g.id)).filter((v, i, a) => a.indexOf(v) === i);
+  const libraryOf = (names: readonly string[]) =>
+    names.map((b) => {
+      const l = LIB.find((x) => x.name === b)!;
+      return { name: l.name, tests: l.tests, mutationFloor: l.mutationFloor ?? null, requires: l.requires };
+    });
+
   const known: Omit<Line, 'find'>[] = [...by.entries()].map(([name, e]) => {
     const part = PARTS.get(name)!;
     const source: Source = part.coverage === 'yes' ? 'stock' : part.coverage === 'partial' ? 'modify' : 'make: catalogued';
@@ -279,16 +341,14 @@ export function manifest(p: Prepared): Manifest {
       gives: part.gives,
       source,
       from: part.from,
-      library: blocks.map((b) => {
-        const l = LIB.find((x) => x.name === b)!;
-        return { name: l.name, tests: l.tests, mutationFloor: l.mutationFloor ?? null, requires: l.requires };
-      }),
+      library: libraryOf(blocks),
       why: e.why,
       balloons,
       uses: [],
       maintainedBy: 'fleet' as const,
-      journeys: e.floor ? gaugeIds : chosen.filter((j) => j.from && j.from.balloons.some((b) => balloons.includes(b))).map((j) => j.card.id).concat(outcomeGauges(p).filter(() => balloons.length > 0).map((g) => g.id)).filter((v, i, a) => a.indexOf(v) === i),
+      journeys: journeysOf(balloons, e.floor),
       floor: e.floor,
+      candidates: [],
     };
   });
 
@@ -325,7 +385,77 @@ export function manifest(p: Prepared): Manifest {
       journeys: [gid, ...chosen.filter((j) => j.from?.balloons.some((b) => balloons.includes(b))).map((j) => j.card.id)].filter((v, i, a) => gaugeIds.includes(v) && a.indexOf(v) === i),
       uses: [],
       floor: false,
+      candidates: [],
     };
+  });
+  const sources = new Map([...outcomes, ...asked].map((o, i) => [o.balloon, i]));
+
+  // The library, searched by meaning for everything the rules left to be made: every balloon no standard assembly
+  // builds yet, and every custom assembly. A block that answers the need joins the manifest with the answer as its
+  // reason; one that may answer part of it is listed on the line as a candidate for a person to look at.
+  const standard = (l: Omit<Line, 'find'>) => l.source === 'stock' || l.source === 'modify';
+  const builtByStandard = new Set(known.filter(standard).flatMap((l) => l.balloons));
+  const unbuilt = (s: Ballooned) => !NOT_BUILT.has(s.slot) && s.supplied.kind !== 'lexicon';
+  const refusedBlocks = new Set(DENIALS.filter((d) => refused.has(d.id)).flatMap((d) => d.blocks));
+  const carried = new Map<string, number>();
+  known.forEach((l, i) => {
+    if (standard(l)) for (const b of l.library) if (!carried.has(b.name)) carried.set(b.name, i);
+  });
+  const added = new Map<string, { source: 'stock' | 'modify'; why: Reason[] }>();
+  const noted = new Map<number, Match[]>();
+  const because = (why: Reason[], m: Match, balloon: number) => {
+    const text = `The library answers this: ${m.answer}`;
+    const r = why.find((w) => w.text === text);
+    if (r) {
+      if (!r.balloons.includes(balloon)) why[why.indexOf(r)] = { text, balloons: [...r.balloons, balloon].sort((a, b) => a - b) };
+    } else why.push({ text, balloons: [balloon] });
+  };
+  const extra = new Map<number, Reason[]>();
+  for (const s of st.filter(unbuilt)) {
+    const best = new Map<string, Match>();
+    for (const m of sentences(s.text).flatMap((x) => answering(x))) if (!refusedBlocks.has(m.block) && (best.get(m.block)?.confidence ?? -1) < m.confidence) best.set(m.block, m);
+    for (const m of [...best.values()].sort((a, b) => b.confidence - a.confidence || a.block.localeCompare(b.block))) {
+      if (m.confidence < MODIFY) {
+        if (m.confidence >= CANDIDATE) noted.set(s.balloon, [...(noted.get(s.balloon) ?? []), m]);
+        continue;
+      }
+      const at = carried.get(m.block);
+      if (at !== undefined) {
+        const why = extra.get(at) ?? [];
+        because(why, m, s.balloon);
+        extra.set(at, why);
+        continue;
+      }
+      const a = added.get(m.block) ?? { source: 'modify' as const, why: [] };
+      because(a.why, m, s.balloon);
+      added.set(m.block, { source: a.source === 'stock' || m.confidence >= STOCK ? 'stock' : 'modify', why: a.why });
+    }
+  }
+  // A candidate already on the manifest is not one to look at.
+  for (const [k, v] of noted) {
+    const left = v.filter((m) => !added.has(m.block) && !carried.has(m.block));
+    if (left.length) noted.set(k, left);
+    else noted.delete(k);
+  }
+  const widened = known.map((l, i) => {
+    const more = extra.get(i);
+    if (!more) return l;
+    const why = [...l.why, ...more];
+    const balloons = [...new Set(why.flatMap((w) => w.balloons))].sort((a, b) => a - b);
+    return { ...l, why, balloons, journeys: journeysOf(balloons, l.floor) };
+  });
+  const answered: Omit<Line, 'find'>[] = [...added.entries()].map(([name, a]) => {
+    const block = LIB.find((x) => x.name === name)!;
+    const balloons = [...new Set(a.why.flatMap((w) => w.balloons))].sort((x, y) => x - y);
+    return { part: `Library block: ${name}`, group: 'Library', gives: block.purpose, source: a.source, from: name, library: libraryOf([name]), why: a.why, balloons, uses: [], maintainedBy: 'fleet' as const, journeys: journeysOf(balloons, false), floor: false, candidates: [] };
+  });
+  const onFeature = new Set<number>();
+  const made = features.map((f, i) => {
+    const o = [...sources.entries()].find(([, j]) => j === i)![0];
+    const c = noted.get(o);
+    if (!c) return f;
+    onFeature.add(o);
+    return { ...f, candidates: c };
   });
 
   const rank = (g: string) => {
@@ -333,7 +463,7 @@ export function manifest(p: Prepared): Manifest {
     return i < 0 ? BUILD_ORDER.length : i;
   };
   const order: Record<Source, number> = { stock: 0, modify: 1, 'make: catalogued': 2, 'make: new': 3 };
-  const lines: Line[] = [...known, ...features]
+  const lines: Line[] = [...widened, ...answered, ...made]
     .sort((a, b) => rank(a.group) - rank(b.group) || order[a.source] - order[b.source] || a.part.localeCompare(b.part))
     .map((l, i) => ({ ...l, find: i + 1 }));
   // An assembly uses every part, below the floor, that builds one of its balloons.
@@ -349,14 +479,32 @@ export function manifest(p: Prepared): Manifest {
   const trace = st.map((s) => {
     const by = builders(s);
     const via = by.length ? by : [...new Set(children(s).flatMap(builders))].sort((a, b) => a - b);
-    return { balloon: s.balloon, text: s.text, slot: s.slot, by: via, note: note(s) };
+    return { balloon: s.balloon, text: s.text, slot: s.slot, by: via, note: note(s), candidates: onFeature.has(s.balloon) ? [] : (noted.get(s.balloon) ?? []) };
   });
   const gaps = trace.filter((t) => !t.by.length && !t.note).map((t) => ({ balloon: t.balloon, text: t.text, why: t.slot === 'people' ? 'nobody signs in as this person yet' : t.slot === 'prerequisites' ? 'no part supplies this input' : 'no part on the manifest builds it' }));
   const counts: Record<Source, number> = { stock: 0, modify: 0, 'make: catalogued': 0, 'make: new': 0 };
   for (const l of assembled) counts[l.source]++;
   const maintained: Record<Maintainer, number> = { fleet: 0, local: 0 };
   for (const l of assembled) maintained[l.maintainedBy]++;
-  return { lines: assembled, trace, counts, maintained, baseline: { name: BASELINE.name, what: BASELINE.what, count: assembled.filter((l) => l.floor).length }, gaps };
+  return { lines: assembled, trace, counts, maintained, baseline: { name: BASELINE.name, what: BASELINE.what, count: assembled.filter((l) => l.floor).length }, gaps, denied };
+}
+
+/**
+ * Custom assemblies the library already answers: a block answers the need a custom line was made for, and no
+ * standard line carrying that block builds the custom line's balloons. Each is a part the factory would make by hand
+ * where the library holds one built, tested and held to a mutation floor.
+ */
+export function unanswered(m: Pick<Manifest, 'lines' | 'denied'>): { find: number; part: string; block: string; answer: string }[] {
+  const refusedBlocks = new Set(DENIALS.filter((d) => m.denied.some((x) => x.id === d.id)).flatMap((d) => d.blocks));
+  return m.lines
+    .filter((l) => l.source === 'make: new')
+    .flatMap((l) => {
+      const best = new Map<string, Match>();
+      for (const x of sentences(l.gives).flatMap((t) => answering(t))) if (x.confidence >= MODIFY && !refusedBlocks.has(x.block) && !best.has(x.block)) best.set(x.block, x);
+      return [...best.values()]
+        .filter((x) => !m.lines.some((o) => (o.source === 'stock' || o.source === 'modify') && o.library.some((b) => b.name === x.block) && o.balloons.some((b) => l.balloons.includes(b))))
+        .map((x) => ({ find: l.find, part: l.part, block: x.block, answer: x.answer }));
+    });
 }
 
 /** The manifest as the factory reads it, and as a person reads it, for the release package. */
@@ -366,8 +514,9 @@ export function manifestFiles(m: Manifest): Record<string, string> {
     counts: m.counts,
     maintained: m.maintained,
     baseline: m.baseline,
-    lines: m.lines.map((l) => ({ find: l.find, part: l.part, group: l.group, source: l.source, maintainedBy: l.maintainedBy, inherited: l.floor, uses: l.uses, from: l.from, library: l.library.map((b) => b.name), balloons: l.balloons, journeys: l.journeys, why: l.why.map((w) => w.text), floor: l.floor })),
+    lines: m.lines.map((l) => ({ find: l.find, part: l.part, group: l.group, source: l.source, maintainedBy: l.maintainedBy, inherited: l.floor, uses: l.uses, from: l.from, library: l.library.map((b) => b.name), balloons: l.balloons, journeys: l.journeys, why: l.why.map((w) => w.text), floor: l.floor, candidates: l.candidates.map((c) => ({ block: c.block, answer: c.answer, confidence: c.confidence })) })),
     gaps: m.gaps,
+    denied: m.denied,
   };
   const row = (l: Line) => `| ${l.find} | ${l.part.replace(/\|/g, '\\|')} | ${l.group} | ${SOURCE_LABEL[l.source]} | ${MAINTAINER_LABEL[l.maintainedBy]}${l.floor ? ' (inherited)' : ''} | ${l.library.map((b) => b.name).join(', ') || '–'} | ${l.balloons.join(', ') || 'team minimum'} | ${l.journeys.length} |`;
   const md = `# Build manifest
@@ -389,5 +538,10 @@ pie showData title Where each line comes from
 ${m.lines.map(row).join('\n')}
 
 ${m.gaps.length ? `## Balloons nothing on the manifest builds\n\n${m.gaps.map((g) => `- ${g.balloon}: ${g.text} (${g.why})`).join('\n')}\n` : 'Every balloon on the schematic is built by a line on this manifest, or is left out or taken as given on purpose.\n'}`;
-  return { 'build-manifest.json': `${JSON.stringify(json, null, 1)}\n`, 'build-manifest.md': md };
+  const looks = [...m.lines.filter((l) => l.candidates.length).map((l) => ({ at: `Line ${l.find}, ${l.part}`, c: l.candidates })), ...m.trace.filter((t) => t.candidates.length).map((t) => ({ at: `Balloon ${t.balloon}, ${t.text}`, c: t.candidates }))];
+  const tail = [
+    m.denied.length ? `## Ruled out by the intent\n\n${m.denied.map((d) => `- ${d.text}.`).join('\n')}\n` : '',
+    looks.length ? `## Library blocks to look at\n\nThe library may answer part of these; a person decides whether each joins the manifest.\n\n${looks.map((x) => `- ${x.at.replace(/\|/g, '\\|')}: ${x.c.map((c) => `${c.block} ("${c.answer}", ${Math.round(c.confidence * 100)}%)`).join('; ')}`).join('\n')}\n` : '',
+  ].filter(Boolean);
+  return { 'build-manifest.json': `${JSON.stringify(json, null, 1)}\n`, 'build-manifest.md': tail.length ? `${md}\n${tail.join('\n')}` : md };
 }

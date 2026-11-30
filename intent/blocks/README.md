@@ -4,8 +4,8 @@ Known-good code for the parts almost every app needs and most apps get wrong, so
 the AI designs only what is different. Each block is plain TypeScript with no dependencies, takes its clock and its
 randomness as arguments so every behaviour is testable, and ships with its tests.
 
-<!-- fact:blocks.count -->316<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
-<!-- fact:blocks.count -->316<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
 
 <!-- gen:blocks-here -->
 | Block | What it holds | Tests |
@@ -326,6 +326,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [textfile](textfile/index.ts) | Any standard text file read from its bytes (.docx, .odt, .rtf, PDF, plain text or Markdown in UTF-8, UTF-16 or Windows-1252) as paragraphs with headings and lists, plain text, and an escaped rendering exactly as received, with its SHA-256 | 16 |
 | [docx-write](docx-write/index.ts) | Word documents written directly: built-in heading styles, real bulleted and numbered lists, tables with repeating header rows and captions, form fields, images that must have alt text, and the language and document properties set | 10 |
 | [factory-intake](factory-intake/index.ts) | One page a product's people fill in for the factory: every question pre-answered with the recommendation, sections to forward, questions handed to a named person, drafts, every reply checked the same way on the page and where it lands, and written back as a source the walk reads | 17 |
+| [people](people/index.ts) | The admin surface every product carries for its own people: invite by address with a role and areas, pause, resume, make admin, close for good, switch Report a problem, and a roster of who invited whom, what changed and last sign-in | 14 |
 <!-- /gen -->
 
 ```mermaid
