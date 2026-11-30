@@ -3,7 +3,7 @@
  * the plant's wall (dials, gauges, a seat rack, levers in their slots) with its words and its source beside it.
  * Pure: markup from the computed overview.
  */
-import { ageOf, hrefOf, type Bottleneck, type Holds, type Lever, type Mission, type Src } from './mission-data.ts';
+import { ageOf, hrefOf, type Bottleneck, type Detail, type Holds, type Lever, type Mission, type Src } from './mission-data.ts';
 import { LAMP, stationWords } from './missionPlant.ts';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -128,4 +128,76 @@ export function leverDrawing(l: Lever): string {
 export function leversPanel(m: Mission): string {
   const rows = m.levers.map((l) => `<li class="lv ${l.owner}"><div class="lvd">${leverDrawing(l)}</div><div><h3>${esc(l.label)}${l.owner === 'person' ? ' <span class="lock">yours to change</span>' : ''}</h3><p class="set"><strong>${code(l.setting)}</strong></p>${l.control.kind === 'list' && l.control.items.length > 1 ? `<ul class="small">${l.control.items.map((x) => `<li>${code(x)}</li>`).join('')}</ul>` : ''}<p>${code(l.changes)}</p><p class="small"><strong>${l.owner === 'person' ? 'How you set it' : 'How it is set'}:</strong> ${code(l.how)} Lives in <a href="${esc(hrefOf(l.home.path))}"><code>${esc(l.home.path)}</code></a>.</p><p class="small muted">${l.readBy.length ? `Read by ${l.readBy.map((f) => `<a href="${esc(hrefOf(f))}"><code>${esc(f)}</code></a>`).join(', ')}.` : 'Nothing reads it yet: setting it changes nothing until its loop reads it.'}</p></div></li>`).join('');
   return `<section class="sheet" aria-labelledby="h-levers" data-tab="Levers" data-count="${m.levers.length}"><h2 id="h-levers">The levers</h2><p class="muted">The big controls, at their current setting. A person’s levers are shown here and set only where they live, with your key; the rest are ordinary config the plant reads.</p><ul class="levers">${rows}</ul></section>`;
+}
+
+// ---------------------------------------------------------------- the board and one product
+
+/** One big figure on the board: the number counts up on arrival (not with reduced motion); the words say what it is. */
+const tile = (value: number, of: number | null, label: string, tone: 'go' | 'part' | 'stop' | 'off', note: string) =>
+  `<li class="tile ${tone}"><span class="tv" aria-hidden="true"><span class="cnt" data-to="${value}">${n(value)}</span>${of === null ? '' : `<span class="of">/${n(of)}</span>`}</span><span class="sr">${n(value)}${of === null ? '' : ` of ${n(of)}`}</span><span class="tl">${esc(label)}</span><span class="tn">${esc(note)}</span></li>`;
+
+/** The board over the line: the figures that say whether the plant is moving, each computed from the records. */
+export function board(m: Mission): string {
+  const real = m.products.filter((p) => !p.example);
+  const planned = real.reduce((a, p) => a + (p.orders?.planned ?? 0), 0);
+  const accepted = real.reduce((a, p) => a + (p.orders?.accepted ?? 0), 0);
+  const refused = real.reduce((a, p) => a + (p.orders?.refusals.reduce((x, r) => x + r.orders.length, 0) ?? 0), 0);
+  const q = m.quality.products;
+  const jt = q.reduce((a, p) => a + (p.journeys?.total ?? 0), 0);
+  const ji = q.reduce((a, p) => a + (p.journeys?.implemented ?? 0), 0);
+  const gaps = q.reduce((a, p) => a + (p.gaps?.open ?? 0), 0);
+  const fixed = q.reduce((a, p) => a + (p.gaps?.fixed ?? 0), 0);
+  const blocked = real.filter((p) => p.state === 'blocked').length;
+  const tiles = [
+    tile(real.length, null, m.focus ? 'Product' : 'Products on the line', blocked ? 'stop' : 'go', blocked ? `${n(blocked)} blocked` : 'none blocked'),
+    tile(accepted, planned || null, 'Floor orders accepted', planned && accepted === planned ? 'go' : refused ? 'stop' : 'part', refused ? `${plural(refused, 'order')} refused now` : planned ? 'none refused' : 'no orders planned'),
+    tile(ji, jt || null, 'Journeys implemented', jt && ji === jt ? 'go' : 'part', jt ? 'QA walks only what is built' : 'none recorded'),
+    tile(gaps, null, 'Open floor gaps', gaps ? 'part' : 'go', `${n(fixed)} fixed in the factory`),
+    tile(m.cost.live, m.cost.configured, 'Model seats live', m.cost.live ? 'go' : 'stop', m.cost.live ? 'calls recorded' : 'no call recorded'),
+    ...(m.focus ? [] : [tile(m.crew.queue, null, 'Night-crew work orders', m.crew.blocked && m.crew.queue ? 'stop' : 'part', `${n(m.crew.done)} accepted`)]),
+  ];
+  return `<ul class="board" aria-label="The plant in figures">${tiles.join('')}</ul>`;
+}
+
+const STATE_WORD = { accepted: 'accepted', refused: 'refused', waiting: 'waiting for a builder' } as const;
+
+/** One product opened up: its walk, every floor order on the wall, the log, the blocks it builds from, its gaps and its intake. */
+export function productPanel(d: Detail, now: number): string {
+  const w = d.walk;
+  const grades = w
+    ? `<div class="gradeset"><figure class="inst"><div class="plates">${plate(w.overall)}</div><figcaption><span class="il">The walk, overall</span><span class="iv">${n(w.stops)} stop${w.stops === 1 ? '' : 's'}, ${plural(w.edges.length, 'friction edge')}</span></figcaption></figure><ul class="gl">${[...w.panel, ...w.people].map((g) => `<li>${plate(g.grade)}<span>${esc(g.name)}</span></li>`).join('')}</ul></div>${from([w.src])}`
+    : '<p>No workspace to walk: the walk grades nothing it cannot read.</p>';
+  const o = d.orders;
+  const wall = o
+    ? `<div class="wallkey" aria-hidden="true"><span><i class="oc accepted"></i>accepted ${n(o.counts.accepted)}</span><span><i class="oc refused"></i>refused ${n(o.counts.refused)}</span><span><i class="oc waiting"></i>waiting ${n(o.counts.waiting)}</span></div>
+<div class="wall" role="img" aria-label="${esc(`${o.counts.accepted} orders accepted, ${o.counts.refused} refused, ${o.counts.waiting} waiting for a builder, by kind: ${o.kinds.map((k) => `${k.kind} ${k.orders.length}`).join(', ')}`)}">${o.kinds.map((k) => `<div class="wrow"><span class="wk">${esc(k.kind)} <span class="muted">${n(k.orders.length)}</span></span><span class="cells">${k.orders.map((x) => `<i class="oc ${x.state}" title="${esc(`${x.id}: ${x.part} (${STATE_WORD[x.state]}${x.failed ? ` on ${x.failed}` : ''})`)}"></i>`).join('')}</span></div>`).join('')}</div>
+${o.kinds.some((k) => k.orders.some((x) => x.state !== 'waiting')) ? `<div class="tablewrap"><table class="grid"><caption>Orders the floor has run, and where each stands now.</caption><thead><tr><th scope="col">Order</th><th scope="col">Part</th><th scope="col">State</th></tr></thead><tbody>${o.kinds.flatMap((k) => k.orders.filter((x) => x.state !== 'waiting')).map((x) => `<tr><th scope="row"><code>${esc(x.id)}</code></th><td>${esc(x.part)}</td><td><span class="lp ${x.state === 'accepted' ? 'go' : 'stop'}" aria-hidden="true"></span>${STATE_WORD[x.state]}${x.failed ? ` on <code>${esc(x.failed)}</code>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}${from([o.src])}`
+    : '<p>No floor orders are planned for it.</p>';
+  const log = d.log.length
+    ? `<ol class="flog">${d.log.map((e) => `<li class="${e.accepted ? 'ok' : 'no'}"><span class="lp ${e.accepted ? 'go' : 'stop'}" aria-hidden="true"></span><time datetime="${esc(e.at)}">${esc(new Date(e.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }))}</time> <code>${esc(e.order)}</code> ${e.accepted ? 'accepted' : `refused on <code>${esc(e.failed ?? 'not recorded')}</code>`} <span class="muted small">${esc(ageOf(e.at, now))} ago</span></li>`).join('')}</ol>${d.logSrc ? from([d.logSrc]) : ''}`
+    : '<p>The floor has run nothing for it yet.</p>';
+  const certified = d.blocks.filter((b) => b.score === 100 && b.survived === 0).length;
+  const blockRow = (b: Detail['blocks'][number]) => `<li><span class="bn">${esc(b.block)}</span><span class="bar" aria-hidden="true"><i class="${b.score === 100 && b.survived === 0 ? 'full' : ''}" style="width:${(b.score ?? 0).toFixed(1)}%"></i></span><span class="bv">${b.score === null ? 'not measured' : `${b.score.toFixed(1)}%${b.survived ? `, ${plural(b.survived, 'survivor')}` : ', certified'}`}; ${plural(b.orders, 'order')}</span></li>`;
+  const blocks = d.blocks.length
+    ? `<p class="muted">${plural(d.blocks.length, 'library block')} the orders build from, most used first; ${n(certified)} certified (every planted defect caught). The bar is the block’s mutation score.</p><ol class="bars">${d.blocks.slice(0, 16).map(blockRow).join('')}</ol>${d.blocks.length > 16 ? `<details class="words"><summary>The other ${n(d.blocks.length - 16)}</summary><ol class="bars">${d.blocks.slice(16).map(blockRow).join('')}</ol></details>` : ''}${from([{ label: 'certificates', path: 'intent/eval/mutation' }])}`
+    : '<p>No order names a library block.</p>';
+  const g = d.gaps;
+  const gaps = g
+    ? `<div class="gapcols"><div><h4>Open <span class="muted">${n(g.open.length)}</span></h4><ul class="gaps open">${g.open.map((x) => `<li><strong>${esc(x.order)}</strong>${x.missing ? `: ${esc(x.missing)}` : ''}</li>`).join('') || '<li>None</li>'}</ul></div><div><h4>Fixed in the factory <span class="muted">${n(g.fixed.length)}</span></h4><ul class="gaps fixed">${g.fixed.map((x) => `<li><strong>${esc(x.order)}</strong>${x.missing ? `: ${esc(x.missing)}` : ''}</li>`).join('') || '<li>None</li>'}</ul></div></div>${from([g.src])}`
+    : '<p>No floor gaps are recorded for it.</p>';
+  const it = d.intake;
+  const intake = it
+    ? `<p><strong>${esc(it.title)}</strong>${it.for ? `, for ${esc(it.for)}` : ''}. <a href="${esc(it.page)}">Open the intake page</a>.</p><p>${it.reply ? `<span class="lp go" aria-hidden="true"></span>Reply received ${esc(new Date(it.reply.receivedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }))}, with ${plural(it.reply.files, 'file')}, applied to the workspace.` : '<span class="lp part" aria-hidden="true"></span>No reply applied to the workspace yet: replies wait in the receiver until <code>intent intake apply</code> brings them in.'}</p><ol class="bars stacked">${it.sections.map((x) => `<li><span class="bn">${esc(x.title)}<span class="muted small"> ${esc(x.who)}</span></span><span class="bar" aria-hidden="true"><i class="full" style="width:${x.items ? ((x.answered / x.items) * 100).toFixed(1) : 0}%"></i></span><span class="bv">${n(x.answered)} of ${plural(x.items, 'question')} answered</span></li>`).join('')}</ol>${from([it.src, ...(it.replySrc ? [it.replySrc] : [])])}`
+    : '<p>No intake has been put to anyone for it.</p>';
+  const j = d.journeys;
+  return `<section class="sheet prod" aria-labelledby="h-prod" data-tab="${esc(d.name)}" data-count="${o ? `${o.counts.accepted}/${o.kinds.reduce((a, k) => a + k.orders.length, 0)}` : ''}"><h2 id="h-prod">${esc(d.name)}, opened up</h2>
+<div class="pgrid">
+<section class="pcard wide" aria-labelledby="h-p-walk"><h3 id="h-p-walk">The walk</h3>${grades}</section>
+<section class="pcard wide" aria-labelledby="h-p-orders"><h3 id="h-p-orders">Floor orders</h3>${d.planned !== null && o && d.planned !== o.kinds.reduce((a, k) => a + k.orders.length, 0) ? `<p class="note">The routing the floor holds plans ${plural(d.planned, 'order')}; the workspace as it stands now plans ${plural(o.kinds.reduce((a, k) => a + k.orders.length, 0), 'order')}, shown here. Planning the floor again brings the two together.</p>` : ''}${wall}</section>
+<section class="pcard" aria-labelledby="h-p-j"><h3 id="h-p-j">Journeys</h3>${gauge(j ? j.implemented / Math.max(1, j.total) : null, 'Implemented', j ? `${n(j.implemented)} of ${n(j.total)}` : 'none recorded')}${j ? from([j.src]) : ''}</section>
+<section class="pcard" aria-labelledby="h-p-log"><h3 id="h-p-log">Floor log</h3>${log}</section>
+<section class="pcard" aria-labelledby="h-p-intake"><h3 id="h-p-intake">Intake</h3>${intake}</section>
+<section class="pcard wide" aria-labelledby="h-p-gaps"><h3 id="h-p-gaps">Floor gaps</h3>${gaps}</section>
+<section class="pcard wide" aria-labelledby="h-p-blocks"><h3 id="h-p-blocks">Blocks used</h3>${blocks}</section>
+</div></section>`;
 }

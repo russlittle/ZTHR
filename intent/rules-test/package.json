@@ -2,7 +2,10 @@
   "name": "zthr-rules-test",
   "private": true,
   "type": "module",
-  "description": "Checks firestore.rules in the Firestore emulator. Run in Cloud Shell: npm ci && npm test",
+  "description": "Checks firestore.rules in the Firestore emulator, against the people block's own cases. Needs Node 22.18 or later (it imports the block's TypeScript). Run in Cloud Shell: npm ci && npm test",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "test": "firebase emulators:exec --only firestore --project demo-zthr \"node --test rules.test.mjs\""
   },

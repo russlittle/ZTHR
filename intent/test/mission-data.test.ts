@@ -6,9 +6,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ageOf, bottlenecksOf, floorOf, liveSeats, missionOf, movesOf, parseRecords, reachOf, waitsOf, type ProductIn, type Records } from '../src/console/mission-data.ts';
+import { ageOf, bottlenecksOf, detailOf, floorOf, liveSeats, missionOf, movesOf, parseRecords, reachOf, waitsOf, type ProductIn, type Records } from '../src/console/mission-data.ts';
 import { DEFAULT_LEVERS, READERS, parseLevers, rank } from '../src/levers.ts';
 import { levers } from '../src/levers-file.ts';
+import { gapsOf } from '../tools/mission-records.ts';
 
 const STATIONS = ['intent', 'design', 'process', 'factory', 'qa', 'shipping', 'fleet'].map((k) => ({ key: k, label: k, page: k }));
 const S = (path: string) => ({ label: path, path });
@@ -238,4 +239,40 @@ test('the repository’s levers.json is valid, and every reader named for a leve
       assert.match(t, /levers/, `${f} does not read the levers`);
       assert.match(t, new RegExp(`\\b${k}\\b`), `${f} does not read ${k}`);
     }
+});
+
+test('one product opened up: each order in its state, the log newest first, the blocks it builds from with their gauges', () => {
+  const orders = { list: [{ id: '000', kind: 'scaffold', part: 'Skeleton', blocks: [] }, { id: '001', kind: 'wire', part: 'Audit', blocks: ['a', 'b'] }, { id: '002', kind: 'wire', part: 'Log', blocks: ['a'] }, { id: '003', kind: 'make-part', part: 'Mine', blocks: ['a', 'a', 'z'] }], src: S('cpl/orders') };
+  const intake = { title: 'Help us', for: 'SUNY', page: '/cpl/intake', sections: [{ title: 'Registrar', who: 'Registrar', items: 3, answered: 1 }], reply: null, src: S('form.json'), replySrc: null };
+  const r = records({ products: [{ ...cpl, orders, intake, gaps: { open: [{ order: 'x', missing: 'y' }], fixed: 1, fixedItems: [{ order: 'f', missing: 'g' }], src: S('cpl/FLOOR-GAPS.md') } }] });
+  const d = detailOf(r, 'cpl')!;
+  assert.deepEqual(d.orders!.counts, { accepted: 1, refused: 2, waiting: 1 });
+  assert.deepEqual(d.orders!.kinds.map((k) => [k.kind, k.orders.map((o) => o.state)]), [['scaffold', ['accepted']], ['wire', ['refused', 'refused']], ['make-part', ['waiting']]]);
+  assert.equal(d.orders!.kinds[1]!.orders[0]!.failed, 'tsc');
+  assert.equal(d.orders!.kinds[0]!.orders[0]!.failed, null);
+  assert.deepEqual(d.log.map((e) => e.at), [...cpl.floor!.log.map((e) => e.at)].sort().reverse());
+  assert.deepEqual(d.blocks, [{ block: 'a', orders: 3, score: 90, survived: 3 }, { block: 'b', orders: 1, score: 100, survived: 0 }, { block: 'z', orders: 1, score: null, survived: null }]);
+  assert.deepEqual(d.gaps!.fixed, [{ order: 'f', missing: 'g' }]);
+  assert.equal(d.intake!.sections[0]!.answered, 1);
+  assert.equal(detailOf(r, 'nobody'), null);
+  const bare = detailOf(records(), 'files')!;
+  assert.equal(bare.orders, null);
+  assert.deepEqual(bare.blocks, []);
+  assert.equal(bare.gaps, null);
+  assert.equal(bare.intake, null);
+  assert.deepEqual(detailOf(records(), 'cpl')!.gaps!.fixed, []);
+});
+
+test('floor gaps are read from tables or from a list, and a list item counts as fixed only when it says so', () => {
+  const t = gapsOf('# Gaps\n\n## Open\n\n| Order | Missing |\n| --- | --- |\n| 001 | a block |\n\n## Fixed\n\n| Order | Missing |\n| --- | --- |\n| 002 | b |\n| 003 | c |\n');
+  assert.deepEqual(t.open, [{ order: '001', missing: 'a block' }]);
+  assert.equal(t.fixed.length, 2);
+  const l = gapsOf('- walk CLI (intent/src/cli.ts walk): it reads only sources.\n- admin surface (factory: blocks/people): none. Now a standard part.\n- readers: one each. Fixed: one reader.\n- intake: none; Added a part\n* bare item\nnot a list item: Fixed');
+  assert.deepEqual(l.open, [{ order: 'walk CLI', missing: 'it reads only sources.' }, { order: 'bare item', missing: '' }]);
+  assert.deepEqual(l.fixed.map((x) => x.order), ['admin surface', 'readers', 'intake']);
+});
+
+test('the repository’s own CPL gaps are read, open and fixed', () => {
+  const g = gapsOf(readFileSync(new URL('../../cpl/FLOOR-GAPS.md', import.meta.url), 'utf8'));
+  assert.ok(g.open.length > 0 && g.fixed.length > 0);
 });

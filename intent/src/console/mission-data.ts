@@ -31,6 +31,18 @@ export interface FloorEntry {
   readonly at: string;
 }
 
+export interface Gap {
+  readonly order: string;
+  readonly missing: string;
+}
+
+export interface OrderIn {
+  readonly id: string;
+  readonly kind: string;
+  readonly part: string;
+  readonly blocks: readonly string[];
+}
+
 export interface Grade {
   readonly name: string;
   readonly grade: string;
@@ -53,7 +65,19 @@ export interface ProductIn {
   readonly qa: null | { readonly reference: string | null; readonly steps: number; readonly tests: number; readonly since: string | null; readonly src: Src };
   readonly release: null | { readonly releases: number; readonly served: string | null; readonly since: string | null; readonly src: Src };
   readonly inService: boolean;
-  readonly gaps: null | { readonly open: readonly { readonly order: string; readonly missing: string }[]; readonly fixed: number; readonly src: Src };
+  readonly gaps: null | { readonly open: readonly Gap[]; readonly fixed: number; readonly fixedItems?: readonly Gap[]; readonly src: Src };
+  /** The floor orders, each with the library blocks it builds from. */
+  readonly orders?: null | { readonly list: readonly OrderIn[]; readonly src: Src };
+  /** The intake put to the institution, by section, and the reply applied to the workspace. */
+  readonly intake?: null | {
+    readonly title: string;
+    readonly for: string | null;
+    readonly page: string;
+    readonly sections: readonly { readonly title: string; readonly who: string; readonly items: number; readonly answered: number }[];
+    readonly reply: null | { readonly receivedAt: string; readonly files: number };
+    readonly src: Src;
+    readonly replySrc: Src | null;
+  };
   readonly spend: readonly { readonly usd: number; readonly at: string; readonly role: string; readonly model: string }[];
   /** The latest time any of its records was written. */
   readonly lastActivity: string | null;
@@ -504,4 +528,64 @@ export function movesOf(before: Mission | null, after: Mission): { slug: string;
       return { slug: p.slug, name: p.name, from: b?.station ?? null, to: p.station, state: p.state, was: b?.state ?? null };
     })
     .filter((m) => before && (m.from !== m.to || m.was !== m.state));
+}
+
+// ---------------------------------------------------------------- one product, opened up
+
+export type OrderState = 'accepted' | 'refused' | 'waiting';
+
+export interface Detail {
+  readonly slug: string;
+  readonly name: string;
+  readonly orders: null | {
+    readonly kinds: readonly { readonly kind: string; readonly orders: readonly { readonly id: string; readonly part: string; readonly state: OrderState; readonly failed: string | null }[] }[];
+    readonly counts: Readonly<Record<OrderState, number>>;
+    readonly src: Src;
+  };
+  /** The order count the routing the floor holds plans, when it is recorded. */
+  readonly planned: number | null;
+  readonly log: readonly FloorEntry[];
+  readonly logSrc: Src | null;
+  readonly blocks: readonly { readonly block: string; readonly orders: number; readonly score: number | null; readonly survived: number | null }[];
+  readonly gaps: null | { readonly open: readonly Gap[]; readonly fixed: readonly Gap[]; readonly src: Src };
+  readonly intake: ProductIn['intake'] | null;
+  readonly walk: ProductIn['walk'];
+  readonly journeys: ProductIn['journeys'];
+}
+
+/** The order kinds, in the order the floor builds them. */
+export const KINDS = ['scaffold', 'wire', 'extend-block', 'make-block', 'make-part'] as const;
+
+/** One product opened up: every floor order and its state, the log newest first, the blocks it builds from, its gaps and its intake. */
+export function detailOf(r: Pick<Records, 'products' | 'blocks'>, slug: string): Detail | null {
+  const p = r.products.find((x) => x.slug === slug);
+  if (!p) return null;
+  const log = p.floor?.log ?? [];
+  const { accepted, refusedNow } = floorOf(log);
+  const stateOf = (id: string): OrderState => (accepted.has(id) ? 'accepted' : refusedNow.has(id) ? 'refused' : 'waiting');
+  const list = p.orders?.list ?? [];
+  const kinds = [...new Set([...KINDS, ...list.map((o) => o.kind)])]
+    .map((kind) => ({ kind, orders: list.filter((o) => o.kind === kind).map((o) => ({ id: o.id, part: o.part, state: stateOf(o.id), failed: refusedNow.get(o.id) ?? null })) }))
+    .filter((k) => k.orders.length);
+  const counts: Record<OrderState, number> = { accepted: 0, refused: 0, waiting: 0 };
+  for (const k of kinds) for (const o of k.orders) counts[o.state] += 1;
+  const use = new Map<string, number>();
+  for (const o of list) for (const b of new Set(o.blocks)) use.set(b, (use.get(b) ?? 0) + 1);
+  const score = new Map(r.blocks.map((b) => [b.block, b]));
+  const blocks = [...use]
+    .map(([block, orders]) => ({ block, orders, score: score.get(block)?.score ?? null, survived: score.get(block)?.survived ?? null }))
+    .sort((a, b) => b.orders - a.orders || a.block.localeCompare(b.block));
+  return {
+    slug: p.slug,
+    name: p.name,
+    orders: p.orders ? { kinds, counts, src: p.orders.src } : null,
+    planned: p.floor?.planned ?? null,
+    log: [...log].sort((a, b) => b.at.localeCompare(a.at)),
+    logSrc: p.floor?.logSrc ?? null,
+    blocks,
+    gaps: p.gaps ? { open: p.gaps.open, fixed: p.gaps.fixedItems ?? [], src: p.gaps.src } : null,
+    intake: p.intake ?? null,
+    walk: p.walk,
+    journeys: p.journeys,
+  };
 }

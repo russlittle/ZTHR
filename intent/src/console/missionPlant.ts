@@ -36,7 +36,7 @@ const flat = (x: number, y: number, w: number, d: number, cls: string, z = 0) =>
 
 /** Where each station stands on the floor, in a row on a laptop and down the screen on a phone. */
 export function placeOf(i: number, layout: Layout): { x: number; y: number } {
-  return layout === 'wide' ? fromAB(i * 4.6, (i % 2) * 1.5) : fromAB((i % 2) * 3.4, i * 5.4);
+  return layout === 'wide' ? fromAB(i * 6, (i % 2) * 1.6) : fromAB((i % 2) * 3.4, i * 5.4);
 }
 
 const MACHINE: Record<string, (x: number, y: number) => string> = {
@@ -92,6 +92,8 @@ export function plantSvg(m: Mission, layout: Layout, still: boolean): Drawn {
     const running = !stopped && (S[i]!.state === 'working' || into.state === 'working');
     const [x1, y1] = P(a.x + CELL / 2, a.y + CELL / 2, 0.02);
     const [x2, y2] = P(b.x + CELL / 2, b.y + CELL / 2, 0.02);
+    const packets = running && !still ? [0, 1, 2].map((k) => `<circle class="packet" r="3.5" style="--x1:${x1.toFixed(1)}px;--y1:${y1.toFixed(1)}px;--x2:${x2.toFixed(1)}px;--y2:${y2.toFixed(1)}px;animation-delay:${(-k * 0.9).toFixed(1)}s"/>`).join('') : '';
+    belts.push(packets);
     belts.push(`<line class="belt-bed" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/><line class="belt ${stopped ? 'stopped' : running ? 'running' : 'still'}${still ? '' : ' anim'}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`);
   }
   S.forEach((s, i) => {
@@ -101,21 +103,21 @@ export function plantSvg(m: Mission, layout: Layout, still: boolean): Drawn {
     const machine = (MACHINE[s.key] ?? MACHINE['factory']!)(x, y);
     const [px, py] = P(x + 0.2, y + 0.2, 2.6);
     const [bx, by] = P(x + 0.2, y + 0.2, 0);
-    const lamp = `<line class="post" x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}"/><circle class="halo ${l.cls}${s.state === 'blocked' && !still ? ' blink' : ''}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9"/><circle class="lampc ${l.cls}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5.5"/>`;
+    const lamp = `<line class="post" x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}"/>${s.state === 'idle' ? '' : `<circle class="bloom ${l.cls}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="12" filter="url(#mc-bloom)"/>`}<circle class="halo ${l.cls}${s.state === 'blocked' && !still ? ' blink' : ''}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9"/><circle class="lampc ${l.cls}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5.5"/>`;
     const crates = m.products.filter((p) => p.station === s.key);
     const tokens = crates.filter((p) => !p.example).map((p, k) => crate(p, x, y, k)).join('');
     const exampleStack = s.examples ? stack(x + 0.2, y + 2.6, s.examples, s.examples === 1 ? 'example' : 'examples', false) : '';
     const orders = m.products.filter((p) => p.station === s.key && p.orders).reduce((a, p) => a + Math.max(0, (p.orders!.planned ?? 0) - p.orders!.accepted), 0);
     const orderStack = orders ? stack(x + 2.4, y + 0.3, orders, 'orders', s.state === 'blocked') : '';
     const [lx, ly] = P(x + CELL, y + CELL, 0);
-    const plate = `<g class="plate"><rect x="${(lx - 70).toFixed(1)}" y="${(ly + 4).toFixed(1)}" width="140" height="38" rx="4"/><text class="pl" x="${lx.toFixed(1)}" y="${(ly + 19).toFixed(1)}" text-anchor="middle">${esc(s.label)}</text><text class="ps ${l.cls}" x="${lx.toFixed(1)}" y="${(ly + 35).toFixed(1)}" text-anchor="middle">${l.sym} ${s.wip ? `${s.wip} in work` : l.word}${s.wip && s.state !== 'working' ? `, ${l.word}` : ''}</text></g>`;
+    const plate = `<g class="plate"><rect x="${(lx - 78).toFixed(1)}" y="${(ly + 4).toFixed(1)}" width="156" height="38" rx="4"/><text class="pl" x="${lx.toFixed(1)}" y="${(ly + 19).toFixed(1)}" text-anchor="middle">${esc(s.label)}</text><text class="ps ${l.cls}" x="${lx.toFixed(1)}" y="${(ly + 35).toFixed(1)}" text-anchor="middle">${l.sym} ${s.wip ? `${s.wip} in work` : l.word}${s.wip && s.state !== 'working' ? `, ${l.word}` : ''}</text></g>`;
     const barrier = s.state === 'blocked' ? box(x - 0.15, y + CELL / 2 - 0.9, 0, 0.12, 1.8, 0.7, 'barrier') : '';
     at[s.key] = P(x + 2.7, y + 2.7, 0);
     parts.push(`<g class="cell ${l.cls}${s.bottleneck ? ' hot' : ''}" data-station="${esc(s.key)}">${glow}${flat(x, y, CELL, CELL, 'slab')}${barrier}${machine}${orderStack}${exampleStack}${lamp}${tokens}${plate}</g>`);
   });
   // The night crew's shop beside the line: its queue waits on the same seats.
   const mid = Math.floor((S.length - 1) / 2);
-  const shop = layout === 'wide' ? fromAB(mid * 4.6 + 0.6, 6.4) : fromAB(7.4, S.length * 2.2);
+  const shop = layout === 'wide' ? fromAB(mid * 6 + 0.6, 6.6) : fromAB(7.4, S.length * 2.2);
   const crewLamp = LAMP[m.crew.queue === 0 ? 'idle' : m.crew.blocked ? 'blocked' : 'working'];
   const [sx, sy] = P(shop.x + 2.2, shop.y + 2.2, 0);
   const shopG = m.focus
@@ -134,7 +136,7 @@ export function plantSvg(m: Mission, layout: Layout, still: boolean): Drawn {
   const x1 = Math.max(...xs) + 80;
   const y0 = Math.min(...ys) - 70;
   const y1 = Math.max(...ys) + 52;
-  const svg = `<svg class="plant ${layout}" viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${(x1 - x0).toFixed(0)} ${(y1 - y0).toFixed(0)}" role="img" aria-labelledby="pv-title pv-desc"><title id="pv-title">${m.focus ? `The line, for ${esc(m.products[0]?.name ?? m.focus)} alone` : 'The line, every product'}</title><desc id="pv-desc">${esc(describe(m))}</desc><g class="belts">${belts.join('')}</g>${shopG}${parts.join('')}</svg>`;
+  const svg = `<svg class="plant ${layout}" viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${(x1 - x0).toFixed(0)} ${(y1 - y0).toFixed(0)}" role="img" aria-labelledby="pv-title pv-desc"><title id="pv-title">${m.focus ? `The line, for ${esc(m.products[0]?.name ?? m.focus)} alone` : 'The line, every product'}</title><desc id="pv-desc">${esc(describe(m))}</desc><defs><filter id="mc-bloom" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="5"/></filter><pattern id="mc-grid" width="${2 * U}" height="${U}" patternUnits="userSpaceOnUse"><path d="M0 ${U / 2} L${U} 0 L${2 * U} ${U / 2} L${U} ${U} Z" class="gridline"/></pattern></defs><rect class="floor" x="${x0.toFixed(0)}" y="${y0.toFixed(0)}" width="${(x1 - x0).toFixed(0)}" height="${(y1 - y0).toFixed(0)}"/><g class="belts">${belts.join('')}</g>${shopG}${parts.join('')}</svg>`;
   return { svg, at };
 }
 

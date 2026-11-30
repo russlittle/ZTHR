@@ -7,6 +7,12 @@
  * organisations, or hold several roles, switch between them; an admin can act as a person to reproduce a problem,
  * and anyone with break-glass rights can take emergency access, but both are time-boxed, need a written reason,
  * and are recorded and announced.
+ *
+ * Where a verified identity provider (Google sign-in, say) proves the address, there are no passwords or links: an
+ * owner or admin adds a person with a role, their first verified sign-in makes the invitation active, and pausing,
+ * resuming, changing a role and closing are each refused unless an active owner or admin of the organisation asks,
+ * and refused when anyone asks about their own access. rows() and restore() carry an organisation's people to and
+ * from a store.
  */
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -29,6 +35,8 @@ export interface Membership {
   readonly account: string;
   roles: string[];
   readonly since: number;
+  /** Who added them, when they were added with inviteVerified (an account id, or the address a store kept). */
+  readonly invitedBy?: string;
 }
 
 export interface Org {
@@ -55,6 +63,17 @@ export interface Elevation {
   readonly from: number;
   readonly until: number;
   ended?: number;
+}
+
+/** One person in an organisation as a store keeps them. A closed account has no roles and is kept as a record. */
+export interface Row {
+  readonly email: string;
+  readonly name: string;
+  readonly state: State;
+  readonly roles: readonly string[];
+  readonly since: number;
+  /** The address of whoever added them. */
+  readonly invitedBy?: string;
 }
 
 export class Refused extends Error {
@@ -326,5 +345,110 @@ export class Accounts {
   toReview(): Elevation[] {
     const t = this.now();
     return this.elevations.filter((e) => e.ended !== undefined || e.until <= t).sort((a, b) => a.from - b.from);
+  }
+
+  // -------------------------------------------------------------- a verified identity: no passwords, no links
+
+  /** The roles of an active owner or admin of the organisation, who is not asking about themselves; or refused. */
+  private manager(by: string, org: string, target?: string): string[] {
+    if (this.accounts.get(by)?.state !== 'active') throw new Refused('only an active account manages people');
+    const mine = this.rolesIn(by, org);
+    if (!mine.some((r) => r === 'owner' || r === 'admin')) throw new Refused('only an owner or admin manages people');
+    if (target === by) throw new Refused('nobody changes their own access');
+    return mine;
+  }
+
+  private member(org: string, account: string): Membership {
+    const m = this.memberships.find((x) => x.org === org && x.account === account);
+    if (!m) throw new Refused('not a member here');
+    return m;
+  }
+
+  /**
+   * Adds a person to an organisation with a role, ready for their first verified sign-in (only an owner grants
+   * "owner"). Nobody adds themselves, a closed account stays closed, and a member is given a new role, not invited.
+   */
+  inviteVerified(by: string, org: string, email: string, role: string, name: string): Account {
+    const mine = this.manager(by, org);
+    if (role === 'owner' && !mine.includes('owner')) throw new Refused('only an owner makes someone an owner');
+    const address = norm(email);
+    if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(address)) throw new Refused('give an email address');
+    let a = this.byEmail(address);
+    if (a?.id === by) throw new Refused('nobody changes their own access');
+    if (a?.state === 'offboarded') throw new Refused('this account was closed');
+    if (a && this.rolesIn(a.id, org).length) throw new Refused('already a member: change their role instead');
+    if (!a) {
+      a = { id: this.id('acct'), email: address, name: name.trim() || address, state: 'invited', emailConfirmed: false, created: this.now() };
+      this.accounts.set(a.id, a);
+    }
+    this.memberships.push({ org, account: a.id, roles: [role], since: this.now(), invitedBy: by });
+    void this.h.record?.(by, 'invite', a.id, { org, role });
+    return a;
+  }
+
+  /** A sign-in whose address the identity provider verified. The first one makes an invitation active. */
+  signInVerified(email: string, verified: boolean): Account {
+    if (!verified) throw new Refused('that address is not verified');
+    const a = this.byEmail(email);
+    if (!a) throw new Refused('that address is not invited');
+    if (a.state === 'invited') {
+      a.state = 'active';
+      a.emailConfirmed = true;
+      void this.h.record?.(a.id, 'first-sign-in', a.id);
+    }
+    if (a.state !== 'active') throw new Refused('this account is not active');
+    return a;
+  }
+
+  /** Replaces a member's role. Only an owner makes someone an owner, and nobody changes their own. */
+  setRole(by: string, org: string, account: string, role: string): void {
+    const mine = this.manager(by, org, account);
+    if (role === 'owner' && !mine.includes('owner')) throw new Refused('only an owner makes someone an owner');
+    this.member(org, account).roles = [role];
+    void this.h.record?.(by, 'set-role', account, { org, role });
+  }
+
+  /** Closes the door on a member, invited or active, keeping everything; resume() opens it again. */
+  pause(by: string, org: string, account: string): void {
+    this.manager(by, org, account);
+    this.member(org, account);
+    const a = this.accounts.get(account)!;
+    if (a.state !== 'invited') return this.deactivate(by, account);
+    a.state = 'deactivated';
+    void this.h.record?.(by, 'deactivate', account);
+  }
+
+  resume(by: string, org: string, account: string): void {
+    this.manager(by, org, account);
+    this.member(org, account);
+    this.reactivate(by, account);
+  }
+
+  /** Offboards a member for good: the record is kept, the door stays closed. */
+  async close(by: string, org: string, account: string): Promise<void> {
+    this.manager(by, org, account);
+    this.member(org, account);
+    await this.offboard(by, account);
+  }
+
+  /** The organisation's people as a store keeps them, and every closed account, whose record is kept. */
+  rows(org: string): Row[] {
+    return [...this.accounts.values()].flatMap((a): Row[] => {
+      const m = this.memberships.find((x) => x.org === org && x.account === a.id);
+      if (!m && a.state !== 'offboarded') return [];
+      const by = m?.invitedBy;
+      return [{ email: a.email, name: a.name, state: a.state, roles: m ? [...m.roles] : [], since: m?.since ?? a.created, ...(by ? { invitedBy: this.accounts.get(by)?.email ?? by } : {}) }];
+    });
+  }
+
+  /** Loads an organisation's people from a store. An address listed twice is refused. */
+  restore(org: string, rows: readonly Row[]): void {
+    for (const r of rows) {
+      const email = norm(r.email);
+      if (this.byEmail(email)) throw new Refused(`${email} is listed twice`);
+      const a: Account = { id: this.id('acct'), email, name: r.name, state: r.state, emailConfirmed: r.state !== 'invited', created: r.since };
+      this.accounts.set(a.id, a);
+      if (r.state !== 'offboarded') this.memberships.push({ org, account: a.id, roles: [...r.roles], since: r.since, ...(r.invitedBy ? { invitedBy: r.invitedBy } : {}) });
+    }
   }
 }

@@ -7,6 +7,7 @@
  *   <slug>/routing.md, orders/, floor.log.jsonl   the product's build directory: the floor's plan and what it accepted
  *   <slug>/tests/journeys/, src/journeys/    the journeys, and which are implemented (src/floor.ts, implemented)
  *   <slug>/FLOOR-GAPS.md                     where an order alone was not enough: open and fixed
+ *   intent/factory/walks/<slug>/intake/      the intake form put to the institution; ws/intake/<id>/ the reply applied
  *   <dir>/oracle/*.json                      a product at first article against a reference system
  *   docs/advocate.html, docs/reference/      the reference product, served
  *   intent/examples/<slug>/meta.json         the studio's built-in examples
@@ -27,7 +28,8 @@ import type { Call, FloorEntry, ProductIn, Records, Src } from '../src/console/m
 import { budget } from '../src/agents/cost.ts';
 import { PERSON_ONLY } from '../src/agents/duties.ts';
 import { validActs } from '../src/agents/ledger.ts';
-import { implemented } from '../src/floor.ts';
+import { implemented, plan as floorPlan, type BomLine } from '../src/floor.ts';
+import { release } from '../src/release.ts';
 import { levers } from '../src/levers-file.ts';
 import { READERS } from '../src/levers.ts';
 import { walkWorkspace } from '../src/walk.ts';
@@ -119,11 +121,77 @@ function journeysIn(dir: string): ProductIn['journeys'] {
   return { total: skel.length, implemented: done, src: src('journeys', `${dir}/tests/journeys`) };
 }
 
+/**
+ * The gaps in a FLOOR-GAPS.md: tables under "Open" and "Fixed" headings, or a list of "- topic (where): what" items, where
+ * an item that says it was fixed, added or is now a standard part counts as fixed in the factory.
+ */
+export function gapsOf(md: string): { open: { order: string; missing: string }[]; fixed: { order: string; missing: string }[] } {
+  const open = tableRows(md, /^#+\s*Open/i).map((c) => ({ order: c[0] ?? '', missing: c[1] ?? '' }));
+  const fixed = tableRows(md, /^#+\s*Fixed/i).map((c) => ({ order: c[0] ?? '', missing: c[1] ?? '' }));
+  for (const l of md.split('\n')) {
+    const m = /^[-*]\s+(.+)$/.exec(l.trim());
+    if (!m) continue;
+    const body = m[1]!;
+    // The first ": " outside parentheses ends the topic: "(factory: where)" belongs to it.
+    let depth = 0;
+    let cut = -1;
+    for (let k = 0; k < body.length - 1 && cut < 0; k++) {
+      const ch = body[k];
+      if (ch === '(') depth += 1;
+      else if (ch === ')') depth = Math.max(0, depth - 1);
+      else if (ch === ':' && body[k + 1] === ' ' && depth === 0) cut = k;
+    }
+    const head = cut < 0 ? body : body.slice(0, cut);
+    const item = { order: head.replace(/\s*\(.*\)\s*$/, '').trim(), missing: cut < 0 ? '' : body.slice(cut + 2).trim() };
+    (/(^|[.;:]\s+)(Fixed|Added|Now)\b/.test(body) ? fixed : open).push(item);
+  }
+  return { open, fixed };
+}
+
 function gapsIn(dir: string): ProductIn['gaps'] {
   const md = text(dir, 'FLOOR-GAPS.md');
   if (md === null) return null;
-  const open = tableRows(md, /^#+\s*Open/i).map((c) => ({ order: c[0] ?? '', missing: c[1] ?? '' }));
-  return { open, fixed: tableRows(md, /^#+\s*Fixed/i).length, src: src('floor gaps', `${dir}/FLOOR-GAPS.md`) };
+  const g = gapsOf(md);
+  return { open: g.open, fixed: g.fixed.length, fixedItems: g.fixed, src: src('floor gaps', `${dir}/FLOOR-GAPS.md`) };
+}
+
+/** The product's floor orders, each with the library blocks it builds from: its orders directory, or planned from the workspace as intent floor plan --workspace would. */
+function ordersIn(build: string | null, ws: string): NonNullable<ProductIn['orders']> | null {
+  if (build && ls(build, 'orders').some((f) => f.endsWith('.json'))) {
+    const list = ls(build, 'orders')
+      .filter((f) => f.endsWith('.json'))
+      .flatMap((f) => {
+        const o = json<{ id?: string; kind?: string; part?: string; blocks?: string[] }>(build, 'orders', f);
+        return o?.id ? [{ id: o.id, kind: o.kind ?? 'unread', part: o.part ?? o.id, blocks: o.blocks ?? [] }] : [];
+      });
+    return { list, src: src('floor orders', `${build}/orders`) };
+  }
+  try {
+    const r = release(load({ dir: at(ws) }) as never, { revision: 0 } as never) as { files: Record<string, string> };
+    const bm = JSON.parse(r.files['build-manifest.json'] ?? '{"lines":[]}') as { lines: BomLine[] };
+    const list = floorPlan(bm.lines, { pilot: true }).map((o) => ({ id: o.id, kind: o.kind, part: o.part, blocks: [...o.blocks] }));
+    return list.length ? { list, src: src('floor plan, from the workspace (intent floor plan)', ws) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The intake form put to the institution, and the reply applied to the workspace, if one is. */
+function intakeIn(slug: string, ws: string): NonNullable<ProductIn['intake']> | null {
+  const dir = `intent/factory/walks/${slug}/intake`;
+  const form = json<{ id?: string; title?: string; for?: string; sections?: { title?: string; who?: string; items?: { id?: string }[] }[] }>(dir, 'form.json');
+  if (!form?.id || !Array.isArray(form.sections)) return null;
+  const kept = json<{ receivedAt?: string; submission?: { replies?: Record<string, unknown>; files?: unknown[] } }>(ws, 'intake', form.id, 'submission.json');
+  const replies = kept?.submission?.replies ?? {};
+  return {
+    title: form.title ?? form.id,
+    for: form.for ?? null,
+    page: `/${slug}/intake`,
+    sections: form.sections.map((x) => ({ title: x.title ?? '', who: x.who ?? '', items: x.items?.length ?? 0, answered: (x.items ?? []).filter((i) => i.id && i.id in replies).length })),
+    reply: kept?.receivedAt ? { receivedAt: kept.receivedAt, files: kept.submission?.files?.length ?? 0 } : null,
+    src: src('intake form', `${dir}/form.json`),
+    replySrc: kept ? src('intake reply', `${ws}/intake/${form.id}/submission.json`) : null,
+  };
 }
 
 const nameOf = (slug: string) => (slug.length <= 4 ? slug.toUpperCase() : slug[0]!.toUpperCase() + slug.slice(1));
@@ -174,6 +242,8 @@ function workspaceProduct(slug: string, rounds: number | null): ProductIn {
     release: null,
     inService: has('intent/factory/fleet/in-service', `${slug}.json`),
     gaps: build ? gapsIn(build) : null,
+    orders: ordersIn(build, ws),
+    intake: intakeIn(slug, ws),
     spend: spendIn(ws),
     lastActivity: latest([lastAt(ws), build ? lastAt(build) : null, ...log.map((e) => e.at)]),
   };

@@ -9,9 +9,9 @@ import { loadFeed } from './feed.ts';
 import { factoryFlows, preparedFrom, studioFlow } from './pipeline.ts';
 import { flowInFocus, paintLine } from './line.ts';
 import { lines } from './products.ts';
-import { ageOf, missionOf, movesOf, parseRecords, type Mission, type ProductIn, type Records } from './mission-data.ts';
+import { ageOf, detailOf, missionOf, movesOf, parseRecords, type Mission, type ProductIn, type Records } from './mission-data.ts';
 import { LAMP, plantSvg, stationWords, type Layout } from './missionPlant.ts';
-import { costPanel, flowPanel, holdsWords, leversPanel, pullPanel, qualityPanel, strip } from './missionPanels.ts';
+import { board, costPanel, flowPanel, holdsWords, leversPanel, productPanel, pullPanel, qualityPanel, strip } from './missionPanels.ts';
 import { drawer, $ } from './shell.ts';
 
 export const RECORDS_URL = '/mission/mission.json';
@@ -88,6 +88,7 @@ function plantView(m: Mission, now: number): string {
   const top = m.bottlenecks[0];
   const words = m.stations.map((s) => `<li><a href="${esc(s.href)}">${esc(s.label)}</a>: ${esc(stationWords(s))}${s.products.length ? ` (${s.products.map((x) => esc(m.products.find((p) => p.slug === x)?.name ?? x)).join(', ')})` : ''}${s.oldest ? `, oldest waiting ${esc(ageOf(s.oldest, now))}` : ''}.</li>`).join('');
   return `<div class="pv-head"><h2 id="h-plant">${m.focus ? 'The line, for this product' : 'The line, live'}</h2><p class="live" id="live-line">Records of ${esc(new Date(m.builtAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }))}${m.revision ? ` (<code>${esc(m.revision)}</code>)` : ''}; read again ${checkedAt ? `at ${new Date(checkedAt).toLocaleTimeString('en-US', { timeStyle: 'short' })}` : 'every minute'}.</p></div>
+${board(m)}
 <div class="yard${still() ? ' still' : ''}" id="yard">${d.svg}</div>
 <ul class="legend" aria-label="What the lamps mean">${(['working', 'waiting', 'blocked', 'idle'] as const).map((k) => `<li><span class="lp ${LAMP[k].cls}" aria-hidden="true"></span>${LAMP[k].sym} ${k === 'working' ? 'Working: a record in the last day' : k === 'waiting' ? 'Waiting on a person or a check' : k === 'blocked' ? 'Blocked: cannot move until cleared' : 'Idle: nothing here'}</li>`).join('')}<li><span class="belt-key" aria-hidden="true"></span>A belt runs only where work is moving; red into a blocked station</li></ul>
 <details class="words"><summary>The line in words</summary><ol>${words}</ol></details>
@@ -104,11 +105,27 @@ function render(animateFrom: Mission | null) {
   if (focus && !m.focus) focus = null;
   $('scope').innerHTML = scopeBar(m, all);
   $('plant-view').innerHTML = plantView(m, now);
-  $('body').innerHTML = [pullPanel(m), flowPanel(m, now), qualityPanel(m), costPanel(m), leversPanel(m)].join('');
+  const d = m.focus ? detailOf(r, m.focus) : null;
+  $('body').innerHTML = [...(d ? [productPanel(d, now)] : []), pullPanel(m), flowPanel(m, now), qualityPanel(m), costPanel(m), leversPanel(m)].join('');
+  countUp();
   document.title = `${m.focus ? `${m.products[0]?.name} · ` : ''}Mission control · ZTHR`;
   move(animateFrom, m);
   last = m;
   if (!m.focus) remember(m);
+}
+
+/** The board's figures count up from zero when they are drawn; with reduced motion they are simply there. */
+function countUp() {
+  if (still()) return;
+  const els = [...document.querySelectorAll<HTMLElement>('.board .cnt')];
+  const t0 = performance.now();
+  const step = (t: number) => {
+    const k = Math.min(1, (t - t0) / 900);
+    const e = 1 - (1 - k) ** 3;
+    for (const el of els) el.textContent = Math.round(Number(el.dataset['to']) * e).toLocaleString('en-US');
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 /** Crates whose station changed since the last reading travel there; with reduced motion they are marked instead. */
