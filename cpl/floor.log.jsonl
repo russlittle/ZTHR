@@ -1,2 +1,27 @@
 {"order":"000-scaffold","accepted":false,"failed":"node --test \"src/app/**/*.test.ts\"","at":"2026-11-30T06:08:39.475Z"}
 {"order":"000-scaffold","accepted":true,"failed":null,"at":"2026-11-30T06:09:07.595Z"}
+{"order":"142-custom-assembly-a-ferpa-view-for-the-auditor-and","accepted":true,"failed":null,"at":"2026-11-30T12:49:26.263Z"}
+{"order":"143-custom-assembly-a-final-synthesis-pass-one-more-","accepted":false,"failed":"intent floor journey tests/journeys/by-text-every-open-request-past-report-and-committee-dec.ts","at":"2026-11-30T12:51:44.997Z"}
+{"order":"144-custom-assembly-a-fit-for-purpose-view-why-the-t","accepted":true,"failed":null,"at":"2026-11-30T12:52:31.759Z"}
+{"order":"145-custom-assembly-a-fully-working-copy-with-sample","accepted":true,"failed":null,"at":"2026-11-30T12:53:36.278Z"}
+{"order":"146-custom-assembly-a-mapping-layer-lines-up-the-lea","accepted":true,"failed":null,"at":"2026-11-30T12:55:12.499Z"}
+{"order":"149-custom-assembly-a-student-tells-their-story-in-t","accepted":true,"failed":null,"at":"2026-11-30T12:56:36.631Z"}
+{"order":"150-custom-assembly-all-three-ai-scores-are-shown-si","accepted":true,"failed":null,"at":"2026-11-30T12:57:57.344Z"}
+{"order":"151-custom-assembly-an-ai-fairness-view-the-same-ess","accepted":true,"failed":null,"at":"2026-11-30T12:59:25.583Z"}
+{"order":"152-custom-assembly-an-evaluator-can-score-before-se","accepted":true,"failed":null,"at":"2026-11-30T13:00:37.985Z"}
+{"order":"155-custom-assembly-auditors-must-be-able-to-explain","accepted":true,"failed":null,"at":"2026-11-30T13:01:47.084Z"}
+{"order":"165-custom-assembly-evaluators-must-be-able-to-produ","accepted":true,"failed":null,"at":"2026-11-30T13:02:53.345Z"}
+{"order":"166-custom-assembly-evaluators-must-be-able-to-pull-","accepted":true,"failed":null,"at":"2026-11-30T13:04:26.810Z"}
+{"order":"171-custom-assembly-every-recommendation-ai-and-huma","accepted":true,"failed":null,"at":"2026-11-30T13:05:50.578Z"}
+{"order":"180-custom-assembly-follows-suny-policy-2023-8-cael-","accepted":true,"failed":null,"at":"2026-11-30T13:07:33.305Z"}
+{"order":"182-custom-assembly-learning-can-be-put-together-as-","accepted":true,"failed":null,"at":"2026-11-30T13:09:47.629Z"}
+{"order":"191-custom-assembly-office-of-prior-learning-staff-m","accepted":true,"failed":null,"at":"2026-11-30T13:11:23.790Z"}
+{"order":"194-custom-assembly-only-the-faculty-committee-award","accepted":true,"failed":null,"at":"2026-11-30T13:12:13.217Z"}
+{"order":"205-custom-assembly-the-audit-log-cannot-be-edited-o","accepted":true,"failed":null,"at":"2026-11-30T13:12:53.573Z"}
+{"order":"206-custom-assembly-the-curricular-map-is-the-source","accepted":true,"failed":null,"at":"2026-11-30T13:13:31.115Z"}
+{"order":"207-custom-assembly-the-essay-as-received-is-kept-un","accepted":true,"failed":null,"at":"2026-11-30T13:13:57.430Z"}
+{"order":"208-custom-assembly-the-essay-is-shown-decomposed-pa","accepted":false,"failed":"intent floor journey tests/journeys/by-text-every-open-request-past-report-and-committee-dec.ts","at":"2026-11-30T13:14:48.413Z"}
+{"order":"210-custom-assembly-the-faculty-committee-approves-c","accepted":true,"failed":null,"at":"2026-11-30T13:15:29.905Z"}
+{"order":"214-custom-assembly-the-provost-s-office-must-be-abl","accepted":true,"failed":null,"at":"2026-11-30T13:16:22.490Z"}
+{"order":"215-custom-assembly-the-registrar-must-receive-each-","accepted":true,"failed":null,"at":"2026-11-30T13:17:30.152Z"}
+{"order":"219-custom-assembly-the-student-can-see-where-the-re","accepted":true,"failed":null,"at":"2026-11-30T13:18:23.343Z"}

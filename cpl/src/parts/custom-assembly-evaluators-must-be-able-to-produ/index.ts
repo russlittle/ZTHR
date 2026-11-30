@@ -104,4 +104,7 @@ export function noticeDocx(n: Notice, at: Date): Uint8Array {
   return docxWrite(blocks, meta(`${TITLES[n.kind]} ${n.request}`, at));
 }
 
+/** How notices reach people in this copy, said plainly wherever a message might be expected. */
+export const NOTICE_DELIVERY = 'This copy sends no messages: every notice is a Word document that a person sends, to someone who has agreed to be contacted, at a time that suits them.';
+
 export const noticeTitle = (k: Notice['kind']): string => TITLES[k];
