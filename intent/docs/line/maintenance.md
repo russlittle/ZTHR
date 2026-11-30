@@ -113,7 +113,7 @@ flowchart LR
   r -.->|next round, until no survivors but recorded equivalents| m
 ```
 
-Scores per block, from metrology's certificates (304 blocks scored, 12 with no survivors but recorded equivalents):
+Scores per block, from metrology's certificates (305 blocks scored, 13 with no survivors but recorded equivalents):
 
 | Block | Score | Floor | Survived | Recorded equivalent |
 | --- | --- | --- | --- | --- |
@@ -208,6 +208,7 @@ Scores per block, from metrology's certificates (304 blocks scored, 12 with no s
 | `expiry` | 72.3% | none | 18 | 0 |
 | `expression-engine` | 95.8% | none | 76 | 0 |
 | `face-cluster` | 73.3% | none | 165 | 0 |
+| `factory-intake` | 100.0% | none | 0 | 0 |
 | `factoryreports` | 99.3% | none | 6 | 0 |
 | `feed-write` | 98.4% | none | 21 | 0 |
 | `feedback` | 100.0% | none | 0 | 0 |
@@ -396,7 +397,7 @@ Scores per block, from metrology's certificates (304 blocks scored, 12 with no s
 | `unicode-text` | 97.2% | none | 12 | 0 |
 | `upkeep` | 97.6% | none | 8 | 0 |
 | `uploads` | 97.7% | none | 6 | 0 |
-| `uploadsafe` | 98.5% | none | 3 | 0 |
+| `uploadsafe` | 99.0% | none | 3 | 0 |
 | `uptime-probes` | 72.5% | none | 404 | 0 |
 | `ux` | 99.2% | none | 3 | 0 |
 | `validate` | 97.9% | none | 8 | 0 |
