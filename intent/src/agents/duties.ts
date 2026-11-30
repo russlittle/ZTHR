@@ -4,7 +4,7 @@
  * test that proves it holds. A person is not a role here: what only a person does has no tool at all.
  */
 
-export type Role = 'reader' | 'steward' | 'builder' | 'reviewer' | 'operator' | 'triager' | 'pipeline';
+export type Role = 'reader' | 'steward' | 'advocate' | 'builder' | 'reviewer' | 'operator' | 'triager' | 'pipeline';
 
 export interface Duty {
   readonly role: Role;
@@ -35,6 +35,16 @@ export const DUTIES: readonly Duty[] = [
     ],
   },
   {
+    role: 'advocate',
+    does: 'Argues one side of a friction edge in the maturity loop, with a concrete proposal: cut, merge, simplify or change the solution.',
+    denied: [
+      { what: 'arguing both sides of one edge, or an edge twice, for its family', provenBy: T },
+      { what: "seeing another family's argument on an edge before its own is in", provenBy: T },
+      { what: "changing the person's words: a kept proposal is a recommended redline for the holder", provenBy: T },
+      { what: 'deciding whether its proposal is kept: the gauge walks both and decides', provenBy: T },
+    ],
+  },
+  {
     role: 'builder',
     does: 'Builds to the released package: opens changes, runs the required checks, proposes journeys, takes defects.',
     denied: [
@@ -51,6 +61,7 @@ export const DUTIES: readonly Duty[] = [
     denied: [
       { what: 'reviewing a change its own family wrote, or one it wrote', provenBy: T },
       { what: 'passing a change without saying what it checked, or blocking one without a finding', provenBy: T },
+      { what: 'blocking a change on a rule without naming the harm it would do here: the rule before the intent', provenBy: T },
       { what: 'changing what it reviews', provenBy: T },
       { what: 'confirming a diagnosis its own family made', provenBy: T },
     ],

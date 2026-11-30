@@ -10,6 +10,7 @@
  *
  * Every call, allowed or refused, is logged in a hash chain. A refusal says why and what to do instead.
  */
+import { edgesOf, judge, refusal, wsInput, type Argument, type Proposal } from './debate.ts';
 import { pedantic } from './pedantry.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -331,6 +332,56 @@ export const TOOLS: readonly Tool[] = [
     },
   },
 
+
+  // ---------------------------------------------------------------- the maturity loop: advocates
+  {
+    name: 'edges',
+    kind: 'read',
+    roles: ['advocate', 'steward'],
+    phase: 'intent',
+    description: "This round's friction edges: where what one person comes to do touches what protects another, a part nobody needs, a strict measure someone else must meet, or a person served less well. Arguments on an edge are shown only once your family has argued it.",
+    next: 'Argue one side of an edge your family has not argued, with edge_argue.',
+    input: NONE,
+    handle: (c) => {
+      const made = readLines<Argument>(c.ledger, 'debates.jsonl');
+      return {
+        edges: edgesOf(wsInput(c.workspace)).map((e) => {
+          const mine = made.some((a) => a.edge === e.id && a.family === c.session.family);
+          const on = made.filter((a) => a.edge === e.id);
+          return { ...e, argued: [...new Set(on.map((a) => a.side))], ...(mine || c.session.role === 'steward' ? { arguments: on } : {}) };
+        }),
+      };
+    },
+  },
+  {
+    name: 'edge_argue',
+    kind: 'act',
+    roles: ['advocate'],
+    phase: 'intent',
+    description: "Argue one side of one edge, once for your family, with a concrete proposal. The gauge applies it to a copy of the person's words, walks both, and keeps it only if no one is worse off and something is removed or someone raised.",
+    next: 'The gauge has decided. Kept proposals go to the holder as recommended redlines; argue another edge, or stop.',
+    input: obj(
+      {
+        edge: text('The edge id, from edges.', 300),
+        side: text("The person whose side you argue, as the edge names them; any for an edge with no sides.", 300),
+        argument: text('Why, from the balloons: what this side needs, and what it costs the other.', 3000),
+        proposal: obj({ kind: { type: 'string', enum: ['cut', 'merge', 'simplify', 'change'] }, balloons: { type: 'array', items: { type: 'integer', minimum: 1 }, maxItems: 20 }, words: text('The words that replace the lines those balloons come from. None for a cut.', 2000) }, ['kind', 'balloons']),
+      },
+      ['edge', 'side', 'argument', 'proposal'],
+    ),
+    handle: (c, i) => {
+      const input = wsInput(c.workspace);
+      const edge = edgesOf(input).find((e) => e.id === i['edge']);
+      const made = readLines<Argument>(c.ledger, 'debates.jsonl');
+      const proposal = i['proposal'] as Proposal;
+      const no = refusal(edge, String(i['side']), c.session.family, proposal, made);
+      if (no) return refuse(no, 'Call edges for this round, then argue one side of one edge with balloons from it.');
+      const v = judge(input, proposal);
+      const row: Argument = { edge: edge!.id, side: String(i['side']), family: c.session.family, argument: String(i['argument']), proposal, kept: v.kept, why: v.why, at: c.ledger.now() };
+      append(c.ledger, 'debates.jsonl', row);
+      return { kept: v.kept, why: v.why };
+    },
+  },
   // ---------------------------------------------------------------- intent: steward
   {
     name: 'schematic',
@@ -964,6 +1015,15 @@ function agendaFor(c: Context) {
     if (open && !p.unread.length) add({ do: `${open} open question(s): draft what the sources settle`, tool: 'questions' });
     const last = released(c);
     if (!p.unread.length && (!last || (!p.questions.length && !last.ready))) add({ do: last ? 'issue the next revision' : 'issue the first revision', tool: 'release_issue' });
+  }
+  if (role === 'advocate') {
+    const made = readLines<Argument>(l, 'debates.jsonl');
+    const p = prepared(c);
+    if (!p.unread.length) for (const e of edgesOf(wsInput(c.workspace)).filter((x) => !made.some((a) => a.edge === x.id && a.family === c.session.family))) add({ do: `argue a side: ${e.kind} ${e.sides.join(' vs ') || e.id}`, tool: 'edge_argue', ref: e.id });
+  }
+  if (role === 'steward') {
+    const kept = readLines<Argument>(l, 'debates.jsonl').filter((a) => a.kept);
+    if (kept.length) add({ do: `${kept.length} kept loop proposal(s): put each to the holder as a recommended redline`, tool: 'edges' });
   }
   if (role === 'builder') {
     for (const k of ks.filter((x) => x.waiting === 'builder: diagnose')) add({ do: `diagnose: ${k.opened.summary}`, tool: 'case_diagnose', ref: k.id });
