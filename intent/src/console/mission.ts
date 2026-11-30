@@ -1,25 +1,30 @@
 /**
- * Mission control: the platform as one system, intent in and software out, at three levels. The platform shows every
- * intent at every station and the library they draw on; an intent shows its five stations and what was measured at
- * each; an item shows one journey's trail from intent to release.
+ * Mission control: the whole plant on one screen, live. The records the site build gathered (/mission/mission.json)
+ * are computed into the overview in this browser, for every product together or for one (?product=<slug>), with the
+ * same functions, so the fleet and a product can never disagree. The page reads the records again every minute and
+ * moves a product's crate when its records move it; the product open in this browser's studio is read as it changes.
  */
 import './sections.ts';
-import { loadFeed, type Feed } from './feed.ts';
-import { factoryFlows, library, studioFlow, type Flow, type StageKey } from './pipeline.ts';
-import { along, intent, platform, product, trail, waiting } from './missionViews.ts';
-import { flowInFocus, paintLine, setFocus } from './line.ts';
-import { lines, products as productRows } from './products.ts';
-import { preparedFrom } from './pipeline.ts';
-import { esc } from './views.ts';
+import { loadFeed } from './feed.ts';
+import { factoryFlows, preparedFrom, studioFlow } from './pipeline.ts';
+import { flowInFocus, paintLine } from './line.ts';
+import { lines } from './products.ts';
+import { ageOf, missionOf, movesOf, parseRecords, type Mission, type ProductIn, type Records } from './mission-data.ts';
+import { LAMP, plantSvg, stationWords, type Layout } from './missionPlant.ts';
+import { costPanel, flowPanel, holdsWords, leversPanel, pullPanel, qualityPanel, strip } from './missionPanels.ts';
 import { drawer, $ } from './shell.ts';
 
-let feed: Feed | null = null;
-let flows: Flow[] = [];
-let level: 'platform' | 'product' | 'intent' = 'platform';
-let productName = '';
-let selected = '';
-let station: StageKey = 'qa';
-let filter = 'all';
+export const RECORDS_URL = '/mission/mission.json';
+const SEEN = 'zthr-mission:seen';
+const POLL_MS = 60_000;
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+let records: Records | null = null;
+let focus: string | null = null;
+let last: Mission | null = null;
+let checkedAt = 0;
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const layout = (): Layout => (matchMedia('(max-width: 760px)').matches ? 'tall' : 'wide');
 
 function studioRaw(): string | null {
   try {
@@ -29,114 +34,183 @@ function studioRaw(): string | null {
   }
 }
 
-function crumbs(): string {
-  const f = flows.find((x) => x.id === selected);
-  const prod = level === 'intent' && f ? f.product : productName;
-  const parts = [`<li>${level === 'platform' ? '<span aria-current="page">Platform</span>' : '<button type="button" class="linklike" data-level="platform">Platform</button>'}</li>`];
-  if (level !== 'platform' && prod) parts.push(`<li>${level === 'product' ? `<span aria-current="page">${esc(prod)}</span>` : `<button type="button" class="linklike" data-product="${esc(prod)}">${esc(prod)}</button>`}</li>`);
-  if (level === 'intent' && f) parts.push(`<li><span aria-current="page">${esc(f.title)}</span></li>`);
-  return `<ol class="crumbs">${parts.join('')}</ol><div class="levels" role="group" aria-label="Level">${(['platform', 'product', 'intent'] as const).map((l) => `<button type="button" class="chip${level === l ? ' on' : ''}" aria-pressed="${level === l}" data-level="${l}"${l !== 'platform' && !flows.length ? ' disabled' : ''}>${l === 'platform' ? 'The platform' : l === 'product' ? 'One product' : 'One intent'}</button>`).join('')}<span class="muted small">Select any journey for its trail through every area.</span></div>`;
-}
-
-/** What waits on a person, as far as this browser knows: the studio's work and the products kept beside it. */
-function waitingItems(): { what: string; href: string; act: string }[] {
-  const out: { what: string; href: string; act: string }[] = [];
+/** The product open in this browser's studio, as a product of the plant: it stands at the intent studio. */
+function browserProduct(): ProductIn | null {
   const got = preparedFrom(studioRaw());
-  if (got) {
-    const name = got.s.product?.trim() || got.p.model.title;
-    const q = got.p.questions.length;
-    const signed = !!got.s.signed;
-    const rel = (got.s.releases ?? []).at(-1);
-    if (q) out.push({ what: `${name}: ${q} question${q === 1 ? '' : 's'} only you can answer`, href: '/intent', act: 'Answer them' });
-    else if (!signed) out.push({ what: `${name}: ready for you to sign as what you mean`, href: '/intent', act: 'Review and sign' });
-    else if (!rel?.ready) out.push({ what: `${name}: signed; engineering can release the package`, href: '/engineering', act: 'Open engineering' });
+  if (!got) return null;
+  const { s, p } = got;
+  const readings = (s.readings ?? []) as { family?: string }[];
+  const rel = s.releases ?? [];
+  return { slug: 'this-browser', name: s.product?.trim() || p.model.title || 'Your intent', title: 'Open in this browser’s Intent studio', browser: true, intent: { readings: readings.length, families: readings.map((r) => r.family ?? 'unknown'), questions: p.questions.length, signed: !!s.signed, revisions: rel.length, since: null, src: { label: 'this browser', path: '/intent' } }, walk: null, research: null, floor: null, journeys: null, qa: null, release: null, inService: false, gaps: null, spend: [], lastActivity: new Date().toISOString() };
+}
+
+const withBrowser = (r: Records): Records => {
+  const b = browserProduct();
+  return b ? { ...r, products: [...r.products.filter((p) => !p.browser), b] } : r;
+};
+
+async function fetchRecords(): Promise<Records | null> {
+  try {
+    const res = await fetch(RECORDS_URL, { cache: 'no-store' });
+    return res.ok ? parseRecords(await res.json()) : null;
+  } catch {
+    return null;
   }
-  for (const r of productRows().filter((x) => !x.open && !x.released)) out.push({ what: `${r.name}: ${r.signed ? 'signed, not released' : 'not signed yet'}`, href: `/intent?product=${encodeURIComponent(r.name)}`, act: 'Open it' });
-  return out;
 }
 
-function front(): string {
-  const ls = lines();
-  const wait = waitingItems();
-  return `<section class="sheet" aria-labelledby="h-wait" data-count="${wait.length}" data-state="${wait.length ? 'red' : ''}"><h2 id="h-wait">Waiting on you</h2>${waiting(wait)}<p class="small muted">The factory's own decisions for a person (clarifications it may not make, production approvals, cases that stopped converging) are read with <code>intent agents proposals</code>.</p></section>
-<section class="sheet" aria-labelledby="h-along" data-tab="Products" data-count="${new Set(flows.map((f) => f.product)).size}"><h2 id="h-along">Products along the line</h2><p class="muted">${ls.length ? `${ls.length} product line${ls.length === 1 ? '' : 's'}: ${ls.map((l) => esc(l.name)).join(', ')}. ` : ''}Each product, and where it stands in each area. Select a lamp to go to that area with the product in focus.</p>${along(flows, ls)}<p><a class="btn" href="/lines">Product lines</a></p></section>`;
+function seen(): Mission | null {
+  try {
+    const raw = localStorage.getItem(SEEN);
+    return raw ? (JSON.parse(raw) as Mission) : null;
+  } catch {
+    return null;
+  }
+}
+function remember(m: Mission) {
+  try {
+    if (!m.focus) localStorage.setItem(SEEN, JSON.stringify({ products: m.products.map((p) => ({ slug: p.slug, station: p.station, state: p.state, example: p.example })) }));
+  } catch {
+    /* a browser that keeps nothing still shows the plant */
+  }
 }
 
-function render() {
-  $('crumbs').innerHTML = crumbs();
-  const f = flows.find((x) => x.id === selected) ?? flows[0];
-  if (level === 'product' && flows.length) {
-    if (!flows.some((x) => x.product === productName)) productName = f!.product;
-    $('body').innerHTML = product(productName, flows);
-  } else if (level === 'intent' && f) {
-    selected = f.id;
-    $('body').innerHTML = `${flows.filter((x) => x.product === f.product).length > 1 ? `<div class="flow-pick" role="group" aria-label="Intent">${flows.filter((x) => x.product === f.product).map((x) => `<button type="button" class="chip${x.id === f.id ? ' on' : ''}" aria-pressed="${x.id === f.id}" data-flow="${esc(x.id)}">${esc(x.title)}</button>`).join('')}</div>` : ''}${intent(f, station, filter)}`;
+function scopeBar(m: Mission, all: Mission): string {
+  const real = all.products.filter((p) => !p.example);
+  const chips = real.map((p) => `<button type="button" class="token-chip ${LAMP[p.state].cls}${m.focus === p.slug ? ' on' : ''}" aria-pressed="${m.focus === p.slug}" data-product="${esc(p.slug)}"><span class="lp ${LAMP[p.state].cls}" aria-hidden="true"></span>${esc(p.name)}<span class="sr">, ${LAMP[p.state].word} at ${esc(all.stations.find((s) => s.key === p.station)?.label ?? p.station)}</span></button>`).join('');
+  const head = m.focus
+    ? `<p class="scope-h"><button type="button" class="btn quiet back" data-fleet="1">← The whole fleet</button> <strong>${esc(m.products[0]?.name ?? '')}</strong> <span class="muted">${esc(m.products[0]?.title ?? '')}</span></p>`
+    : `<p class="scope-h"><strong>The whole fleet</strong> <span class="muted">${real.length} product${real.length === 1 ? '' : 's'}${all.products.length > real.length ? ` and ${all.products.length - real.length} studio examples` : ''}. Pick one to see the plant for it alone.</span></p>`;
+  return `${head}<div class="tokens" role="group" aria-label="Products">${chips}</div>`;
+}
+
+function plantView(m: Mission, now: number): string {
+  const d = plantSvg(m, layout(), still());
+  const top = m.bottlenecks[0];
+  const words = m.stations.map((s) => `<li><a href="${esc(s.href)}">${esc(s.label)}</a>: ${esc(stationWords(s))}${s.products.length ? ` (${s.products.map((x) => esc(m.products.find((p) => p.slug === x)?.name ?? x)).join(', ')})` : ''}${s.oldest ? `, oldest waiting ${esc(ageOf(s.oldest, now))}` : ''}.</li>`).join('');
+  return `<div class="pv-head"><h2 id="h-plant">${m.focus ? 'The line, for this product' : 'The line, live'}</h2><p class="live" id="live-line">Records of ${esc(new Date(m.builtAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }))}${m.revision ? ` (<code>${esc(m.revision)}</code>)` : ''}; read again ${checkedAt ? `at ${new Date(checkedAt).toLocaleTimeString('en-US', { timeStyle: 'short' })}` : 'every minute'}.</p></div>
+<div class="yard${still() ? ' still' : ''}" id="yard">${d.svg}</div>
+<ul class="legend" aria-label="What the lamps mean">${(['working', 'waiting', 'blocked', 'idle'] as const).map((k) => `<li><span class="lp ${LAMP[k].cls}" aria-hidden="true"></span>${LAMP[k].sym} ${k === 'working' ? 'Working: a record in the last day' : k === 'waiting' ? 'Waiting on a person or a check' : k === 'blocked' ? 'Blocked: cannot move until cleared' : 'Idle: nothing here'}</li>`).join('')}<li><span class="belt-key" aria-hidden="true"></span>A belt runs only where work is moving; red into a blocked station</li></ul>
+<details class="words"><summary>The line in words</summary><ol>${words}</ol></details>
+${top ? `<div class="callout" role="note"><p class="ct">Pull this first</p><p><strong>${esc(top.title)}</strong>: holds ${esc(holdsWords(top.holds))}.</p><p><a class="btn primary" href="${esc(top.href)}">${esc(top.action)}</a> <a class="linklike" href="#pull-first">All ${m.bottlenecks.length}, ranked</a></p></div>` : ''}
+${strip(m)}`;
+}
+
+function render(animateFrom: Mission | null) {
+  if (!records) return;
+  const r = withBrowser(records);
+  const now = Date.now();
+  const all = missionOf(r, null, now);
+  const m = focus ? missionOf(r, focus, now) : all;
+  if (focus && !m.focus) focus = null;
+  $('scope').innerHTML = scopeBar(m, all);
+  $('plant-view').innerHTML = plantView(m, now);
+  $('body').innerHTML = [pullPanel(m), flowPanel(m, now), qualityPanel(m), costPanel(m), leversPanel(m)].join('');
+  document.title = `${m.focus ? `${m.products[0]?.name} · ` : ''}Mission control · ZTHR`;
+  move(animateFrom, m);
+  last = m;
+  if (!m.focus) remember(m);
+}
+
+/** Crates whose station changed since the last reading travel there; with reduced motion they are marked instead. */
+function move(before: Mission | null, after: Mission) {
+  const moves = movesOf(before, after).filter((x) => x.from && x.from !== x.to);
+  if (!moves.length) return;
+  const d = plantSvg(after, layout(), true).at;
+  const said: string[] = [];
+  for (const mv of moves) {
+    const el = document.querySelector<SVGGElement>(`[data-token="${CSS.escape(mv.slug)}"]`);
+    const a = d[mv.from!];
+    const b = d[mv.to];
+    said.push(`${mv.name} moved from ${after.stations.find((s) => s.key === mv.from)?.label ?? mv.from} to ${after.stations.find((s) => s.key === mv.to)?.label ?? mv.to}`);
+    if (!el || !a || !b) continue;
+    el.classList.add('moved');
+    if (still()) continue;
+    el.style.transform = `translate(${a[0] - b[0]}px, ${a[1] - b[1]}px)`;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        el.classList.add('travel');
+        el.style.transform = 'translate(0px, 0px)';
+      }),
+    );
+  }
+  $('announce').textContent = `Since the last reading: ${said.join('; ')}.`;
+}
+
+async function poll() {
+  const r = await fetchRecords();
+  checkedAt = Date.now();
+  if (r && (!records || r.builtAt !== records.builtAt)) {
+    const before = last;
+    records = r;
+    render(before);
   } else {
-    level = 'platform';
-    $('body').innerHTML = platform(flows, library(), front()) + (feed ? '' : `<section class="sheet"><p><strong>The factory has not published its feed yet.</strong> The next reference build writes it from its own evidence; until then the factory's row is missing here, and every reading is on <a href="/reference/factory/index.html">the evidence pages</a>.</p></section>`);
+    const l = document.getElementById('live-line');
+    if (l && records) l.innerHTML = `Records of ${esc(new Date(records.builtAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }))}${records.revision ? ` (<code>${esc(records.revision)}</code>)` : ''}; read again at ${new Date(checkedAt).toLocaleTimeString('en-US', { timeStyle: 'short' })}, unchanged.`;
   }
+}
+
+const readFocus = () => new URLSearchParams(location.search).get('product');
+
+function setFocus(slug: string | null) {
+  focus = slug;
+  const q = new URLSearchParams(location.search);
+  if (slug) q.set('product', slug);
+  else q.delete('product');
+  history.pushState(null, '', `${location.pathname}${q.toString() ? `?${q}` : ''}${location.hash}`);
+  render(null);
+  (document.querySelector<HTMLElement>(slug ? `[data-product="${CSS.escape(slug)}"]` : '[data-product]') ?? $('scope')).focus();
+}
+
+function stationDetail(key: string, from: HTMLElement) {
+  if (!last) return;
+  const s = last.stations.find((x) => x.key === key);
+  if (key === 'maintenance') {
+    drawer.open('Night crew', `<p>${last.crew.queue.toLocaleString('en-US')} work orders in the queue; ${last.crew.done} accepted; ${last.crew.shifts} shifts logged. ${last.crew.blocked ? 'Blocked: no model seat has a recorded call.' : ''}</p><p><a class="btn" href="/maintenance">Open maintenance</a></p>`, from);
+    return;
+  }
+  if (!s) return;
+  const ps = last.products.filter((p) => p.station === key && !p.example);
+  drawer.open(s.label, `<p><span class="lp ${LAMP[s.state].cls}" aria-hidden="true"></span>${esc(stationWords(s))}.</p>${ps.length ? `<ul>${ps.map((p) => `<li><button type="button" class="linklike" data-product="${esc(p.slug)}">${esc(p.name)}</button>: ${p.waits.map((w) => esc(w.what.replace(/`/g, ''))).join('; ') || LAMP[p.state].word}</li>`).join('')}</ul>` : '<p>Nothing at this station.</p>'}<p><a class="btn" href="${esc(s.href)}">Open ${esc(s.label)}</a></p>`, from);
 }
 
 async function start() {
   document.documentElement.classList.add('js');
-  feed = await loadFeed();
+  focus = readFocus();
+  const [r, feed] = await Promise.all([fetchRecords(), loadFeed()]);
   const studio = studioFlow(studioRaw(), feed);
-  flows = [...(feed ? factoryFlows(feed) : []), ...(studio ? [studio] : [])];
-  productName = flows[0]?.product ?? '';
-  selected = flows[0]?.id ?? '';
-  const q = new URLSearchParams(location.search);
-  if (q.get('intent') && flows.some((x) => x.id === q.get('intent'))) {
-    selected = q.get('intent')!;
-    level = 'intent';
+  paintLine(flowInFocus([...(feed ? factoryFlows(feed) : []), ...(studio ? [studio] : [])]));
+  $('handoff-slot').innerHTML = `<section class="handoff" aria-label="Where to start"><p>${lines().length ? 'Open a product line to start a product, or pick one up where it stands.' : 'Define a product line: who it serves and the defaults its products start from.'}</p><a class="btn quiet" href="/lines">${lines().length ? 'Open a product line' : 'Define a product line'}</a></section>`;
+  if (!r) {
+    $('plant-view').innerHTML = `<p><strong>The plant’s records are not published here yet.</strong> The site build writes them to <code>${RECORDS_URL}</code> from the repository; this page reads them again every minute.</p>`;
+  } else {
+    records = r;
+    checkedAt = Date.now();
+    const before = seen();
+    render(before ? ({ ...missionOf(withBrowser(r)), products: before.products } as Mission) : null);
   }
-  render();
-  paintLine(flowInFocus(flows));
-  $('handoff-slot').innerHTML = `<section class="handoff" aria-label="Where to start"><p>${lines().length ? 'Open a product line to start a product, or pick one up where it stands.' : 'Define a product line: who it serves and the defaults its products start from.'}</p><a class="btn primary" href="/lines">${lines().length ? 'Open a product line' : 'Define a product line'}</a></section>`;
-  document.body.addEventListener('click', (e) => {
-    const f = (e.target as HTMLElement).closest<HTMLElement>('[data-focus]');
-    if (f) setFocus(f.dataset['focus']!);
+  setInterval(() => void poll(), POLL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void poll();
   });
-  document.body.addEventListener('click', (e) => {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-level], [data-product], [data-flow], [data-stage], [data-stage-all], [data-filter], [data-item]');
-    if (!t) return;
-    const d = t.dataset;
-    if (d['level']) {
-      level = d['level'] as typeof level;
-      if (level === 'product' && !productName) productName = flows[0]?.product ?? '';
-    } else if (d['product'] !== undefined) {
-      productName = d['product'];
-      level = 'product';
-    }
-    else if (d['stageAll']) {
-      station = d['stageAll'] as StageKey;
-      level = 'intent';
-      filter = 'all';
-    } else if (d['flow'] !== undefined && d['stage'] === undefined) {
-      selected = d['flow'];
-      productName = flows.find((x) => x.id === selected)?.product ?? productName;
-      level = 'intent';
-      filter = 'all';
-    } else if (d['stage']) {
-      if (d['flow']) selected = d['flow'];
-      station = d['stage'] as StageKey;
-      level = 'intent';
-      filter = 'all';
-    } else if (d['filter']) filter = d['filter'];
-    else if (d['item']) {
-      const f = flows.find((x) => x.id === selected);
-      const r = f && trail(f, d['item']);
-      if (r) drawer.open(r.title, r.html, t);
-      return;
-    }
-    render();
-    const again = document.querySelector<HTMLElement>(Object.entries(d).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}="${v}"]`).join(''));
-    again?.focus();
+  matchMedia('(max-width: 760px)').addEventListener('change', () => render(null));
+  window.addEventListener('popstate', () => {
+    focus = readFocus();
+    render(null);
   });
   window.addEventListener('storage', (e) => {
-    if (e.key !== 'intent-studio:v1') return;
-    const s = studioFlow(e.newValue, feed);
-    flows = [...flows.filter((x) => x.source !== 'studio'), ...(s ? [s] : [])];
-    render();
+    if (e.key === 'intent-studio:v1') render(last);
+  });
+  document.body.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const p = t.closest<HTMLElement>('[data-product], [data-fleet], [data-token], [data-station]');
+    if (!p) return;
+    if (p.dataset['fleet']) return setFocus(null);
+    const slug = p.dataset['product'] ?? p.dataset['token'];
+    if (slug) {
+      if (p.closest('#drawer')) drawer.close();
+      return setFocus(slug === focus && p.dataset['token'] ? null : slug);
+    }
+    if (p.dataset['station']) stationDetail(p.dataset['station'], p);
   });
 }
 

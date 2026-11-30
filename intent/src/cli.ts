@@ -67,28 +67,26 @@ if (cmd === 'floor') {
 }
 if (cmd === 'walk') {
   // One round of the maturity loop on a workspace: take every default, then report stops, pedantic questions and friction edges.
-  const { nextNextNext, pedantic } = await import('./defaults.ts');
-  const { edges } = await import('./loop.ts');
   const i = rest.indexOf('--workspace');
   if (i < 0 || !rest[i + 1]) {
     process.stderr.write('usage: intent walk --workspace <dir>\n');
     process.exit(2);
   }
-  const { readdirSync: rd, readFileSync: rf } = await import('node:fs');
-  const { join: j } = await import('node:path');
-  const dir = rest[i + 1]!;
-  const inp = {
-    files: rd(j(dir, 'sources')).sort().map((f) => ({ path: f, text: rf(j(dir, 'sources', f), 'utf8') })),
-    readings: rd(j(dir, 'readings')).sort().map((f) => JSON.parse(rf(j(dir, 'readings', f), 'utf8')) as unknown),
-    answers: JSON.parse(rf(j(dir, 'answers.json'), 'utf8')),
-  };
-  const w = nextNextNext(inp as never);
+  // The maturity loop's lever: off, the walk does not run; on, it takes every default for the rounds set there.
+  const { levers, LEVERS_FILE } = await import('./levers-file.ts');
+  const loop = levers().levers.maturityLoop;
+  if (!loop.on) {
+    process.stdout.write(`The maturity loop is off (${LEVERS_FILE}, maturityLoop.on): no walk run.\n`);
+    process.exit(0);
+  }
+  const { walkWorkspace } = await import('./walk.ts');
+  const { walked: w, pedantic: ped, edges: es } = walkWorkspace(rest[i + 1]!, loop.rounds);
   const out = [
     `Next, next, next: overall ${w.review.overall}; ${w.review.panel.map((r) => `${r.name} ${r.grade}`).join(', ')}`,
     `People: ${w.review.people.map((x) => `${x.name} ${x.grade}`).join('; ')}`,
     `Stops (questions with nothing to take): ${w.stops.length}${w.stops.map((q) => `\n  - ${q.text}`).join('')}`,
-    `Pedantic questions (no answer changes the build): ${pedantic(inp as never, w).map((q) => `\n  - ${q.text}`).join('') || 'none'}`,
-    `Friction edges: ${edges(w.prepared, w.review).map((e) => `\n  - ${e.kind}: ${e.sides.join(' vs ') || e.id} (balloons ${e.balloons.join(', ') || 'none'})`).join('') || 'none'}`,
+    `Pedantic questions (no answer changes the build): ${ped.map((q) => `\n  - ${q.text}`).join('') || 'none'}`,
+    `Friction edges: ${es.map((e) => `\n  - ${e.kind}: ${e.sides.join(' vs ') || e.id} (balloons ${e.balloons.join(', ') || 'none'})`).join('') || 'none'}`,
   ];
   process.stdout.write(`${out.join('\n')}\n`);
   process.exit(w.stops.length ? 1 : 0);

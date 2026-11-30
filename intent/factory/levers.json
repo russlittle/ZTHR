@@ -1,0 +1,9 @@
+{
+  "schema": "zthr-levers/1",
+  "note": "The plant's big controls that live in ordinary config. Mission control shows each with what reads it; the code named under each lever in intent/src/levers.ts reads it from here. Budgets, autonomy, stop-the-line and the required checks are a person's and live elsewhere: see /mission, Levers.",
+  "priority": ["cpl", "files", "student-advocate"],
+  "plant": { "rounds": 5 },
+  "maturityLoop": { "on": true, "rounds": 25 },
+  "gapLoop": { "on": true, "rounds": 3 },
+  "research": { "depth": "standard" }
+}

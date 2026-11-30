@@ -34,6 +34,7 @@ import { plantFacts } from './plant-facts.ts';
 import { plantPage } from './plant-page.ts';
 import { sitePages } from './docs.ts';
 import { readNight } from './night.ts';
+import { missionRecords } from './mission-records.ts';
 
 const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const i = process.argv.indexOf('--out');
@@ -70,7 +71,11 @@ await bundle('src/tour.ts', 'console/tour.js');
 for (const [src, dir] of [['mission', 'mission'], ['factory', 'factory'], ['lines', 'lines'], ['shipping', 'shipping'], ['fleet', 'fleet'], ['metrology', 'metrology'], ['maintenance', 'maintenance'], ['process', 'process'], ['rework', 'rework'], ['deployment', 'deployment']] as const) await bundle(`src/console/${src}.ts`, `${dir}/app.js`);
 // The calibration certificates and the night shift's records, as this commit holds them: metrology and maintenance
 // read them, and say so when there are none.
-writeFileSync(join(OUT, 'maintenance/night.json'), JSON.stringify(readNight()));
+const night = readNight();
+writeFileSync(join(OUT, 'maintenance/night.json'), JSON.stringify(night));
+// Mission control's records: the page computes the overview from them, for the fleet or for one product, and reads
+// them again while it is open, so a deploy that moves a product moves it on the page.
+writeFileSync(join(OUT, 'mission/mission.json'), JSON.stringify(missionRecords(new Date(), night)));
 
 const studio = readFileSync(join(HERE, 'studio/index.html'), 'utf8');
 const page = studio
@@ -138,4 +143,5 @@ writeFileSync(join(OUT, 'plant/index.html'), plant.replace(plantScript[0], '<scr
 copyFileSync(join(HERE, 'site/docs.css'), join(OUT, 'console/docs.css'));
 copyFileSync(join(HERE, 'site/console.css'), join(OUT, 'console/console.css'));
 copyFileSync(join(HERE, 'site/bar.css'), join(OUT, 'console/bar.css'));
+copyFileSync(join(HERE, 'site/mission.css'), join(OUT, 'console/mission.css'));
 console.log(`built ${PAGES.map((x) => `/${x}`).join(', ')}, /line and /plant into ${OUT}${GATED ? ', behind Google sign-in by invitation' : ', open'}`);

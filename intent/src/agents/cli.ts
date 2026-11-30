@@ -22,6 +22,7 @@
  * the exact act. Run the command without --signature to print the act and the ssh-keygen line that signs it.
  */
 import { spawnSync } from 'node:child_process';
+import { levers } from '../levers-file.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DUTIES, type Role } from './duties.ts';
@@ -169,7 +170,7 @@ export function agentsCli(args: readonly string[]): number {
   }
   if (cmd === 'drive') {
     const factory = flag('factory');
-    void supervise({ workspace: ws, ...(factory ? { factory } : {}), rounds: Number(flag('rounds') ?? 5), log: (x) => console.log(x) }).then((r) => {
+    void supervise({ workspace: ws, ...(factory ? { factory } : {}), rounds: Number(flag('rounds') ?? levers().levers.plant.rounds), log: (x) => console.log(x) }).then((r) => {
       console.log(`stopped after ${r.rounds} round(s): ${r.why}; spent $${r.usd.toFixed(4)}`);
       process.exit(0);
     });
