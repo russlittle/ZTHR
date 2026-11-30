@@ -677,3 +677,165 @@ test('a password can be reset without the optional audit hook', async () => {
   const done = await a.reset(links[1]!.split('/').pop()!, 'new-pass-12345');
   assert.equal(done.passwordHash, 'h:new-pass-12345');
 });
+
+// ---------------------------------------------------------------- a verified identity: no passwords, no links
+
+const people = () => {
+  const r = rig();
+  r.a.restore('org', [
+    { email: 'Own@Example.org', name: 'Owner', state: 'active', roles: ['owner'], since: 1 },
+    { email: 'adm@example.org', name: 'Admin', state: 'active', roles: ['admin'], since: 2, invitedBy: 'own@example.org' },
+    { email: 'mem@example.org', name: 'Member', state: 'active', roles: ['member'], since: 3 },
+    { email: 'new@example.org', name: 'New', state: 'invited', roles: ['member'], since: 4 },
+    { email: 'off@example.org', name: 'Paused admin', state: 'deactivated', roles: ['admin'], since: 5 },
+    { email: 'gone@example.org', name: 'Gone', state: 'offboarded', roles: ['member'], since: 6 },
+  ]);
+  const id = (e: string) => r.a.byEmail(e)!.id;
+  return { ...r, id };
+};
+const refused = (why: string) => (e: unknown) => e instanceof Refused && e.message === why;
+
+test('restore and rows carry an organisation to and from a store; a closed account is kept as a record', () => {
+  const { a, id } = people();
+  assert.equal(a.byEmail('own@example.org')!.email, 'own@example.org', 'addresses are kept in one form');
+  assert.equal(a.byEmail('new@example.org')!.emailConfirmed, false, 'an invitation not yet taken is not confirmed');
+  assert.equal(a.byEmail('mem@example.org')!.emailConfirmed, true);
+  assert.equal(a.byEmail('mem@example.org')!.created, 3);
+  assert.ok([...a.accounts.keys()].every((k) => /^acct_\d+$/.test(k)), 'restored accounts take ids like any other');
+  assert.deepEqual(a.rolesIn(id('gone@example.org'), 'org'), [], 'a closed account belongs nowhere');
+  assert.deepEqual(a.memberships.find((m) => m.account === id('adm@example.org')), { org: 'org', account: id('adm@example.org'), roles: ['admin'], since: 2, invitedBy: 'own@example.org' });
+  assert.equal('invitedBy' in a.memberships.find((m) => m.account === id('mem@example.org'))!, false);
+  assert.deepEqual(a.rows('org'), [
+    { email: 'own@example.org', name: 'Owner', state: 'active', roles: ['owner'], since: 1 },
+    { email: 'adm@example.org', name: 'Admin', state: 'active', roles: ['admin'], since: 2, invitedBy: 'own@example.org' },
+    { email: 'mem@example.org', name: 'Member', state: 'active', roles: ['member'], since: 3 },
+    { email: 'new@example.org', name: 'New', state: 'invited', roles: ['member'], since: 4 },
+    { email: 'off@example.org', name: 'Paused admin', state: 'deactivated', roles: ['admin'], since: 5 },
+    { email: 'gone@example.org', name: 'Gone', state: 'offboarded', roles: [], since: 6 },
+  ]);
+  assert.deepEqual(a.rows('elsewhere'), [{ email: 'gone@example.org', name: 'Gone', state: 'offboarded', roles: [], since: 6 }], 'other organisations see only the kept records');
+  const row = a.rows('org')[0]!;
+  (row.roles as string[]).push('x');
+  assert.deepEqual(a.rolesIn(id('own@example.org'), 'org'), ['owner'], 'rows are copies');
+  assert.throws(() => a.restore('org', [{ email: ' MEM@example.org', name: 'Again', state: 'active', roles: [], since: 9 }]), refused('mem@example.org is listed twice'));
+});
+
+test('inviteVerified: an active owner or admin adds a person with a role, ready for their first sign-in', () => {
+  const { a, id, log, tick } = people();
+  tick(50);
+  const p = a.inviteVerified(id('adm@example.org'), 'org', ' Pat@Example.org ', 'member', '  Pat  ');
+  assert.match(p.id, /^acct_\d+$/);
+  assert.deepEqual({ ...p, id: '' }, { id: '', email: 'pat@example.org', name: 'Pat', state: 'invited', emailConfirmed: false, created: 50 });
+  assert.deepEqual(a.memberships.at(-1), { org: 'org', account: p.id, roles: ['member'], since: 50, invitedBy: id('adm@example.org') });
+  assert.deepEqual(a.rows('org').find((r) => r.email === 'pat@example.org'), { email: 'pat@example.org', name: 'Pat', state: 'invited', roles: ['member'], since: 50, invitedBy: 'adm@example.org' });
+  assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'invite', target: p.id, detail: { org: 'org', role: 'member' } });
+  assert.equal(a.inviteVerified(id('own@example.org'), 'org', 'quin@example.org', 'owner', ' ').name, 'quin@example.org', 'no name: the address');
+  // Someone with an account in one organisation is added to another without a new account.
+  a.memberships.push({ org: 'org2', account: id('own@example.org'), roles: ['owner'], since: 0 });
+  const other = a.inviteVerified(id('own@example.org'), 'org2', 'mem@example.org', 'member', 'ignored');
+  assert.equal(other.id, id('mem@example.org'));
+  assert.equal(other.name, 'Member');
+  assert.equal(a.accounts.size, 8);
+});
+
+test('inviteVerified refuses: not an active manager, owners only by owners, themselves, closed, already a member, not an address', () => {
+  const { a, id } = people();
+  assert.throws(() => a.inviteVerified(id('mem@example.org'), 'org', 'x@example.org', 'member', 'X'), refused('only an owner or admin manages people'));
+  assert.throws(() => a.inviteVerified(id('off@example.org'), 'org', 'x@example.org', 'member', 'X'), refused('only an active account manages people'));
+  assert.throws(() => a.inviteVerified(id('new@example.org'), 'org', 'x@example.org', 'member', 'X'), refused('only an active account manages people'));
+  assert.throws(() => a.inviteVerified('acct_nobody', 'org', 'x@example.org', 'member', 'X'), refused('only an active account manages people'));
+  assert.throws(() => a.inviteVerified(id('adm@example.org'), 'other', 'x@example.org', 'member', 'X'), refused('only an owner or admin manages people'));
+  assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org', 'x@example.org', 'owner', 'X'), refused('only an owner makes someone an owner'));
+  assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org', 'ADM@example.org', 'admin', 'Me'), refused('nobody changes their own access'));
+  assert.throws(() => a.inviteVerified(id('own@example.org'), 'elsewhere', 'own@example.org', 'admin', 'Me'), refused('only an owner or admin manages people'));
+  assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org', 'gone@example.org', 'member', 'G'), refused('this account was closed'));
+  assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org', 'new@example.org', 'admin', 'N'), refused('already a member: change their role instead'));
+  for (const bad of ['', 'x', 'x@', '@example.org', 'x@example', 'a b@example.org', 'x@example.', 'x@.org', 'x@@example.org', 'x@example..org', 'x@example.org@x', 'x@example.org x'])
+    assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org', bad, 'member', 'X'), refused('give an email address'), bad);
+  assert.equal(a.inviteVerified(id('adm@example.org'), 'org', 'x@mail.example.org', 'member', 'X').email, 'x@mail.example.org');
+  assert.equal(a.accounts.size, 7, 'only the last was added');
+});
+
+test('inviteVerified works without the audit hook', () => {
+  const a = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org' });
+  a.restore('org', [{ email: 'adm@example.org', name: 'A', state: 'active', roles: ['admin'], since: 0 }]);
+  const adm = a.byEmail('adm@example.org')!.id;
+  const p = a.inviteVerified(adm, 'org', 'p@example.org', 'member', 'P');
+  a.setRole(adm, 'org', p.id, 'admin');
+  a.pause(adm, 'org', p.id);
+  a.resume(adm, 'org', p.id);
+  assert.equal(a.signInVerified('p@example.org', true).state, 'active');
+  assert.deepEqual(a.rolesIn(p.id, 'org'), ['admin']);
+  a.inviteVerified(adm, 'org', 'q@example.org', 'member', 'Q');
+  assert.equal(a.signInVerified('q@example.org', true).state, 'active', 'a first sign-in needs no hook');
+});
+
+test('signInVerified: only a verified, invited address; the first sign-in makes the invitation active', () => {
+  const { a, id, log } = people();
+  assert.throws(() => a.signInVerified('new@example.org', false), refused('that address is not verified'));
+  assert.equal(a.byEmail('new@example.org')!.state, 'invited');
+  assert.throws(() => a.signInVerified('who@example.org', true), refused('that address is not invited'));
+  const n = a.signInVerified(' NEW@example.org', true);
+  assert.equal(n.state, 'active');
+  assert.equal(n.emailConfirmed, true);
+  assert.deepEqual(log.at(-1), { actor: id('new@example.org'), action: 'first-sign-in', target: id('new@example.org') });
+  assert.equal(a.signInVerified('new@example.org', true).id, n.id);
+  assert.equal(log.filter((l) => l.action === 'first-sign-in').length, 1, 'recorded once');
+  assert.throws(() => a.signInVerified('off@example.org', true), refused('this account is not active'));
+  assert.throws(() => a.signInVerified('gone@example.org', true), refused('this account is not active'));
+});
+
+test('setRole: a manager replaces another member’s role; owners only by owners; never their own', () => {
+  const { a, id, log } = people();
+  a.setRole(id('adm@example.org'), 'org', id('mem@example.org'), 'admin');
+  assert.deepEqual(a.rolesIn(id('mem@example.org'), 'org'), ['admin']);
+  assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'set-role', target: id('mem@example.org'), detail: { org: 'org', role: 'admin' } });
+  assert.throws(() => a.setRole(id('adm@example.org'), 'org', id('mem@example.org'), 'owner'), refused('only an owner makes someone an owner'));
+  a.setRole(id('own@example.org'), 'org', id('mem@example.org'), 'owner');
+  assert.deepEqual(a.rolesIn(id('mem@example.org'), 'org'), ['owner']);
+  assert.throws(() => a.setRole(id('adm@example.org'), 'org', id('adm@example.org'), 'owner'), refused('nobody changes their own access'));
+  assert.throws(() => a.setRole(id('new@example.org'), 'org', id('new@example.org'), 'admin'), refused('only an active account manages people'));
+  assert.throws(() => a.setRole(id('adm@example.org'), 'org', id('gone@example.org'), 'admin'), refused('not a member here'));
+  assert.throws(() => a.setRole(id('adm@example.org'), 'org', 'acct_nobody', 'admin'), refused('not a member here'));
+  a.memberships.push({ org: 'org2', account: id('gone@example.org'), roles: ['member'], since: 0 });
+  assert.throws(() => a.setRole(id('adm@example.org'), 'org', id('gone@example.org'), 'admin'), refused('not a member here'), 'a membership elsewhere is not one here');
+  assert.equal(log.filter((l) => l.action === 'set-role').length, 2);
+});
+
+test('pause and resume: an invited or active member, by a manager, never themselves; recorded', () => {
+  const { a, id, log } = people();
+  a.pause(id('adm@example.org'), 'org', id('new@example.org'));
+  assert.equal(a.byEmail('new@example.org')!.state, 'deactivated', 'an invitation not yet taken can be paused');
+  assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'deactivate', target: id('new@example.org') });
+  a.pause(id('adm@example.org'), 'org', id('mem@example.org'));
+  assert.equal(a.byEmail('mem@example.org')!.state, 'deactivated');
+  assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'deactivate', target: id('mem@example.org') });
+  assert.throws(() => a.pause(id('adm@example.org'), 'org', id('mem@example.org')), refused('only an active account can be deactivated'));
+  assert.throws(() => a.pause(id('mem@example.org'), 'org', id('adm@example.org')), refused('only an active account manages people'));
+  assert.throws(() => a.pause(id('adm@example.org'), 'org', id('adm@example.org')), refused('nobody changes their own access'));
+  assert.throws(() => a.pause(id('adm@example.org'), 'org', id('gone@example.org')), refused('not a member here'));
+  a.resume(id('adm@example.org'), 'org', id('mem@example.org'));
+  assert.equal(a.byEmail('mem@example.org')!.state, 'active');
+  assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'reactivate', target: id('mem@example.org') });
+  assert.throws(() => a.resume(id('adm@example.org'), 'org', id('mem@example.org')), refused('only a deactivated account can be reactivated'));
+  assert.throws(() => a.resume(id('off@example.org'), 'org', id('new@example.org')), refused('only an active account manages people'));
+  assert.throws(() => a.resume(id('adm@example.org'), 'org', id('gone@example.org')), refused('not a member here'));
+  assert.throws(() => a.resume(id('adm@example.org'), 'other', id('new@example.org')), refused('only an owner or admin manages people'));
+  a.resume(id('adm@example.org'), 'org', id('off@example.org'));
+  assert.equal(a.byEmail('off@example.org')!.state, 'active');
+});
+
+test('close: a manager offboards another member; the record is kept and the door stays closed', async () => {
+  const { a, id, log } = people();
+  await a.close(id('adm@example.org'), 'org', id('mem@example.org'));
+  assert.equal(a.byEmail('mem@example.org')!.state, 'offboarded');
+  assert.deepEqual(a.rows('org').find((r) => r.email === 'mem@example.org'), { email: 'mem@example.org', name: 'Member', state: 'offboarded', roles: [], since: 3 });
+  assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'offboard', target: id('mem@example.org') });
+  await assert.rejects(a.close(id('adm@example.org'), 'org', id('mem@example.org')), refused('not a member here'));
+  await assert.rejects(a.close(id('adm@example.org'), 'org', id('adm@example.org')), refused('nobody changes their own access'));
+  await assert.rejects(a.close(id('new@example.org'), 'org', id('adm@example.org')), refused('only an active account manages people'));
+  assert.throws(() => a.resume(id('adm@example.org'), 'org', id('mem@example.org')), refused('not a member here'));
+  assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org', 'mem@example.org', 'member', 'M'), refused('this account was closed'));
+  assert.throws(() => a.signInVerified('mem@example.org', true), refused('this account is not active'));
+  assert.equal(a.byEmail('adm@example.org')!.state, 'active');
+});

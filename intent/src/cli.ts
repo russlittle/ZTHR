@@ -34,6 +34,10 @@ if (cmd === 'agents') {
   if (code < 0) await new Promise<void>((done) => process.stdin.on('end', done));
   process.exit(Math.max(code, 0));
 }
+if (cmd === 'intake') {
+  const { intakeCli } = await import('./intake-cli.ts');
+  process.exit(intakeCli(rest));
+}
 if (cmd === 'floor') {
   // The factory floor: work orders from a build package, then each order through a worker and its acceptance.
   const { planPackage, planWorkspace, run } = await import('./floor.ts');
@@ -74,14 +78,8 @@ if (cmd === 'walk') {
     process.stderr.write('usage: intent walk --workspace <dir>\n');
     process.exit(2);
   }
-  const { readdirSync: rd, readFileSync: rf } = await import('node:fs');
-  const { join: j } = await import('node:path');
-  const dir = rest[i + 1]!;
-  const inp = {
-    files: rd(j(dir, 'sources')).sort().map((f) => ({ path: f, text: rf(j(dir, 'sources', f), 'utf8') })),
-    readings: rd(j(dir, 'readings')).sort().map((f) => JSON.parse(rf(j(dir, 'readings', f), 'utf8')) as unknown),
-    answers: JSON.parse(rf(j(dir, 'answers.json'), 'utf8')),
-  };
+  const { input } = await import('./workspace.ts');
+  const inp = input(rest[i + 1]!);
   const w = nextNextNext(inp as never);
   const out = [
     `Next, next, next: overall ${w.review.overall}; ${w.review.panel.map((r) => `${r.name} ${r.grade}`).join(', ')}`,
