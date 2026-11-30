@@ -45,6 +45,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      - name: Install the intent tools
+        run: npm ci --prefix intent
       - name: The workspace exists and is inside the repository
         shell: bash
         run: |
@@ -52,6 +54,15 @@ jobs:
           case "$WORKSPACE" in /*|*..*) echo "::error::the workspace must be a path inside the repository"; exit 1;; esac
           test -d "$WORKSPACE/sources" || { echo "::error::$WORKSPACE is not a workspace"; exit 1; }
           [[ "$ROUNDS" =~ ^[0-9]+$ ]] || { echo "::error::rounds must be a whole number"; exit 1; }
+      - name: Google Cloud is set up for this repository
+        shell: bash
+        env:
+          WIF: ${{ vars.GCP_WIF_PROVIDER }}
+        run: |
+          if [ -z "$WIF" ]; then
+            echo "::error::Google Cloud is not set up for this repository (GCP_WIF_PROVIDER is unset), so no seat can reach a model. See tools/crew/README.md, What the owner runs."
+            exit 1
+          fi
       - name: Authenticate to Google Cloud (Workload Identity Federation)
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
