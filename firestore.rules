@@ -1,14 +1,23 @@
 rules_version = '2';
 
-// ZTHR on zthr.ai: by invitation only. These rules, not the page, hold the line.
+// ZTHR on zthr.ai: by invitation only. These rules, not the page, hold the line. They enforce, where no page can
+// reach, the same decisions the people block (intent/blocks/people, on the accounts block) makes for the admin
+// surface; intent/rules-test tries both against one table of cases.
 //
-// access/{email}     one document per invited Google account, { active: true, name, invitedBy, at }.
-//                    Written by a person in the console or Cloud Shell; no browser may list or write them.
-//                    A signed-in person may read only their own, to learn whether they are invited.
+// access/{email}     one document per invited Google account:
+//                    { active, state, name, role, areas?, invitedBy, at, changedBy, changedAt }.
+//                    state is invited | active | deactivated | offboarded; active is true for invited and active.
+//                    A signed-in person reads only their own. An active admin lists them all, invites (creates one),
+//                    and pauses, resumes, closes or makes another person an admin (updates one), stamped with their
+//                    own verified address and the server's time. Nobody writes their own, so nobody grants
+//                    themselves admin; nobody deletes one: a closed record is kept, with the door shut for good.
+// signins/{email}    { at, uid }: when an invited person last signed in, written by that person, read by admins.
+// audit/{n}          the admin surface's hash-chained log (the audit block): appended by an admin as themselves,
+//                    each entry chained to the one before, never changed or removed.
 // workspaces/{uid}   an invited person's saved studio work, readable and writable by that person alone.
 // tickets/{id}       problems, ideas and questions invited people report. A reporter reads their own; an admin
 //                    (access/{email}.role == "admin") reads all and triages. Nobody deletes one.
-// config/feedback    { enabled: true | false }: the switch for reporting, set by a person, readable by the invited.
+// config/feedback    { enabled, changedBy, changedAt }: the switch for reporting, set by an admin, read by the invited.
 service cloud.firestore {
   match /databases/{database}/documents {
     function verified() {
@@ -19,8 +28,15 @@ service cloud.firestore {
       return verified() && exists(path) && get(path).data.active == true;
     }
 
+    function me() {
+      return request.auth.token.email.lower();
+    }
     function admin() {
-      return invited() && get(/databases/$(database)/documents/access/$(request.auth.token.email.lower())).data.get('role', '') == 'admin';
+      return invited() && get(/databases/$(database)/documents/access/$(me())).data.get('role', '') == 'admin';
+    }
+    // Who made a change, and when: the admin's own verified address and the server's clock, never the page's.
+    function stamped() {
+      return request.resource.data.changedBy == me() && request.resource.data.changedAt == request.time;
     }
     function reportingOn() {
       return get(/databases/$(database)/documents/config/feedback).data.get('enabled', false) == true;
@@ -31,7 +47,10 @@ service cloud.firestore {
 
     match /config/feedback {
       allow get: if invited();
-      allow list, create, update, delete: if false;
+      allow create, update: if admin() && stamped()
+        && request.resource.data.keys().hasOnly(['enabled', 'changedBy', 'changedAt'])
+        && request.resource.data.enabled is bool;
+      allow list, delete: if false;
     }
 
     match /tickets/{id} {
@@ -58,8 +77,67 @@ service cloud.firestore {
     }
 
     match /access/{email} {
-      allow get: if verified() && email == request.auth.token.email.lower();
-      allow list, create, update, delete: if false;
+      function d() {
+        return request.resource.data;
+      }
+      // The shape every record keeps: a known state, active exactly when the door is open, a role, a name, areas.
+      function shaped() {
+        return d().keys().hasOnly(['active', 'state', 'name', 'role', 'areas', 'invitedBy', 'at', 'changedBy', 'changedAt'])
+          && d().state in ['invited', 'active', 'deactivated', 'offboarded']
+          && d().active == (d().state in ['invited', 'active'])
+          && d().role in ['member', 'admin']
+          && text(d().name, 320) && d().name.size() > 0
+          && (!('areas' in d()) || (d().areas is list && d().areas.size() <= 50));
+      }
+      // The state before this change. A record written before states were kept reads from active.
+      function was() {
+        return resource.data.get('state', resource.data.active == true ? 'active' : 'deactivated');
+      }
+      // Pause an invited or active person, resume a paused one, close anyone not closed; or leave the state alone.
+      function moves() {
+        return was() != 'offboarded' && (
+          d().state == was()
+          || (d().state == 'deactivated' && was() in ['invited', 'active'])
+          || (d().state == 'active' && was() == 'deactivated')
+          || d().state == 'offboarded');
+      }
+      allow get: if (verified() && email == me()) || admin();
+      allow list: if admin();
+      allow create: if admin() && email != me() && email == email.lower() && shaped() && stamped()
+        && d().keys().hasAll(['active', 'state', 'name', 'role', 'invitedBy', 'at', 'changedBy', 'changedAt'])
+        && d().state == 'invited'
+        && d().invitedBy == me() && d().at == request.time;
+      allow update: if admin() && email != me() && shaped() && stamped() && moves()
+        && d().diff(resource.data).affectedKeys().hasOnly(['active', 'state', 'name', 'role', 'areas', 'changedBy', 'changedAt'])
+        && d().diff(resource.data).affectedKeys().hasAny(['active', 'state', 'name', 'role', 'areas']);
+      allow delete: if false;
+    }
+
+    match /signins/{email} {
+      allow get, list: if admin();
+      allow create, update: if invited() && email == me()
+        && request.resource.data.keys().hasOnly(['at', 'uid'])
+        && request.resource.data.at == request.time
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /audit/{n} {
+      function e() {
+        return request.resource.data;
+      }
+      allow get, list: if admin();
+      // Appended only: a create where the entry already exists is an update, and is refused, so two writers can
+      // never both take entry n. Each entry names its admin and follows the one before it.
+      allow create: if admin()
+        && e().keys().hasOnly(['n', 'at', 'actor', 'action', 'target', 'detail', 'prev', 'hash'])
+        && e().keys().hasAll(['n', 'at', 'actor', 'action', 'target', 'prev', 'hash'])
+        && e().actor == me()
+        && e().n is int && e().n > 0 && string(e().n) == n
+        && e().hash is string && e().hash.size() == 64
+        && ((e().n == 1 && e().prev == '0000000000000000000000000000000000000000000000000000000000000000')
+          || (e().n > 1 && get(/databases/$(database)/documents/audit/$(string(e().n - 1))).data.hash == e().prev));
+      allow update, delete: if false;
     }
 
     match /workspaces/{uid} {

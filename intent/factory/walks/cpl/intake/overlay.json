@@ -1,0 +1,556 @@
+{
+ "id": "cpl",
+ "version": 1,
+ "title": "Help us build your Credit for Prior Learning tool",
+ "for": "SUNY Empire State University",
+ "intro": "This page gathers what we need to build the new prior learning tool well. We have filled in every answer with our best recommendation, so you can press on through and change only what is wrong. If someone else knows a part better, forward that section or name them, and we will ask them. Your answers save in this browser as you go, so you can come back any time.",
+ "privacy": "Please do not upload anything that identifies a student: names, ID numbers, birth dates, grades or contact details. If an example has student details, remove them first. We check each file for signs of student details and will ask you before keeping one that seems to have them.",
+ "endpoint": "https://intake-fsy7whk33q-uc.a.run.app",
+ "sections": [
+  {
+   "id": "registrar",
+   "title": "Registrar and Banner",
+   "who": "Registrar’s office",
+   "intro": "Where approved credit is recorded, and the course information it is matched against.",
+   "words": [
+    "registrar",
+    "banner",
+    "amounts",
+    "due dates",
+    "fee",
+    "transcript"
+   ]
+  },
+  {
+   "id": "faculty",
+   "title": "Prior learning office and faculty",
+   "who": "Office of Prior Learning and faculty",
+   "intro": "How learning is described, judged and decided today.",
+   "words": [
+    "everyone the tool",
+    "rubric"
+   ]
+  },
+  {
+   "id": "it",
+   "title": "IT, sign-in and systems",
+   "who": "Information technology",
+   "intro": "Where it runs, how people sign in, and what moves over from Lotus Notes.",
+   "words": [
+    "sign in",
+    "notices",
+    "outside service",
+    "quiet hours",
+    "credentials"
+   ]
+  },
+  {
+   "id": "access",
+   "title": "Accessibility",
+   "who": "Accessibility services",
+   "intro": "How people really use it, so every screen works for them.",
+   "words": [
+    "phone",
+    "screen",
+    "plain",
+    "words",
+    "connection",
+    "pixels",
+    "help",
+    "tone",
+    "use it"
+   ]
+  },
+  {
+   "id": "security",
+   "title": "Privacy, FERPA and security",
+   "who": "Information security and the FERPA officer",
+   "intro": "Who may see what, the laws it lives under, and what must never happen.",
+   "words": [
+    "never",
+    "laws",
+    "ferpa",
+    "consent",
+    "staff",
+    "contact"
+   ]
+  }
+ ],
+ "asks": [
+  {
+   "id": "course-catalog",
+   "kind": "files",
+   "label": "Your Banner course catalog export, with each course’s learning outcomes (or the CourseLeaf course records)",
+   "why": "Course outcomes are what a student’s learning is matched against. Policy 100.001 puts at least three in every catalog listing, but they are only in Banner, not on any public page, so one export gives us all of them at once.",
+   "accept": [
+    "csv",
+    "xlsx",
+    "xls",
+    "txt",
+    "json",
+    "xml",
+    "pdf",
+    "zip"
+   ],
+   "found": [
+    "From the public catalog we already have 360 courses across six areas of study, with titles, credits and attributes.",
+    "We have the program outcomes for all six areas (50 outcomes).",
+    "We have General Education category outcomes for 27 courses: BUSN 2010, BUSN 3005, BUSN 3010, BUSN 4000, BUSN 4030, CHFS 3010, CHFS 3040, CHFS 4005, ECON 2005, ECON 2010, ECON 2015, ECON 2020, ECON 3010, ECON 3020, ECON 3035, ECON 3040, ECON 3045, ECON 3050, ECON 3055, ECON 3075, ECON 3080, ECON 3085, ECON 3090, ECON 3122, EDST 3020, HUSV 4020, HUSV 4162.",
+    "We have course-level outcomes for none of the 360 courses. That is the gap this export fills."
+   ],
+   "section": "registrar"
+  },
+  {
+   "id": "course-catalog-how",
+   "kind": "choice",
+   "label": "If an export is hard to produce, how should we get the course outcomes?",
+   "why": "Any of these works; the first is quickest for everyone.",
+   "options": [
+    "The registrar sends a Banner export of the course catalog with outcomes",
+    "IT gives a read-only service account for the Banner course catalog",
+    "The curriculum office sends a CourseLeaf export",
+    "Faculty send syllabi (slowest, used only where nothing else exists)"
+   ],
+   "default": "The registrar sends a Banner export of the course catalog with outcomes",
+   "section": "registrar"
+  },
+  {
+   "id": "syllabi",
+   "kind": "files",
+   "label": "Only if there is no export: syllabi for the courses students most often seek credit for",
+   "why": "By policy 100.137 a syllabus repeats the catalog outcomes word for word, so it can stand in where the catalog cannot.",
+   "accept": [
+    "pdf",
+    "docx",
+    "doc",
+    "rtf",
+    "odt",
+    "txt",
+    "md",
+    "html",
+    "pptx"
+   ],
+   "section": "registrar"
+  },
+  {
+   "id": "banner-fields",
+   "kind": "files",
+   "label": "The Banner fields your office fills in when prior learning credit is awarded (a list, or a screenshot of the Banner form)",
+   "why": "So the record the tool hands you has every field you key in today, in your words, and nothing has to be retyped.",
+   "accept": [
+    "csv",
+    "doc",
+    "docx",
+    "html",
+    "jpeg",
+    "jpg",
+    "json",
+    "md",
+    "odt",
+    "pdf",
+    "png",
+    "pptx",
+    "rtf",
+    "txt",
+    "xls",
+    "xlsx",
+    "xml",
+    "zip"
+   ],
+   "section": "registrar"
+  },
+  {
+   "id": "registrar-form",
+   "kind": "files",
+   "label": "The form or record the registrar receives today for an award",
+   "why": "When the Banner connection is off, the tool fills this in for you, so it should look like what you already use.",
+   "accept": [
+    "csv",
+    "doc",
+    "docx",
+    "html",
+    "jpeg",
+    "jpg",
+    "json",
+    "md",
+    "odt",
+    "pdf",
+    "png",
+    "pptx",
+    "rtf",
+    "txt",
+    "xls",
+    "xlsx",
+    "xml",
+    "zip"
+   ],
+   "section": "registrar"
+  },
+  {
+   "id": "ge-codes",
+   "kind": "confirm",
+   "label": "In the catalog, a course’s General Education label names the category it meets, and a course carries the whole category, never part of it (policy 100.149).",
+   "why": "The tool uses these labels to show which General Education requirement an award can meet.",
+   "default": true,
+   "section": "registrar"
+  },
+  {
+   "id": "levels",
+   "kind": "confirm",
+   "label": "Courses numbered 1000 to 2999 are introductory and 3000 to 4999 are advanced.",
+   "why": "Evaluators recommend a level; the tool suggests one from the course a student aims at.",
+   "default": true,
+   "section": "registrar"
+  },
+  {
+   "id": "liberal",
+   "kind": "confirm",
+   "label": "A course the catalog does not mark “Liberal” is not liberal arts and sciences.",
+   "why": "The catalog prints only “Liberal”, so we need to know what no mark means.",
+   "default": true,
+   "section": "registrar"
+  },
+  {
+   "id": "degree-minimums",
+   "kind": "choice",
+   "label": "Which bachelor’s degree minimums apply now?",
+   "why": "Two catalog pages disagree; the tool checks a degree plan against one of them.",
+   "options": [
+    "120 credits, with 90, 60 or 30 in liberal arts and sciences (degree program policy, 9/1/2024)",
+    "124 credits, with 94, 62 or 32 in liberal arts and sciences (older degree design grid)"
+   ],
+   "default": "120 credits, with 90, 60 or 30 in liberal arts and sciences (degree program policy, 9/1/2024)",
+   "section": "registrar"
+  },
+  {
+   "id": "fee-when",
+   "kind": "choice",
+   "label": "When is the $700 iCPL fee charged?",
+   "why": "The tool shows the student when the fee will post; it never takes payment itself.",
+   "options": [
+    "When the Office of Prior Learning accepts the request",
+    "When the office of academic review accepts the request",
+    "At another point (tell us in a note)"
+   ],
+   "default": "When the Office of Prior Learning accepts the request",
+   "section": "registrar"
+  },
+  {
+   "id": "transcript",
+   "kind": "longtext",
+   "label": "How does credit for prior learning appear on the transcript?",
+   "why": "So the record sent to the registrar carries exactly what the transcript needs.",
+   "default": "Each award shows its title, credits and level, with credit for prior learning as the source, and no grade.",
+   "section": "registrar"
+  },
+  {
+   "id": "learning-description",
+   "kind": "files",
+   "label": "The learning description template and the writing guidance students get today (the iPLA guide, PLA Planner guides)",
+   "why": "Students will write in the new tool, so its prompts should be the ones your students and mentors already know.",
+   "accept": [
+    "pdf",
+    "docx",
+    "doc",
+    "rtf",
+    "odt",
+    "txt",
+    "md",
+    "html",
+    "pptx"
+   ],
+   "section": "faculty"
+  },
+  {
+   "id": "evaluator-report",
+   "kind": "files",
+   "label": "The evaluator recommendation report template and any scoring rubric evaluators use",
+   "why": "The tool starts each report pre-filled and will not let one be sent with a required part missing.",
+   "accept": [
+    "pdf",
+    "docx",
+    "doc",
+    "rtf",
+    "odt",
+    "txt",
+    "md",
+    "html",
+    "pptx"
+   ],
+   "section": "faculty"
+  },
+  {
+   "id": "samples",
+   "kind": "files",
+   "label": "A few past learning descriptions and evaluator reports, with every student detail removed",
+   "why": "Real examples let us test the tool on the kind of writing it will see, and calibrate the rubric.",
+   "accept": [
+    "pdf",
+    "docx",
+    "doc",
+    "rtf",
+    "odt",
+    "txt",
+    "md",
+    "html",
+    "pptx"
+   ],
+   "section": "faculty"
+  },
+  {
+   "id": "standing-evaluations",
+   "kind": "files",
+   "label": "Standing evaluations or PLA guides your faculty already approved (for example the Human Services PLA guides)",
+   "why": "The same learning is then offered first, instead of being assessed from scratch again.",
+   "accept": [
+    "pdf",
+    "docx",
+    "doc",
+    "rtf",
+    "odt",
+    "txt",
+    "md",
+    "html",
+    "pptx"
+   ],
+   "section": "faculty"
+  },
+  {
+   "id": "procedures",
+   "kind": "choice",
+   "label": "Which procedures are in force today?",
+   "why": "The 2007 procedures and the 2025 policy share the number 100.101, and the tool follows one set of rules.",
+   "options": [
+    "The 2025 Credit for Prior Learning Policy, with the 2007 procedures wherever the policy is silent",
+    "Only the 2025 policy",
+    "Something else (tell us in a note)"
+   ],
+   "default": "The 2025 Credit for Prior Learning Policy, with the 2007 procedures wherever the policy is silent",
+   "section": "faculty"
+  },
+  {
+   "id": "office-name",
+   "kind": "choice",
+   "label": "What should the tool call the office that runs prior learning?",
+   "why": "The tool uses the names people already use.",
+   "options": [
+    "Office of Prior Learning",
+    "Center for Assessment and Review (COAR)"
+   ],
+   "default": "Office of Prior Learning",
+   "section": "faculty"
+  },
+  {
+   "id": "limits",
+   "kind": "confirm",
+   "label": "Evaluations are placed with an evaluator within 30 days, finished within 45 days, and an evaluator assesses at most 20 credits for one student.",
+   "why": "The tool tracks these deadlines and warns before they are missed.",
+   "default": true,
+   "section": "faculty"
+  },
+  {
+   "id": "appeals",
+   "kind": "files",
+   "label": "The steps a student follows to appeal a prior learning decision",
+   "why": "The tool produces the appeal form and tells students how to appeal.",
+   "accept": [
+    "pdf",
+    "docx",
+    "doc",
+    "rtf",
+    "odt",
+    "txt",
+    "md",
+    "html",
+    "pptx"
+   ],
+   "section": "faculty"
+  },
+  {
+   "id": "areas",
+   "kind": "confirm",
+   "label": "Start with these six areas of study: Business, Management and Economics; Public Affairs; Community and Human Services; Science, Mathematics and Technology; Educational Studies; Nursing.",
+   "why": "These are the areas we have mapped from the public catalog; others can be added at any time.",
+   "default": true,
+   "section": "faculty"
+  },
+  {
+   "id": "ai-off",
+   "kind": "confirm",
+   "label": "The AI review starts switched off, and is turned on only after the faculty senate and UUP have seen it.",
+   "why": "Faculty keep the choice; nothing changes their work until they agree.",
+   "default": true,
+   "section": "faculty"
+  },
+  {
+   "id": "hosting",
+   "kind": "choice",
+   "label": "Where should the tool run?",
+   "why": "We can show you a working copy first and hand over a package for Azure after.",
+   "options": [
+    "A review copy on our servers first, then a package to run in SUNY Empire’s Azure",
+    "In SUNY Empire’s Azure from the start"
+   ],
+   "default": "A review copy on our servers first, then a package to run in SUNY Empire’s Azure",
+   "section": "it"
+  },
+  {
+   "id": "banner-connection",
+   "kind": "choice",
+   "label": "How should awarded credit reach Banner?",
+   "why": "A filled-in form needs nothing from IT on day one; the connection can follow.",
+   "options": [
+    "Start with the filled-in registrar form, and turn on the Banner connection later",
+    "Connect to Banner from the start"
+   ],
+   "default": "Start with the filled-in registrar form, and turn on the Banner connection later",
+   "section": "it"
+  },
+  {
+   "id": "notes-design",
+   "kind": "files",
+   "label": "The design of the Lotus Notes prior learning databases: forms, fields and views (a design export or screenshots, no student records)",
+   "why": "Every open request and past decision is carried over before Notes is turned off, so we need to know how they are stored.",
+   "accept": [
+    "csv",
+    "doc",
+    "docx",
+    "html",
+    "jpeg",
+    "jpg",
+    "json",
+    "md",
+    "odt",
+    "pdf",
+    "png",
+    "pptx",
+    "rtf",
+    "txt",
+    "xls",
+    "xlsx",
+    "xml",
+    "zip"
+   ],
+   "section": "it"
+  },
+  {
+   "id": "notes-size",
+   "kind": "text",
+   "label": "About how many requests, reports and decisions are in Notes today?",
+   "why": "It sizes the move and the checks that every record arrived intact.",
+   "default": "We do not know yet; we will count them from the design export.",
+   "section": "it"
+  },
+  {
+   "id": "screenshots",
+   "kind": "files",
+   "label": "Screenshots of the current process in Notes and the PLA Planner, with student details covered",
+   "why": "Faculty want an upgrade, not a change of habits: we keep what they rely on and remove the extra steps.",
+   "accept": [
+    "png",
+    "jpg",
+    "jpeg",
+    "pdf",
+    "docx",
+    "pptx"
+   ],
+   "section": "it"
+  },
+  {
+   "id": "entra",
+   "kind": "text",
+   "label": "Who in IT can register the app for Microsoft sign-in?",
+   "why": "Sign-in needs one app registration in your Microsoft tenant.",
+   "default": "The person who sent this page; we will send the request to them.",
+   "section": "it"
+  },
+  {
+   "id": "access-policy",
+   "kind": "files",
+   "label": "Your accessibility policy, or the requirements you give vendors (for example a VPAT template)",
+   "why": "We test every screen against them as well as against WCAG.",
+   "accept": [
+    "pdf",
+    "docx",
+    "doc",
+    "rtf",
+    "odt",
+    "txt",
+    "md",
+    "html",
+    "pptx"
+   ],
+   "section": "access"
+  },
+  {
+   "id": "wcag",
+   "kind": "confirm",
+   "label": "Every screen and every form the tool produces meets WCAG 2.1 AA, ahead of the 26 April 2027 ADA Title II date.",
+   "why": "So nobody is shut out, and the university meets the new federal rule.",
+   "default": true,
+   "section": "access"
+  },
+  {
+   "id": "ferpa-agreement",
+   "kind": "files",
+   "label": "Your agreement template for outside services that handle student records (school official / FERPA terms)",
+   "why": "Every model provider and host signs it before any request is read.",
+   "accept": [
+    "pdf",
+    "docx",
+    "doc",
+    "rtf",
+    "odt",
+    "txt",
+    "md",
+    "html",
+    "pptx"
+   ],
+   "section": "security"
+  },
+  {
+   "id": "ai-policy",
+   "kind": "files",
+   "label": "SUNY Empire’s AI policy or its current draft, and any AI review checklist",
+   "why": "The AI review is built to pass your own review under SUNY’s AI policy.",
+   "accept": [
+    "pdf",
+    "docx",
+    "doc",
+    "rtf",
+    "odt",
+    "txt",
+    "md",
+    "html",
+    "pptx"
+   ],
+   "section": "security"
+  },
+  {
+   "id": "retention",
+   "kind": "longtext",
+   "label": "How long should prior learning records be kept?",
+   "why": "The tool keeps every version and decision; it needs to know when it may let them go.",
+   "default": "As long as the student’s academic record, the same as other academic records.",
+   "section": "security"
+  },
+  {
+   "id": "classification",
+   "kind": "confirm",
+   "label": "Learning descriptions and evaluator reports are FERPA education records, classified as confidential.",
+   "why": "It decides who can see them, and how they are stored and logged.",
+   "default": true,
+   "section": "security"
+  }
+ ],
+ "defaults": {
+  "needs-where-the-amounts-and-due-dates-come-from-and-how-cu": "The $700 iCPL fee is posted and collected in Banner. The tool only shows the student that it is due, and never takes payment.",
+  "needs-which-staff-and-which-people-each-may-see": "Evaluators see only the requests assigned to them; the Office of Prior Learning sees all requests; the committee sees the reports sent to it; the registrar sees awarded credit; auditors can read everything and change nothing.",
+  "needs-access-to-the-outside-service-under-its-own-cred": "The outside service is Banner. IT provides a service account when the Banner connection is turned on; until then the tool produces the registrar’s form.",
+  "needs-a-way-to-reach-each-person-and-their-consent-to": "Use university email addresses from sign-in; students choose in their settings whether they also get Teams or text messages.",
+  "needs-quiet-hours-and-each-person-s-time-zone": "No messages between 9 pm and 8 am Eastern time, except to staff who choose otherwise."
+ },
+ "words": {
+  "the outside service and its owner": "the student information system (Banner) and the registrar"
+ }
+}

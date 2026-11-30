@@ -1,0 +1,14 @@
+# Builds and pushes the intake receiver's image. Run from Cloud Shell by deploy/cloudshell.sh; no trigger points here.
+steps:
+  - id: test
+    name: node:22-slim
+    entrypoint: bash
+    args: ['-c', 'cd intake && node --test "test/**/*.test.ts"']
+  - id: image
+    name: gcr.io/cloud-builders/docker
+    args: ['build', '-f', 'intake/Dockerfile', '-t', '${_IMAGE}', '.']
+images: ['${_IMAGE}']
+substitutions:
+  _IMAGE: us-central1-docker.pkg.dev/${PROJECT_ID}/zthr/intake:latest
+options:
+  machineType: E2_MEDIUM

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NEXTCLOUD, Unsafe, checkName, checkSize, inspect, sniff } from './index.ts';
+import { NEXTCLOUD, Unsafe, checkName, checkSize, inspect, screen, sniff } from './index.ts';
 
 test('names a client on another system could not hold, or the server must never keep, are refused with a reason', () => {
   for (const bad of ['.htaccess', '.HTACCESS', 'report.docx.part', 'x.filepart', 'CON', 'con.txt', 'LPT1.log', 'notes.', 'notes ', 'a\u0001b'])
@@ -123,4 +123,41 @@ test('bytes too short to hold a signature match nothing', () => {
   assert.equal(sniff(Uint8Array.from([0x25, 0x50])), null);
   assert.equal(sniff(Uint8Array.from([0x52, 0x49, 0x46, 0x46])), null);
   assert.equal(sniff(Uint8Array.from([0x66, 0x74, 0x79, 0x70])), null);
+});
+
+test('text with student details is flagged, each kind counted and never quoted', () => {
+  const t = 'Student name: Ana Lopez\nStudent ID: A00123456\nSSN 123-45-6789 and 123 45 6789\nDOB: 04/05/1990\nFinal grade: B+\nGPA - 3.5';
+  const s = screen(t);
+  assert.equal(s.flagged, true);
+  assert.deepEqual(s.signs, { ssn: 2, 'student id': 1, 'student name': 1, 'birth date': 1, grade: 2 });
+  assert.ok(!JSON.stringify(s).includes('Ana'), 'no value is returned');
+});
+
+test('a course document with no student in it is not flagged', () => {
+  const syllabus = 'BUSN 3010 Business Ethics, 4 credits. Instructor: Dr. Rivera, rivera@sunyempire.edu, 518-587-2100.\nOutcomes: students will analyse ethical frameworks. Students: read chapter 2. Office hours Tuesday.\nCRN 40213, Fall 2026, zip 12866. Grading: A = 93-100.';
+  assert.deepEqual(screen(syllabus), { flagged: false, signs: {} });
+  assert.deepEqual(screen(''), { flagged: false, signs: {} });
+});
+
+test('each student id form is recognised, and look-alikes are not', () => {
+  for (const id of ['A12345678', '@12345678', 'Banner ID 00412345', 'student # 1234567', 'SUNY id: X12345', 'emplid 7654321', 'Student No. 123456', 'student no 123456', 'student id : 123456', 'student  id\t#  @123456', 'student number:A123456']) assert.equal(screen(id).signs['student id'], 1, id);
+  for (const no of ['A1234567', 'A123456789', 'XA12345678', 'a12345678b', 'student id 1234', 'x@12345678', 'id 12345678']) assert.equal(screen(no).signs['student id'], undefined, no);
+});
+
+test('social security numbers need one separator used twice, and nothing joined on either side', () => {
+  for (const ok of ['123-45-6789', '123 45 6789', '(123-45-6789)']) assert.equal(screen(ok).signs.ssn, 1, ok);
+  for (const no of ['123-45 6789', '123456789', '1123-45-6789', '123-45-67890', '9-123-45-6789', '123-45-6789-1', '12-345-6789']) assert.equal(screen(no).signs.ssn, undefined, no);
+});
+
+test('names are flagged only after a student label and a separator, starting with a capital', () => {
+  for (const ok of ['Student: Ana', 'Student’s Name - Bo', "student's full name: Cy", 'Name of the student – Di', 'STUDENT NAME:Fa', 'student  \t name :  Ga', 'Student full  \tname: Ha', 'Student name: Ana Lopez']) assert.equal(screen(ok).signs['student name'], 1, ok);
+  for (const no of ['Students: read chapter 2', 'Student: ana', 'Student: AB', 'Student name: ', 'student work: A', 'The student: 4 credits', 'studentname: Ab', 'student fullname: Ab', 'student full: Ab', 'student xname: Ab', 'student full xname: Ab']) assert.equal(screen(no).signs['student name'], undefined, no);
+});
+
+test('birth dates and grades need their label and a value', () => {
+  for (const ok of ['Date of birth 1/2/90', 'date  of \t birth: 1', 'birthdate: 1990', 'birth  date 2', 'D.O.B. - 3', 'dob:4', 'Birth Date – 5']) assert.equal(screen(ok).signs['birth date'], 1, ok);
+  for (const no of ['date of birth unknown', 'dob', 'doberman 3', 'dateof birth 1', 'date ofbirth 1', 'datexof birth 1', 'date ofxbirth 1']) assert.equal(screen(no).signs['birth date'], undefined, no);
+  for (const ok of ['Final grade: A', 'final  \t grade:  \t B', 'final grade - C-', 'Grade awarded: 4', 'grade  awarded:4', 'GPA: 3.75', 'gpa – F', 'gpa:D+']) assert.equal(screen(ok).signs.grade, 1, ok);
+  for (const no of ['Final grade: E', 'final grade: Al', 'GPA 3.5', 'grade: A', 'final grade: A++', 'GPA: x', 'final grade: B-1', 'finalgrade: A', 'gradeawarded: A', 'finalxgrade: A', 'gradexawarded: A']) assert.equal(screen(no).signs.grade, undefined, no);
+  assert.equal(screen('Final grade: A+ then GPA: 3.0 and GPA: 2').signs.grade, 3);
 });
