@@ -36,13 +36,21 @@ test('a part no journey walks is an edge: is it needed at all?', () => {
   assert.ok(edges(p, r).some((x) => x.kind === 'unneeded'));
 });
 
-test('the gauge keeps a change only when no one is worse off and something is removed or someone raised', () => {
+test('the gauge keeps a change only when no one is worse off and someone is raised or something removed; a change it cannot see is not kept', () => {
   const plain = walk('food-pantry-volunteers');
-  const more = walk('food-pantry-volunteers', '\nIt works when: the coordinator sees a weekly chart of every shift, every volunteer and every hour\n');
-  assert.equal(keep(more, plain).keep, true, 'taking out a part nobody needed is kept');
-  assert.match(keep(more, plain).why, /fewer parts|fewer outcome|fewer places|better for/);
   assert.equal(keep(plain, plain).keep, false, 'a change the gauge cannot see is not kept');
-  assert.equal(keep(plain, more).keep, false, 'adding a part that raises no one is not kept');
+  const raised = { ...plain, r: { ...plain.r, people: plain.r.people.map((x, i) => (i === 0 ? { ...x, grade: 'A' } : x)) } };
+  const lower = { ...plain, r: { ...plain.r, people: plain.r.people.map((x, i) => (i === 0 ? { ...x, grade: 'B' } : x)) } };
+  assert.match(keep(lower, raised).why, /better for/);
+  assert.equal(keep(lower, raised).keep, true);
+});
+
+test('planted: a cut that takes away what a person comes to do is never kept, however much it saves', () => {
+  const more = walk('food-pantry-volunteers', '\nIt works when: the coordinator sees a weekly chart of every shift, every volunteer and every hour\n');
+  const plain = walk('food-pantry-volunteers');
+  const v = keep(more, plain);
+  assert.equal(v.keep, false);
+  assert.match(v.why, /takes away what people come to do/);
 });
 
 test('planted: a change that leaves anyone worse off is never kept, whatever else it improves', () => {
