@@ -40,6 +40,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "allow-listed https hosts",
+        "every network call app code makes: webhooks, the weather service, campus services, sign-in keys"
       ]
     },
     {
@@ -52,6 +56,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "pseudonymous record of what the factory and the product did",
+        "an append-only, pseudonymous record of what the factory and the product did, for the console, the app admin and outcome measures"
       ]
     },
     {
@@ -64,6 +72,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "walks every action from every state to a fixpoint",
+        "walking a deterministic model to a fixpoint: every action from every reachable state, with invariants checked on every step and frozen snapshots instead of replays"
       ]
     },
     {
@@ -76,6 +88,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "gates that count only after planted defects make them fail",
+        "named checks that must go red on planted defects before they count, with proofs pinned to their definitions, and ratchets that only tighten"
       ]
     },
     {
@@ -90,6 +106,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "locked journey cards",
+        "journey cards: whole user goals with forbidden outcomes and budgets, locked by hash and run in every mode and channel"
       ]
     },
     {
@@ -102,6 +122,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "model calls behind one interface",
+        "the one model client: metered, swappable for a twin, and used only inside a deterministic sandwich"
       ]
     },
     {
@@ -114,6 +138,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "idempotent dispatches confirmed by lookup",
+        "background work that writes to someone else's system on a person's behalf (bookings, requests, submissions), and any scheduled job that two processes might both try to run"
       ]
     },
     {
@@ -126,6 +154,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "phrase rules and carelessness checks for any text",
+        "any text a person will read from an automated system: reading grade against their chosen level, phrase rules for tone, and catching careless output"
       ]
     },
     {
@@ -138,6 +170,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "canary tracing of sensitive fields and small-cell suppression",
+        "proving, on every build, that sensitive facts reach only the places their class allows, and finding the field that leaked and where"
       ]
     },
     {
@@ -153,6 +189,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "a multi-family review panel that can fail a change",
+        "configuring a review panel of several model families and the shape of their verdicts"
       ]
     },
     {
@@ -167,6 +207,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "outbound gate and refuse-to-start",
+        "the safety screen, sealed facts and their consent ledger, approval tokens and the outbound gate, refusing to start misconfigured, and the deterministic sandwich"
       ]
     },
     {
@@ -179,6 +223,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "owner-scoped document store and the classified data declaration",
+        "any app that keeps records about people and must be able to hand a person their whole record or erase it"
       ]
     },
     {
@@ -191,6 +239,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "health and OpenAPI for synthetic services",
+        "standing in for a service you do not own (dining, transit, room booking, a job board, a learning platform) so tests, walks and demos can rely on it, with a contract that a real vendor can later be checked against"
       ]
     },
     {
@@ -203,6 +255,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "twins of outside services (SMS, mail, calendars) with calibration dates",
+        "behavioral clones of services you do not own, fitted to recorded probes, with a calibration check that fails the twin when the real service changes"
       ]
     },
     {
@@ -215,6 +271,10 @@
         "conflicts",
         "companions",
         "secrets"
+      ],
+      "answers": [
+        "themed page parts shared by the app and the factory console",
+        "escaped HTML components, light and dark tokens, and the shells for the app and the consoles, shared by every screen"
       ]
     },
     {
@@ -222,70 +282,112 @@
       "purpose": "Timeouts with abort, bounded full-jitter retries, and a circuit breaker that half-opens on its own",
       "requires": [],
       "tests": 4,
-      "home": "intent/blocks/resilience"
+      "home": "intent/blocks/resilience",
+      "answers": [
+        "bounded full-jitter retries",
+        "a circuit breaker that half-opens on its own",
+        "timeouts, retries and circuit breakers"
+      ]
     },
     {
       "name": "idempotency",
       "purpose": "One result per idempotency key: repeats replay it, different content is refused, concurrent repeats wait",
       "requires": [],
       "tests": 4,
-      "home": "intent/blocks/idempotency"
+      "home": "intent/blocks/idempotency",
+      "answers": [
+        "one result per idempotency key",
+        "idempotent requests: one result per key"
+      ]
     },
     {
       "name": "money",
       "purpose": "Whole minor units per currency, half-even rounding, and splits that always add back to the total",
       "requires": [],
       "tests": 4,
-      "home": "intent/blocks/money"
+      "home": "intent/blocks/money",
+      "answers": [
+        "calculate amounts of money in whole cents with one rounding rule",
+        "split an amount so the shares add back to the total",
+        "currency amounts that never use floating point"
+      ]
     },
     {
       "name": "conflicts",
       "purpose": "Versioned saves with a three-way merge of fields that do not clash, and the exact fields that do",
       "requires": [],
       "tests": 5,
-      "home": "intent/blocks/conflicts"
+      "home": "intent/blocks/conflicts",
+      "answers": [
+        "versioned saves with a three-way merge of fields that do not clash"
+      ]
     },
     {
       "name": "paging",
       "purpose": "Stable keyset paging with opaque cursors, and only declared sorts and filters",
       "requires": [],
       "tests": 6,
-      "home": "intent/blocks/paging"
+      "home": "intent/blocks/paging",
+      "answers": [
+        "stable keyset paging with opaque cursors",
+        "lists: paging, sorting and filters"
+      ]
     },
     {
       "name": "retention",
       "purpose": "Trash with dependents, restore of all of it, and a retention sweep plan with reasons",
       "requires": [],
       "tests": 3,
-      "home": "intent/blocks/retention"
+      "home": "intent/blocks/retention",
+      "answers": [
+        "a retention sweep plan with reasons",
+        "trash and restore, and the retention sweep"
+      ]
     },
     {
       "name": "watchdog",
       "purpose": "Missed, overlong, failed and overlapping scheduled runs, and a lease so one copy runs at a time",
       "requires": [],
       "tests": 3,
-      "home": "intent/blocks/watchdog"
+      "home": "intent/blocks/watchdog",
+      "answers": [
+        "failed and overlapping scheduled runs",
+        "a lease so one copy runs at a time"
+      ]
     },
     {
       "name": "expiry",
       "purpose": "Everything with an expiry date, and the alert each needs today",
       "requires": [],
       "tests": 2,
-      "home": "intent/blocks/expiry"
+      "home": "intent/blocks/expiry",
+      "answers": [
+        "everything with an expiry date, and the alert each needs today"
+      ]
     },
     {
       "name": "tree",
       "purpose": "Folders and files with stable ids, where a change re-tags every ancestor and keeps folder sizes, so sync skips unchanged subtrees",
       "requires": [],
       "tests": 50,
-      "home": "intent/blocks/tree"
+      "home": "intent/blocks/tree",
+      "answers": [
+        "folders and files with stable ids",
+        "where a change re-tags every ancestor and keeps folder sizes",
+        "so sync skips unchanged subtrees",
+        "a namespace tree: folders and files with stable ids, where every change gives the changed node and each of its ancestors a new etag, and keeps each folder's total size"
+      ]
     },
     {
       "name": "objects",
       "purpose": "Bytes streamed once with checksums computed on the way, byte ranges, and parts joined in the store; memory and disk stores",
       "requires": [],
       "tests": 8,
-      "home": "intent/blocks/objects"
+      "home": "intent/blocks/objects",
+      "answers": [
+        "bytes streamed once with checksums computed on the way",
+        "an object store for file bytes: write a stream once and get back its size and checksums computed on the way through, read all of it or a byte range, and join stored parts into one object without passing the bytes back through the caller"
+      ]
     },
     {
       "name": "uploads",
@@ -294,35 +396,57 @@
         "objects"
       ],
       "tests": 10,
-      "home": "intent/blocks/uploads"
+      "home": "intent/blocks/uploads",
+      "answers": [
+        "resumable chunked uploads",
+        "joined in a tree of compose calls",
+        "resumable uploads: a session collects numbered chunks in any order, a repeated chunk replaces the earlier one, and assembly joins them in number order into one object, in the store, without the bytes coming back through the app"
+      ]
     },
     {
       "name": "leases",
       "purpose": "Exclusive holds with owners, tokens and time limits that end on their own, covering everything below a folder when deep",
       "requires": [],
       "tests": 6,
-      "home": "intent/blocks/leases"
+      "home": "intent/blocks/leases",
+      "answers": [
+        "tokens and time limits that end on their own",
+        "covering everything below a folder when deep",
+        "leases on named resources: an exclusive hold with an owner, a token and a time limit, that ends on its own when the time runs out, so a crashed holder can never lock anyone out for good"
+      ]
     },
     {
       "name": "grants",
       "purpose": "Permissions to people, groups and links, never more than the giver has; link passwords hashed and throttled; expiries",
       "requires": [],
       "tests": 35,
-      "home": "intent/blocks/grants"
+      "home": "intent/blocks/grants",
+      "answers": [
+        "link passwords hashed and throttled",
+        "grants: one person gives another person, a group, or anyone holding a link, a stated set of permissions on one resource and everything under it"
+      ]
     },
     {
       "name": "devices",
       "purpose": "A browser sign-in flow that hands a new app its own hashed password once; revoke one device, or wipe it remotely",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/devices"
+      "home": "intent/blocks/devices",
+      "answers": [
+        "a browser sign-in flow that hands a new app its own hashed password once",
+        "device sessions: a new app signs in through a browser once and gets its own long random app password, which is stored only as a hash and can be revoked or marked for remote wipe without touching any other device"
+      ]
     },
     {
       "name": "dav",
       "purpose": "The DAV core: a namespace-aware XML reader that refuses DTDs, the multistatus writer, and the WebDAV headers",
       "requires": [],
       "tests": 41,
-      "home": "intent/blocks/dav"
+      "home": "intent/blocks/dav",
+      "answers": [
+        "a namespace-aware XML reader that refuses DTDs",
+        "the DAV core: a small namespace-aware XML reader and writer, the multistatus response every DAV method answers with, and the headers WebDAV adds (Depth, Destination, Overwrite, If, Timeout)"
+      ]
     },
     {
       "name": "oracle",
@@ -331,91 +455,154 @@
         "dav"
       ],
       "tests": 17,
-      "home": "intent/blocks/oracle"
+      "home": "intent/blocks/oracle",
+      "answers": [
+        "the differential oracle: the system being replaced is the measuring stick"
+      ]
     },
     {
       "name": "ratelimit",
       "purpose": "Token buckets per key that say how long to wait, and failure counts that slow only mistakes, with bounded memory",
       "requires": [],
       "tests": 13,
-      "home": "intent/blocks/ratelimit"
+      "home": "intent/blocks/ratelimit",
+      "answers": [
+        "token buckets per key that say how long to wait",
+        "failure counts that slow only mistakes",
+        "rate limits by key: a token bucket per key (an address, an account, a link), refilled continuously, with a separate failure counter for things that should slow down only on mistakes (wrong passwords)"
+      ]
     },
     {
       "name": "uploadsafe",
       "purpose": "Names a client could not hold refused before any bytes are kept, size limits, and the real type read from the first bytes",
       "requires": [],
       "tests": 12,
-      "home": "intent/blocks/uploadsafe"
+      "home": "intent/blocks/uploadsafe",
+      "answers": [
+        "names a client could not hold refused before any bytes are kept",
+        "the real type read from the first bytes",
+        "upload safety: what a file may be called and how large it may be, checked before any bytes are kept, and what it really is, read from its first bytes"
+      ]
     },
     {
       "name": "validate",
       "purpose": "One schema per input and one error format: every problem at once, each with its path and a message, as problem details for APIs and field errors for forms",
       "requires": [],
       "tests": 26,
-      "home": "intent/blocks/validate"
+      "home": "intent/blocks/validate",
+      "answers": [
+        "one schema per input and one error format",
+        "as problem details for APIs and field errors for forms",
+        "validation: one schema for every input, and one error format for every failure"
+      ]
     },
     {
       "name": "config",
       "purpose": "Typed settings and secrets by name, refusing to start when one is missing or unsafe, an inventory that never shows a value, rotation dates and drift",
       "requires": [],
       "tests": 7,
-      "home": "intent/blocks/config"
+      "home": "intent/blocks/config",
+      "answers": [
+        "typed settings and secrets by name",
+        "refusing to start when one is missing or unsafe",
+        "configuration and secrets: every setting is declared once with its type, default and whether it is a secret; the service reads them all at start and refuses to start when one is missing, malformed or unsafe for the environment, saying which and why"
+      ]
     },
     {
       "name": "observe",
       "purpose": "Structured logs redacted where written, errors grouped by kind and place, metrics with percentiles, and traces carried through async work",
       "requires": [],
       "tests": 32,
-      "home": "intent/blocks/observe"
+      "home": "intent/blocks/observe",
+      "answers": [
+        "structured logs redacted where written",
+        "errors grouped by kind and place",
+        "traces carried through async work",
+        "observability: structured logs with sensitive fields redacted where they are written, errors grouped by where they happened and linked to the request, the build and the feature, metrics (counters and latency histograms), and traces that follow one request through every block it touches"
+      ]
     },
     {
       "name": "health",
       "purpose": "Readiness with deadlines, the running version, graceful drain on shutdown, maintenance windows, the environment badge and the status model",
       "requires": [],
       "tests": 5,
-      "home": "intent/blocks/health"
+      "home": "intent/blocks/health",
+      "answers": [
+        "the environment badge and the status model",
+        "health and lifecycle: liveness (the process answers), readiness (every dependency it needs answers, within a deadline), the build it is, and an orderly shutdown that stops taking work, lets what is in flight finish within a grace period, and then stops"
+      ]
     },
     {
       "name": "jobs",
       "purpose": "A queue with jittered retries, dead letters and replay, keyed jobs, long tasks with progress and cancel, checkpointed backfills with a dry run, and cron",
       "requires": [],
       "tests": 24,
-      "home": "intent/blocks/jobs"
+      "home": "intent/blocks/jobs",
+      "answers": [
+        "long tasks with progress and cancel",
+        "checkpointed backfills with a dry run",
+        "background work: a queue of jobs, each run by a handler for its kind, retried with jittered backoff when it fails, and moved to a dead-letter list with its last error once its attempts are spent, where it waits for a fix and a replay"
+      ]
     },
     {
       "name": "audit",
       "purpose": "A hash-chained audit log of changes and sensitive reads, verifiable end to end and against a published head, with a conditional append so instances sharing a store cannot fork the chain",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/audit"
+      "home": "intent/blocks/audit",
+      "answers": [
+        "a hash-chained audit log of changes and sensitive reads",
+        "verifiable end to end and against a published head",
+        "a conditional append so instances sharing a store cannot fork the chain",
+        "the audit log: an append-only record of who did what to which record, and who read sensitive data, each entry chained to the one before by a hash, so removing or changing any entry breaks every hash after it"
+      ]
     },
     {
       "name": "crypto",
       "purpose": "Envelope encryption bound to its record with a rotating key ring, purpose-bound expiring signed tokens, constant-time comparison and random ids",
       "requires": [],
       "tests": 10,
-      "home": "intent/blocks/crypto"
+      "home": "intent/blocks/crypto",
+      "answers": [
+        "envelope encryption bound to its record with a rotating key ring",
+        "purpose-bound expiring signed tokens",
+        "constant-time comparison and random ids",
+        "cryptography a product needs, with the choices made once: envelope encryption at rest (AES-256-GCM with a key ring, so keys rotate without re-encrypting everything at once, and old ciphertexts still open), signed tokens with an expiry and a purpose (HMAC-SHA-256, so a token for one purpose never works for another), constant-time comparison, and random identifiers"
+      ]
     },
     {
       "name": "rbac",
       "purpose": "Roles and grants declared once, narrowed by record rules, refusals that win, and the same evaluator explaining every decision and filtering lists",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/rbac"
+      "home": "intent/blocks/rbac",
+      "answers": [
+        "the same evaluator explaining every decision and filtering lists",
+        "roles and permissions: declared once, enforced by one evaluator, and explained by the same evaluator"
+      ]
     },
     {
       "name": "secheaders",
       "purpose": "Strict browser headers with script nonces and features off by default, session cookie attributes, and cross-site request checks",
       "requires": [],
       "tests": 12,
-      "home": "intent/blocks/secheaders"
+      "home": "intent/blocks/secheaders",
+      "answers": [
+        "strict browser headers with script nonces and features off by default",
+        "cross-site request checks",
+        "safe defaults for browsers: the response headers every page and API answer carries (a strict content security policy with per-response nonces for any inline script, no framing, no sniffing, HTTPS only, no referrer leak, no powerful features unless asked for), and protection against cross-site requests: a per-session token every change must carry, checked in constant time, plus a check that a change comes from this site's own pages"
+      ]
     },
     {
       "name": "apikeys",
       "purpose": "Scoped API keys shown once and kept as hashes, found by prefix, rotated with an overlap, expired and revoked",
       "requires": [],
       "tests": 12,
-      "home": "intent/blocks/apikeys"
+      "home": "intent/blocks/apikeys",
+      "answers": [
+        "scoped API keys shown once and kept as hashes",
+        "aPI keys: issued with scopes and an expiry, shown once, kept only as a hash, found by a public prefix so a lookup never scans, rotated with an overlap so callers move to the new key without an outage, and revoked one at a time"
+      ]
     },
     {
       "name": "accounts",
@@ -425,112 +612,197 @@
         "audit"
       ],
       "tests": 46,
-      "home": "intent/blocks/accounts"
+      "home": "intent/blocks/accounts",
+      "answers": [
+        "time-boxed act-as and break-glass that are recorded and announced",
+        "accounts and organisations: sign-up with an emailed confirmation (a sign-up with an address that already has an account looks the same to the caller and tells the owner instead, and sign-in costs the same whether or not the address has an account, so neither reveals who has one), invitations into an organisation with a role, password reset by a single-use expiring link, and a lifecycle (invited, active, deactivated, offboarded) where offboarding removes every membership and grant on the way out"
+      ]
     },
     {
       "name": "sessions",
       "purpose": "Sessions with idle and absolute limits and a warning before expiry, ending all sessions, TOTP enrolment and checking (RFC 6238, no replay) and single-use recovery codes",
       "requires": [],
       "tests": 22,
-      "home": "intent/blocks/sessions"
+      "home": "intent/blocks/sessions",
+      "answers": [
+        "sessions with idle and absolute limits and a warning before expiry",
+        "tOTP enrolment and checking (RFC 6238, no replay) and single-use recovery codes",
+        "sessions and a second factor"
+      ]
     },
     {
       "name": "oidc",
       "purpose": "OpenID Connect sign-in: state, nonce and PKCE, a JWKS cache, and ID token checks (RS256/ES256 only; issuer, audience, expiry, nonce)",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/oidc"
+      "home": "intent/blocks/oidc",
+      "answers": [
+        "openID Connect sign-in",
+        "iD token checks (RS256/ES256 only; issuer, audience, expiry, nonce)",
+        "single sign-on with OpenID Connect (Google, Microsoft, Okta and any certified provider): a sign-in link that carries state, a nonce and a PKCE challenge; the callback that checks the state, exchanges the code, and verifies the ID token's signature against the provider's published keys and its issuer, audience, expiry and nonce before anything in it is believed"
+      ]
     },
     {
       "name": "webhooks",
       "purpose": "Inbound webhooks believed only when signed, recent and not seen before; outbound delivery signed, retried with backoff, parked with the last answer, replayable, with failing endpoints paused",
       "requires": [],
       "tests": 32,
-      "home": "intent/blocks/webhooks"
+      "home": "intent/blocks/webhooks",
+      "answers": [
+        "inbound webhooks believed only when signed"
+      ]
     },
     {
       "name": "flags",
       "purpose": "Feature flags for people, groups, attributes and stable percentage rollouts, a kill switch, an explanation for every answer, and a list of flags past their removal date",
       "requires": [],
       "tests": 4,
-      "home": "intent/blocks/flags"
+      "home": "intent/blocks/flags",
+      "answers": [
+        "attributes and stable percentage rollouts",
+        "a list of flags past their removal date",
+        "feature flags: a flag is off, on, on for named people or groups, or on for a stable percentage of people (the same person always lands the same side, and raising the percentage only ever adds people)"
+      ]
     },
     {
       "name": "cache",
       "purpose": "Read-through cache with one load per key under load, stale-while-refresh, tags, least-recently-used eviction and hit rates; failures are not cached",
       "requires": [],
       "tests": 4,
-      "home": "intent/blocks/cache"
+      "home": "intent/blocks/cache",
+      "answers": [
+        "read-through cache with one load per key under load",
+        "least-recently-used eviction and hit rates"
+      ]
     },
     {
       "name": "consent",
       "purpose": "Terms and consent by version: agreement recorded with when and how, withdrawal as a new record, required re-agreement when a new version needs it",
       "requires": [],
       "tests": 3,
-      "home": "intent/blocks/consent"
+      "home": "intent/blocks/consent",
+      "answers": [
+        "terms and consent by version",
+        "required re-agreement when a new version needs it"
+      ]
     },
     {
       "name": "refdata",
       "purpose": "Versioned code lists with effective and retirement dates, labels as of a day, replacements, and checks that refuse a version which would orphan stored values",
       "requires": [],
       "tests": 3,
-      "home": "intent/blocks/refdata"
+      "home": "intent/blocks/refdata",
+      "answers": [
+        "versioned code lists with effective and retirement dates",
+        "checks that refuse a version which would orphan stored values",
+        "reference data: code lists (countries, statuses, plan types) whose entries take effect and retire on dates"
+      ]
     },
     {
       "name": "notify",
       "purpose": "Notifications by template (escaped, nothing missing), per-category channel choices, quiet hours in the person's zone, digests, bounce suppression, one-click unsubscribe (RFC 8058), reminders that stop when done, and receipts",
       "requires": [],
       "tests": 11,
-      "home": "intent/blocks/notify"
+      "home": "intent/blocks/notify",
+      "answers": [
+        "notifications by template (escaped, nothing missing)",
+        "quiet hours in the person's zone",
+        "one-click unsubscribe (RFC 8058)",
+        "notifications that respect the person"
+      ]
     },
     {
       "name": "comments",
       "purpose": "Threads and replies on any record, @mentions of people who can see it, edits with history, deletion markers, reactions, resolving and unread counts, shown escaped",
       "requires": [],
       "tests": 6,
-      "home": "intent/blocks/comments"
+      "home": "intent/blocks/comments",
+      "answers": [
+        "people leave comments and replies on a record, with mentions of others who can see it",
+        "a discussion thread on a request that keeps its edit history",
+        "resolve a comment thread once it is settled"
+      ],
+      "asks": [
+        "comments",
+        "notes on a request"
+      ]
     },
     {
       "name": "history",
       "purpose": "Field-level change history for any record: rebuild any version, compare two, undo as a new change that refuses to overwrite newer edits, and restore",
       "requires": [],
       "tests": 4,
-      "home": "intent/blocks/history"
+      "home": "intent/blocks/history",
+      "answers": [
+        "field-level change history for any record",
+        "undo as a new change that refuses to overwrite newer edits",
+        "history and undo for any record"
+      ]
     },
     {
       "name": "workflow",
       "purpose": "Declared state machines checked so no record can be stranded, guards that explain, approvals by distinct people who did not ask, reasons for rejection, deadlines that escalate, and a trail",
       "requires": [],
       "tests": 3,
-      "home": "intent/blocks/workflow"
+      "home": "intent/blocks/workflow",
+      "answers": [
+        "a request moves through steps where people approve, change or decline it, with reasons kept",
+        "a request can never get stuck in a step, and each step's status is shown",
+        "approvals by someone other than the person who asked, with deadlines that escalate"
+      ],
+      "asks": [
+        "approves, changes or declines",
+        "where the request stands",
+        "every step"
+      ]
     },
     {
       "name": "events",
       "purpose": "A CloudEvents 1.0 catalogue that refuses undeclared events or missing fields, a hub with replay for reconnecting clients, server-sent events, and presence",
       "requires": [],
       "tests": 6,
-      "home": "intent/blocks/events"
+      "home": "intent/blocks/events",
+      "answers": [
+        "a CloudEvents 1.0 catalogue that refuses undeclared events or missing fields",
+        "a hub with replay for reconnecting clients",
+        "events in CloudEvents 1.0 form, from a catalogue: each event type is declared with its owner, a description, a version and the fields its data must carry, so nothing is published that the catalogue does not describe"
+      ]
     },
     {
       "name": "slo",
       "purpose": "Objectives, error budgets and multi-window burn-rate alerts; incidents with timelines and public notes; postmortems that need a cause, impact and owned actions",
       "requires": [],
       "tests": 5,
-      "home": "intent/blocks/slo"
+      "home": "intent/blocks/slo",
+      "answers": [
+        "error budgets and multi-window burn-rate alerts",
+        "incidents with timelines and public notes",
+        "service levels, alerts and incidents"
+      ]
     },
     {
       "name": "costmeter",
       "purpose": "Usage priced from a rate card and attributed to feature and tenant, free units, budgets that warn and can stop spending, and a month-end forecast",
       "requires": [],
       "tests": 6,
-      "home": "intent/blocks/costmeter"
+      "home": "intent/blocks/costmeter",
+      "answers": [
+        "usage priced from a rate card and attributed to feature and tenant",
+        "budgets that warn and can stop spending",
+        "the cost meter: usage is recorded against meters (requests, storage, model tokens, emails), priced from a rate card, and attributed to a feature and a tenant, so a bill can be explained line by line"
+      ]
     },
     {
       "name": "tabular",
       "purpose": "CSV to RFC 4180 with formula defusing, column mapping suggestions, imports that quarantine bad rows with reasons, rule-based dedupe and merge, and export to CSV, JSON lines and .xlsx",
       "requires": [],
       "tests": 34,
-      "home": "intent/blocks/tabular"
+      "home": "intent/blocks/tabular",
+      "answers": [
+        "cSV to RFC 4180 with formula defusing",
+        "imports that quarantine bad rows with reasons",
+        "rule-based dedupe and merge"
+      ]
     },
     {
       "name": "reports",
@@ -540,28 +812,51 @@
         "jobs"
       ],
       "tests": 8,
-      "home": "intent/blocks/reports"
+      "home": "intent/blocks/reports",
+      "answers": [
+        "parameterised templates and scheduled delivery with a log",
+        "reports from rows: a report names its filters, the dimensions to group by, and measures (count, sum, average, min, max, distinct count), and comes back as a table with a totals row, or pivoted with one dimension across the columns"
+      ]
     },
     {
       "name": "search",
       "purpose": "BM25 full-text search with field weights, accent folding and stemming, prefix while typing, phrases, facets and filters, escaped snippets, and a visibility check on every hit",
       "requires": [],
       "tests": 33,
-      "home": "intent/blocks/search"
+      "home": "intent/blocks/search",
+      "answers": [
+        "people find a record by typing words they remember",
+        "full-text search with filters that only shows what the person may see",
+        "look up a student, request or document by name or words in it"
+      ],
+      "asks": [
+        "search",
+        "look up",
+        "pull up"
+      ]
     },
     {
       "name": "i18n",
       "purpose": "Message catalogues with each language's plural rules, fallback chains with a missing report, Accept-Language negotiation, text direction, Intl formatting, and a completeness check",
       "requires": [],
       "tests": 21,
-      "home": "intent/blocks/i18n"
+      "home": "intent/blocks/i18n",
+      "answers": [
+        "message catalogues with each language's plural rules",
+        "fallback chains with a missing report"
+      ]
     },
     {
       "name": "time",
       "purpose": "Wall time to instant across daylight-saving changes, RRULE recurrence in wall time (daily, weekly, monthly by day or weekday, yearly, until, count, exceptions), and working days",
       "requires": [],
       "tests": 31,
-      "home": "intent/blocks/time"
+      "home": "intent/blocks/time",
+      "answers": [
+        "wall time to instant across daylight-saving changes",
+        "rRULE recurrence in wall time (daily, weekly, monthly by day or weekday, yearly, until, count, exceptions)",
+        "dates and time zones done the way people mean them"
+      ]
     },
     {
       "name": "booking",
@@ -570,35 +865,72 @@
         "time"
       ],
       "tests": 9,
-      "home": "intent/blocks/booking"
+      "home": "intent/blocks/booking",
+      "answers": [
+        "book a time for an interview or appointment that both people can make",
+        "find a free time across people's calendars without double-booking",
+        "hold and confirm an appointment slot in each person's time zone"
+      ],
+      "asks": [
+        "interview",
+        "appointment",
+        "book a time",
+        "in real time"
+      ]
     },
     {
       "name": "contact",
       "purpose": "Names kept as written with a name to use and a sort key, addresses formatted and postcodes checked by country, and phone numbers normalised to E.164",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/contact"
+      "home": "intent/blocks/contact",
+      "answers": [
+        "names kept as written with a name to use and a sort key",
+        "addresses formatted and postcodes checked by country",
+        "phone numbers normalised to E.164",
+        "names, addresses and phone numbers without the usual false assumptions"
+      ]
     },
     {
       "name": "analytics",
       "purpose": "Consent-gated product analytics with pseudonymous ids and allow-listed properties, forgetting, ordered funnels within a time limit, common journeys, and small-count suppression",
       "requires": [],
       "tests": 5,
-      "home": "intent/blocks/analytics"
+      "home": "intent/blocks/analytics",
+      "answers": [
+        "consent-gated product analytics with pseudonymous ids and allow-listed properties",
+        "ordered funnels within a time limit",
+        "product analytics that respects consent"
+      ]
     },
     {
       "name": "payments",
       "purpose": "Payments behind a provider interface with a tested twin (declines, confirmation, idempotency, partial refunds), integer money, and billing: trials, renewals, prorated plan changes, retries and cancel at period end",
       "requires": [],
       "tests": 11,
-      "home": "intent/blocks/payments"
+      "home": "intent/blocks/payments",
+      "answers": [
+        "people pay in the app by card through a payment provider",
+        "subscriptions, renewals, refunds and billing",
+        "take a payment online and confirm it"
+      ],
+      "asks": [
+        "pay online",
+        "checkout",
+        "refund"
+      ]
     },
     {
       "name": "pdf",
       "purpose": "PDF 1.7 written directly: headings, wrapped paragraphs, tables with repeated headers, page numbers, escaped WinAnsi text and a correct cross-reference table (checked with qpdf)",
       "requires": [],
       "tests": 33,
-      "home": "intent/blocks/pdf"
+      "home": "intent/blocks/pdf",
+      "answers": [
+        "pDF 1.7 written directly",
+        "escaped WinAnsi text and a correct cross-reference table (checked with qpdf)",
+        "pDF documents without a dependency: headings, paragraphs that wrap, tables with a repeated header row, and page numbers, laid out on A4 or Letter in the standard Helvetica fonts (so no font is embedded), with real text a reader can search and copy"
+      ]
     },
     {
       "name": "docparse",
@@ -607,56 +939,94 @@
         "tabular"
       ],
       "tests": 41,
-      "home": "intent/blocks/docparse"
+      "home": "intent/blocks/docparse",
+      "answers": [
+        "text from .docx (headings, lists) and cells from .xlsx (shared and inline strings)",
+        "read through a zip reader that refuses bombs",
+        "unsafe paths and damaged archives",
+        "reads the text out of Office files people upload: .docx paragraphs (with headings and list items marked) and .xlsx sheets as rows of cells (shared strings, inline strings, numbers, booleans)"
+      ]
     },
     {
       "name": "imagemeta",
       "purpose": "Image kind from the bytes, size for PNG, JPEG, GIF and WebP, EXIF orientation, refusal of decompression bombs, and stripping of EXIF, GPS and comments with the colour profile kept",
       "requires": [],
       "tests": 32,
-      "home": "intent/blocks/imagemeta"
+      "home": "intent/blocks/imagemeta",
+      "answers": [
+        "gPS and comments with the colour profile kept",
+        "what an uploaded image really is, read from its bytes rather than its name: PNG, JPEG, GIF or WebP, with width, height and (for JPEG) the EXIF orientation, so a phone photo can be shown the right way up"
+      ]
     },
     {
       "name": "geo",
       "purpose": "Great-circle distance, bounding boxes across the antimeridian, nearest places, service areas with holes, geohash, and coarsening a position to an area",
       "requires": [],
       "tests": 2,
-      "home": "intent/blocks/geo"
+      "home": "intent/blocks/geo",
+      "answers": [
+        "bounding boxes across the antimeridian",
+        "location maths without a map service: great-circle distance, a bounding box around a point (for a quick indexed pre-filter), nearest places sorted by true distance, point-in-polygon for service areas (including holes), geohash encoding for grouping nearby points, and coarsening a position so a person's exact location is never stored or shown when an area is enough"
+      ]
     },
     {
       "name": "sitemap",
       "purpose": "Head tags for public pages (canonical, Open Graph, Twitter, JSON-LD) escaped, a check for missing, long and duplicate titles, sitemaps with an index past 50,000 URLs, and robots.txt",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/sitemap"
+      "home": "intent/blocks/sitemap",
+      "answers": [
+        "head tags for public pages (canonical, Open Graph, Twitter, JSON-LD) escaped",
+        "sitemaps with an index past 50",
+        "public pages that search engines and link previews read correctly: one page description renders the title, description, canonical URL, Open Graph and Twitter card tags, and JSON-LD, all escaped; a check reports missing or overlong titles and descriptions, duplicate titles, and relative canonical URLs"
+      ]
     },
     {
       "name": "apiver",
       "purpose": "Date-based API versions with per-change transforms back to a pinned version, Deprecation and Sunset headers, refusal after sunset, and a list of callers still on old versions",
       "requires": [],
       "tests": 4,
-      "home": "intent/blocks/apiver"
+      "home": "intent/blocks/apiver",
+      "answers": [
+        "date-based API versions with per-change transforms back to a pinned version",
+        "a list of callers still on old versions",
+        "aPI versions by date, the way long-lived APIs keep old clients working"
+      ]
     },
     {
       "name": "drafts",
       "purpose": "Autosaved drafts per person and record, spaced snapshots to restore, a conflict report when the record changed since, a list to pick up from, and sweeping",
       "requires": [],
       "tests": 5,
-      "home": "intent/blocks/drafts"
+      "home": "intent/blocks/drafts",
+      "answers": [
+        "autosaved drafts per person and record",
+        "a conflict report when the record changed since"
+      ]
     },
     {
       "name": "palette",
       "purpose": "A command palette with fuzzy matching, keywords, permission filtering, recent commands first, shortcut conflict detection and a shortcuts sheet",
       "requires": [],
       "tests": 6,
-      "home": "intent/blocks/palette"
+      "home": "intent/blocks/palette",
+      "answers": [
+        "a command palette with fuzzy matching",
+        "shortcut conflict detection and a shortcuts sheet",
+        "a command palette: every action and place in the product, findable by typing a few letters"
+      ]
     },
     {
       "name": "testdata",
       "purpose": "Seeded, repeatable fake data in ranges reserved for fiction (example domains, 555-01xx numbers, published test cards), factories with overrides, and a guard against real-looking values",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/testdata"
+      "home": "intent/blocks/testdata",
+      "answers": [
+        "repeatable fake data in ranges reserved for fiction (example domains, 555-01xx numbers, published test cards)",
+        "a guard against real-looking values",
+        "test data that looks real and can never be mistaken for real"
+      ]
     },
     {
       "name": "privacy",
@@ -665,77 +1035,134 @@
         "tabular"
       ],
       "tests": 3,
-      "home": "intent/blocks/privacy"
+      "home": "intent/blocks/privacy",
+      "answers": [
+        "a registry of personal-data sources",
+        "one-archive exports with a manifest and readable summary",
+        "a person's whole record, and leaving with it"
+      ]
     },
     {
       "name": "surfaces",
       "purpose": "A registry of every screen with its purpose, audience, help and words for loading, empty and error states, checked; contextual help, what's new once per person, a first-run checklist, and friendly error pages",
       "requires": [],
       "tests": 6,
-      "home": "intent/blocks/surfaces"
+      "home": "intent/blocks/surfaces",
+      "answers": [
+        "the registry of every screen a product has"
+      ]
     },
     {
       "name": "upkeep",
       "purpose": "Dependency verdicts from advisories and current versions, expiry warnings for certificates, domains, tokens and keys, and SARIF findings with stable fingerprints, triaged into new, open, accepted and fixed",
       "requires": [],
       "tests": 26,
-      "home": "intent/blocks/upkeep"
+      "home": "intent/blocks/upkeep",
+      "answers": [
+        "dependency verdicts from advisories and current versions",
+        "sARIF findings with stable fingerprints",
+        "upkeep: the things that rot if nobody watches"
+      ]
     },
     {
       "name": "backups",
       "purpose": "Backups with per-collection row counts and order-free hashes, restore drills into scratch timed against a target, and grandfather-father-son retention that says why each backup is kept",
       "requires": [],
       "tests": 4,
-      "home": "intent/blocks/backups"
+      "home": "intent/blocks/backups",
+      "answers": [
+        "backups with per-collection row counts and order-free hashes",
+        "restore drills into scratch timed against a target",
+        "grandfather-father-son retention that says why each backup is kept",
+        "backups that are proved by restoring them"
+      ]
     },
     {
       "name": "loadsoak",
       "purpose": "Open-model load runs at a fixed arrival rate with percentile and error-rate limits, and soak verdicts that find a steady climb by fitting a line, ignoring noise",
       "requires": [],
       "tests": 7,
-      "home": "intent/blocks/loadsoak"
+      "home": "intent/blocks/loadsoak",
+      "answers": [
+        "open-model load runs at a fixed arrival rate with percentile and error-rate limits",
+        "soak verdicts that find a steady climb by fitting a line",
+        "load and soak checks with pass/fail thresholds"
+      ]
     },
     {
       "name": "datagate",
       "purpose": "A classified inventory of every field with findings for gaps, a gate that allows, masks or denies each field per destination with the deciding rule, and evidence of every decision",
       "requires": [],
       "tests": 6,
-      "home": "intent/blocks/datagate"
+      "home": "intent/blocks/datagate",
+      "answers": [
+        "a classified inventory of every field with findings for gaps",
+        "masks or denies each field per destination with the deciding rule",
+        "knowing where sensitive data is, and stopping it going where it should not"
+      ]
     },
     {
       "name": "pipeline",
       "purpose": "The delivery pipeline as stages and events: where each change is, what it waits for, what is stuck, and lead time, deployment frequency, change failure rate and time to restore",
       "requires": [],
       "tests": 3,
-      "home": "intent/blocks/pipeline"
+      "home": "intent/blocks/pipeline",
+      "answers": [
+        "the delivery pipeline as stages and events",
+        "change failure rate and time to restore",
+        "the delivery pipeline as data, so anyone can ask \"where is my change?\""
+      ]
     },
     {
       "name": "sync",
       "purpose": "One sync engine for outside systems: paged pulls with a cursor kept only after a page applies, pushes by external id, echo recognition, conflicts settled by a rule and reported, and twins for testing",
       "requires": [],
       "tests": 5,
-      "home": "intent/blocks/sync"
+      "home": "intent/blocks/sync",
+      "answers": [
+        "one sync engine for outside systems",
+        "paged pulls with a cursor kept only after a page applies",
+        "conflicts settled by a rule and reported",
+        "one sync engine for every outside system (a ticket tracker, a wiki, a data warehouse)"
+      ]
     },
     {
       "name": "feedback",
       "purpose": "Problem reports in the person's words with redacted context, grouping of similar reports, a triage board ordered by overdue and severity, and defects with evidence and a failing test skeleton",
       "requires": [],
       "tests": 28,
-      "home": "intent/blocks/feedback"
+      "home": "intent/blocks/feedback",
+      "answers": [
+        "problem reports in the person's words with redacted context",
+        "a triage board ordered by overdue and severity",
+        "defects with evidence and a failing test skeleton",
+        "from \"something is wrong\" to a defect a machine can fix"
+      ]
     },
     {
       "name": "cmi5",
       "purpose": "cmi5 training modules: launch URLs, the defined xAPI statements with cmi5 context, the session rules, mastery scores and moveOn",
       "requires": [],
       "tests": 5,
-      "home": "intent/blocks/cmi5"
+      "home": "intent/blocks/cmi5",
+      "answers": [
+        "cmi5 training modules",
+        "the defined xAPI statements with cmi5 context",
+        "training modules that any cmi5 learning system can launch and track"
+      ]
     },
     {
       "name": "pwa",
       "purpose": "A checked web app manifest, a service worker built from a caching plan with an offline page, and an offline queue that replays in order and sets aside what the server refuses",
       "requires": [],
       "tests": 6,
-      "home": "intent/blocks/pwa"
+      "home": "intent/blocks/pwa",
+      "answers": [
+        "a checked web app manifest",
+        "a service worker built from a caching plan with an offline page",
+        "an offline queue that replays in order and sets aside what the server refuses",
+        "installable and usable offline"
+      ]
     },
     {
       "name": "ux",
@@ -745,35 +1172,58 @@
         "tabular"
       ],
       "tests": 23,
-      "home": "intent/blocks/ux"
+      "home": "intent/blocks/ux",
+      "answers": [
+        "snooze to times people mean",
+        "the small things that make software feel considerate, each as a tested function rather than a one-off in a screen: snoozing until a time people mean (\"tomorrow morning\"); bulk edits previewed as a list of exact changes before anything is written; a view (filters, sort, columns) shared as a short signed link; defaults learned from what a person chose before; pasted text recognised as a table, a list of addresses or a link; progress with an honest time left; reading comfort settings as CSS; an answer to \"why am I seeing this?\"; and \"is it me or is it down?\" from a check of the service and of the person's own connection"
+      ]
     },
     {
       "name": "migrations",
       "purpose": "Ordered, checksummed data migrations applied once each under a lock, with verify steps, dry runs, and refusal when an applied migration was edited, removed or arrives out of order",
       "requires": [],
       "tests": 7,
-      "home": "intent/blocks/migrations"
+      "home": "intent/blocks/migrations",
+      "answers": [
+        "checksummed data migrations applied once each under a lock",
+        "refusal when an applied migration was edited",
+        "data migrations that are safe to run on every start"
+      ]
     },
     {
       "name": "mcp",
       "purpose": "Agent tools over the Model Context Protocol: a JSON-RPC 2.0 handler with initialize, tools/list and tools/call, schema-checked arguments, per-person permissions, read-only hints and a call log",
       "requires": [],
       "tests": 22,
-      "home": "intent/blocks/mcp"
+      "home": "intent/blocks/mcp",
+      "answers": [
+        "agent tools over the Model Context Protocol",
+        "a JSON-RPC 2.0 handler with initialize",
+        "read-only hints and a call log"
+      ]
     },
     {
       "name": "query",
       "purpose": "A read-only query console: a small query language parsed and checked against declared collections, capped results, masked sensitive fields, no filtering on hidden values, and a log of every query",
       "requires": [],
       "tests": 22,
-      "home": "intent/blocks/query"
+      "home": "intent/blocks/query",
+      "answers": [
+        "a read-only query console",
+        "a small query language parsed and checked against declared collections",
+        "a query console that cannot hurt anything"
+      ]
     },
     {
       "name": "uat",
       "purpose": "Test-environment overrides of flags, clock and role for one tester, time-limited with a reason, shown on a banner, recorded, and refused in production",
       "requires": [],
       "tests": 5,
-      "home": "intent/blocks/uat"
+      "home": "intent/blocks/uat",
+      "answers": [
+        "test-environment overrides of flags",
+        "uAT overrides: what a tester needs to reach a case without editing data by hand"
+      ]
     },
     {
       "name": "importer",
@@ -784,7 +1234,12 @@
         "ux"
       ],
       "tests": 35,
-      "home": "intent/blocks/importer"
+      "home": "intent/blocks/importer",
+      "answers": [
+        "uploaded bytes or pasted text recognised as CSV/TSV",
+        "iCalendar or a pasted table or address list",
+        "held to size and row limits"
+      ]
     },
     {
       "name": "ask",
@@ -793,7 +1248,14 @@
         "reports"
       ],
       "tests": 33,
-      "home": "intent/blocks/ask"
+      "home": "intent/blocks/ask",
+      "answers": [
+        "plain-language questions over a declared dataset",
+        "a model's proposed report is checked against the fields",
+        "measures and filters the person may see",
+        "a plain-English description of what was computed",
+        "questions in plain words over a declared dataset"
+      ]
     },
     {
       "name": "etl",
@@ -802,7 +1264,14 @@
         "jobs"
       ],
       "tests": 25,
-      "home": "intent/blocks/etl"
+      "home": "intent/blocks/etl",
+      "answers": [
+        "declared extract-transform-load pipelines with per-step page checkpoints that resume",
+        "capped row-level error capture",
+        "per-run lineage with an every-row-accounted check",
+        "a cron schedule and a watch for stale",
+        "declared data pipelines: extract from a source in pages, pass every row through named transforms, and load into a sink keyed by id"
+      ]
     },
     {
       "name": "console",
@@ -819,7 +1288,13 @@
         "palette"
       ],
       "tests": 29,
-      "home": "intent/blocks/console"
+      "home": "intent/blocks/console",
+      "answers": [
+        "the model behind the admin console, housekeeping console and feature explorer",
+        "path and permission built from the app's registries",
+        "filtered by permission with a summary line",
+        "plus a feature explorer that joins and searches features"
+      ]
     },
     {
       "name": "factoryreports",
@@ -831,14 +1306,26 @@
         "feedback"
       ],
       "tests": 34,
-      "home": "intent/blocks/factoryreports"
+      "home": "intent/blocks/factoryreports",
+      "answers": [
+        "operations reports and the improvement brief as documents with tables and evidenced findings",
+        "rendered to Markdown and delivered on a schedule",
+        "the brief ranking what to change next by weighted evidence and saying why",
+        "the reports the factory writes about a running app, from evidence rather than by hand: a report for each feature, an operations report, and the weekly improvement brief"
+      ]
     },
     {
       "name": "walkthrough",
       "purpose": "A guided, ordered walk through a feature's journey steps showing each claim, its evidence and whether that evidence is current, with step-by-step sign-off refused on stale, failed, missing or untraceable evidence and voided when covered code changes",
       "requires": [],
       "tests": 5,
-      "home": "intent/blocks/walkthrough"
+      "home": "intent/blocks/walkthrough",
+      "answers": [
+        "ordered walk through a feature's journey steps showing each claim",
+        "step-by-step sign-off refused on stale",
+        "missing or untraceable evidence and voided when covered code changes",
+        "the confidence walkthrough: a guided, ordered walk through a feature's journeys, one step at a time"
+      ]
     },
     {
       "name": "speech",
@@ -847,14 +1334,27 @@
         "palette"
       ],
       "tests": 43,
-      "home": "intent/blocks/speech"
+      "home": "intent/blocks/speech",
+      "answers": [
+        "speech transcripts turned into palette commands with spoken confirmation for destructive ones",
+        "dictation with spoken punctuation and corrections",
+        "numbers and dates spoken in words",
+        "a feature-detected Web Speech adapter",
+        "speak instead of type"
+      ]
     },
     {
       "name": "router",
       "purpose": "Chooses the cheapest model proven good enough for each kind of task: a dated price table, per-request cost with long-context and regional rates, pass rates per model per task kind trusted on a Wilson lower bound, exploration of cheaper models, escalation through tiers, judges from another family, and a daily budget",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/router"
+      "home": "intent/blocks/router",
+      "answers": [
+        "chooses the cheapest model proven good enough for each kind of task",
+        "per-request cost with long-context and regional rates",
+        "pass rates per model per task kind trusted on a Wilson lower bound",
+        "the crew's router: which model gets a work order"
+      ]
     },
     {
       "name": "node-registry",
@@ -863,7 +1363,11 @@
         "validate"
       ],
       "tests": 14,
-      "home": "intent/blocks/node-registry"
+      "home": "intent/blocks/node-registry",
+      "answers": [
+        "node and credential types for workflow engines",
+        "a typed catalogue of connectors (\"nodes\"): what each one is called, which versions exist, the operations each version offers with their parameters described as JSON Schema, which credential types it accepts, and sample data used as test fixtures"
+      ]
     },
     {
       "name": "execution-log",
@@ -872,7 +1376,12 @@
         "audit"
       ],
       "tests": 15,
-      "home": "intent/blocks/execution-log"
+      "home": "intent/blocks/execution-log",
+      "answers": [
+        "workflow runs and steps recorded with secrets redacted as written",
+        "pinned runs and replay from any step",
+        "run records for automated workflows: every run of a flow, every step in it with its input and output, kept in a run store"
+      ]
     },
     {
       "name": "trigger-polling",
@@ -882,7 +1391,11 @@
         "webhooks"
       ],
       "tests": 17,
-      "home": "intent/blocks/trigger-polling"
+      "home": "intent/blocks/trigger-polling",
+      "answers": [
+        "poll and webhook triggers on the job queue",
+        "triggers that start flows: polling triggers that ask an outside system \"anything new?\" on a timer, and webhook triggers that are told"
+      ]
     },
     {
       "name": "storage-policies",
@@ -891,14 +1404,24 @@
         "uploadsafe"
       ],
       "tests": 15,
-      "home": "intent/blocks/storage-policies"
+      "home": "intent/blocks/storage-policies",
+      "answers": [
+        "bucket policies with a decision engine",
+        "image transforms in one canonical form with size caps"
+      ]
     },
     {
       "name": "webrtc-signaling",
       "purpose": "SDP read and written (RFC 8866), ICE candidates (RFC 8839), TURN credentials, signed room tokens and a signalling hub",
       "requires": [],
       "tests": 25,
-      "home": "intent/blocks/webrtc-signaling"
+      "home": "intent/blocks/webrtc-signaling",
+      "answers": [
+        "sDP read and written (RFC 8866)",
+        "iCE candidates (RFC 8839)",
+        "signed room tokens and a signalling hub",
+        "what two browsers need to say to each other before a call can start, and nothing about the media itself"
+      ]
     },
     {
       "name": "call-rooms",
@@ -907,7 +1430,10 @@
         "webrtc-signaling"
       ],
       "tests": 18,
-      "home": "intent/blocks/call-rooms"
+      "home": "intent/blocks/call-rooms",
+      "answers": [
+        "meeting rooms for calls: who may be in one, what each role may do to whom, and what has been agreed about recording"
+      ]
     },
     {
       "name": "icalendar",
@@ -916,7 +1442,17 @@
         "time"
       ],
       "tests": 25,
-      "home": "intent/blocks/icalendar"
+      "home": "intent/blocks/icalendar",
+      "answers": [
+        "send a calendar invitation for an interview or meeting",
+        "calendar events people can add to Outlook or Google Calendar",
+        "recurring events and time zones in calendar files"
+      ],
+      "asks": [
+        "calendar invite",
+        "calendar invitation",
+        "interview"
+      ]
     },
     {
       "name": "caldav",
@@ -926,14 +1462,22 @@
         "dav"
       ],
       "tests": 19,
-      "home": "intent/blocks/caldav"
+      "home": "intent/blocks/caldav",
+      "answers": [
+        "sync tokens and the scheduling inbox and outbox",
+        "calDAV (RFC 4791) over the dav block's XML reader and multistatus writer, with the calendars themselves read and written by the icalendar block and recurrence worked out by the time block"
+      ]
     },
     {
       "name": "rest-filter-syntax",
       "purpose": "PostgREST, Strapi and Directus filter syntaxes read into one filter tree, with range headers, an evaluator and a canonical form",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/rest-filter-syntax"
+      "home": "intent/blocks/rest-filter-syntax",
+      "answers": [
+        "strapi and Directus filter syntaxes read into one filter tree",
+        "one filter tree from three query-string dialects that apps copy from each other"
+      ]
     },
     {
       "name": "view-engine",
@@ -942,7 +1486,12 @@
         "rest-filter-syntax"
       ],
       "tests": 15,
-      "home": "intent/blocks/view-engine"
+      "home": "intent/blocks/view-engine",
+      "answers": [
+        "saved views shared and defaulted",
+        "compiled and run without ever widening access",
+        "saved views on any table: a named filter, sort order, grouping and set of hidden columns that a person keeps for themselves or shares"
+      ]
     },
     {
       "name": "dashboards",
@@ -952,14 +1501,23 @@
         "time"
       ],
       "tests": 18,
-      "home": "intent/blocks/dashboards"
+      "home": "intent/blocks/dashboards",
+      "answers": [
+        "shares and public links kept as hashes",
+        "dashboards: a titled page of panels on a 24-column grid, with variables that people pick (a region, a team, an interval), a time range that may be relative (\"now-6h\", \"now-7d/d\") or fixed, and sharing"
+      ]
     },
     {
       "name": "dns-wire",
       "purpose": "DNS messages (RFC 1035) with name compression safe from pointer loops, EDNS(0), zone files read and written, and serial arithmetic",
       "requires": [],
       "tests": 19,
-      "home": "intent/blocks/dns-wire"
+      "home": "intent/blocks/dns-wire",
+      "answers": [
+        "dNS messages (RFC 1035) with name compression safe from pointer loops",
+        "zone files read and written",
+        "dNS message and zone-file codec"
+      ]
     },
     {
       "name": "geoip",
@@ -968,14 +1526,27 @@
         "geo"
       ],
       "tests": 18,
-      "home": "intent/blocks/geoip"
+      "home": "intent/blocks/geoip",
+      "answers": [
+        "maxMind DB (mmdb) reader, IP range tables, and privacy rules for turning an address into a place"
+      ]
     },
     {
       "name": "text-diff",
       "purpose": "Myers diff of lines, words or characters, unified patches identical to GNU diff, applied with offsets and reversed, and moved blocks",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/text-diff"
+      "home": "intent/blocks/text-diff",
+      "answers": [
+        "show what changed between two versions of a text, side by side",
+        "compare an essay or report version with the one before",
+        "every version kept, with the differences between them shown"
+      ],
+      "asks": [
+        "every version",
+        "versions",
+        "what changed"
+      ]
     },
     {
       "name": "oidc-provider",
@@ -984,42 +1555,75 @@
         "crypto"
       ],
       "tests": 27,
-      "home": "intent/blocks/oidc-provider"
+      "home": "intent/blocks/oidc-provider",
+      "answers": [
+        "the app is the identity provider other applications sign their users in with",
+        "an OpenID provider that issues ID tokens to other applications, with discovery, rotating keys and logout",
+        "openID Connect Provider (the server that signs people in for other applications)"
+      ]
     },
     {
       "name": "alert-rules",
       "purpose": "Alert rules that go pending, firing and resolved, with matchers, fingerprints, silences, grouping, routing and inhibition, as Alertmanager does",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/alert-rules"
+      "home": "intent/blocks/alert-rules",
+      "answers": [
+        "alert the right people when a measure goes outside its agreed tolerance",
+        "flag a problem to an office when something is out of bounds, without repeat alerts",
+        "silence, group and route alerts"
+      ],
+      "asks": [
+        "flagged",
+        "outside the agreed tolerance",
+        "alert"
+      ]
     },
     {
       "name": "cors-cookies",
       "purpose": "CORS decisions by the Fetch standard, and cookies by RFC 6265bis: parsed, written, and kept in a jar with SameSite, domain and path rules",
       "requires": [],
       "tests": 24,
-      "home": "intent/blocks/cors-cookies"
+      "home": "intent/blocks/cors-cookies",
+      "answers": [
+        "cORS decisions by the Fetch standard, and cookies by RFC 6265bis",
+        "cross-origin answers and cookies, the two browser rules that quietly decide whether a web app works"
+      ]
     },
     {
       "name": "sun-calc",
       "purpose": "Sun and moon positions, sunrise and sunset including polar day and night, and moon phases, after Meeus",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/sun-calc"
+      "home": "intent/blocks/sun-calc",
+      "answers": [
+        "sunrise and sunset including polar day and night",
+        "the sun and moon over any place and time, from first principles and with no tables to download"
+      ]
     },
     {
       "name": "prometheus-text",
       "purpose": "Prometheus and OpenMetrics text exposition, a registry with a cardinality cap, and a parser safe on hostile input",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/prometheus-text"
+      "home": "intent/blocks/prometheus-text",
+      "answers": [
+        "prometheus and OpenMetrics text exposition",
+        "a parser safe on hostile input",
+        "metrics in the Prometheus text exposition format (version 0.0.4) and OpenMetrics 1.0 text, both ways"
+      ]
     },
     {
       "name": "svg-writer",
       "purpose": "A safe SVG writer: everything escaped, accessible titles, shapes and paths built and parsed, and text widths estimated",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/svg-writer"
+      "home": "intent/blocks/svg-writer",
+      "answers": [
+        "a safe SVG writer",
+        "shapes and paths built and parsed",
+        "clean SVG 1.1 / SVG 2 output written by code, with accessibility text built in and nothing unsafe expressible"
+      ]
     },
     {
       "name": "chart-spec",
@@ -1028,14 +1632,23 @@
         "svg-writer"
       ],
       "tests": 17,
-      "home": "intent/blocks/chart-spec"
+      "home": "intent/blocks/chart-spec",
+      "answers": [
+        "declarative charts drawn to SVG with nice ticks and scales",
+        "a colour-blind-safe palette checked for contrast",
+        "a declarative chart specification turned into an SVG picture and a plain-words description of it"
+      ]
     },
     {
       "name": "iam-policy",
       "purpose": "Policy evaluation as AWS IAM does it: explicit deny wins, wildcards, conditions and IP ranges, and policies validated",
       "requires": [],
       "tests": 40,
-      "home": "intent/blocks/iam-policy"
+      "home": "intent/blocks/iam-policy",
+      "answers": [
+        "policy evaluation as AWS IAM does it",
+        "aWS-style policy documents (the IAM JSON policy grammar, version 2012-10-17) evaluated the way AWS documents it: a request is denied unless some statement allows it, and any matching Deny wins over every Allow"
+      ]
     },
     {
       "name": "identity-brokering",
@@ -1044,28 +1657,49 @@
         "oidc"
       ],
       "tests": 16,
-      "home": "intent/blocks/identity-brokering"
+      "home": "intent/blocks/identity-brokering",
+      "answers": [
+        "account linking that refuses pre-hijack and issuer mix-up",
+        "social and enterprise sign-in turned into local accounts, safely"
+      ]
     },
     {
       "name": "columnar-agg",
       "purpose": "A small column store: filters, group-by, approximate distinct counts and time rollups corrected for late data",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/columnar-agg"
+      "home": "intent/blocks/columnar-agg",
+      "answers": [
+        "a small column store",
+        "approximate distinct counts and time rollups corrected for late data",
+        "event data in columns, aggregated with bounded memory"
+      ]
     },
     {
       "name": "access-policy",
       "purpose": "Forward-auth rules: paths normalised and double encoding refused, hosts and address ranges, a guard on slow patterns, and every decision explained",
       "requires": [],
       "tests": 51,
-      "home": "intent/blocks/access-policy"
+      "home": "intent/blocks/access-policy",
+      "answers": [
+        "forward-auth rules",
+        "paths normalised and double encoding refused",
+        "forward-auth access rules, the kind a reverse proxy asks about before it lets a request through: given the host, path, method, client network and who (if anyone) is signed in and how strongly, answer allow, deny, \"sign in\" or \"step up to a second factor\", and say why"
+      ]
     },
     {
       "name": "email-threading",
       "purpose": "Mail threads by the JWZ method, base subjects (RFC 5256), encoded words (RFC 2047), auto-reply rules (RFC 3834) and reply headers",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/email-threading"
+      "home": "intent/blocks/email-threading",
+      "answers": [
+        "mail threads by the JWZ method",
+        "base subjects (RFC 5256)",
+        "encoded words (RFC 2047)",
+        "auto-reply rules (RFC 3834) and reply headers",
+        "mail into conversations, and mail loops stopped"
+      ]
     },
     {
       "name": "login-flows",
@@ -1074,21 +1708,34 @@
         "sessions"
       ],
       "tests": 17,
-      "home": "intent/blocks/login-flows"
+      "home": "intent/blocks/login-flows",
+      "answers": [
+        "declared login flows with step-up",
+        "failures that never say whether an account exists",
+        "sign-in as a declared flow rather than code: a tree of executions (identify, password, one-time code, passkey, cookie, and anything you register), each REQUIRED, ALTERNATIVE, CONDITIONAL or DISABLED, in the way Keycloak and Authentik model it"
+      ]
     },
     {
       "name": "stats-basic",
       "purpose": "Descriptive statistics and quantiles, common distributions, t and chi-square tests, confidence intervals, effect sizes and power",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/stats-basic"
+      "home": "intent/blocks/stats-basic",
+      "answers": [
+        "stats-basic: the everyday statistics, done carefully"
+      ]
     },
     {
       "name": "cert-store",
       "purpose": "Certificates read with a strict DER reader, chains built and checked, host names matched (RFC 9525), and expiry alerts",
       "requires": [],
       "tests": 75,
-      "home": "intent/blocks/cert-store"
+      "home": "intent/blocks/cert-store",
+      "answers": [
+        "certificates read with a strict DER reader",
+        "host names matched (RFC 9525)",
+        "cert-store: a certificate inventory that knows what it holds"
+      ]
     },
     {
       "name": "subscriber-lists",
@@ -1098,7 +1745,12 @@
         "notify"
       ],
       "tests": 22,
-      "home": "intent/blocks/subscriber-lists"
+      "home": "intent/blocks/subscriber-lists",
+      "answers": [
+        "mailing lists with double opt-in",
+        "one-click unsubscribe (RFC 8058)",
+        "subscriber-lists: mailing lists done properly"
+      ]
     },
     {
       "name": "webhook-catalog",
@@ -1108,14 +1760,23 @@
         "validate"
       ],
       "tests": 17,
-      "home": "intent/blocks/webhook-catalog"
+      "home": "intent/blocks/webhook-catalog",
+      "answers": [
+        "outgoing webhook events declared once",
+        "a registry of the webhook events an app sends out"
+      ]
     },
     {
       "name": "template-engine",
       "purpose": "A logic-light template language: escaped by default, filters, includes and a step limit so no template can run away",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/template-engine"
+      "home": "intent/blocks/template-engine",
+      "answers": [
+        "a logic-light template language",
+        "includes and a step limit so no template can run away",
+        "a small template language for text people write and the app fills in: the logic-light core of Liquid (with the parts of Handlebars and Jinja that people reach for)"
+      ]
     },
     {
       "name": "tenant-model",
@@ -1124,21 +1785,38 @@
         "rbac"
       ],
       "tests": 16,
-      "home": "intent/blocks/tenant-model"
+      "home": "intent/blocks/tenant-model",
+      "answers": [
+        "multi-tenant isolation helpers, so one customer's data and load never reach another's"
+      ]
     },
     {
       "name": "smtp-protocol",
       "purpose": "SMTP and ESMTP client and server state machines: STARTTLS, AUTH, pipelining and reply parsing",
       "requires": [],
       "tests": 27,
-      "home": "intent/blocks/smtp-protocol"
+      "home": "intent/blocks/smtp-protocol",
+      "answers": [
+        "sMTP and ESMTP client and server state machines",
+        "sMTP and ESMTP as state machines that hold no socket: bytes in, bytes out, so a server, a client and every hostile case run in tests with nothing on the network"
+      ]
     },
     {
       "name": "mail-queue",
       "purpose": "Outbound mail decisions: the retry curve, state per receiving domain, and sender warm-up",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/mail-queue"
+      "home": "intent/blocks/mail-queue",
+      "answers": [
+        "send email notices reliably, retrying each receiving domain",
+        "email that is delivered and not marked as spam",
+        "notices by email"
+      ],
+      "asks": [
+        "email",
+        "Outlook email",
+        "notices by email"
+      ]
     },
     {
       "name": "api-client",
@@ -1147,35 +1825,64 @@
         "resilience"
       ],
       "tests": 19,
-      "home": "intent/blocks/api-client"
+      "home": "intent/blocks/api-client",
+      "answers": [
+        "calls to outside APIs only to allowed hosts",
+        "a generic client for other people's HTTP APIs, with the habits that make integrations dependable"
+      ]
     },
     {
       "name": "html-sanitize",
       "purpose": "Allow-list HTML cleaning in three strengths, for comments, posts and rich pages",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/html-sanitize"
+      "home": "intent/blocks/html-sanitize",
+      "answers": [
+        "show text people wrote or pasted safely, with any harmful HTML removed",
+        "clean rich text or pasted content before it is shown to others",
+        "pasted text cannot carry scripts into the page"
+      ],
+      "asks": [
+        "pasted text",
+        "paste"
+      ]
     },
     {
       "name": "zip-write",
       "purpose": "ZIP (with ZIP64) and tar written as streams, and read back, checked against Python's zipfile and GNU tar",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/zip-write"
+      "home": "intent/blocks/zip-write",
+      "answers": [
+        "zIP (with ZIP64) and tar written as streams",
+        "checked against Python's zipfile and GNU tar",
+        "zIP and tar archives written, streamed and checked"
+      ]
     },
     {
       "name": "jwt",
       "purpose": "JSON Web Signatures signed and verified, claims checked, key sets rotated and revoked, JWKS and thumbprints (RFC 7515, 7638, 8037)",
       "requires": [],
       "tests": 19,
-      "home": "intent/blocks/jwt"
+      "home": "intent/blocks/jwt",
+      "answers": [
+        "jSON Web Signatures signed and verified",
+        "jWKS and thumbprints (RFC 7515, 7638, 8037)",
+        "jSON Web Tokens done defensively"
+      ]
     },
     {
       "name": "ldap",
       "purpose": "LDAP names and filters (RFC 4514, 4515), a directory with scoped and paged search, safe binds, nested groups mapped to roles, and user sync",
       "requires": [],
       "tests": 19,
-      "home": "intent/blocks/ldap"
+      "home": "intent/blocks/ldap",
+      "answers": [
+        "lDAP names and filters (RFC 4514, 4515)",
+        "a directory with scoped and paged search",
+        "nested groups mapped to roles",
+        "lDAP the way an application uses it, over a directory model held in memory (the same code can sit in front of a real server's results)"
+      ]
     },
     {
       "name": "webpush",
@@ -1184,7 +1891,12 @@
         "crypto"
       ],
       "tests": 18,
-      "home": "intent/blocks/webpush"
+      "home": "intent/blocks/webpush",
+      "answers": [
+        "payloads encrypted to RFC 8291 byte for byte",
+        "subscriptions kept sealed and pruned on 404 and 410",
+        "web Push the way a server sends it"
+      ]
     },
     {
       "name": "credential-vault",
@@ -1194,7 +1906,16 @@
         "config"
       ],
       "tests": 44,
-      "home": "intent/blocks/credential-vault"
+      "home": "intent/blocks/credential-vault",
+      "answers": [
+        "keep credentials for outside services sealed, never in the app's code or settings",
+        "connect to an outside service under its own credentials, rotated",
+        "share a credential only with the host it belongs to"
+      ],
+      "asks": [
+        "under its own credentials",
+        "credentials"
+      ]
     },
     {
       "name": "workflow-graph",
@@ -1204,28 +1925,46 @@
         "jobs"
       ],
       "tests": 19,
-      "home": "intent/blocks/workflow-graph"
+      "home": "intent/blocks/workflow-graph",
+      "answers": [
+        "run step by step as plain JSON on the job queue",
+        "workflows as graphs of steps (the n8n shape), run so they can stop and carry on"
+      ]
     },
     {
       "name": "timeseries",
       "purpose": "Time series downsampled and rolled up so rollups of rollups agree, counter rates across resets, gaps found and filled, tiered retention",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/timeseries"
+      "home": "intent/blocks/timeseries",
+      "answers": [
+        "time series downsampled and rolled up so rollups of rollups agree",
+        "counter rates across resets",
+        "time series for metrics and sensors: points of (time in ms, number)"
+      ]
     },
     {
       "name": "json-patch",
       "purpose": "JSON Pointer, JSON Patch and Merge Patch (RFC 6901, 6902, 7396) applied atomically, diffed, inverted and merged three ways",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/json-patch"
+      "home": "intent/blocks/json-patch",
+      "answers": [
+        "jSON Patch and Merge Patch (RFC 6901, 6902, 7396) applied atomically",
+        "jSON Pointer (RFC 6901), JSON Patch (RFC 6902) and JSON Merge Patch (RFC 7396), done so that a patch from outside cannot do harm"
+      ]
     },
     {
       "name": "websocket-frames",
       "purpose": "WebSocket (RFC 6455): the handshake, frames with masking and length rules, close codes, ping and pong, and backpressure",
       "requires": [],
       "tests": 24,
-      "home": "intent/blocks/websocket-frames"
+      "home": "intent/blocks/websocket-frames",
+      "answers": [
+        "webSocket (RFC 6455)",
+        "frames with masking and length rules",
+        "webSocket framing (RFC 6455) as a sans-IO codec and session: the opening handshake check and accept key, the frame encoder and incremental decoder (masking, 7/16/64-bit lengths that must be minimal, control frames that may not be fragmented or longer than 125 bytes, reserved bits refused because no extension is negotiated), message reassembly from fragments with a per-message size limit, UTF-8 checked text, the close handshake with only the close codes the RFC allows on the wire, ping and pong with a liveness timeout, and backpressure rules that queue data messages up to a limit while control frames always go out"
+      ]
     },
     {
       "name": "ws-rpc",
@@ -1235,7 +1974,12 @@
         "events"
       ],
       "tests": 16,
-      "home": "intent/blocks/ws-rpc"
+      "home": "intent/blocks/ws-rpc",
+      "answers": [
+        "requests and subscriptions over WebSocket",
+        "signed resume tokens with replay",
+        "requests, responses and subscriptions over one WebSocket, as JSON text messages, with the pieces every realtime product rebuilds: an authentication message that must come first (and within a time limit), ids that match each response to its request, subscribe and unsubscribe per topic with an authorisation check on every one, events delivered with a sequence number, and resume tokens, so a client that reconnects is handed back its subscriptions and the events it missed, or told plainly that it must refetch because they can no longer be replayed"
+      ]
     },
     {
       "name": "magic-links",
@@ -1244,70 +1988,122 @@
         "ratelimit"
       ],
       "tests": 19,
-      "home": "intent/blocks/magic-links"
+      "home": "intent/blocks/magic-links",
+      "answers": [
+        "sign-in links and codes by email",
+        "passwordless sign-in links and short codes, each good for one purpose, one person, one device and one use"
+      ]
     },
     {
       "name": "token-service",
       "purpose": "Access and refresh tokens: RFC 9068 access tokens, rotating refresh with reuse detection, introspection, revocation, exchange and binding",
       "requires": [],
       "tests": 49,
-      "home": "intent/blocks/token-service"
+      "home": "intent/blocks/token-service",
+      "answers": [
+        "access and refresh tokens",
+        "rFC 9068 access tokens",
+        "rotating refresh with reuse detection",
+        "the life of access and refresh tokens"
+      ]
     },
     {
       "name": "webauthn",
       "purpose": "Passkeys: registration and sign-in with COSE keys, authenticator data, counters and backup flags, and none, packed and U2F attestation",
       "requires": [],
       "tests": 56,
-      "home": "intent/blocks/webauthn"
+      "home": "intent/blocks/webauthn",
+      "answers": [
+        "registration and sign-in with COSE keys",
+        "passkeys: WebAuthn Level 2/3 registration and sign-in verified on the server, with no library"
+      ]
     },
     {
       "name": "document-templates",
       "purpose": "Document templates merged strictly with roles and repeaters, frozen by content hash, and a stamped PDF footer",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/document-templates"
+      "home": "intent/blocks/document-templates",
+      "answers": [
+        "produce every form and notice from a template filled with the record's data",
+        "letters, notices and reports generated from approved templates frozen by version",
+        "a form produced for each step, with the template it came from recorded"
+      ],
+      "asks": [
+        "notice",
+        "forms",
+        "form needed",
+        "produces every form"
+      ]
     },
     {
       "name": "mime",
       "purpose": "Mail messages read and built (RFC 5322, 2045, 2047, 2231): folding, encoded words, quoted-printable and attachments",
       "requires": [],
       "tests": 23,
-      "home": "intent/blocks/mime"
+      "home": "intent/blocks/mime",
+      "answers": [
+        "mail messages read and built (RFC 5322, 2045, 2047, 2231)",
+        "internet messages (RFC 5322) and their MIME structure (RFCs 2045 to 2049, 2183, 2231, 2392): read a message into a tree of parts with decoded headers, bodies and attachments, and build one from text, html, inline images and attachments"
+      ]
     },
     {
       "name": "pdf-parse",
       "purpose": "PDF read with both kinds of cross-reference, object streams and repair, text extracted, and pages split, merged and rotated",
       "requires": [],
       "tests": 25,
-      "home": "intent/blocks/pdf-parse"
+      "home": "intent/blocks/pdf-parse",
+      "answers": [
+        "pDF read with both kinds of cross-reference",
+        "reading and rearranging PDFs that are made of text (ISO 32000-1/-2)"
+      ]
     },
     {
       "name": "asn1-der",
       "purpose": "A strict DER reader and canonical writer, with X.509 certificates and certificate requests",
       "requires": [],
       "tests": 53,
-      "home": "intent/blocks/asn1-der"
+      "home": "intent/blocks/asn1-der",
+      "answers": [
+        "a strict DER reader and canonical writer",
+        "x.509 certificates and certificate requests",
+        "aSN.1 DER (ITU-T X.690) read strictly and written canonically, with the structures TLS tooling needs on top: X.509 certificates (RFC 5280: names, validity, public key, the basic-constraints, key-usage, extended-key-usage, subject-alternative-name and key-identifier extensions), hostname matching (RFC 6125), certificate signature checks through node:crypto, PEM armour (RFC 7468), and PKCS#10 certification requests (RFC 2986) built with a subject and SAN list and signed by an RSA, ECDSA P-256/P-384 or Ed25519 key, or read and checked back"
+      ]
     },
     {
       "name": "email-html",
       "purpose": "HTML for email: allow-list cleaning, CSS inlined by real specificity, tracked links, a plain-text part and a client-support report",
       "requires": [],
       "tests": 21,
-      "home": "intent/blocks/email-html"
+      "home": "intent/blocks/email-html",
+      "answers": [
+        "cSS inlined by real specificity",
+        "a plain-text part and a client-support report",
+        "hTML for email clients, which read a small and uneven subset of the web"
+      ]
     },
     {
       "name": "password-policy",
       "purpose": "Password rules after NIST 800-63B: strength by guess count, breached-password checks by k-anonymity, and reuse history",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/password-policy"
+      "home": "intent/blocks/password-policy",
+      "answers": [
+        "password rules after NIST 800-63B",
+        "breached-password checks by k-anonymity",
+        "password rules that follow NIST SP 800-63B rather than folklore: length over composition, no forced rotation, no hints, a block list, and a check against passwords known from breaches"
+      ]
     },
     {
       "name": "argon2id",
       "purpose": "Argon2id, Argon2i and Argon2d (RFC 9106) and BLAKE2b (RFC 7693) in plain TypeScript, with every RFC vector",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/argon2id"
+      "home": "intent/blocks/argon2id",
+      "answers": [
+        "argon2i and Argon2d (RFC 9106) and BLAKE2b (RFC 7693) in plain TypeScript",
+        "argon2 (RFC 9106: Argon2id, plus Argon2d and Argon2i) and BLAKE2b (RFC 7693) in pure TypeScript with no dependencies, for platforms where node:crypto has no argon2"
+      ]
     },
     {
       "name": "password-hash",
@@ -1316,7 +2112,12 @@
         "argon2id"
       ],
       "tests": 16,
-      "home": "intent/blocks/password-hash"
+      "home": "intent/blocks/password-hash",
+      "answers": [
+        "scrypt and PBKDF2 with a rotating pepper",
+        "equal timing for unknown users",
+        "password storage that can be tightened later without a flag day"
+      ]
     },
     {
       "name": "xml-dsig",
@@ -1325,7 +2126,10 @@
         "dav"
       ],
       "tests": 50,
-      "home": "intent/blocks/xml-dsig"
+      "home": "intent/blocks/xml-dsig",
+      "answers": [
+        "xML Signature (XML-DSig) for the enveloped signatures SAML and similar protocols use, built to resist signature wrapping"
+      ]
     },
     {
       "name": "saml",
@@ -1334,14 +2138,30 @@
         "xml-dsig"
       ],
       "tests": 54,
-      "home": "intent/blocks/saml"
+      "home": "intent/blocks/saml",
+      "answers": [
+        "people sign in with their organisation's accounts through SAML single sign-on",
+        "single sign-on with the university's identity provider",
+        "sign in with institutional accounts"
+      ],
+      "asks": [
+        "sign in with",
+        "SUNY Empire accounts",
+        "single sign-on",
+        "Entra ID sign-in"
+      ]
     },
     {
       "name": "client-registry",
       "purpose": "OAuth clients registered (RFC 7591, 7592), secrets rotated with an overlap, redirect addresses matched exactly, and scopes filtered",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/client-registry"
+      "home": "intent/blocks/client-registry",
+      "answers": [
+        "oAuth clients registered (RFC 7591, 7592)",
+        "redirect addresses matched exactly",
+        "oAuth 2.0 and OpenID Connect clients: the records an authorization server keeps about each app that may ask for tokens"
+      ]
     },
     {
       "name": "oauth2-server",
@@ -1350,7 +2170,12 @@
         "client-registry"
       ],
       "tests": 62,
-      "home": "intent/blocks/oauth2-server"
+      "home": "intent/blocks/oauth2-server",
+      "answers": [
+        "an OAuth 2.1 authorisation server",
+        "rotating refresh tokens with reuse detection",
+        "an OAuth 2.1 style authorization server as plain functions over request objects (no HTTP framework): the authorization endpoint with consent, the token endpoint, device authorization, revocation and introspection"
+      ]
     },
     {
       "name": "thumbnails",
@@ -1360,14 +2185,23 @@
         "imagemeta"
       ],
       "tests": 18,
-      "home": "intent/blocks/thumbnails"
+      "home": "intent/blocks/thumbnails",
+      "answers": [
+        "images resized five ways with orientation applied",
+        "thumbnails and other derivatives of an image, planned and resized in plain TypeScript on raw RGBA pixel buffers"
+      ]
     },
     {
       "name": "markdown",
       "purpose": "CommonMark and GitHub-flavoured Markdown read to a tree and written to safe HTML, with heading ids and front matter",
       "requires": [],
       "tests": 11,
-      "home": "intent/blocks/markdown"
+      "home": "intent/blocks/markdown",
+      "answers": [
+        "commonMark and GitHub-flavoured Markdown read to a tree and written to safe HTML",
+        "heading ids and front matter",
+        "markdown to an AST and to escaped HTML: CommonMark block and inline structure (ATX and setext headings, thematic breaks, indented and fenced code, block quotes, bullet and ordered lists with tight and loose items, link reference definitions, emphasis by the delimiter-run rules, links, images, autolinks, code spans, hard and soft breaks, backslash escapes, entities) plus the GitHub extensions: tables with alignment, task lists, strikethrough, bare URL autolinks and footnotes"
+      ]
     },
     {
       "name": "custom-fields",
@@ -1376,7 +2210,11 @@
         "validate"
       ],
       "tests": 15,
-      "home": "intent/blocks/custom-fields"
+      "home": "intent/blocks/custom-fields",
+      "answers": [
+        "custom fields people add to records",
+        "typed custom fields that an organisation adds to any kind of record (a contact, a ticket, an asset) without a schema change"
+      ]
     },
     {
       "name": "toc-outline",
@@ -1385,14 +2223,28 @@
         "markdown"
       ],
       "tests": 14,
-      "home": "intent/blocks/toc-outline"
+      "home": "intent/blocks/toc-outline",
+      "answers": [
+        "tables of contents and outlines with stable anchors",
+        "what a reader needs to find their way around a document, taken from its Markdown tree (the markdown block): - the outline: headings nested by level, tolerating skipped levels (an h3 straight under an h1) and several h1s, with each heading's source position, plus checks for the things that confuse readers and screen readers; - stable anchors: ids that do not move when the document is edited"
+      ]
     },
     {
       "name": "scim",
       "purpose": "A SCIM 2.0 server (RFC 7643, 7644): filters, patch operations, ETags, bulk requests and discovery",
       "requires": [],
       "tests": 19,
-      "home": "intent/blocks/scim"
+      "home": "intent/blocks/scim",
+      "answers": [
+        "create and remove people's accounts automatically from the university's directory",
+        "accounts provisioned from Entra ID or another identity provider",
+        "when someone leaves the organisation their access is removed"
+      ],
+      "asks": [
+        "Entra ID",
+        "directory",
+        "provisioned"
+      ]
     },
     {
       "name": "snapshot-restore",
@@ -1401,14 +2253,29 @@
         "backups"
       ],
       "tests": 13,
-      "home": "intent/blocks/snapshot-restore"
+      "home": "intent/blocks/snapshot-restore",
+      "answers": [
+        "take a snapshot of the records and restore it, verified",
+        "check records moved to a new system match their originals",
+        "a restore that is planned, confirmed and checked before it is trusted"
+      ],
+      "asks": [
+        "match their originals",
+        "moved and checked",
+        "restore"
+      ]
     },
     {
       "name": "expression-engine",
       "purpose": "A sandboxed expression language for templates and workflows, with allowed methods only and limits on steps, size and memory",
       "requires": [],
       "tests": 24,
-      "home": "intent/blocks/expression-engine"
+      "home": "intent/blocks/expression-engine",
+      "answers": [
+        "a sandboxed expression language for templates and workflows",
+        "allowed methods only and limits on steps",
+        "a sandboxed expression language for {{ }} bindings in templates, workflows and forms, so that user-written formulas run safely inside the product"
+      ]
     },
     {
       "name": "json-schema",
@@ -1417,7 +2284,12 @@
         "validate"
       ],
       "tests": 29,
-      "home": "intent/blocks/json-schema"
+      "home": "intent/blocks/json-schema",
+      "answers": [
+        "jSON Schema 2020-12",
+        "validation with references and error paths",
+        "jSON Schema 2020-12 (draft https://json-schema.org/draft/2020-12/json-schema-core and -validation) for API and form contracts: compile a schema once, validate many instances, and get every problem with the path to the field, in the same Problem shape the validate block uses (items[2].qty), plus the JSON Pointer of the instance and of the failing keyword"
+      ]
     },
     {
       "name": "wiki-pages",
@@ -1427,7 +2299,11 @@
         "markdown"
       ],
       "tests": 24,
-      "home": "intent/blocks/wiki-pages"
+      "home": "intent/blocks/wiki-pages",
+      "answers": [
+        "wiki pages in a tree with revisions",
+        "wiki pages: a tree of pages addressed by slug paths (\"handbook/onboarding/laptops\"), with a revision for every save, templates, per-page permissions that children inherit, edit locks and backlinks"
+      ]
     },
     {
       "name": "multipart-parse",
@@ -1436,7 +2312,13 @@
         "uploadsafe"
       ],
       "tests": 24,
-      "home": "intent/blocks/multipart-parse"
+      "home": "intent/blocks/multipart-parse",
+      "answers": [
+        "form uploads (RFC 7578) parsed as they stream",
+        "limits enforced as bytes arrive",
+        "real types checked and file names made safe",
+        "streaming multipart/form-data parser: RFC 7578 (form-data), RFC 2046 section 5.1 (multipart framing), RFC 6266 and RFC 5987 (filename and filename*), RFC 2183 (Content-Disposition)"
+      ]
     },
     {
       "name": "llm-provider",
@@ -1447,7 +2329,19 @@
         "json-schema"
       ],
       "tests": 30,
-      "home": "intent/blocks/llm-provider"
+      "home": "intent/blocks/llm-provider",
+      "answers": [
+        "call AI models from any vendor through one interface, with fallbacks and cost records",
+        "swap the model or provider behind each seat without changing code",
+        "nothing hard-wired to one model provider",
+        "structured answers from a model, repaired or refused when malformed"
+      ],
+      "asks": [
+        "model provider",
+        "Azure OpenAI",
+        "model seats",
+        "one model provider"
+      ]
     },
     {
       "name": "agent-loop",
@@ -1457,42 +2351,68 @@
         "mcp"
       ],
       "tests": 22,
-      "home": "intent/blocks/agent-loop"
+      "home": "intent/blocks/agent-loop",
+      "answers": [
+        "a bounded agent loop",
+        "a bounded tool-using agent loop: ask the model, run the tools it asks for, show it what happened, and stop"
+      ]
     },
     {
       "name": "jsonpath",
       "purpose": "JSONPath (RFC 9535) with slices, filters and typed functions, normalised paths and limits, and a jq-like transform",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/jsonpath"
+      "home": "intent/blocks/jsonpath",
+      "answers": [
+        "jSONPath (RFC 9535) with slices",
+        "jSONPath as standardised in RFC 9535, and a small jq-like transform language, both with bounded evaluation"
+      ]
     },
     {
       "name": "entity-registry",
       "purpose": "A registry of devices, entities and areas as Home Assistant keeps it: devices merged by identifiers, renames that keep old ids, and areas without loops",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/entity-registry"
+      "home": "intent/blocks/entity-registry",
+      "answers": [
+        "a registry of devices, entities and areas as Home Assistant keeps it",
+        "the registry of what a home or a site is made of: integrations (config entries), the devices they bring, the entities each device exposes, and the areas (rooms, floors, zones) they sit in"
+      ]
     },
     {
       "name": "automation-engine",
       "purpose": "Automations: triggers, conditions and actions with single, restart, queued and parallel modes, a safe template language, and traces",
       "requires": [],
       "tests": 27,
-      "home": "intent/blocks/automation-engine"
+      "home": "intent/blocks/automation-engine",
+      "answers": [
+        "automations as data: triggers say when, conditions say whether, actions say what, and templates fill in values"
+      ]
     },
     {
       "name": "plugin-manifest",
       "purpose": "Plugin manifests checked all at once, permissions reviewed, packages signed with Ed25519 against scoped trust, and install plans in dependency order",
       "requires": [],
       "tests": 24,
-      "home": "intent/blocks/plugin-manifest"
+      "home": "intent/blocks/plugin-manifest",
+      "answers": [
+        "packages signed with Ed25519 against scoped trust",
+        "install plans in dependency order",
+        "what an extension says about itself and what a host does with that: the manifest (name, version, who wrote it, which host versions it runs on, the permissions it asks for, the other extensions it needs), semantic versions and ranges (Semantic Versioning 2.0.0 precedence, and the npm range forms ^ ~ >= < - x ||), a signed package (the manifest and the SHA-256 of every file, signed with Ed25519 under a domain-separating prefix), a trust store that says which key may sign which extension names and when, and an update plan that picks the newest version each installed extension can safely move to and says what needs a person's approval first"
+      ]
     },
     {
       "name": "relations",
       "purpose": "Relations between records: belongs-to, one-to-one, ordered many-to-many and soft links, with delete plans and orphan repair",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/relations"
+      "home": "intent/blocks/relations",
+      "answers": [
+        "relations between records",
+        "ordered many-to-many and soft links",
+        "delete plans and orphan repair",
+        "how records point at each other, kept honest"
+      ]
     },
     {
       "name": "media-assets",
@@ -1501,7 +2421,10 @@
         "uploadsafe"
       ],
       "tests": 25,
-      "home": "intent/blocks/media-assets"
+      "home": "intent/blocks/media-assets",
+      "answers": [
+        "a library of media assets: folders (a tree that cannot loop, with names that cannot collide), assets whose real format and pixel size are read from their first bytes (PNG, JPEG, GIF, WebP, AVIF, SVG, PDF, MP4, WebM, MP3; never from the file name), a focal point per image, planned derivatives (a named preset says how an image is cropped around its focal point and sized, never enlarged, with a key that changes when the file or the focal point does, so a cache never serves a stale crop), responsive width sets, format negotiation from an Accept header, usage tracking (which document uses which asset, replaced as a set when a document is saved, so deleting an asset in use is refused with the list), duplicate detection by SHA-256, and an alt text report: coverage per language, decorative images that must have no alt, and weak alt text (the file name, \"image of ...\", too long)"
+      ]
     },
     {
       "name": "i18n-content",
@@ -1510,21 +2433,33 @@
         "i18n"
       ],
       "tests": 18,
-      "home": "intent/blocks/i18n-content"
+      "home": "intent/blocks/i18n-content",
+      "answers": [
+        "content in many languages",
+        "translatable content: one source copy per item and one variant per language, each field remembering which version of the source it was written from"
+      ]
     },
     {
       "name": "avatars",
       "purpose": "Avatars: Gravatar hashes, identicons and initials on a palette checked for contrast, sizes and srcset",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/avatars"
+      "home": "intent/blocks/avatars",
+      "answers": [
+        "identicons and initials on a palette checked for contrast",
+        "pictures for people who have not uploaded one, made the same every time from what is known about them"
+      ]
     },
     {
       "name": "emoji",
       "purpose": "Emoji found whole across joiners and skin tones, shortcodes, a custom set, safe HTML and reactions",
       "requires": [],
       "tests": 22,
-      "home": "intent/blocks/emoji"
+      "home": "intent/blocks/emoji",
+      "answers": [
+        "emoji found whole across joiners and skin tones",
+        "emoji for chat and content: shortcodes to characters and back (:thumbsup:, :+1:, :wave::skin-tone-4:), skin tones done by the Unicode rules (a modifier goes after each person or hand in the sequence, replaces a variation selector, and is never put on a face, an object or a family), detection of what in a text is an emoji (flags, keycaps, joined sequences and all, by grapheme), a registry of custom emoji (names, https images, aliases, and no shadowing of the built-in names), text rendering that escapes HTML and leaves code alone, and reaction sets: who reacted with what on a message, with limits on how many different reactions a message may hold and how many one person may add, toggling, ordering by first use, a viewer's own marks, and a person's most used emoji"
+      ]
     },
     {
       "name": "content-versions",
@@ -1533,14 +2468,22 @@
         "crypto"
       ],
       "tests": 25,
-      "home": "intent/blocks/content-versions"
+      "home": "intent/blocks/content-versions",
+      "answers": [
+        "content revisions with conflict detection",
+        "published and draft copies of content"
+      ]
     },
     {
       "name": "hooks",
       "purpose": "Actions and filters as WordPress has them: priorities, run-once, owners, a declared catalogue, deprecations forwarded, and async forms",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/hooks"
+      "home": "intent/blocks/hooks",
+      "answers": [
+        "actions and filters as WordPress has them",
+        "actions and filters: the way a plugin changes what a program does without the program knowing the plugin"
+      ]
     },
     {
       "name": "spam-heuristics",
@@ -1549,42 +2492,74 @@
         "ratelimit"
       ],
       "tests": 19,
-      "home": "intent/blocks/spam-heuristics"
+      "home": "intent/blocks/spam-heuristics",
+      "answers": [
+        "spam scored by rules",
+        "scoring of what strangers submit (comments, sign-ups, contact forms) without a service and without secrets: every rule adds or removes points with a plain reason, the points are summed, and the total picks one of three outcomes: accept, hold for a person to review, or reject as spam"
+      ]
     },
     {
       "name": "feed-write",
       "purpose": "RSS 2.0, Atom 1.0 and JSON Feed 1.1 written with podcast and media tags, every problem reported first, and conditional GET",
       "requires": [],
       "tests": 19,
-      "home": "intent/blocks/feed-write"
+      "home": "intent/blocks/feed-write",
+      "answers": [
+        "atom 1.0 and JSON Feed 1.1 written with podcast and media tags",
+        "feeds written correctly: RSS 2.0, Atom 1.0 (RFC 4287) and JSON Feed 1.1 from one description of a feed and its items"
+      ]
     },
     {
       "name": "theme-resolver",
       "purpose": "Themes: the template hierarchy, child themes with site edits on top, merged theme settings, hashed asset URLs with integrity",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/theme-resolver"
+      "home": "intent/blocks/theme-resolver",
+      "answers": [
+        "child themes with site edits on top",
+        "hashed asset URLs with integrity",
+        "themes that override each other in a known order"
+      ]
     },
     {
       "name": "webmention",
       "purpose": "Webmention sent and received with the source verified, private hosts refused, microformats read, and replies, likes and reposts sorted",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/webmention"
+      "home": "intent/blocks/webmention",
+      "answers": [
+        "webmention sent and received with the source verified",
+        "webmention (W3C Recommendation, 2017) for both directions, with microformats2 reading"
+      ]
     },
     {
       "name": "redirects",
       "purpose": "Redirect rules, exact, glob and pattern, safe from open redirects and slow patterns, with loops and chains found and flattened, and CSV",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/redirects"
+      "home": "intent/blocks/redirects",
+      "answers": [
+        "safe from open redirects and slow patterns",
+        "loops and chains found and flattened",
+        "redirect rules that are safe to run on a public URL"
+      ]
     },
     {
       "name": "signing-keys",
       "purpose": "Signing keys from pending to revoked with usage limits, rotation, JWKS and a revocation list; what a compromised key signed is voided, and algorithm confusion refused",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/signing-keys"
+      "home": "intent/blocks/signing-keys",
+      "answers": [
+        "sign and verify records, tokens or forms with keys that rotate and can be revoked",
+        "prove a signed confirmation came from the system that sent it",
+        "keys for signatures published and rotated"
+      ],
+      "asks": [
+        "signed confirmation",
+        "confirmed back",
+        "signed webhook"
+      ]
     },
     {
       "name": "bounce-classify",
@@ -1593,7 +2568,11 @@
         "notify"
       ],
       "tests": 17,
-      "home": "intent/blocks/bounce-classify"
+      "home": "intent/blocks/bounce-classify",
+      "answers": [
+        "complaints and auto-replies read and classified",
+        "returned mail read for what it means"
+      ]
     },
     {
       "name": "realm-model",
@@ -1602,28 +2581,49 @@
         "rbac"
       ],
       "tests": 16,
-      "home": "intent/blocks/realm-model"
+      "home": "intent/blocks/realm-model",
+      "answers": [
+        "multi-tenant identity realms"
+      ]
     },
     {
       "name": "signature-capture",
       "purpose": "Signatures drawn, typed or uploaded, with the signer's statement of intent, device evidence and a seal",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/signature-capture"
+      "home": "intent/blocks/signature-capture",
+      "answers": [
+        "capturing a signature as evidence, not just as a picture"
+      ]
     },
     {
       "name": "unicode-text",
       "purpose": "Unicode text handled right: normalised, folded, split into graphemes, truncated safely, collated, and look-alike names caught (UTS #39)",
       "requires": [],
       "tests": 14,
-      "home": "intent/blocks/unicode-text"
+      "home": "intent/blocks/unicode-text",
+      "answers": [
+        "unicode text handled right",
+        "look-alike names caught (UTS #39)",
+        "text as Unicode defines it, for the places where \"same\" and \"different\" matter: names, handles, search keys"
+      ]
     },
     {
       "name": "fuzzy-match",
       "purpose": "Fuzzy matching: edit distances, Jaro-Winkler, a trigram index as pg_trgm has it, Soundex and Metaphone, and suggestions",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/fuzzy-match"
+      "home": "intent/blocks/fuzzy-match",
+      "answers": [
+        "find near-duplicates and misspelled names",
+        "catch the same learning submitted twice in slightly different words",
+        "match records by similar names when moving data between systems"
+      ],
+      "asks": [
+        "never credited twice",
+        "duplicate",
+        "same learning"
+      ]
     },
     {
       "name": "doc-classify",
@@ -1633,7 +2633,11 @@
         "search"
       ],
       "tests": 16,
-      "home": "intent/blocks/doc-classify"
+      "home": "intent/blocks/doc-classify",
+      "answers": [
+        "documents classified by rules or learned from examples",
+        "sorting incoming documents the way a filing clerk would, with every decision explained"
+      ]
     },
     {
       "name": "consume-inbox",
@@ -1642,49 +2646,90 @@
         "jobs"
       ],
       "tests": 16,
-      "home": "intent/blocks/consume-inbox"
+      "home": "intent/blocks/consume-inbox",
+      "answers": [
+        "pages split by separator or barcode"
+      ]
     },
     {
       "name": "email-address",
       "purpose": "Email addresses read as RFC 5322 has them, international domains in Punycode (RFC 3492), canonical forms and role addresses",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/email-address"
+      "home": "intent/blocks/email-address",
+      "answers": [
+        "email addresses read as RFC 5322 has them",
+        "international domains in Punycode (RFC 3492)",
+        "canonical forms and role addresses",
+        "email addresses read the way RFC 5322 writes them: single addresses and address lists with display names (plain, quoted, or encoded as RFC 2047 \"=?UTF-8?B?...?=\" words), comments in parentheses, and groups (\"Team: a@x, b@y;\")"
+      ]
     },
     {
       "name": "dkim-sign",
       "purpose": "DKIM (RFC 6376): canonicalised, signed and verified, key records and selectors, alignment, and a rotation plan",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/dkim-sign"
+      "home": "intent/blocks/dkim-sign",
+      "answers": [
+        "sign outgoing email so it is trusted and not taken for spam",
+        "email notices sent from the university's domain verify",
+        "email signing keys rotated on a plan"
+      ],
+      "asks": [
+        "email",
+        "Outlook"
+      ]
     },
     {
       "name": "trusted-timestamp",
       "purpose": "Trusted timestamps (RFC 3161) asked for, issued and verified, and Merkle trees with proofs (RFC 6962), checked against OpenSSL",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/trusted-timestamp"
+      "home": "intent/blocks/trusted-timestamp",
+      "answers": [
+        "trusted timestamps (RFC 3161) asked for",
+        "merkle trees with proofs (RFC 6962)",
+        "proof that a document existed at a time, from a time-stamping authority, following RFC 3161"
+      ]
     },
     {
       "name": "document-seal",
       "purpose": "Documents sealed and verified, with a certificate of the signing as text, HTML or a PDF, and links by seal id",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/document-seal"
+      "home": "intent/blocks/document-seal",
+      "answers": [
+        "seal a produced document so anyone can verify it was not changed",
+        "a certificate that proves a document and its signing are genuine",
+        "verify a form or record against its seal"
+      ],
+      "asks": [
+        "sealed",
+        "signed form",
+        "tamper-evident document"
+      ]
     },
     {
       "name": "mqtt",
       "purpose": "MQTT 3.1.1 and 5: packets encoded and decoded, topics matched, shared subscriptions, retained messages, and QoS 1 and 2 sessions",
       "requires": [],
       "tests": 22,
-      "home": "intent/blocks/mqtt"
+      "home": "intent/blocks/mqtt",
+      "answers": [
+        "mQTT 3.1.1 and 5.0 on the wire and in memory"
+      ]
     },
     {
       "name": "mdns-ssdp",
       "purpose": "Local discovery: mDNS and DNS-SD announced, browsed and resolved with caches, and SSDP searches with the device's address checked",
       "requires": [],
       "tests": 28,
-      "home": "intent/blocks/mdns-ssdp"
+      "home": "intent/blocks/mdns-ssdp",
+      "answers": [
+        "mDNS and DNS-SD announced",
+        "sSDP searches with the device's address checked",
+        "finding things on the local network, two ways"
+      ]
     },
     {
       "name": "state-store",
@@ -1693,7 +2738,12 @@
         "events"
       ],
       "tests": 22,
-      "home": "intent/blocks/state-store"
+      "home": "intent/blocks/state-store",
+      "answers": [
+        "entity states with attributes and change times",
+        "statistics that survive meter resets",
+        "what every thing in the house is doing right now, and what it did before"
+      ]
     },
     {
       "name": "status-pages",
@@ -1702,7 +2752,17 @@
         "health"
       ],
       "tests": 18,
-      "home": "intent/blocks/status-pages"
+      "home": "intent/blocks/status-pages",
+      "answers": [
+        "a status page that tells people whether a service is up and what incidents are open",
+        "people see when an outside service the app depends on is down",
+        "subscribe to incidents and outages"
+      ],
+      "asks": [
+        "is down",
+        "status page",
+        "depends on a service"
+      ]
     },
     {
       "name": "push-monitors",
@@ -1711,7 +2771,12 @@
         "watchdog"
       ],
       "tests": 15,
-      "home": "intent/blocks/push-monitors"
+      "home": "intent/blocks/push-monitors",
+      "answers": [
+        "cron schedules and next runs",
+        "down and overlong runs found",
+        "push monitors: the job calls us, not the other way round"
+      ]
     },
     {
       "name": "assignment-rules",
@@ -1720,35 +2785,66 @@
         "rbac"
       ],
       "tests": 14,
-      "home": "intent/blocks/assignment-rules"
+      "home": "intent/blocks/assignment-rules",
+      "answers": [
+        "assign each piece of work to a qualified person by skill, load and capacity",
+        "match a request to a reviewer in the right discipline without overloading anyone",
+        "fair shares of work with overrides by staff"
+      ],
+      "asks": [
+        "assign a qualified evaluator",
+        "matched to a faculty reviewer",
+        "assigned to"
+      ]
     },
     {
       "name": "ua-parse",
       "purpose": "User agents and client hints read by a versioned rule table, bots detected, with input capped",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/ua-parse"
+      "home": "intent/blocks/ua-parse",
+      "answers": [
+        "user agents and client hints read by a versioned rule table",
+        "user-agent reading for analytics and logs: browser and engine, operating system, device class, and whether the client is a bot (with its name and kind), from an ordered rule table that is data, not code, and carries a version so a result can say which table read it"
+      ]
     },
     {
       "name": "sketches",
       "purpose": "Probabilistic summaries: HyperLogLog, t-digest, count-min and Bloom filters, serialised and checked",
       "requires": [],
       "tests": 21,
-      "home": "intent/blocks/sketches"
+      "home": "intent/blocks/sketches",
+      "answers": [
+        "count-min and Bloom filters",
+        "probabilistic summaries that stay small however much data goes through them, can be merged across shards or days, and can be saved and loaded: - HyperLogLog (Flajolet et al"
+      ]
     },
     {
       "name": "pdf-sign",
       "purpose": "PDF signing to PAdES-B-B with CMS SignedData and incremental updates, verified by OpenSSL, qpdf and pdfsig",
       "requires": [],
       "tests": 38,
-      "home": "intent/blocks/pdf-sign"
+      "home": "intent/blocks/pdf-sign",
+      "answers": [
+        "pDF signing to PAdES-B-B with CMS SignedData and incremental updates",
+        "signing and verifying PDFs the way PAdES baseline (ETSI EN 319 142-1, level B-B) and ISO 32000 describe it"
+      ]
     },
     {
       "name": "pdf-forms",
       "purpose": "PDF forms read, filled, flattened and added, with required fields checked",
       "requires": [],
       "tests": 30,
-      "home": "intent/blocks/pdf-forms"
+      "home": "intent/blocks/pdf-forms",
+      "answers": [
+        "fill and produce PDF forms with every required field checked",
+        "read the fields of a PDF form a person returns",
+        "forms as PDF"
+      ],
+      "asks": [
+        "PDF forms",
+        "PDF form"
+      ]
     },
     {
       "name": "esign-envelope",
@@ -1758,7 +2854,17 @@
         "pdf-forms"
       ],
       "tests": 20,
-      "home": "intent/blocks/esign-envelope"
+      "home": "intent/blocks/esign-envelope",
+      "answers": [
+        "a person signs a form electronically, in a set order, with a trail of who signed",
+        "send a form for signature and remind people until it is signed",
+        "a signed form with a certificate of the signing"
+      ],
+      "asks": [
+        "signed form",
+        "signature",
+        "e-signature"
+      ]
     },
     {
       "name": "entitlements",
@@ -1767,7 +2873,10 @@
         "flags"
       ],
       "tests": 19,
-      "home": "intent/blocks/entitlements"
+      "home": "intent/blocks/entitlements",
+      "answers": [
+        "entitlements: what an account may use, decided from its plan"
+      ]
     },
     {
       "name": "vault-model",
@@ -1776,35 +2885,56 @@
         "crypto"
       ],
       "tests": 25,
-      "home": "intent/blocks/vault-model"
+      "home": "intent/blocks/vault-model",
+      "answers": [
+        "a password vault as Bitwarden keeps one",
+        "the data model of a client-side encrypted vault, in the shape the Bitwarden family of password managers uses, so the server holds only ciphertext and can never read an item"
+      ]
     },
     {
       "name": "secret-sharing",
       "purpose": "Shamir secret sharing over GF(256) with checksummed shares and a commitment that names a bad share",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/secret-sharing"
+      "home": "intent/blocks/secret-sharing",
+      "answers": [
+        "shamir secret sharing over GF(256) with checksummed shares and a commitment that names a bad share",
+        "shamir's secret sharing (Shamir, \"How to Share a Secret\", CACM 1979) over GF(2^8), byte by byte: split a secret into n shares so that any k of them rebuild it and fewer than k reveal nothing about it (information-theoretic, not computational)"
+      ]
     },
     {
       "name": "password-generator",
       "purpose": "Passwords, passphrases, PINs and usernames generated without bias, with exact strength and site rules",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/password-generator"
+      "home": "intent/blocks/password-generator",
+      "answers": [
+        "pINs and usernames generated without bias",
+        "exact strength and site rules",
+        "password, passphrase, PIN and username generation with honest entropy accounting"
+      ]
     },
     {
       "name": "sequences",
       "purpose": "Outreach sequences: email, task and call steps with waits and send windows, a daily cap, and stops on reply, unsubscribe or bounce",
       "requires": [],
       "tests": 19,
-      "home": "intent/blocks/sequences"
+      "home": "intent/blocks/sequences",
+      "answers": [
+        "task and call steps with waits and send windows",
+        "multi-step outreach sequences: a list of steps (email, task, call) with wait rules between them, that sends only inside a sending window, and stops the moment the person replies, unsubscribes or bounces"
+      ]
     },
     {
       "name": "cohorts",
       "purpose": "Cohort analysis: retention by period, growth accounting, churn and Kaplan-Meier survival, with small cells suppressed",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/cohorts"
+      "home": "intent/blocks/cohorts",
+      "answers": [
+        "churn and Kaplan-Meier survival",
+        "cohorts, retention curves and churn over an event stream (the Event shape of the analytics block)"
+      ]
     },
     {
       "name": "segments",
@@ -1813,21 +2943,35 @@
         "query"
       ],
       "tests": 16,
-      "home": "intent/blocks/segments"
+      "home": "intent/blocks/segments",
+      "answers": [
+        "audience segments as rule trees with references",
+        "exported safely with an audit log",
+        "rule-based segments over a collection of records: define who is in with a small rule tree, preview the count before saving, refresh the membership on a schedule, say how fresh it is, and export it safely"
+      ]
     },
     {
       "name": "slugs",
       "purpose": "Slugs made by transliteration, kept unique, and remembered across renames so old addresses redirect",
       "requires": [],
       "tests": 14,
-      "home": "intent/blocks/slugs"
+      "home": "intent/blocks/slugs",
+      "answers": [
+        "remembered across renames so old addresses redirect",
+        "slugs: the readable, URL-safe names for pages, posts, categories and people that must not change or collide"
+      ]
     },
     {
       "name": "permalinks",
       "purpose": "Route patterns that match and build addresses, canonical URLs, paging links and one trailing-slash rule",
       "requires": [],
       "tests": 14,
-      "home": "intent/blocks/permalinks"
+      "home": "intent/blocks/permalinks",
+      "answers": [
+        "route patterns that match and build addresses",
+        "paging links and one trailing-slash rule",
+        "permalinks: the contract between an address and the content behind it, in both directions from one declaration"
+      ]
     },
     {
       "name": "options-store",
@@ -1836,35 +2980,54 @@
         "cache"
       ],
       "tests": 14,
-      "home": "intent/blocks/options-store"
+      "home": "intent/blocks/options-store",
+      "answers": [
+        "typed site settings by scope",
+        "settings that change while the system runs: the title of a site, a feature's limit, a user's preferred language"
+      ]
     },
     {
       "name": "menus",
       "purpose": "Menus as trees with conditions and permissions, language, safe links, the active trail and breadcrumbs",
       "requires": [],
       "tests": 13,
-      "home": "intent/blocks/menus"
+      "home": "intent/blocks/menus",
+      "answers": [
+        "menus as trees with conditions and permissions",
+        "navigation menus kept as data and resolved per request"
+      ]
     },
     {
       "name": "shortcodes",
       "purpose": "Shortcodes from an allow-list parsed and expanded with limits and escaping",
       "requires": [],
       "tests": 13,
-      "home": "intent/blocks/shortcodes"
+      "home": "intent/blocks/shortcodes",
+      "answers": [
+        "shortcodes from an allow-list parsed and expanded with limits and escaping",
+        "shortcodes: small bracketed tags that authors put in text and the application expands into markup, in the form WordPress made familiar: [gallery ids=\"1,2,3\" columns=2] [quote cite='Ann']Words[/quote] [button \"Buy now\" primary /] [[gallery]] (escaped: shows the text [gallery]) Only tags that have a registered handler are shortcodes; every other bracket is ordinary text, so prose with brackets is never touched"
+      ]
     },
     {
       "name": "semver",
       "purpose": "Semantic versions: strict parsing, npm ranges, a solver that explains conflicts, and calendar versions",
       "requires": [],
       "tests": 14,
-      "home": "intent/blocks/semver"
+      "home": "intent/blocks/semver",
+      "answers": [
+        "versions: Semantic Versioning 2.0.0 and calendar versions"
+      ]
     },
     {
       "name": "reading-time",
       "purpose": "Reading and listening time across scripts and images, and excerpts cut at sentence, word or grapheme boundaries",
       "requires": [],
       "tests": 13,
-      "home": "intent/blocks/reading-time"
+      "home": "intent/blocks/reading-time",
+      "answers": [
+        "reading and listening time across scripts and images",
+        "how long a text takes to read or to hear, how many words it holds in any language, and where to cut it for an excerpt"
+      ]
     },
     {
       "name": "openapi",
@@ -1873,7 +3036,12 @@
         "apiver"
       ],
       "tests": 15,
-      "home": "intent/blocks/openapi"
+      "home": "intent/blocks/openapi",
+      "answers": [
+        "openAPI 3.1 built from routes and checked",
+        "contract tests generated and responses verified",
+        "openAPI 3.1: the contract of an HTTP API, generated from the routes that implement it, checked, compared with its last version, and used to test clients"
+      ]
     },
     {
       "name": "crud-from-schema",
@@ -1883,14 +3051,22 @@
         "openapi"
       ],
       "tests": 14,
-      "home": "intent/blocks/crud-from-schema"
+      "home": "intent/blocks/crud-from-schema",
+      "answers": [
+        "update and delete routes from one entity declaration",
+        "rEST resources from a declaration: say what a record is (its fields, which may be filtered or sorted, who may read or write each field, how it relates to other records) and get the five routes, validation, filtering, sorting, cursor paging, relation expansion, permission checks and the OpenAPI description, all from that one declaration, so the code, the documentation and the permissions cannot drift apart"
+      ]
     },
     {
       "name": "html-parse",
       "purpose": "A tolerant HTML reader with limits, CSS selectors, serialising, diffing and entities",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/html-parse"
+      "home": "intent/blocks/html-parse",
+      "answers": [
+        "a tolerant HTML reader with limits",
+        "a tolerant HTML reader"
+      ]
     },
     {
       "name": "link-preview",
@@ -1899,7 +3075,11 @@
         "html-parse"
       ],
       "tests": 15,
-      "home": "intent/blocks/link-preview"
+      "home": "intent/blocks/link-preview",
+      "answers": [
+        "link previews fetched safely (private addresses, DNS pinning, every redirect checked)",
+        "link previews: the card a chat, a feed or an editor shows for a pasted address, built the safe way"
+      ]
     },
     {
       "name": "accessibility-checks",
@@ -1908,7 +3088,18 @@
         "html-parse"
       ],
       "tests": 16,
-      "home": "intent/blocks/accessibility-checks"
+      "home": "intent/blocks/accessibility-checks",
+      "answers": [
+        "check every screen and form meets WCAG accessibility rules",
+        "contrast, names and focus order checked automatically, with a report",
+        "Section 508 and ADA accessibility proven on every build"
+      ],
+      "asks": [
+        "WCAG",
+        "WCAG 2.1 AA",
+        "Section 508",
+        "accessible"
+      ]
     },
     {
       "name": "block-markup",
@@ -1917,21 +3108,33 @@
         "html-parse"
       ],
       "tests": 15,
-      "home": "intent/blocks/block-markup"
+      "home": "intent/blocks/block-markup",
+      "answers": [
+        "block editor markup as Gutenberg has it",
+        "block markup: documents made of typed blocks stored as ordinary HTML with comment delimiters, the format the WordPress block editor (Gutenberg) uses and that plain HTML readers simply ignore the comments of: <!-- wp:heading {\"level\":3} --> <h3>Title</h3> <!-- /wp:heading --> <!-- wp:separator /--> A block has a name (core/paragraph, written paragraph for the core namespace), attributes as JSON, its own HTML, and inner blocks; innerContent interleaves the block's HTML chunks with null where each inner block goes, so a document parses and writes back without losing a byte of what lies between blocks"
+      ]
     },
     {
       "name": "delta-sync",
       "purpose": "File sync by rolling checksums as rsync does it, three-way comparison with conflicts named, and ignore rules",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/delta-sync"
+      "home": "intent/blocks/delta-sync",
+      "answers": [
+        "file sync by rolling checksums as rsync does it",
+        "three-way comparison with conflicts named",
+        "delta sync: moving only what changed of a file, and deciding what to move of a folder"
+      ]
     },
     {
       "name": "http-cache",
       "purpose": "HTTP caching: dates, ETags, preconditions, Cache-Control and freshness, Vary, ranges and multipart byte ranges",
       "requires": [],
       "tests": 23,
-      "home": "intent/blocks/http-cache"
+      "home": "intent/blocks/http-cache",
+      "answers": [
+        "the rules of HTTP caching and conditional requests, as pure functions over headers, for any resource a server serves or a proxy or client stores"
+      ]
     },
     {
       "name": "pricing",
@@ -1941,28 +3144,51 @@
         "rbac"
       ],
       "tests": 15,
-      "home": "intent/blocks/pricing"
+      "home": "intent/blocks/pricing",
+      "answers": [
+        "prices, in the order a shopper would be told them"
+      ]
     },
     {
       "name": "ocr-plan",
       "purpose": "OCR behind one interface with a twin: hOCR and ALTO read safely, confidence judged, retries, and the plan for a searchable PDF layer",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/ocr-plan"
+      "home": "intent/blocks/ocr-plan",
+      "answers": [
+        "read the text of a scanned document or photo of a page",
+        "make a scanned PDF searchable, with the confidence of each word judged",
+        "text from evidence that arrives as an image"
+      ],
+      "asks": [
+        "scanned",
+        "scan",
+        "certificates",
+        "OCR"
+      ]
     },
     {
       "name": "web-analytics",
       "purpose": "Privacy-first web analytics: visitor hashes salted daily, sessions, referrers and campaigns, bots and opt-outs filtered, goals and stats",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/web-analytics"
+      "home": "intent/blocks/web-analytics",
+      "answers": [
+        "privacy-first web analytics",
+        "visitor hashes salted daily",
+        "bots and opt-outs filtered",
+        "website analytics that does not follow people"
+      ]
     },
     {
       "name": "imap-protocol",
       "purpose": "IMAP: responses with literals, fetch and body structure, sequence sets, modified UTF-7, safe commands, search, IDLE and a resync plan",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/imap-protocol"
+      "home": "intent/blocks/imap-protocol",
+      "answers": [
+        "the IMAP wire format, as data"
+      ]
     },
     {
       "name": "embed-protocol",
@@ -1971,7 +3197,11 @@
         "secheaders"
       ],
       "tests": 16,
-      "home": "intent/blocks/embed-protocol"
+      "home": "intent/blocks/embed-protocol",
+      "answers": [
+        "resizing and the headers that allow framing",
+        "putting an app inside someone else's page, safely"
+      ]
     },
     {
       "name": "ledger",
@@ -1980,7 +3210,12 @@
         "audit"
       ],
       "tests": 13,
-      "home": "intent/blocks/ledger"
+      "home": "intent/blocks/ledger",
+      "answers": [
+        "double-entry bookkeeping",
+        "entries posted once and frozen in a hash chain",
+        "a double-entry ledger"
+      ]
     },
     {
       "name": "inventory",
@@ -1989,7 +3224,11 @@
         "ledger"
       ],
       "tests": 13,
-      "home": "intent/blocks/inventory"
+      "home": "intent/blocks/inventory",
+      "answers": [
+        "stock as moves between places",
+        "stock, by place, as a record of moves"
+      ]
     },
     {
       "name": "cart",
@@ -1998,7 +3237,10 @@
         "money"
       ],
       "tests": 18,
-      "home": "intent/blocks/cart"
+      "home": "intent/blocks/cart",
+      "answers": [
+        "prices refreshed with changes reported"
+      ]
     },
     {
       "name": "checkout",
@@ -2007,14 +3249,24 @@
         "payments"
       ],
       "tests": 15,
-      "home": "intent/blocks/checkout"
+      "home": "intent/blocks/checkout",
+      "answers": [
+        "checkout as a state machine",
+        "charges idempotent and refunded on failure",
+        "checkout: the walk from a cart to a placed order, as a state machine that cannot be talked out of its order"
+      ]
     },
     {
       "name": "formula-engine",
       "purpose": "Spreadsheet formulas with Excel precedence and dates, a workbook with dependencies and cycles found, and over 80 functions",
       "requires": [],
       "tests": 21,
-      "home": "intent/blocks/formula-engine"
+      "home": "intent/blocks/formula-engine",
+      "answers": [
+        "spreadsheet formulas with Excel precedence and dates",
+        "a workbook with dependencies and cycles found",
+        "spreadsheet formulas, parsed and evaluated the way people expect from Excel and Google Sheets"
+      ]
     },
     {
       "name": "form-builder",
@@ -2023,7 +3275,10 @@
         "formula-engine"
       ],
       "tests": 15,
-      "home": "intent/blocks/form-builder"
+      "home": "intent/blocks/form-builder",
+      "answers": [
+        "forms as data: rules by formula, validation, pages, routing, confirmation and prefill, with answers always kept as text"
+      ]
     },
     {
       "name": "mail-tracking",
@@ -2032,14 +3287,22 @@
         "crypto"
       ],
       "tests": 14,
-      "home": "intent/blocks/mail-tracking"
+      "home": "intent/blocks/mail-tracking",
+      "answers": [
+        "email opens and clicks tracked with signed links",
+        "proxy opens and bots discounted",
+        "mail tracking: the two things a sent email can report back, and how to do it without being a surveillance tool"
+      ]
     },
     {
       "name": "campaigns",
       "purpose": "Email campaigns: segments, escaped templates, scheduling, throttled sending with retries, A/B variants, unsubscribe headers and reports",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/campaigns"
+      "home": "intent/blocks/campaigns",
+      "answers": [
+        "broadcast campaigns: who gets a mail (a segment written as data), what they get (a template with escaped placeholders and optional A/B variants), when and how fast it goes (a send time and a throttle with a bucket that cannot bank an idle hour), and what came back (opens, clicks, bounces, per variant and overall)"
+      ]
     },
     {
       "name": "experiments",
@@ -2048,7 +3311,12 @@
         "flags"
       ],
       "tests": 17,
-      "home": "intent/blocks/experiments"
+      "home": "intent/blocks/experiments",
+      "answers": [
+        "stable assignment behind flags",
+        "tests that stay valid while you watch",
+        "experiments: A/B and multivariate tests with stable assignment, an exposure log, and results you can trust"
+      ]
     },
     {
       "name": "uptime-probes",
@@ -2058,14 +3326,21 @@
         "health"
       ],
       "tests": 22,
-      "home": "intent/blocks/uptime-probes"
+      "home": "intent/blocks/uptime-probes",
+      "answers": [
+        "maintenance windows and private addresses refused",
+        "uptime probes: the checks a monitor runs against a service and how it decides what they mean"
+      ]
     },
     {
       "name": "activitypub",
       "purpose": "ActivityPub: actors, WebFinger, activities built and checked, inboxes that refuse spoofing, delivery plans, and HTTP signatures with digests",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/activitypub"
+      "home": "intent/blocks/activitypub",
+      "answers": [
+        "activityPub: the server-to-server core of the fediverse (W3C ActivityPub and ActivityStreams 2.0 Core and Vocabulary)"
+      ]
     },
     {
       "name": "microblog",
@@ -2074,7 +3349,10 @@
         "activitypub"
       ],
       "tests": 15,
-      "home": "intent/blocks/microblog"
+      "home": "intent/blocks/microblog",
+      "answers": [
+        "microblog: the status model of a Mastodon-style service"
+      ]
     },
     {
       "name": "timeline-assembly",
@@ -2084,14 +3362,24 @@
         "microblog"
       ],
       "tests": 14,
-      "home": "intent/blocks/timeline-assembly"
+      "home": "intent/blocks/timeline-assembly",
+      "answers": [
+        "home and list timelines by fan-out on write",
+        "keyset paging and gaps found and repaired",
+        "timeline assembly: home, local, federated, hashtag and list timelines built from the statuses of the microblog block, with a choice of how the home timeline is filled, the filters a reader sets, and repair of the holes a feed can get"
+      ]
     },
     {
       "name": "session-replay-plan",
       "purpose": "Session replay recorded safely: masking, scrubbing and sampling rules, rolling buffers led by snapshots, chunks and storage tiers",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/session-replay-plan"
+      "home": "intent/blocks/session-replay-plan",
+      "answers": [
+        "session replay recorded safely",
+        "rolling buffers led by snapshots",
+        "session replay plan: what a browser recorder may capture, what it must mask before anything leaves the page, how much it samples, and where recordings live as they age"
+      ]
     },
     {
       "name": "dns-filter",
@@ -2100,14 +3388,21 @@
         "dns-wire"
       ],
       "tests": 15,
-      "home": "intent/blocks/dns-filter"
+      "home": "intent/blocks/dns-filter",
+      "answers": [
+        "dNS filtering: blocklists and allow-lists, matched against the name in a DNS query, with groups of clients that each get their own policy, a block answer in the shape the client asked for, and a query log that sums up"
+      ]
     },
     {
       "name": "adblock-rules",
       "purpose": "Adblock filter lists parsed and matched by host, cosmetic selectors, and registrable domains",
       "requires": [],
       "tests": 14,
-      "home": "intent/blocks/adblock-rules"
+      "home": "intent/blocks/adblock-rules",
+      "answers": [
+        "adblock filter lists parsed and matched by host",
+        "adblock-style filter rules: a parser and a matcher for the syntax Adblock Plus, uBlock Origin and AdGuard lists share, as documented in the Adblock Plus filter guide"
+      ]
     },
     {
       "name": "chunker",
@@ -2116,7 +3411,12 @@
         "markdown"
       ],
       "tests": 13,
-      "home": "intent/blocks/chunker"
+      "home": "intent/blocks/chunker",
+      "answers": [
+        "documents split into chunks along headings",
+        "each anchored to its exact source text for citations",
+        "document chunking for retrieval: split a document by its structure first and by tokens second, with overlap, and give every chunk an anchor back to the exact place in the source so an answer can cite it"
+      ]
     },
     {
       "name": "rag",
@@ -2126,7 +3426,17 @@
         "search"
       ],
       "tests": 17,
-      "home": "intent/blocks/rag"
+      "home": "intent/blocks/rag",
+      "answers": [
+        "ground an AI answer in retrieved passages and check its citations",
+        "refuse an AI answer when the evidence for it is weak",
+        "retrieve the curriculum and passages a model needs as context"
+      ],
+      "asks": [
+        "cites",
+        "curricular map",
+        "in that context"
+      ]
     },
     {
       "name": "message-search",
@@ -2135,14 +3445,28 @@
         "search"
       ],
       "tests": 13,
-      "home": "intent/blocks/message-search"
+      "home": "intent/blocks/message-search",
+      "answers": [
+        "cursors and results trimmed to what the person may see",
+        "message search for chat and forums: free text plus the operators people already know from Slack, Mattermost, Discord and Zulip, with the permission check applied to every message before it is scored, counted or shown"
+      ]
     },
     {
       "name": "token-count",
       "purpose": "Token counts per model vendor with an upper bound, BPE from tiktoken vocabularies, truncation and budgets",
       "requires": [],
       "tests": 14,
-      "home": "intent/blocks/token-count"
+      "home": "intent/blocks/token-count",
+      "answers": [
+        "keep the cost of each model call within a budget by counting tokens before sending",
+        "fit text into a model's limit and truncate safely",
+        "cost of model calls per request held to a budget"
+      ],
+      "asks": [
+        "cost of the model",
+        "model seats per request",
+        "cheap models"
+      ]
     },
     {
       "name": "prompt-store",
@@ -2151,7 +3475,17 @@
         "flags"
       ],
       "tests": 12,
-      "home": "intent/blocks/prompt-store"
+      "home": "intent/blocks/prompt-store",
+      "answers": [
+        "AI instructions and prompts are versioned, approved and rolled out through a gate",
+        "the AI's instructions are owned, reviewed and approved before use",
+        "every model reply records which prompt version produced it"
+      ],
+      "asks": [
+        "AI's instructions",
+        "prompt",
+        "prompts"
+      ]
     },
     {
       "name": "moderation-model",
@@ -2160,7 +3494,12 @@
         "llm-provider"
       ],
       "tests": 15,
-      "home": "intent/blocks/moderation-model"
+      "home": "intent/blocks/moderation-model",
+      "answers": [
+        "word lists and model classifiers under a checked policy",
+        "calibration and a hash-chained log",
+        "content safety classification behind one interface, with the policy around it: thresholds per category, what happens when the classifier fails, a review queue, appeals, and a tamper-evident log of every decision"
+      ]
     },
     {
       "name": "rate-plans",
@@ -2170,7 +3509,12 @@
         "entitlements"
       ],
       "tests": 14,
-      "home": "intent/blocks/rate-plans"
+      "home": "intent/blocks/rate-plans",
+      "answers": [
+        "rate limits by plan",
+        "fair shares and quota overage",
+        "rate plans: what each plan of a service may do per second, per minute, per day and per month, and what happens at the edge"
+      ]
     },
     {
       "name": "wiki-links",
@@ -2179,7 +3523,11 @@
         "markdown"
       ],
       "tests": 13,
-      "home": "intent/blocks/wiki-links"
+      "home": "intent/blocks/wiki-links",
+      "answers": [
+        "wiki links read into a graph with backlinks",
+        "wiki links: the [[Page]] syntax, the graph of who links to whom, backlinks, orphan and broken-link reports, and a rename that rewrites every link that pointed at the old title"
+      ]
     },
     {
       "name": "tax-engine",
@@ -2189,7 +3537,11 @@
         "refdata"
       ],
       "tests": 17,
-      "home": "intent/blocks/tax-engine"
+      "home": "intent/blocks/tax-engine",
+      "answers": [
+        "tax by dated rules for place, category and customer",
+        "tax engine: sales tax, VAT and GST worked out from dated rate tables, and withholding on payments"
+      ]
     },
     {
       "name": "ocs-share-api",
@@ -2198,7 +3550,12 @@
         "grants"
       ],
       "tests": 16,
-      "home": "intent/blocks/ocs-share-api"
+      "home": "intent/blocks/ocs-share-api",
+      "answers": [
+        "nextcloud's sharing API (OCS v1 and v2, XML or JSON) over grants",
+        "permissions held to what a file or link may carry",
+        "the sharing API of Nextcloud's OCS interface (/ocs/v1.php and /ocs/v2.php, apps/files_sharing/api/v1/shares), answered over the grants block: create a share with a person, a group or a public link; list them (a path's, the ones shared with me, the ones inside a folder); read, change and delete one"
+      ]
     },
     {
       "name": "carddav",
@@ -2207,7 +3564,12 @@
         "dav"
       ],
       "tests": 16,
-      "home": "intent/blocks/carddav"
+      "home": "intent/blocks/carddav",
+      "answers": [
+        "a CardDAV server (RFC 6352)",
+        "address book queries and multiget",
+        "cardDAV (RFC 6352) address books over the dav block's XML reader and multistatus writer, with a vCard reader and writer of its own (vCard 3.0, RFC 2426, and 4.0, RFC 6350: line unfolding and folding, groups, parameters with quoted values, escaped text)"
+      ]
     },
     {
       "name": "rich-text-doc",
@@ -2216,7 +3578,11 @@
         "html-sanitize"
       ],
       "tests": 21,
-      "home": "intent/blocks/rich-text-doc"
+      "home": "intent/blocks/rich-text-doc",
+      "answers": [
+        "a rich-text document model as ProseMirror has it",
+        "a ProseMirror-style document model: a schema of node and mark types, documents as plain JSON trees, integer positions, steps that change a document and can be inverted and mapped, and transforms that build steps"
+      ]
     },
     {
       "name": "rich-text-collab",
@@ -2225,14 +3591,22 @@
         "rich-text-doc"
       ],
       "tests": 15,
-      "home": "intent/blocks/rich-text-collab"
+      "home": "intent/blocks/rich-text-collab",
+      "answers": [
+        "collaborative rich-text editing",
+        "collaborative editing of a rich-text-doc document through a central authority, as prosemirror-collab does it: the authority keeps the one true list of steps and a version number (the count of steps); a client keeps its own copy, the version it has caught up to, and the steps it made that the authority has not confirmed"
+      ]
     },
     {
       "name": "fractional-index",
       "purpose": "Ordering keys that always fit between two others, with jitter, repair and rebalancing",
       "requires": [],
       "tests": 13,
-      "home": "intent/blocks/fractional-index"
+      "home": "intent/blocks/fractional-index",
+      "answers": [
+        "ordering keys that always fit between two others",
+        "fractional indexing: order keys for lists and board columns, so that putting an item between two others changes only the item moved, never its neighbours"
+      ]
     },
     {
       "name": "kanban",
@@ -2241,14 +3615,29 @@
         "fractional-index"
       ],
       "tests": 16,
-      "home": "intent/blocks/kanban"
+      "home": "intent/blocks/kanban",
+      "answers": [
+        "cards ordered by fractional keys",
+        "merged by last writer wins",
+        "kanban boards that merge across clients: lists (columns), cards with the task facts a card needs (notes, assignee, labels, due date, blocked-by), swimlanes, WIP limits, and moves that every client resolves to the same board whatever order the changes arrive in"
+      ]
     },
     {
       "name": "vector-index",
       "purpose": "Vector search, exact or HNSW, by cosine, dot or distance, with metadata filters and a checksummed save",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/vector-index"
+      "home": "intent/blocks/vector-index",
+      "answers": [
+        "find the passages or outcomes closest in meaning to a piece of text",
+        "similarity search over embeddings with filters",
+        "match learning to the course outcomes it is most like"
+      ],
+      "asks": [
+        "closest in meaning",
+        "similar passages",
+        "mapping layer"
+      ]
     },
     {
       "name": "embeddings",
@@ -2258,7 +3647,16 @@
         "cache"
       ],
       "tests": 15,
-      "home": "intent/blocks/embeddings"
+      "home": "intent/blocks/embeddings",
+      "answers": [
+        "turn passages of text into embeddings to compare their meaning",
+        "compare the meaning of learning against course outcomes",
+        "embeddings cached once per input, batched and retried"
+      ],
+      "asks": [
+        "lines up the learning",
+        "mapping layer"
+      ]
     },
     {
       "name": "sql-builder",
@@ -2267,7 +3665,13 @@
         "query"
       ],
       "tests": 22,
-      "home": "intent/blocks/sql-builder"
+      "home": "intent/blocks/sql-builder",
+      "answers": [
+        "sQL built with parameters for Postgres",
+        "a read-only checker with allow-lists",
+        "hidden columns and cost caps",
+        "two halves of one rule, that no text from a person ever becomes SQL: a builder that makes parameterised statements from declared tables, and a checker that decides whether SQL somebody wrote is safe to run read-only"
+      ]
     },
     {
       "name": "table-schema",
@@ -2277,7 +3681,12 @@
         "migrations"
       ],
       "tests": 18,
-      "home": "intent/blocks/table-schema"
+      "home": "intent/blocks/table-schema",
+      "answers": [
+        "tables defined at run time",
+        "migrations diffed for three dialects",
+        "tables that people define while the app runs"
+      ]
     },
     {
       "name": "log-shipping",
@@ -2286,7 +3695,16 @@
         "observe"
       ],
       "tests": 18,
-      "home": "intent/blocks/log-shipping"
+      "home": "intent/blocks/log-shipping",
+      "answers": [
+        "ship the app's logs and traces to the place they are kept, redacted, with nothing lost unseen",
+        "keep logs in a central store the team does not control from the app",
+        "logs sent to the cloud's logging service"
+      ],
+      "asks": [
+        "logged",
+        "logs"
+      ]
     },
     {
       "name": "change-feed",
@@ -2295,7 +3713,17 @@
         "events"
       ],
       "tests": 18,
-      "home": "intent/blocks/change-feed"
+      "home": "intent/blocks/change-feed",
+      "answers": [
+        "other systems receive every change to the records as an ordered feed they can resume",
+        "carry over records and their history with nothing missed",
+        "a feed of changes for reports, exports or a warehouse"
+      ],
+      "asks": [
+        "carried over",
+        "with its history",
+        "every record is moved"
+      ]
     },
     {
       "name": "sbom",
@@ -2304,7 +3732,12 @@
         "upkeep"
       ],
       "tests": 17,
-      "home": "intent/blocks/sbom"
+      "home": "intent/blocks/sbom",
+      "answers": [
+        "software bills of materials",
+        "cycloneDX and SPDX read and written",
+        "software bills of materials: reading and writing the two formats everyone exchanges, naming a package the same way in both, and finding which components are affected by known vulnerabilities"
+      ]
     },
     {
       "name": "crm-pipeline",
@@ -2314,7 +3747,10 @@
         "contact"
       ],
       "tests": 15,
-      "home": "intent/blocks/crm-pipeline"
+      "home": "intent/blocks/crm-pipeline",
+      "answers": [
+        "a sales pipeline: leads that are scored and given an owner, deals that move through stages with a probability, the activities on them, and a forecast that adds it all up"
+      ]
     },
     {
       "name": "datasource-queries",
@@ -2324,42 +3760,70 @@
         "cache"
       ],
       "tests": 13,
-      "home": "intent/blocks/datasource-queries"
+      "home": "intent/blocks/datasource-queries",
+      "answers": [
+        "saved queries for no-code apps",
+        "a cache scoped by role and person",
+        "saved queries for no-code apps: a screen names a query and passes arguments, and never sends SQL"
+      ]
     },
     {
       "name": "content-chunking",
       "purpose": "Content-defined chunking (FastCDC) with salted gears, keyed chunk ids, and a deduplicating chunk store with reference counts",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/content-chunking"
+      "home": "intent/blocks/content-chunking",
+      "answers": [
+        "content-defined chunking (FastCDC) with salted gears",
+        "a deduplicating chunk store with reference counts",
+        "content-defined chunking and a deduplicating chunk store, for backups and sync"
+      ]
     },
     {
       "name": "sigv4",
       "purpose": "AWS Signature Version 4: signing, presigned links, verification with skew and scope checks, and signed streaming bodies",
       "requires": [],
       "tests": 57,
-      "home": "intent/blocks/sigv4"
+      "home": "intent/blocks/sigv4",
+      "answers": [
+        "aWS Signature Version 4",
+        "verification with skew and scope checks",
+        "aWS Signature Version 4, both ways"
+      ]
     },
     {
       "name": "graphql-schema",
       "purpose": "GraphQL: schemas and queries parsed and validated, depth, alias and cost limits, introspection switched, and execution",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/graphql-schema"
+      "home": "intent/blocks/graphql-schema",
+      "answers": [
+        "schemas and queries parsed and validated",
+        "graphQL, the parts a service has to get right: a parser for both the schema language (SDL, with descriptions, extensions, interfaces, unions, enums, input objects, custom directives) and query documents (operations, variables, fragments, aliases, directives), a schema builder that checks the schema is coherent (interfaces really implemented, unions of object types, input types only where inputs go), query validation against the rules of the GraphQL specification (known fields, arguments and fragments, leaf selections, variables defined, used and of the right type, literal values of the right type, fragments possible and acyclic, fields that merge), and the limits a public endpoint needs: document size, nesting depth, alias count, and a cost estimate in which list fields multiply their children by first/limit (or the schema's @cost(value:, multipliers:)), plus an introspection switch that refuses __schema and __type when off"
+      ]
     },
     {
       "name": "qr-barcode",
       "purpose": "QR codes, Code 128, EAN and UPC, and Data Matrix encoded and decoded with Reed-Solomon, drawn as SVG or text",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/qr-barcode"
+      "home": "intent/blocks/qr-barcode",
+      "answers": [
+        "data Matrix encoded and decoded with Reed-Solomon",
+        "qR codes and the common barcodes, as module grids and as SVG"
+      ]
     },
     {
       "name": "png-codec",
       "purpose": "PNG in every colour type and depth, interlaced, with checksums and a decompression-bomb ceiling; BMP and GIF too",
       "requires": [],
       "tests": 19,
-      "home": "intent/blocks/png-codec"
+      "home": "intent/blocks/png-codec",
+      "answers": [
+        "pNG in every colour type and depth",
+        "checksums and a decompression-bomb ceiling",
+        "reads and writes raster images without a native library"
+      ]
     },
     {
       "name": "channels",
@@ -2369,7 +3833,10 @@
         "events"
       ],
       "tests": 17,
-      "home": "intent/blocks/channels"
+      "home": "intent/blocks/channels",
+      "answers": [
+        "team chat channels built on the comments and events blocks"
+      ]
     },
     {
       "name": "exif-full",
@@ -2378,7 +3845,17 @@
         "imagemeta"
       ],
       "tests": 23,
-      "home": "intent/blocks/exif-full"
+      "home": "intent/blocks/exif-full",
+      "answers": [
+        "remove location and hidden metadata from uploaded photos",
+        "read when and where an uploaded photo was taken",
+        "photo evidence cleared of identifying metadata before it is shared"
+      ],
+      "asks": [
+        "photo",
+        "photos",
+        "work samples"
+      ]
     },
     {
       "name": "tasks",
@@ -2388,7 +3865,10 @@
         "time"
       ],
       "tests": 15,
-      "home": "intent/blocks/tasks"
+      "home": "intent/blocks/tasks",
+      "answers": [
+        "tasks as a work list people share: a task has a title, notes, a status, subtasks to a set depth, assignees, labels, a priority, start and due dates, a checklist, reminders before the due date, and an optional recurrence"
+      ]
     },
     {
       "name": "notifications-inbox",
@@ -2397,7 +3877,17 @@
         "notify"
       ],
       "tests": 14,
-      "home": "intent/blocks/notifications-inbox"
+      "home": "intent/blocks/notifications-inbox",
+      "answers": [
+        "each person has an inbox of notices about what changed, with unread counts",
+        "notify a person in the app when something needs them",
+        "the student is notified and can read every notice in one place"
+      ],
+      "asks": [
+        "notified",
+        "notices",
+        "inbox"
+      ]
     },
     {
       "name": "s3-api",
@@ -2407,14 +3897,23 @@
         "sigv4"
       ],
       "tests": 18,
-      "home": "intent/blocks/s3-api"
+      "home": "intent/blocks/s3-api",
+      "answers": [
+        "an S3-compatible API over any object store",
+        "an S3-compatible HTTP API over any object store (the objects block) and Signature Version 4 (the sigv4 block)"
+      ]
     },
     {
       "name": "crdt-text",
       "purpose": "Collaborative text as a YATA sequence CRDT: state vectors, compact binary updates, out-of-order delivery and stable positions",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/crdt-text"
+      "home": "intent/blocks/crdt-text",
+      "answers": [
+        "collaborative text as a YATA sequence CRDT",
+        "out-of-order delivery and stable positions",
+        "a sequence CRDT for shared text"
+      ]
     },
     {
       "name": "object-versioning",
@@ -2423,7 +3922,18 @@
         "retention"
       ],
       "tests": 16,
-      "home": "intent/blocks/object-versioning"
+      "home": "intent/blocks/object-versioning",
+      "answers": [
+        "every version of a stored file is kept and can be restored",
+        "records that nobody can delete or change, held under retention or legal hold",
+        "deleted files leave a marker and can be brought back"
+      ],
+      "asks": [
+        "every version",
+        "never deleted",
+        "cannot be edited or deleted",
+        "nobody can edit or delete"
+      ]
     },
     {
       "name": "webdav-props",
@@ -2433,7 +3943,12 @@
         "tree"
       ],
       "tests": 18,
-      "home": "intent/blocks/webdav-props"
+      "home": "intent/blocks/webdav-props",
+      "answers": [
+        "webDAV properties and search",
+        "cOPY and MOVE with depth and quota",
+        "the property and namespace-operation side of a WebDAV server (RFC 4918) over the tree block: PROPFIND, PROPPATCH, COPY, MOVE and SEARCH (DASL basicsearch, RFC 5323), each taking the request's pieces and returning status, headers and an XML body, so any HTTP layer can call them"
+      ]
     },
     {
       "name": "vcard",
@@ -2442,28 +3957,51 @@
         "contact"
       ],
       "tests": 13,
-      "home": "intent/blocks/vcard"
+      "home": "intent/blocks/vcard",
+      "answers": [
+        "vCard 3.0 and 4.0 read and written with folding",
+        "vCard 3.0 (RFC 2426) and 4.0 (RFC 6350) read and write, as address books and CardDAV carry them"
+      ]
     },
     {
       "name": "outbound",
       "purpose": "The one door out to the internet for app code: allowed hosts with named purposes, internal and resolved addresses refused, redirects re-checked, byte caps and a redacted log",
       "requires": [],
       "tests": 48,
-      "home": "intent/blocks/outbound"
+      "home": "intent/blocks/outbound",
+      "answers": [
+        "the app calls an outside service or API only through one controlled door",
+        "send data to another system's API with allowed hosts and a redacted log",
+        "an outbound API to another system"
+      ],
+      "asks": [
+        "outbound API",
+        "outside service"
+      ]
     },
     {
       "name": "structured-query",
       "purpose": "Structured queries as Metabase builds them, compiled to parameterised SQL for Postgres, MySQL, SQLite and BigQuery, within a schema allow-list",
       "requires": [],
       "tests": 22,
-      "home": "intent/blocks/structured-query"
+      "home": "intent/blocks/structured-query",
+      "answers": [
+        "structured queries as Metabase builds them",
+        "compiled to parameterised SQL for Postgres",
+        "within a schema allow-list",
+        "a structured query: the model behind a point-and-click question builder (Metabase's MBQL, Superset's query object, Grafana's query builder), kept as plain data and compiled to parameterised SQL"
+      ]
     },
     {
       "name": "trace-store",
       "purpose": "Traces assembled from spans with self time, the critical path and orphans, a service graph, and tail sampling",
       "requires": [],
       "tests": 21,
-      "home": "intent/blocks/trace-store"
+      "home": "intent/blocks/trace-store",
+      "answers": [
+        "traces assembled from spans with self time",
+        "distributed traces: the span model (after OpenTelemetry: 128-bit trace id and 64-bit span id in hex, parent, name, service, kind, start and duration in milliseconds, status, attributes), a store that takes spans in any order and from any service, trace assembly (a tree, with spans whose parent never arrived kept as orphans, self time per span, the critical path, services touched, errors), a service graph built from calls that cross a service boundary (with counts, errors and p50/p95/p99 latency, and edges inferred from a client span's peer.service when the callee sent nothing), trace search, retention, and tail-based sampling"
+      ]
     },
     {
       "name": "promql-lite",
@@ -2473,56 +4011,88 @@
         "prometheus-text"
       ],
       "tests": 28,
-      "home": "intent/blocks/promql-lite"
+      "home": "intent/blocks/promql-lite",
+      "answers": [
+        "a PromQL subset parsed and evaluated over a series store",
+        "a subset of PromQL (the Prometheus query language) that parses real queries and evaluates them over series held in memory"
+      ]
     },
     {
       "name": "lifecycle-hooks",
       "purpose": "Before and after hooks on create, update and delete, run inside the transaction with a depth limit",
       "requires": [],
       "tests": 24,
-      "home": "intent/blocks/lifecycle-hooks"
+      "home": "intent/blocks/lifecycle-hooks",
+      "answers": [
+        "run inside the transaction with a depth limit",
+        "lifecycle hooks around create, update and delete: the layer Strapi calls lifecycles and Directus calls filter and action events"
+      ]
     },
     {
       "name": "content-types",
       "purpose": "Content types with components and dynamic zones, locales, draft and publish, and slug fields",
       "requires": [],
       "tests": 24,
-      "home": "intent/blocks/content-types"
+      "home": "intent/blocks/content-types",
+      "answers": [
+        "content types with components and dynamic zones",
+        "a content-model builder in the shape of Strapi's: content types (collections and single types) made of fields, reusable components (a field group such as shared.seo used in many types, single or repeatable), dynamic zones (an ordered list where each item is one of a set of allowed components, tagged __component), localisation (an entry has one variant per locale; a field marked localized: false is shared and kept equal across the variants), and draft and publish (every locale variant has a working draft and, once published, a frozen published copy; status is draft, published, or modified when the draft has moved on)"
+      ]
     },
     {
       "name": "hls-dash",
       "purpose": "HLS and DASH playlists written and read, live playlists, and bitrate ladders",
       "requires": [],
       "tests": 24,
-      "home": "intent/blocks/hls-dash"
+      "home": "intent/blocks/hls-dash",
+      "answers": [
+        "hLS and DASH playlists written and read",
+        "adaptive streaming manifests"
+      ]
     },
     {
       "name": "iso-bmff-probe",
       "purpose": "MP4, MOV and HEIF boxes read for codecs, rotation, location, motion photos and fragments",
       "requires": [],
       "tests": 20,
-      "home": "intent/blocks/iso-bmff-probe"
+      "home": "intent/blocks/iso-bmff-probe",
+      "answers": [
+        "mOV and HEIF boxes read for codecs",
+        "a reader for ISO base media files: MP4, MOV, M4A, 3GP, and the HEIF family (HEIC, AVIF)"
+      ]
     },
     {
       "name": "transcode-plan",
       "purpose": "Direct play, remux or transcode decided with reasons, and ffmpeg arguments built safely",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/transcode-plan"
+      "home": "intent/blocks/transcode-plan",
+      "answers": [
+        "remux or transcode decided with reasons",
+        "ffmpeg arguments built safely",
+        "decides how to serve a media file to a particular player, and writes the ffmpeg command for it as an argument list"
+      ]
     },
     {
       "name": "blurhash",
       "purpose": "Blurhash encoded and decoded against published examples, and Thumbhash",
       "requires": [],
       "tests": 16,
-      "home": "intent/blocks/blurhash"
+      "home": "intent/blocks/blurhash",
+      "answers": [
+        "blurhash encoded and decoded against published examples",
+        "instant image placeholders"
+      ]
     },
     {
       "name": "image-plan",
       "purpose": "Responsive images: srcset and sizes, picture markup, focal-point crops, metadata stripped, and formats by Accept",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/image-plan"
+      "home": "intent/blocks/image-plan",
+      "answers": [
+        "plans for serving pictures on the web, without touching a pixel"
+      ]
     },
     {
       "name": "photo-library",
@@ -2531,21 +4101,31 @@
         "grants"
       ],
       "tests": 18,
-      "home": "intent/blocks/photo-library"
+      "home": "intent/blocks/photo-library",
+      "answers": [
+        "a photo library: assets filed in an owner's tree by a storage template, albums that can be shared through grants, stacks of near-identical shots, a trash with a retention window, and timeline buckets for a scrolling grid"
+      ]
     },
     {
       "name": "perceptual-hash",
       "purpose": "Perceptual hashes (aHash, dHash, pHash) compared across orientations and grouped for near duplicates",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/perceptual-hash"
+      "home": "intent/blocks/perceptual-hash",
+      "answers": [
+        "perceptual hashes (aHash, dHash, pHash) compared across orientations and grouped for near duplicates",
+        "perceptual hashes for finding duplicates and near-duplicates: average hash, difference hash and the DCT-based pHash, each 64 bits; Hamming distance; and grouping under a threshold"
+      ]
     },
     {
       "name": "face-cluster",
       "purpose": "Faces clustered, named people kept through merges, splits and re-clustering, and recognition with a confidence margin",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/face-cluster"
+      "home": "intent/blocks/face-cluster",
+      "answers": [
+        "clustering of face (or object) embeddings into people, with the controls a person needs over the result: name a person, merge two, split faces out, say \"this is not them\", and have all of that survive the next re-clustering"
+      ]
     },
     {
       "name": "http-signatures",
@@ -2554,14 +4134,22 @@
         "crypto"
       ],
       "tests": 60,
-      "home": "intent/blocks/http-signatures"
+      "home": "intent/blocks/http-signatures",
+      "answers": [
+        "hTTP message signatures (RFC 9421 and the cavage draft) with digests",
+        "hTTP message signatures, in both dialects that federation uses today: RFC 9421 (Signature-Input and Signature with structured fields) and the draft-cavage-http-signatures header (Signature: keyId=\"...\",headers=\"...\") that Mastodon and most of the fediverse still send"
+      ]
     },
     {
       "name": "jsonld",
       "purpose": "JSON-LD expanded, compacted and normalised for federation, with allowed contexts only and limits on size",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/jsonld"
+      "home": "intent/blocks/jsonld",
+      "answers": [
+        "allowed contexts only and limits on size",
+        "the part of JSON-LD that federation needs: expand a document with its contexts, compact it back against a context you choose, and normalise what remote servers send into one predictable shape (id and type as plain strings, references as ids, extension terms kept)"
+      ]
     },
     {
       "name": "invoices",
@@ -2571,7 +4159,10 @@
         "pdf"
       ],
       "tests": 16,
-      "home": "intent/blocks/invoices"
+      "home": "intent/blocks/invoices",
+      "answers": [
+        "invoices and credit notes"
+      ]
     },
     {
       "name": "recurring-billing",
@@ -2581,14 +4172,21 @@
         "payments"
       ],
       "tests": 17,
-      "home": "intent/blocks/recurring-billing"
+      "home": "intent/blocks/recurring-billing",
+      "answers": [
+        "recurring invoices and subscriptions on top of the invoices block and a payment provider (the payments block's Provider interface, so its twin tests every path)"
+      ]
     },
     {
       "name": "crdt-map",
       "purpose": "A map CRDT on a dot kernel: registers, observed-remove sets, counters and nested maps, causal delivery, and the merge laws tested",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/crdt-map"
+      "home": "intent/blocks/crdt-map",
+      "answers": [
+        "a map CRDT on a dot kernel",
+        "shared structured state that converges without a server deciding: a nested map of last-writer-wins registers, observed-remove sets (adds win over a concurrent remove) and counters, with vector clocks and causal delivery"
+      ]
     },
     {
       "name": "slash-commands",
@@ -2597,14 +4195,22 @@
         "webhooks"
       ],
       "tests": 16,
-      "home": "intent/blocks/slash-commands"
+      "home": "intent/blocks/slash-commands",
+      "answers": [
+        "slash commands and chat apps",
+        "slash commands, interactive messages and bot tokens, in the way chat platforms (Slack, Mattermost, Rocket.Chat) make them work, so the same bot code serves each"
+      ]
     },
     {
       "name": "crdt-awareness",
       "purpose": "Presence for collaborative editing, compatible with y-protocols: states that time out, identities bound, colours checked for contrast, cursors",
       "requires": [],
       "tests": 15,
-      "home": "intent/blocks/crdt-awareness"
+      "home": "intent/blocks/crdt-awareness",
+      "answers": [
+        "presence for collaborative editing, compatible with y-protocols",
+        "presence and cursors for collaborative sessions, following the awareness protocol of y-protocols: each client owns one small JSON state (who it is, where its cursor is, what it is doing) with a clock that only it advances"
+      ]
     },
     {
       "name": "playback-state",
@@ -2613,7 +4219,11 @@
         "conflicts"
       ],
       "tests": 15,
-      "home": "intent/blocks/playback-state"
+      "home": "intent/blocks/playback-state",
+      "answers": [
+        "playback state across devices",
+        "where each person is in each thing they watch or listen to, and what plays next, kept consistent across their devices"
+      ]
     },
     {
       "name": "metadata-match",
@@ -2622,7 +4232,11 @@
         "fuzzy-match"
       ],
       "tests": 14,
-      "home": "intent/blocks/metadata-match"
+      "home": "intent/blocks/metadata-match",
+      "answers": [
+        "media matched to catalogue entries",
+        "choosing which record from an outside metadata provider (a film database, a music catalogue, a book service) belongs to a file in the library, and remembering the choice so a refresh never undoes a person's decision"
+      ]
     },
     {
       "name": "library-scan",
@@ -2631,21 +4245,33 @@
         "tree"
       ],
       "tests": 15,
-      "home": "intent/blocks/library-scan"
+      "home": "intent/blocks/library-scan",
+      "answers": [
+        "library scans diffed against the catalogue with moves found by id",
+        "library scans: what changed in a store (a disk, a share, a bucket listing) compared with what the catalogue holds"
+      ]
     },
     {
       "name": "audio-tags",
       "purpose": "Audio tags read and written: ID3 in every version, FLAC, MP4 and Vorbis comments, ReplayGain and cover art",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/audio-tags"
+      "home": "intent/blocks/audio-tags",
+      "answers": [
+        "audio tags read and written",
+        "reading and writing the tags inside audio files, from bytes, with the audio itself never touched"
+      ]
     },
     {
       "name": "playlists",
       "purpose": "Playlists, manual and smart: versioned edits, typed rules, natural sort, fair shuffles, share links with passwords, and M3U",
       "requires": [],
       "tests": 22,
-      "home": "intent/blocks/playlists"
+      "home": "intent/blocks/playlists",
+      "answers": [
+        "playlists, manual and smart",
+        "playlists of every kind a media server has, and what goes with them"
+      ]
     },
     {
       "name": "opds-epub",
@@ -2656,7 +4282,12 @@
         "zip-write"
       ],
       "tests": 18,
-      "home": "intent/blocks/opds-epub"
+      "home": "intent/blocks/opds-epub",
+      "answers": [
+        "ePUB read and written with paths checked and sizes capped",
+        "oPDS catalogues in 1.2 and 2.0 with search and facets",
+        "books and audiobooks as a media server sees them: the EPUB container and what is inside, and OPDS catalogues"
+      ]
     },
     {
       "name": "subtitles",
@@ -2665,7 +4296,11 @@
         "dav"
       ],
       "tests": 22,
-      "home": "intent/blocks/subtitles"
+      "home": "intent/blocks/subtitles",
+      "answers": [
+        "subtitles in SRT, WebVTT, ASS and TTML on one model",
+        "subtitles in the four formats media servers meet: SRT, WebVTT, ASS/SSA and TTML (as used by streaming and broadcast), one cue model between them, and the changes people ask of a subtitle file"
+      ]
     },
     {
       "name": "xmltv-epg",
@@ -2674,21 +4309,34 @@
         "dav"
       ],
       "tests": 17,
-      "home": "intent/blocks/xmltv-epg"
+      "home": "intent/blocks/xmltv-epg",
+      "answers": [
+        "tV guides in XMLTV read and written",
+        "channels mapped with time shifts",
+        "electronic programme guides in XMLTV, and what a recorder does with them"
+      ]
     },
     {
       "name": "media-name-parse",
       "purpose": "Movie, episode, track and extra identities read from file and folder names, with quality, ids and subtitle languages, safe on hostile names",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/media-name-parse"
+      "home": "intent/blocks/media-name-parse",
+      "answers": [
+        "track and extra identities read from file and folder names",
+        "what a media file's path says it is"
+      ]
     },
     {
       "name": "matroska-probe",
       "purpose": "Matroska and WebM headers read: tracks, HDR, profiles and levels, chapters, tags, attachments, duration, and what a partial read is missing",
       "requires": [],
       "tests": 18,
-      "home": "intent/blocks/matroska-probe"
+      "home": "intent/blocks/matroska-probe",
+      "answers": [
+        "matroska and WebM headers read",
+        "matroska and WebM, read far enough to catalogue and to choose a stream: the EBML header, the segment's info, every track, the chapters, the tags, the attachments, and where the rest of the file lives"
+      ]
     },
     {
       "name": "model-panel",
@@ -2698,7 +4346,20 @@
         "validate"
       ],
       "tests": 19,
-      "home": "intent/blocks/model-panel"
+      "home": "intent/blocks/model-panel",
+      "answers": [
+        "several AI models from different families score or review the same thing and their agreement is measured",
+        "rerun a model review when the models disagree and keep a remaining split as a split",
+        "check every AI claim cites passages that exist and every score falls inside the rubric",
+        "record each model's reply with the model, prompt version and rubric version it used"
+      ],
+      "asks": [
+        "models from different families",
+        "three models",
+        "panel of models",
+        "AI review",
+        "AI scores"
+      ]
     },
     {
       "name": "sis-connector",
@@ -2712,14 +4373,36 @@
         "webhooks"
       ],
       "tests": 29,
-      "home": "intent/blocks/sis-connector"
+      "home": "intent/blocks/sis-connector",
+      "answers": [
+        "send awarded credit to the student information system exactly once and have it confirmed back",
+        "a registrar record or printable form when the student information system is not connected",
+        "retry a send to the student information system safely and log every send"
+      ],
+      "asks": [
+        "student information system",
+        "Banner",
+        "registrar record"
+      ]
     },
     {
       "name": "deidentify",
       "purpose": "Free text cleared of a person's known identifiers in every variant (case, accents, spacing, possessives, initials, digit groupings) and of patterns nobody listed, counted by category without the values, split into numbered passages, and proved clean by an independent leak check",
       "requires": [],
       "tests": 17,
-      "home": "intent/blocks/deidentify"
+      "home": "intent/blocks/deidentify",
+      "answers": [
+        "remove a person's name and identifying details from free text before anyone else reads it",
+        "strip identifying details from an essay by plain code and prove nothing leaked",
+        "split text into numbered passages so each can be cited"
+      ],
+      "asks": [
+        "identifying details",
+        "de-identified",
+        "without identifying details",
+        "stripped of identifying details",
+        "leak check"
+      ]
     },
     {
       "name": "textfile",
@@ -2729,7 +4412,18 @@
         "pdf-parse"
       ],
       "tests": 16,
-      "home": "intent/blocks/textfile"
+      "home": "intent/blocks/textfile",
+      "answers": [
+        "read any standard text file a person uploads: Word, PDF, rich text, OpenDocument, Markdown or plain text",
+        "show an uploaded file back exactly as it was received",
+        "accept typed, pasted or uploaded text and keep the original bytes with their hash"
+      ],
+      "asks": [
+        "text file",
+        "rich text",
+        "OpenDocument",
+        "shown back exactly as received"
+      ]
     },
     {
       "name": "docx-write",
@@ -2739,7 +4433,17 @@
         "tabular"
       ],
       "tests": 10,
-      "home": "intent/blocks/docx-write"
+      "home": "intent/blocks/docx-write",
+      "answers": [
+        "produce Word documents and forms that are accessible",
+        "generate a Word form or report with headings, lists, tables and form fields",
+        "documents produced by the app meet accessibility rules"
+      ],
+      "asks": [
+        "Word forms",
+        "forms as Word",
+        "Word document"
+      ]
     }
   ]
 }

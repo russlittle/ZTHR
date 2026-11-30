@@ -64,10 +64,10 @@ Files, a file server the Nextcloud apps connect to unchanged, was specified here
 
 ```mermaid
 xychart-beta
-  title "Files, the first product through the whole line: where each of its 135 manifest lines comes from."
+  title "Files, the first product through the whole line: where each of its 142 manifest lines comes from."
   x-axis ["Standard, as is", "Standard, extended", "Catalogued, to make", "Custom to Files"]
   y-axis "lines" 0 --> 100
-  bar [89, 30, 5, 11]
+  bar [94, 32, 5, 11]
 ```
 
 ### The product spec

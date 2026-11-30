@@ -160,12 +160,12 @@ xychart-beta
   bar [0, 7, 28, 715, 733, 772, 776, 786, 810, 818, 833]
 ```
 
-The effect shows in a single product. For the worked example (five rough lines about bill reminders), 98% of its 131 manifest lines are already specified by the catalogue or the library before anyone designs anything, and 120 of those are already built. 3 are new. As the library grows, lines of its manifest move from *still to make* to *used as is*.
+The effect shows in a single product. For the worked example (five rough lines about bill reminders), 98% of its 130 manifest lines are already specified by the catalogue or the library before anyone designs anything, and 119 of those are already built. 3 are new. As the library grows, lines of its manifest move from *still to make* to *used as is*.
 
 | Where a line of the example’s manifest comes from | Lines |
 | --- | --- |
 | Standard assembly, used as is | 92 |
-| Standard assembly, extended | 28 |
+| Standard assembly, extended | 27 |
 | Catalogued part, still to make | 8 |
 | Custom, designed new | 3 |
 

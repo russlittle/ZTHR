@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { draft } from './answers.ts';
 
 /** Three-valued: a declared list, or unknown because the source says nothing. Unknown never counts as "none". */
 export type Declared<T> = { known: true; value: T } | { known: false };
@@ -155,9 +156,38 @@ if (import.meta.main) {
   for (const m of manifests) writeFileSync(join(out, 'blocks', `${m.name}.json`), `${JSON.stringify(m, null, 2)}\n`);
   const order = buildOrder(manifests);
   const source = existsSync(join(root, 'SOURCE.json')) ? JSON.parse(readFileSync(join(root, 'SOURCE.json'), 'utf8')) : null;
+  // What each block answers is kept from the catalogue as it stands, or drafted from the block's own words; the
+  // blocks built in this repository are carried over as they are.
+  type Entry = { name: string; home?: string; answers?: string[]; asks?: string[]; infrastructure?: string };
+  const prior = existsSync(join(out, 'catalog.json')) ? (JSON.parse(readFileSync(join(out, 'catalog.json'), 'utf8')) as { blocks: Entry[] }).blocks : [];
+  const kept = new Map(prior.filter((b) => !b.home).map((b) => [b.name, b]));
   writeFileSync(
     join(out, 'catalog.json'),
-    `${JSON.stringify({ source, buildOrder: order, blocks: manifests.map((m) => ({ name: m.name, purpose: m.purpose, requires: m.requires, tests: m.tests, mutationFloor: m.mutationFloor, undeclared: (['conflicts', 'companions', 'secrets'] as const).filter((k) => !m[k].known) })) }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        source,
+        buildOrder: order,
+        blocks: [
+          ...manifests.map((m) => {
+            const k = kept.get(m.name);
+            return {
+              name: m.name,
+              purpose: m.purpose,
+              requires: m.requires,
+              tests: m.tests,
+              mutationFloor: m.mutationFloor,
+              undeclared: (['conflicts', 'companions', 'secrets'] as const).filter((x) => !m[x].known),
+              answers: k?.answers?.length ? k.answers : draft(m.purpose, m.usedFor),
+              ...(k?.asks ? { asks: k.asks } : {}),
+              ...(k?.infrastructure ? { infrastructure: k.infrastructure } : {}),
+            };
+          }),
+          ...prior.filter((b) => b.home),
+        ],
+      },
+      null,
+      2,
+    )}\n`,
   );
   console.log(`${manifests.length} blocks; build order: ${order.join(' -> ')}`);
   for (const m of manifests) console.log(`  ${m.name.padEnd(15)} ${String(m.tests).padStart(4)} tests  floor ${String(m.mutationFloor ?? '-').padStart(3)}  requires [${m.requires.join(', ')}]  provides ${m.provides.length}`);

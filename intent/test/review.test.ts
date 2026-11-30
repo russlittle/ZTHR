@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { suggestJourneys } from '../src/journeys.ts';
 import { prepare } from '../src/pipeline.ts';
 import { review } from '../src/review.ts';
+import { load } from '../src/workspace.ts';
 
 const fx = (n: string) => readFileSync(new URL(`fixtures/${n}`, import.meta.url), 'utf8');
 const files = [{ path: 'rough.md', text: fx('rough.md') }];
@@ -47,4 +48,15 @@ test('who holds the intent is recorded with the release, apart from who will use
   const p = prepare({ files, readings, people: { holder: { name: 'Denise', role: 'Director of Student Success' } } });
   const d = JSON.parse(release(p, { revision: 1 }).files['datum.json']!);
   assert.deepEqual(d.heldBy, { name: 'Denise', role: 'Director of Student Success' });
+});
+
+test('engineering: no custom part where the library already answers it, and money ruled out is not money to double-check', () => {
+  const p = load({ dir: new URL('../factory/walks/cpl/ws', import.meta.url).pathname });
+  const r = review(p);
+  const eng = r.panel.find((x) => x.id === 'engineering')!;
+  const answered = eng.checks.find((c) => c.id === 'answered')!;
+  assert.equal(answered.holds, true, answered.text);
+  assert.equal(answered.text, 'No custom part where the library already answers it');
+  const money = r.panel.find((x) => x.id === 'security')!.checks.find((c) => c.id === 'money')!;
+  assert.equal(money.holds, true, money.text);
 });
