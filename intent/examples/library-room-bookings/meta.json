@@ -1,0 +1,13 @@
+{
+  "order": 6,
+  "product": "Library room bookings (example)",
+  "summary": "Brings in the Prisma schema the library already keeps. Every redline is settled; it is ready to sign.",
+  "state": "readback",
+  "schema": "schema.prisma",
+  "line": {
+    "name": "Public library services",
+    "serves": "library members and the community groups that use the building",
+    "end": "everyone has a free, welcoming place to learn and meet"
+  },
+  "holder": { "name": "Tom Becker (an example)", "role": "Branch manager" }
+}

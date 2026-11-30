@@ -89,6 +89,14 @@ test('the database builds, and every integrity rule finds the records planted to
   assert.match(integritySql(s), /reminder\.to\.consented/);
 });
 
+test('a record added in a later revision that points at one already kept is migrated with its reference', () => {
+  const before = of(info(['An invoice has a number, a total and a due date.', 'Keep invoices for 7 years.']));
+  const after = of(info(['An invoice has a number, a total and a due date.', 'A late notice belongs to one invoice.', 'A late notice has a sent date.', 'Keep invoices for 7 years.']));
+  const added = changes(before, after, 2).filter((c) => c.kind === 'added' && /a new record/.test(c.what) && /references/.test(c.sql));
+  assert.ok(added.length > 0, 'a new record with a reference is listed as added');
+  for (const c of added) assert.doesNotMatch(c.sql, /references "undefined"|references \(id\)/, 'its reference names the record it points at');
+});
+
 test('a change to the schema is migrated, and nothing is ever dropped', async () => {
   const before = of(info(WORDS));
   const after = of(info([...WORDS.filter((w) => !w.includes('provider')), 'A bill has an amount, a due date, a reference number and who it is for.']));

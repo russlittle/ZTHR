@@ -1,0 +1,22 @@
+[
+  {
+    "family": "sample-a",
+    "problem": "patients miss appointments and the slot goes to waste",
+    "why": "patients get the care they booked",
+    "outcomes": ["fewer missed appointments", "a cancelled slot is filled from the waiting list"],
+    "people": [{ "name": "patients", "side": "primary" }, { "name": "front desk staff", "side": "other" }],
+    "measures": [{ "text": "missed appointments", "tolerance": "half as many as now" }],
+    "constraints": ["never put the medical reason in a message"],
+    "nonGoals": ["booking new appointments"]
+  },
+  {
+    "family": "sample-b",
+    "problem": "patients miss appointments and the slot goes to waste",
+    "why": "keep the clinic's schedule full",
+    "outcomes": ["fewer missed appointments"],
+    "people": [{ "name": "patients", "side": "primary" }, { "name": "front desk staff", "side": "other" }, { "name": "clinicians", "side": "other" }],
+    "measures": [{ "text": "missed appointments", "tolerance": "fewer than one in ten" }],
+    "constraints": ["never put the medical reason in a message", "never message outside 8am to 8pm"],
+    "nonGoals": ["booking new appointments"]
+  }
+]

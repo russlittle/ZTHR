@@ -157,6 +157,15 @@ details textarea:not(.words) { width: 100%; min-height: 120px; border: 1px solid
 .hire .more { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 .hire .gap { margin: 0; color: var(--red); font-size: 15px; }
 .starters { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.ex-picker { margin: 10px 0 4px; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; }
+.ex-picker[hidden] { display: none; }
+.ex-h { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.ex-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ex-pick { width: 100%; min-height: 44px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 8px 12px; border: 1px solid var(--field); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ex-pick:hover, .ex-pick:focus-visible { border-color: var(--blue); }
+.ex-name { font-weight: 600; }
+.ex-state { font-size: 13px; font-weight: 700; color: var(--blue); }
+.ex-what { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
 .btn.link { min-height: 0; padding: 0 2px; border: 0; color: var(--blue); text-decoration: underline; font-weight: 500; font-size: inherit; }
 @media (hover: none) { .kbd { display: none; } }
 .rec { font-size: 13px; font-weight: 700; color: var(--done); margin-left: 6px; }
@@ -556,12 +565,13 @@ body.wide main.desk, body.wide.has-words main.desk { grid-template-columns: minm
       <label class="sr" for="words">Describe what you want</label>
       <textarea id="words" class="words" spellcheck="true" placeholder="For example: I want students to stop getting their power shut off. Make it feel calm, not scary."></textarea>
       <div class="row">
-        <button class="btn primary" id="example" type="button">Try an example</button>
+        <button class="btn primary" id="example" type="button" aria-expanded="false" aria-controls="example-picker">Try an example</button>
         <button class="btn mic" id="mic" type="button" aria-pressed="false" hidden>Speak</button>
         <label class="btn" for="file">Open a file</label>
         <button class="btn quiet" id="start-new" type="button">Start a new intent</button>
         <input class="sr" type="file" id="file" accept=".md,.markdown,.txt,.html,.htm,.feature,.prisma">
       </div>
+      <div class="ex-picker" id="example-picker" hidden></div>
       <div class="starters" role="group" aria-labelledby="starters-h">
         <p class="starters-h" id="starters-h">No model needed: answer these four, and each answer goes straight onto the schematic as yours.</p>
         <button class="btn quiet" type="button" data-starter="The job I am hiring this for:">What job are you hiring it for?</button>

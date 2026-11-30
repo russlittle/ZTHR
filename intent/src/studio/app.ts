@@ -8,7 +8,7 @@ import { checkReading, type Ballooned, type Question, type Slot } from '../frame
 import { field } from '../form.ts';
 import { htmlToMarkdown, isHtml } from '../intake/html.ts';
 import { prepare, type Given, type Prepared } from '../pipeline.ts';
-import { STAGES, stageOf, type Stage } from '../progress.ts';
+import { STAGES, type Stage } from '../progress.ts';
 import { readingPrompt } from '../prompt.ts';
 import { ranked } from '../readback.ts';
 import { release } from '../release.ts';
@@ -30,7 +30,9 @@ import housekeepingData from '../../catalog/housekeeping.json' with { type: 'jso
 const HOUSEKEEPING = new Set((housekeepingData as { parts: { name: string }[] }).parts.map((x) => x.name));
 import { studioFlow } from '../console/pipeline.ts';
 import { openProduct, stash } from '../console/products.ts';
-import { EXAMPLE, EXAMPLE_HOLDER, EXAMPLE_PATH, EXAMPLE_PRODUCT, exampleReadings, untouchedExample } from './example.ts';
+import { untouchedExample } from './example.ts';
+import { exampleBySlug, exampleCopy, examplePicker, openedMessage } from './examples.ts';
+import { studioStage } from './stage.ts';
 import { pickCopy } from './sync.ts';
 
 // ---------------------------------------------------------------- platform capabilities, each optional
@@ -225,15 +227,9 @@ function buildRelease(p: Prepared, last: Issued | undefined, reason?: string) {
   return release(p, { revision: (last?.revision ?? 0) + 1, ...(last ? { prior: { revision: last.revision, datum: last.datum } } : {}), ...(reason ? { reason } : {}) });
 }
 
+/** The same rule the built-in examples are held to when they open: see stage.ts. */
 function stage(p: Prepared): Stage {
-  const last = state.releases.at(-1);
-  if (last && last.ready) {
-    const again = release(p, { revision: last.revision, ...(state.releases.length > 1 ? { prior: { revision: state.releases.at(-2)!.revision, datum: state.releases.at(-2)!.datum }, reason: last.reason ?? '' } : {}) });
-    const same = JSON.parse(again.files['manifest.json']!).package === last.package;
-    if (same) return 'released';
-  }
-  if (!state.words.trim()) return 'rough';
-  return stageOf(p, false, isSigned(p));
+  return studioStage(p, state, datumHash(p));
 }
 
 function datumHash(p: Prepared): string {
@@ -387,7 +383,7 @@ function renderSteps(p: Prepared) {
   document.body.dataset['view'] = state.view;
   $('steps').innerHTML = `<div class="track" aria-hidden="true"><div class="fill" style="--to:${Math.round((i / (STAGES.length - 1)) * 100)}%"></div></div><ol>${STAGES.map(
     (x, k) => `<li class="${k < i ? 'done' : k === i ? 'now' : 'next'}"${k === i ? ' aria-current="step"' : ''}><button type="button" class="jump" data-jump="${k + 1}" aria-label="Step ${k + 1}, ${x.label}${k < i ? ', done' : k === i ? ', you are here' : ''}: go to it"><span class="dot" aria-hidden="true">${k < i ? '✓' : k + 1}</span><span class="name">${x.label}</span></button></li>`,
-  ).join('')}</ol><p class="doing">Step ${i + 1} of ${STAGES.length}: ${esc(state.words.trim() ? STAGES[i]!.doing : 'Start with a few rough lines, or try the example.')}</p>`;
+  ).join('')}</ol><p class="doing">Step ${i + 1} of ${STAGES.length}: ${esc(state.words.trim() ? STAGES[i]!.doing : 'Start with a few rough lines, or try an example.')}</p>`;
 }
 
 // ---------------------------------------------------------------- readings
@@ -550,7 +546,7 @@ function renderSheet(p: Prepared) {
     : '<tr><td colspan="3">Not released yet</td></tr>';
   const head = `<div class="sheet-head"><div><h2 id="sheet-title"><span class="proc" data-step="4">4</span>${esc(p.model.title && p.model.title !== state.path ? p.model.title : 'Untitled intent')}</h2>${p.model.end ? `<p class="end"><strong>To what end:</strong> ${esc(p.model.end)}</p>` : ''}</div><div class="revblock"><table><thead><tr><th>Rev</th><th>Why</th><th>Status</th></tr></thead><tbody>${revs}</tbody></table></div></div>`;
   if (!state.words.trim()) {
-    sheet.innerHTML = `${zones}${head}<p class="empty">The schematic fills in here as you write: every statement numbered, with where it came from. Start with a few rough lines, or try the example.</p>${titleBlock(p)}`;
+    sheet.innerHTML = `${zones}${head}<p class="empty">The schematic fills in here as you write: every statement numbered, with where it came from. Start with a few rough lines, or try an example.</p>${titleBlock(p)}`;
     return;
   }
   const feel = p.statements.filter((s) => s.supplied.kind === 'lexicon' && s.slot === 'constraints');
@@ -1111,16 +1107,16 @@ function wire() {
     if (($('words-box') as HTMLDetailsElement).open && state.words.trim()) wordsOpenedByPerson = true;
   });
   $('glossary-open').addEventListener('click', () => openGlossary());
-  $('example').addEventListener('click', () => {
-    if (state.words.trim() && !confirmReplace()) return;
-    // A fresh copy every time: nothing done to the last example is carried into this one.
-    state = { ...empty(), readings: exampleReadings() };
-    lastBalloons = new Set();
-    state.holder = { ...EXAMPLE_HOLDER };
-    state.product = EXAMPLE_PRODUCT;
-    setWords(EXAMPLE, EXAMPLE_PATH);
-    say('words-status', 'Loaded an example. Its two readings, sample-a and sample-b, were written by hand for this example to stand in for two model families, so you can see agreement and redlines without calling a model.');
-    wordsOpenedByPerson = false;
+  $('example').addEventListener('click', () => togglePicker());
+  $('example-picker').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-example]');
+    if (b) openExample(b.dataset['example']!);
+  });
+  $('example-picker').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      togglePicker(false);
+      $('example').focus();
+    }
   });
   $('start-new').addEventListener('click', () => {
     if (state.words.trim() && !untouchedExample(state)) {
@@ -1499,18 +1495,45 @@ function armed(b: HTMLElement, ask: string, label: string): boolean {
   return false;
 }
 
-function confirmReplace(): boolean {
-  // No browser dialogs in a sandboxed frame: the first press warns, the second replaces.
-  const b = $('example');
-  if (b.dataset['armed'] === '1') {
-    b.dataset['armed'] = '';
-    b.textContent = 'Try an example';
-    return true;
+// ---------------------------------------------------------------- the built-in examples
+
+/** Show or hide the list of examples under the button. */
+function togglePicker(open?: boolean) {
+  const box = $('example-picker');
+  const show = open ?? box.hidden;
+  if (show && !box.innerHTML) box.innerHTML = examplePicker();
+  box.hidden = !show;
+  $('example').setAttribute('aria-expanded', String(show));
+  if (show) box.querySelector<HTMLElement>('[data-example]')?.focus();
+}
+
+/**
+ * Open a fresh copy of a built-in example. Work the person has done is kept whole in Product lines first, so nothing
+ * of theirs is lost; an example nobody changed is not their product, so it is not kept as one.
+ */
+function openExample(slug: string): boolean {
+  const ex = exampleBySlug(slug);
+  if (!ex) return false;
+  let copy: ReturnType<typeof exampleCopy>;
+  try {
+    copy = exampleCopy(slug);
+  } catch {
+    say('words-status', 'That example could not be opened. Try another one.', true);
+    return false;
   }
-  b.dataset['armed'] = '1';
-  b.textContent = 'Replace my words with the example?';
-  say('words-status', 'Press again to replace your words with the example. Your current words are saved until you do.');
-  return false;
+  const kept = !!state.words.trim() && !untouchedExample(state);
+  if (kept) {
+    scheduleSave();
+    stash();
+  }
+  state = { ...empty(), path: copy.path, readings: copy.readings, answers: copy.answers, asked: copy.asked, releases: copy.releases, signed: copy.signed, holder: copy.holder, product: copy.product, tune: copy.tune, options: copy.options, journeys: copy.journeys, provided: copy.provided };
+  lastBalloons = new Set();
+  packages.clear();
+  togglePicker(false);
+  setWords(copy.words, copy.path);
+  wordsOpenedByPerson = false;
+  say('words-status', `${openedMessage(ex)}${kept ? ' Your own work is kept in Product lines.' : ''}`);
+  return true;
 }
 
 /** Keep the work in a private space: the artifact's own store, or, on zthr.ai, the invited person's workspace. */
@@ -1604,7 +1627,8 @@ function start() {
     eng.setAttribute('aria-labelledby', 'h-eng');
     rail?.prepend(eng);
   }
-  const want = new URLSearchParams(location.search).get('product');
+  const params = new URLSearchParams(location.search);
+  const want = params.get('product');
   if (want) openProduct(want);
   try {
     const saved = localStorage.getItem(LOCAL);
@@ -1614,6 +1638,13 @@ function start() {
   }
   ($('words') as HTMLTextAreaElement).value = state.words;
   wire();
+  // Opened from the Examples line: a fresh copy, once. The address loses the request, so a reload keeps the copy.
+  const ex = params.get('example');
+  if (ex) {
+    openExample(ex);
+    params.delete('example');
+    history.replaceState?.(null, '', `${location.pathname}${params.toString() ? `?${params.toString()}` : ''}${location.hash}`);
+  }
   // A product just started in a line arrives as a template with an empty first line to fill: open the words there.
   const blank = state.words.indexOf('\n- \n');
   if (blank >= 0) wordsOpenedByPerson = true;

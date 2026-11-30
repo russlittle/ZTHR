@@ -1,0 +1,18 @@
+// The rooms and bookings the library already keeps, brought in as provided.
+
+model Room {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  capacity Int
+  bookings Booking[]
+}
+
+model Booking {
+  id      Int      @id @default(autoincrement())
+  room    Room     @relation(fields: [roomId], references: [id])
+  roomId  Int
+  start   DateTime
+  end     DateTime
+  status  String
+  groupName String
+}
