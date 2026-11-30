@@ -249,7 +249,7 @@ building(29, 22, 7, 9, 2.0);     // the metrology lab, behind QA
 
 const room = (x, y, w, d) => flat(x, y, w, d, 'room', L.slabs, 0.02);
 room(0.4, 0.4, 5.2, 8.2); room(6.2, 0.4, 5.4, 8.2); room(8.8, 0.8, 2.6, 7.4);
-room(14.4, 0.4, 6.0, 8.2); room(21, 0.4, 5.6, 8.2);
+room(14.4, 0.4, 6.0, 3.0); room(14.4, 3.6, 6.0, 5.0); room(21, 0.4, 5.6, 8.2);
 room(29.4, 11.4, 6.2, 8.2); room(29.4, 0.4, 6.2, 8.2);
 
 // Mission control: a wall of screens and the desks that watch the whole plant.
@@ -258,8 +258,10 @@ for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) box(1 + c * 2.2, 3 + r *
 // Product lines, each family a table; inside each line its intent studio, where the product is defined.
 box(6.6, 1, 0, 1.9, 2.8, .55, 'desk'); box(6.6, 5, 0, 1.9, 2.8, .55, 'empty');
 box(9.1, 1.2, 0, 2, 1.4, .7, 'desk'); box(9.3, 1.4, .7, 1.6, 1, .05, 'glass'); box(9.1, 4.2, 0, 2, 1.4, .7, 'desk'); box(9.3, 4.4, .7, 1.6, 1, .05, 'glass');
-// Product engineering: drafting desks and the racks of standard blocks; empty slots are specced, not yet built.
-for (let i = 0; i < 2; i++) box(14.8 + i * 2.4, 1, 0, 1.9, 1.2, .6, 'desk');
+// R&D, first in engineering: a reading desk with its screen, and the shelf of standards and sources it cites.
+box(14.8, 1, 0, 2.6, 1.2, .6, 'desk'); box(15.1, 1.1, .6, 2, .1, .6, 'scr');
+box(18, 0.6, 0, 2.2, .5, 1.6, 'steel'); for (let i = 0; i < 4; i++) box(18.1 + i * .5, 0.65, 1, .4, .35, .45, i % 2 ? 'glass' : 'crate');
+// Product engineering: the racks of standard blocks; empty slots are specced, not yet built.
 for (let lvl = 0; lvl < 3; lvl++) for (let c = 0; c < 6; c++) for (let r = 0; r < 5; r++) {
   const n = lvl * 30 + c * 5 + r;
   box(14.9 + c * .9, 4.2 + r * .78, lvl * .62, .7, .62, .55, n < 26 ? 'crate' : 'empty');
@@ -344,7 +346,8 @@ const ZONES = {
   mission: { at: [0.4, 0.4, 5.2, 8.2], tag: [2.4, 4.2, 3.4] },
   lines: { at: [6.2, 0.4, 2.6, 8.2], tag: [7.4, 6.4, 2.2] },
   intent: { at: [8.8, 0.8, 2.6, 7.4], tag: [10.2, 3, 4.4] },
-  design: { at: [14.4, 0.4, 6.0, 8.2], tag: [16.8, 2.4, 3.6] },
+  research: { at: [14.4, 0.4, 6.0, 3.0], tag: [16.2, 1.2, 3.4] },
+  design: { at: [14.4, 3.6, 6.0, 5.0], tag: [17.4, 6.4, 3.6] },
   process: { at: [21, 0.4, 5.6, 8.2], tag: [23.8, 3.6, 2.4] },
   factory: { at: [0.4, 11.4, 26.2, 10.2], tag: [14, 19.6, 3] },
   qa: { at: [29.4, 11.4, 6.2, 8.2], tag: [32, 13, 4.2] },

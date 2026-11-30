@@ -35,6 +35,9 @@ import { loadLexicon } from '../src/lexicon.ts';
 import { manifest } from '../src/manifest.ts';
 import { prepare } from '../src/pipeline.ts';
 import { gauges, release } from '../src/release.ts';
+import { SECTIONS, findingsOf } from '../src/research.ts';
+import { keptBriefs, load } from '../src/workspace.ts';
+import { researchRater } from '../src/review.ts';
 import { schemaOf } from '../src/schema.ts';
 import { scopeOf } from '../src/compliance.ts';
 
@@ -179,10 +182,14 @@ const table = (head: readonly string[], rows: readonly (readonly (string | numbe
   `| ${head.join(' | ')} |\n| ${head.map(() => '---').join(' | ')} |\n${rows.map((r) => `| ${r.map((c) => String(c).replace(/\|/g, '\\|')).join(' | ')} |`).join('\n')}`;
 
 /** What each area adds that every later product inherits, counted from the code. */
+/** The valid research briefs kept in the factory's workspaces. */
+const BRIEFS = keptBriefs(join(HERE, 'factory')).flatMap((k) => (k.brief?.ok ? [k.brief.brief] : []));
+
 export const COMPOUND: readonly { area: AreaKey; adds: string; count: number }[] = [
   { area: 'mission', adds: 'one view of every product, and what waits on a person', count: 0 },
   { area: 'lines', adds: 'spec-sheet defaults a product line hands every product in it', count: LINE_CHOICES.length },
   { area: 'intent', adds: 'intake forms, design-lexicon terms and derivation rules', count: 7 + loadLexicon().terms.length + RULES.length },
+  { area: 'research', adds: 'the parts every research brief covers, and the sources the briefs kept so far cite', count: SECTIONS.length + BRIEFS.reduce((a, b) => a + findingsOf(b).length, 0) },
   { area: 'design', adds: 'catalogued parts, information patterns, compliance controls, platform outcomes and library blocks', count: parts + catalog.patterns + controls + catalog.outcomes + catalog.library.length },
   { area: 'process', adds: 'required checks and proven gates in the control plan', count: REQUIRED_CHECKS.length + GATES.length },
   { area: 'factory', adds: 'agent tools and the models the router chooses between', count: TOOLS.length + Object.keys(PLAN.models).length },
@@ -214,6 +221,18 @@ export const TABLES: Record<string, () => string> = {
   support: () => table(['Crew', 'Serves', 'What it does for them'], AREAS.filter((a) => a.group === 'support').map((a) => [a.label, list(a.serves!.map((k) => area(k).label)), a.serving ?? ''])),
   'standards-areas': () => table(['Area', 'Discipline', 'Standard', 'Who does the work', 'Takes', 'Gives'], AREAS.map((a) => [a.label, a.discipline, a.standard, a.who, a.takes, a.gives])),
   'standards-map': () => table(['Area', 'Plant function', 'Method or standard', 'In the software factory', 'Where it stands', 'Evidence'], plantByArea().map((x) => [area(x.area).label, x.plant, x.standard, x.factory, x.standing, x.evidence])),
+  'research-sections': () => table(['Part of the brief', 'What it asks'], SECTIONS.map((x) => [x.title, x.asks])),
+  'research-briefs': () =>
+    table(
+      ['Product', 'Findings', 'Requirements', 'Peers', 'Fit-for-purpose choices', 'Open questions', 'R&D checks that hold'],
+      keptBriefs(join(HERE, 'factory')).flatMap((k) => {
+        if (!k.brief?.ok) return [];
+        const b = k.brief.brief;
+        const p = load({ dir: k.dir });
+        const r = researchRater(p.research, p.statements);
+        return [[b.product, String(findingsOf(b).length), String(findingsOf(b).reduce((a, f) => a + f.requires.length, 0)), String(b.peers.length), String(b.fit.length), String(b.questions.length), `${r.checks.filter((c) => c.holds).length} of ${r.checks.length}`]];
+      }),
+    ),
   glossary: () => table(['Term', 'What it means', 'Never called'], GLOSSARY.map((g) => [`**${g.term}**`, g.means, g.never.length ? g.never.join(', ') : 'nothing else'])),
   stations: () => table(['Station', 'What it checks', 'Tagged by'], STATIONS.map((x) => [x.label, x.checks, x.tags])),
   'task-kinds': () => table(['Kind, in round order', 'Stations', 'The task', 'Accepted when', 'Lowest tier'], KINDS.map((k) => [`\`${k.key}\``, k.station.map((st) => STATIONS.find((y) => y.key === st)!.label).join(', '), k.does, k.accepted, k.from])),
@@ -273,7 +292,7 @@ type Diagram = { kind: 'plant'; caption: string } | { kind: 'flow'; caption: str
 const chain = (ids: readonly string[]): FlowEdge[] => ids.slice(1).map((id, i) => ({ from: ids[i]!, to: id }));
 
 export const DIAGRAMS: Record<string, () => Diagram> = {
-  'plant-flow': () => ({ kind: 'plant', caption: 'The plant: work moves from the front office through engineering and the line to the field. QA sends what fails to rework and takes it back fixed, the field reports to mission control, releases go out over the air, and each support crew serves the areas it keeps working.' }),
+  'plant-flow': () => ({ kind: 'plant', caption: 'The plant: work moves from the front office through engineering and the line to the field. R&D reads the intent first and sends its cited requirements back to the studio before signing. QA sends what fails to rework and takes it back fixed, the field reports to mission control, releases go out over the air, and each support crew serves the areas it keeps working.' }),
   maintenance: () => ({
     kind: 'flow',
     caption: 'Two shifts: the day shift builds and tags what is not working; the night shift works the tags and reports in the morning.',
@@ -291,6 +310,62 @@ export const DIAGRAMS: Record<string, () => Diagram> = {
     caption: 'A gauge’s certificate: capable first, then repeatable and reproducible, and calibrated again on every change.',
     nodes: [{ id: 'n', label: 'Not measured', sub: 'no calibration yet' }, { id: 'x', label: 'Not certified', sub: 'survivors not ruled equivalent' }, { id: 'c', label: 'Capability only', sub: 'every planted defect rejected' }, { id: 'k', label: 'Certified', sub: 'repeatable and reproducible too' }],
     edges: [...chain(['n', 'x', 'c', 'k']), { from: 'k', to: 'x', label: 'the block changes: calibrate again', back: true }],
+  }),
+  research: () => ({ kind: 'flow', caption: 'R&D: the read intent goes out to the world and comes back as a cited brief; its requirements go onto the schematic before signing, and the brief goes on to product engineering.', nodes: [{ id: 'i', label: 'The read intent', sub: 'both readings agree' }, { id: 'f', label: 'Findings', sub: 'standards, bodies, stakeholders, resources, peers' }, { id: 'q', label: 'Requirements', sub: 'each with its source' }, { id: 'c', label: 'Fit for purpose', sub: 'adopted, different, traced' }, { id: 'b', label: 'Research brief', sub: 'to product engineering' }], edges: [...chain(['i', 'f', 'q', 'c', 'b']), { from: 'q', to: 'i', label: 'onto the schematic, for the holder to confirm', back: true }] }),
+  'research-erd': () => ({
+    kind: 'erd',
+    caption: 'The research brief, and how its parts refer to each other and to the schematic.',
+    mermaid: `erDiagram
+  BRIEF ||--o{ FINDING : "cites"
+  FINDING ||--|| SOURCE : "is read from"
+  FINDING ||--o{ REQUIREMENT : "requires"
+  REQUIREMENT ||--o| STATEMENT : "becomes, or is carried by"
+  BRIEF ||--o{ CHOICE : "makes the case with"
+  CHOICE }o--o{ FINDING : "adopts from, differs from"
+  CHOICE }o--o{ STATEMENT : "traces to"
+  BRIEF ||--o{ QUESTION : "leaves open"
+  QUESTION }o--o{ FINDING : "comes from"
+  BRIEF {
+    string product
+    string intent
+    date date
+    string by
+  }
+  FINDING {
+    string id
+    string section
+    string name
+    string says
+  }
+  SOURCE {
+    string url
+    string title
+    string publisher
+    date read
+  }
+  REQUIREMENT {
+    string id
+    string slot
+    string text
+    string tolerance
+    string mark
+  }
+  CHOICE {
+    string id
+    string choice
+    string why
+  }
+  QUESTION {
+    string id
+    string text
+    string why
+  }
+  STATEMENT {
+    int balloon
+    string state
+    string supplied
+  }`,
+    relations: ['A brief cites findings in five parts: standards and law, governing bodies, stakeholders, existing resources and peers; a peer also says what it does well and where it falls short.', 'Every finding is read from one source: its address, its title, its publisher and the day it was read.', 'Each requirement becomes a statement on the schematic supplied by research, assumed until the holder confirms it, or is carried by the holder’s own statement where they had already said it.', 'Each fit-for-purpose choice names what it adopts from findings and what it does differently, and traces to statements on the schematic.', 'An open question names the findings it comes from; only the holder answers it.'],
   }),
   'metrology-erd': () => ({
     kind: 'erd',
@@ -552,7 +627,7 @@ function plantMermaid(): string {
 
 /** The same plant as an SVG: the areas along one row under their groups, rework beside QA, the crews beneath what they serve. */
 function plantSvg(title: string, caption: string): string {
-  const order: AreaKey[] = ['mission', 'lines', 'intent', 'design', 'process', 'factory', 'qa', 'rework', 'shipping', 'fleet'];
+  const order: AreaKey[] = ['mission', 'lines', 'intent', 'research', 'design', 'process', 'factory', 'qa', 'rework', 'shipping', 'fleet'];
   const BW = 92, BH = 64, G = 10, PAD = 14, y0 = 100, y2 = y0 + BH + 84, SH = 68;
   const W = PAD * 2 + order.length * BW + (order.length - 1) * G, H = y2 + SH + PAD;
   const bx = (k: AreaKey) => PAD + order.indexOf(k) * (BW + G);
@@ -573,12 +648,15 @@ function plantSvg(title: string, caption: string): string {
     return `<path d="M${x1} 28 H${x2}" ${solid}/>${text((x1 + x2) / 2, 20, g.label, 13, true)}`;
   });
   const hop = (a: AreaKey, b: AreaKey, style: string) => `<path d="M${bx(a) + BW} ${y0 + BH / 2} H${bx(b) - 3}" ${style} ${mk}/>`;
-  const arrows = [hop('intent', 'design', solid), hop('design', 'process', solid), hop('process', 'factory', solid), hop('factory', 'qa', solid), hop('qa', 'rework', dash), hop('shipping', 'fleet', 'stroke="var(--blue, #1b4fa8)" stroke-width="3" fill="none"')];
+  const arrows = [hop('intent', 'research', solid), hop('research', 'design', solid), hop('design', 'process', solid), hop('process', 'factory', solid), hop('factory', 'qa', solid), hop('qa', 'rework', dash), hop('shipping', 'fleet', 'stroke="var(--blue, #1b4fa8)" stroke-width="3" fill="none"')];
   // QA's pass goes to shipping over the top of rework; rework hands the fixed product back to QA beneath the row.
   const over = `<path d="M${cx('qa') + 12} ${y0} V${y0 - 24} H${cx('shipping') - 12} V${y0 - 3}" ${solid} ${mk}/>${text((cx('qa') + cx('shipping')) / 2, y0 - 30, 'passed product', 11, false)}`;
   const report = `<path d="M${cx('fleet')} ${y0} V${y0 - 52} H${cx('mission')} V${y0 - 3}" ${dash} ${mk}/>${text((cx('mission') + cx('fleet')) / 2, y0 - 58, 'what the field shows, back to mission control', 11, false)}`;
   const back = `<path d="M${cx('rework') - 8} ${y0 + BH} V${y0 + BH + 22} H${cx('qa') + 8} V${y0 + BH + 3}" ${dash} ${mk}/>${text(cx('qa') + 12, y0 + BH + 38, 'fixed, inspected again', 11, false, 'start')}`;
   const air = text(bx('fleet') + BW / 2 + 20, y0 + BH + 16, 'over the air', 11, false, 'end');
+  // The signed intent package goes on to product engineering over the top of R&D; R&D's requirements come back to the studio beneath the row.
+  const signed = `<path d="M${cx('intent') + 12} ${y0} V${y0 - 24} H${cx('design') - 12} V${y0 - 3}" ${solid} ${mk}/>${text((cx('intent') + cx('design')) / 2, y0 - 30, 'signed intent package', 11, false)}`;
+  const cited = `<path d="M${cx('research') - 8} ${y0 + BH} V${y0 + BH + 22} H${cx('intent') + 8} V${y0 + BH + 3}" ${dash} ${mk}/>${text(cx('intent') - 30, y0 + BH + 38, 'requirements, cited', 11, false, 'start')}`;
   const crews = AREAS.filter((a) => a.group === 'support').flatMap((a) => {
     const served = a.serves!;
     const w = served.length > 1 ? 2 * BW + G : BW;
@@ -588,7 +666,7 @@ function plantSvg(title: string, caption: string): string {
     const ticks = served.map((k) => `<path d="M${Math.min(Math.max(k === 'qa' ? cx(k) - 22 : cx(k), left + 10), left + w - 10)} ${y2} V${y0 + BH + 3}" ${dash} ${mk}/>`);
     return [...ticks, `<rect x="${left}" y="${y2}" width="${w}" height="${SH}" rx="4" fill="var(--sheet)" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="7 4"/>`, ...lines.map((l, i) => text(left + w / 2, y2 + 15 + i * 13, l, 12, true)), ...sub.map((l, i) => text(left + w / 2, y2 + 17 + lines.length * 13 + i * 11, l, 10, false))];
   });
-  return `<figure class="fig"><svg viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="${title}-t"><title id="${title}-t">${x(caption)}</title><defs><marker id="${title}-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/></marker></defs>${bands.join('')}${arrows.join('')}${over}${report}${back}${air}${order.map(box).join('')}${text(PAD, y2 - 10, 'Support', 13, true, 'start')}${crews.join('')}</svg><figcaption>${x(caption)}</figcaption></figure>`;
+  return `<figure class="fig"><svg viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="${title}-t"><title id="${title}-t">${x(caption)}</title><defs><marker id="${title}-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/></marker></defs>${bands.join('')}${arrows.join('')}${over}${signed}${report}${back}${cited}${air}${order.map(box).join('')}${text(PAD, y2 - 10, 'Support', 13, true, 'start')}${crews.join('')}</svg><figcaption>${x(caption)}</figcaption></figure>`;
 }
 
 export function mermaid(d: Diagram): string {

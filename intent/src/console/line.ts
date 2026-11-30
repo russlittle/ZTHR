@@ -46,6 +46,8 @@ export const nextDept = (k: Dept): Department | null => {
   return n ? dept(n.key) : null;
 };
 
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
 /** The words a screen reader gets after an area's name: where it sits, or whom it serves. */
 const placing = (d: Department): string => (d.inside ? `inside ${area(d.inside).label}` : d.serving ? d.serving : '');
 
@@ -56,9 +58,9 @@ export function lineBar(current: Dept | 'plant' | null, docs = false): string {
     const mark = d.step !== null ? `<span class="zl-n" aria-hidden="true">${d.step}</span>` : d.key === 'rework' ? '<span class="zl-n zl-loop" aria-hidden="true">\u21a9</span>' : depth ? '<span class="zl-in" aria-hidden="true">\u21b3</span>' : '';
     const where = placing(d);
     const title = where ? `${d.label}, ${where}. ${d.does}` : d.does;
-    return `<li class="zi${depth ? ` in${depth}` : ''}${d.group === 'support' ? ' zs' : ''}"><a href="${d.href}"${d.key === current ? ' aria-current="page"' : ''} data-dept="${d.key}" title="${title.replace(/"/g, '&quot;')}">${mark}<span class="zl-name">${d.label}</span><span class="zl-lamp" data-lamp="${d.key}" aria-hidden="true"></span>${where ? `<span class="sr">, ${where}</span>` : ''}</a></li>`;
+    return `<li class="zi${depth ? ` in${depth}` : ''}${d.group === 'support' ? ' zs' : ''}"><a href="${d.href}"${d.key === current ? ' aria-current="page"' : ''} data-dept="${d.key}" title="${esc(title)}">${mark}<span class="zl-name">${esc(d.label)}</span><span class="zl-lamp" data-lamp="${d.key}" aria-hidden="true"></span>${where ? `<span class="sr">, ${where}</span>` : ''}</a></li>`;
   };
-  const groups = GROUPS.map((g) => `<li class="zg" data-group="${g.key}"><span class="zg-h">${g.label}</span><ul class="zline">${DEPARTMENTS.filter((d) => d.group === g.key).map(item).join('')}</ul></li>`).join('');
+  const groups = GROUPS.map((g) => `<li class="zg" data-group="${g.key}"><span class="zg-h">${esc(g.label)}</span><ul class="zline">${DEPARTMENTS.filter((d) => d.group === g.key).map(item).join('')}</ul></li>`).join('');
   const page = current && current !== 'plant' ? area(current).page : '';
   return `<header class="zbar"><a class="brand" href="/">ZTHR</a><a class="zl-plant" href="/plant/"${current === 'plant' ? ' aria-current="page"' : ''}>Plant</a><a class="zl-product" id="zl-product" href="/lines" hidden></a><a class="zl-docs" href="/line/${!docs && page ? `${page}/` : ''}"${docs && !current ? ' aria-current="page"' : ''}>How it works</a><nav aria-label="Areas of the plant"><ul class="zgroups">${groups}</ul></nav></header>`;
 }
@@ -67,7 +69,7 @@ export function lineBar(current: Dept | 'plant' | null, docs = false): string {
 export function handoff(current: Dept, ready: boolean, why: string): string {
   const n = nextDept(current);
   if (!n) return '';
-  return `<section class="handoff" aria-label="Next area"><p><strong>Next: ${n.label}.</strong> ${why}</p><a class="btn ${ready ? 'primary' : 'secondary'}" href="${n.href}">Go on to ${n.label}</a></section>`;
+  return `<section class="handoff" aria-label="Next area"><p><strong>Next: ${esc(n.label)}.</strong> ${why}</p><a class="btn ${ready ? 'primary' : 'secondary'}" href="${n.href}">Go on to ${esc(n.label)}</a></section>`;
 }
 
 // ---------------------------------------------------------------- the product in focus

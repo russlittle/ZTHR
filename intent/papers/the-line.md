@@ -340,7 +340,7 @@ xychart-beta
   title "The plant map: functions of a manufacturing plant, by where the software factory stands on each."
   x-axis ["Built and proven", "Partial", "Missing"]
   y-axis "functions" 0 --> 50
-  bar [1, 20, 7]
+  bar [1, 21, 7]
 ```
 <!-- /gen -->
 
@@ -374,5 +374,6 @@ xychart-beta
 | Internal audit | ISO 19011 | The claims-to-evidence ledger: every claim proven, partial or unproven | partial | An audit has been run once (73 claims: 10 proven, 43 partial, 20 unproven); the claim-by-claim ledger is not yet a record the site reads |
 | Registrar audit | ISO 17021 certification audit | An outside party audits the factory against its own claims | missing | No outside audit has been made |
 | Kaizen | Continuous improvement | The improvement brief: one page a week, what to change and why | partial | Catalogued as a part for products; not yet produced for the factory itself |
+| Research and development | Benchmarking and standards survey | R&D: the research brief, every finding cited with the day it was read, its requirements on the schematic and a fit-for-purpose case graded before signing | partial | The brief, its validator and the R&D rater are built and tested, and the first product has a brief; no model is seated as researcher, so briefs are gathered by hand |
 | Capacity planning | Load against capacity and cost | The model router: the cheapest model proven for each task kind, within the day’s budget | partial | The router and its dated price table are built and tested; no pass rates are measured yet |
 <!-- /gen -->

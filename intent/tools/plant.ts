@@ -43,6 +43,7 @@ export const PLANT: readonly PlantFunction[] = [
   { plant: 'Internal audit', standard: 'ISO 19011', factory: 'The claims-to-evidence ledger: every claim proven, partial or unproven', standing: 'partial', evidence: 'An audit has been run once (73 claims: 10 proven, 43 partial, 20 unproven); the claim-by-claim ledger is not yet a record the site reads' },
   { plant: 'Registrar audit', standard: 'ISO 17021 certification audit', factory: 'An outside party audits the factory against its own claims', standing: 'missing', evidence: 'No outside audit has been made' },
   { plant: 'Kaizen', standard: 'Continuous improvement', factory: 'The improvement brief: one page a week, what to change and why', standing: 'partial', evidence: 'Catalogued as a part for products; not yet produced for the factory itself' },
+  { plant: 'Research and development', standard: 'Benchmarking and standards survey', factory: 'R&D: the research brief, every finding cited with the day it was read, its requirements on the schematic and a fit-for-purpose case graded before signing', standing: 'partial', evidence: 'The brief, its validator and the R&D rater are built and tested, and the first product has a brief; no model is seated as researcher, so briefs are gathered by hand' },
   { plant: 'Capacity planning', standard: 'Load against capacity and cost', factory: 'The model router: the cheapest model proven for each task kind, within the day’s budget', standing: 'partial', evidence: 'The router and its dated price table are built and tested; no pass rates are measured yet' },
 ];
 
@@ -56,7 +57,7 @@ const AREA_OF: Readonly<Record<string, AreaKey>> = {
   'Document control': 'process', 'Control plan': 'process', 'Poka-yoke': 'process', 'Kaizen': 'process',
   'Engineering change control': 'intent', 'FMEA': 'design', 'Tool crib': 'design',
   'Service monitoring': 'deploy', 'Nonconformance and review board': 'rework', 'Corrective and preventive action': 'rework',
-  'Work instructions': 'factory', 'Capacity planning': 'factory', 'Registrar audit': 'mission',
+  'Work instructions': 'factory', 'Capacity planning': 'factory', 'Registrar audit': 'mission', 'Research and development': 'research',
 };
 
 /** Every function with its area, in the order of the plant model, so the standards map reads area by area. */

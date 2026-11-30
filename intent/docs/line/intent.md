@@ -6,7 +6,7 @@
 
 ## TL;DR
 
-The person who knows the work writes rough lines. Two model families read them, apart; a deterministic engine reads them back as a numbered schematic, says where every statement came from, and asks only the questions whose answers change what gets built. The holder signs it, and the signed intent package goes to product engineering. Each product line has its own intent studio, and the studio sits inside it. Their words are kept on every artifact, and nothing anyone else wrote passes as theirs.
+The person who knows the work writes rough lines. Two model families read them, apart; a deterministic engine reads them back as a numbered schematic, says where every statement came from, and asks only the questions whose answers change what gets built. Once the readings agree, [R&D](research.md) researches what the intent answers to and sends its requirements back, each with its source, as statements the holder confirms or changes. The holder signs it, and the signed intent package goes to product engineering. Each product line has its own intent studio, and the studio sits inside it. Their words are kept on every artifact, and nothing anyone else wrote passes as theirs.
 
 ```mermaid
 flowchart LR

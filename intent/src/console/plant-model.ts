@@ -1,6 +1,7 @@
 /**
  * The plant: one model of the whole factory, from which every surface is drawn: the plant view, the area bar,
- * the docs and the evidence panels. Work flows office → engineering → the line → the field. Support crews each serve
+ * the docs and the evidence panels. Work flows office → engineering → the line → the field, and R&D, first in
+ * engineering, sends what the read intent must answer to back to the studio before it is signed. Support crews each serve
  * a part of the plant rather than standing in the flow. Defects flow back for rework; the field reports back to the
  * office; updates go out to the field over the air.
  */
@@ -8,7 +9,7 @@
 
 export type Group = 'office' | 'engineering' | 'line' | 'field' | 'support';
 export type Who = 'person' | 'agent' | 'crew' | 'person and agent';
-export type AreaKey = 'mission' | 'lines' | 'intent' | 'design' | 'process' | 'factory' | 'qa' | 'rework' | 'shipping' | 'fleet' | 'maintenance' | 'metrology' | 'deploy';
+export type AreaKey = 'mission' | 'lines' | 'intent' | 'research' | 'design' | 'process' | 'factory' | 'qa' | 'rework' | 'shipping' | 'fleet' | 'maintenance' | 'metrology' | 'deploy';
 /** The station an area reports on in a product's flow: the lamp it shows in the bar and on mission control. */
 export type Station = 'intent' | 'design' | 'process' | 'build' | 'qa' | 'rework' | 'release' | 'fleet';
 
@@ -62,11 +63,15 @@ export const AREAS: readonly Area[] = [
     does: 'Each product family: who it serves and the defaults every product in it starts from. A family holds many products, each built separately on the line, and each product line has its own Intent studio.',
     needs: ['A registry of families and their products, held centrally', 'Defaults per family', 'A reference system per product to measure against'] },
   { key: 'intent', label: 'Intent studio', group: 'office', inside: 'lines', discipline: 'Voice of the customer', standard: 'Quality function deployment', who: 'person and agent', page: 'intent', station: 'intent',
-    takes: 'A person’s own words about what the product must do', gives: 'A signed intent package to product engineering',
+    takes: 'A person’s own words about what the product must do, and the requirements R&D finds, each with its source', gives: 'The read intent to R&D, and a signed intent package to product engineering',
     does: 'Defines the thing: rough words become a numbered schematic, the questions that change the build are settled, and the person signs it as what they mean.',
     needs: ['Parsing by two model families, compared field by field', 'Held-out phrasings, sealed', 'The person’s signature on the signed intent package'] },
+  { key: 'research', label: 'R&D', group: 'engineering', discipline: 'Research and development', standard: 'Benchmarking and standards survey', who: 'agent', page: 'research',
+    takes: 'The read intent, from the Intent studio', gives: 'The research brief to product engineering, and its requirements, each with its source, back to the schematic',
+    does: 'Finds out the world the product will live in, outside the model: the standards and law that apply, the bodies that govern it, the people with a stake, what already exists to build on and the best peers, each cited. Then it makes the case that the design is fit for purpose, not a copy of something else.',
+    needs: ['A research brief, defined and validated, with every finding cited: a web address, a title and the day it was read', 'Requirements that reach the schematic as research, for the holder to confirm', 'An R&D rater in the review before signing', 'A researcher seat with a model that can read the web', 'A research brief for every product in work'] },
   { key: 'design', label: 'Product engineering', group: 'engineering', discipline: 'Design engineering', standard: 'Design FMEA and design review', who: 'agent', page: 'engineering', station: 'design',
-    takes: 'The signed intent package', gives: 'The product spec to manufacturing engineering',
+    takes: 'The signed intent package and the research brief', gives: 'The product spec to manufacturing engineering',
     does: 'Designs the app and its blocks: outcomes, data, compliance, operations, measures, journeys and tests, drawn from the block library, and hands on the product spec.',
     needs: [`A library of ${LIBRARY_TARGET} or more tested blocks`, 'Journeys locked by hash', 'A spec every later area can check against'] },
   { key: 'process', label: 'Manufacturing engineering', group: 'engineering', serves: ['factory', 'qa', 'shipping'], serving: 'also improves the line: its routing, fixtures and gates', discipline: 'Manufacturing engineering', standard: 'Process FMEA, control plan, APQP', who: 'agent', page: 'process', station: 'process',
@@ -109,6 +114,9 @@ export const AREAS: readonly Area[] = [
 
 export type FlowKind = 'work' | 'rework' | 'report' | 'air';
 export const FLOWS: readonly { readonly from: AreaKey; readonly to: AreaKey; readonly kind: FlowKind; readonly carries: string }[] = [
+  { from: 'intent', to: 'research', kind: 'work', carries: 'Read intent' },
+  { from: 'research', to: 'intent', kind: 'report', carries: 'Requirements, each with its source' },
+  { from: 'research', to: 'design', kind: 'work', carries: 'Research brief' },
   { from: 'intent', to: 'design', kind: 'work', carries: 'Signed intent package' },
   { from: 'design', to: 'process', kind: 'work', carries: 'Product spec' },
   { from: 'process', to: 'factory', kind: 'work', carries: 'Build package' },
@@ -175,6 +183,9 @@ export const GLOSSARY: readonly { readonly term: string; readonly means: string;
   { term: 'stage', means: 'One of the eight stages of a delivery, from build to operate.', never: [] },
   { term: 'product line', means: 'A family of products that share defaults. Never "a line" on its own; "the line" is the production line.', never: [] },
   { term: 'signed intent package', means: 'What the Intent studio hands to product engineering once the holder has signed.', never: ['signed schematic'] },
+  { term: 'research brief', means: 'What R&D hands to product engineering: the standards, governing bodies, people with a stake, existing resources and peers a product answers to, each cited, and the case that it is fit for purpose.', never: ['literature review', 'market research'] },
+  { term: 'peer', means: 'Another organisation’s product or practice doing the same job, studied for what it does well and where it falls short.', never: ['competitor'] },
+  { term: 'fit for purpose', means: 'Why each choice in a design suits these people and this context: what it adopts from peers and why, and what it does differently on purpose and why. A fit-for-purpose claim counts only when it reaches a balloon.', never: ['differentiator'] },
   { term: 'product spec', means: 'What product engineering hands to manufacturing engineering: the complete specification.', never: [] },
   { term: 'build package', means: 'What manufacturing engineering hands to the factory floor: routing, fixtures, gates and required checks.', never: ['released package'] },
   { term: 'return', means: 'A failed product sent from QA to rework, with its failing evidence. The agent API records one as a case.', never: [] },
@@ -221,6 +232,8 @@ export interface Facts {
   /** Releases the line has published, read from intent/factory/releases. */
   readonly releases: number;
   readonly signedTags: number;
+  /** Research briefs kept in workspaces under intent/factory, how many are valid, the findings they cite, and the models seated as researcher. */
+  readonly research: { readonly briefs: number; readonly valid: number; readonly findings: number; readonly seats: number; readonly products: number };
 }
 
 type Check = (f: Facts) => boolean;
@@ -228,6 +241,7 @@ type Check = (f: Facts) => boolean;
 export const CHECKS: Readonly<Record<AreaKey, readonly Check[]>> = {
   mission: [(f) => f.has('docs/reference/factory/factory.json'), (f) => f.has('intent/tools/stop-line.ts') && f.has('intent/src/governance/stopline.ts'), (f) => f.personOnly > 0 && f.has('intent/src/console/mission.ts'), (f) => f.has('intent/factory/budgets.json')],
   lines: [(f) => f.has('intent/factory/lines.json'), (f) => f.lineChoices > 0, (f) => f.files.reference !== null],
+  research: [(f) => f.has('intent/src/research.ts') && f.research.valid > 0 && f.research.valid === f.research.briefs, (f) => f.has('intent/test/research.test.ts'), (f) => f.has('intent/src/review.ts') && f.has('intent/test/research.test.ts'), (f) => f.research.seats > 0, (f) => f.research.products > 0 && f.research.valid >= f.research.products],
   intent: [(f) => f.has('intent/test/fixtures/reading-a.json') && f.has('intent/test/fixtures/reading-b.json'), (f) => f.has('intent/eval/heldout.json'), (f) => f.has('intent/src/release.ts')],
   design: [(f) => f.blocks.own >= LIBRARY_TARGET, (f) => f.has('intent/src/journeys.ts'), (f) => f.has('intent/src/manifest.ts')],
   process: [(f) => f.deliveryStages > 0, (f) => f.gates > 0 && f.has('intent/tools/gates.ts'), (f) => f.has('control/live-rules.json'), (f) => f.has('intent/factory/capability.json')],
@@ -258,6 +272,10 @@ const SAY: Readonly<Record<AreaKey, (f: Facts, met: readonly boolean[]) => { sta
   intent: (f) => ({
     state: 'Works end to end in the browser, from rough words to a signed intent package.',
     facts: [['Steps', 'Rough intent, read, questions, review, signed, released'], ['Held-out phrasings', f.has('intent/eval/heldout.json') ? 'Sealed' : 'None sealed yet']],
+  }),
+  research: (f) => ({
+    state: f.research.valid ? `${plural(f.research.valid, 'research brief')} on record, citing ${plural(f.research.findings, 'source')}; ${f.research.seats ? 'the researcher seat has a model' : 'no model is seated as researcher yet, so briefs are gathered by hand'}.` : 'No research brief is on record: no product has been researched yet.',
+    facts: [['Research briefs', `${n(f.research.valid)} valid of ${n(f.research.briefs)}`], ['Sources cited', n(f.research.findings)], ['Products in work', n(f.research.products)], ['Researcher seats', f.research.seats ? String(f.research.seats) : 'None seated']],
   }),
   design: (f) => ({
     state: `Designs from a library of ${n(f.blocks.own)} tested blocks; the plan calls for ${n(LIBRARY_TARGET)} or more.`,

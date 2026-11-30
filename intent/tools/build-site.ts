@@ -3,6 +3,7 @@
  * share, is drawn from the plant model (src/console/plant-model.ts): one page for each area that has one.
  *
  *   /intent        the studio: rough words to a signed intent package
+ *   /research      R&D: the research brief for the product in focus, each finding cited, and why it is fit for purpose
  *   /engineering   product engineering: the same schematic, opened on its specification
  *   /process       manufacturing engineering: the build package, the routing, the gates and the required checks
  *   /factory       the factory floor: the latest build's readings, phases and features
@@ -29,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { lineBar, type Dept } from '../src/console/line.ts';
 import { AREAS, area, standingOf, type AreaKey } from '../src/console/plant-model.ts';
-import { evidenceFor, stateLine, standingPanel } from './area-pages.ts';
+import { evidenceFor, researchEntries, stateLine, standingPanel } from './area-pages.ts';
 import { plantFacts } from './plant-facts.ts';
 import { plantPage } from './plant-page.ts';
 import { sitePages } from './docs.ts';
@@ -66,10 +67,12 @@ async function bundle(entry: string, out: string) {
 for (const d of [...PAGES, 'console']) mkdirSync(join(OUT, d), { recursive: true });
 await bundle('src/studio/app.ts', 'intent/app.js');
 await bundle('src/gate.ts', 'console/gate.js');
-for (const [src, dir] of [['mission', 'mission'], ['factory', 'factory'], ['lines', 'lines'], ['shipping', 'shipping'], ['fleet', 'fleet'], ['metrology', 'metrology'], ['maintenance', 'maintenance'], ['process', 'process'], ['rework', 'rework'], ['deployment', 'deployment']] as const) await bundle(`src/console/${src}.ts`, `${dir}/app.js`);
+for (const [src, dir] of [['mission', 'mission'], ['factory', 'factory'], ['lines', 'lines'], ['shipping', 'shipping'], ['fleet', 'fleet'], ['metrology', 'metrology'], ['maintenance', 'maintenance'], ['process', 'process'], ['rework', 'rework'], ['deployment', 'deployment'], ['research', 'research']] as const) await bundle(`src/console/${src}.ts`, `${dir}/app.js`);
 // The calibration certificates and the night shift's records, as this commit holds them: metrology and maintenance
 // read them, and say so when there are none.
 writeFileSync(join(OUT, 'maintenance/night.json'), JSON.stringify(readNight()));
+// The research briefs the repository keeps, each with R&D's check worked out: the R&D page draws the one in focus.
+writeFileSync(join(OUT, 'research/briefs.json'), JSON.stringify(researchEntries()));
 
 const studio = readFileSync(join(HERE, 'studio/index.html'), 'utf8');
 const page = studio

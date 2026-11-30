@@ -2,11 +2,11 @@
 
 # The plant
 
-> One factory, 13 areas in 5 groups: front office, engineering, the line, the field and support. Work moves from the front office through engineering and the line to the field, what fails goes back for rework, the field reports to the office, and support crews each keep a part of the plant working.
+> One factory, 14 areas in 5 groups: front office, engineering, the line, the field and support. Work moves from the front office through engineering and the line to the field, what fails goes back for rework, the field reports to the office, and support crews each keep a part of the plant working.
 
 ## TL;DR
 
-A person who knows the work says what software must do, in their own words. The plant turns that into software in service. The **front office** runs the plant: mission control sets priorities, gives approvals, stops the line when it must and holds the spend, and inside it each product line has its own intent studio where a product is defined. **Engineering** defines the product, then defines how to build it: product engineering writes the product spec, manufacturing engineering writes the build package. **The line** builds, inspects, reworks and ships: the factory floor, QA, rework and shipping. **The field** is the fleet, updated over the air. **Support** is three crews, each serving the areas it names: maintenance keeps the factory floor running, metrology keeps QA's gauges true, and deployment engineering keeps shipping and the fleet deploying and updated. Each area does one job, hands the next something it can check, and turns what it learns into fixtures every later product inherits. The first product through the plant is the expensive one. Each one after costs less, because most of it is already specified, built and proven.
+A person who knows the work says what software must do, in their own words. The plant turns that into software in service. The **front office** runs the plant: mission control sets priorities, gives approvals, stops the line when it must and holds the spend, and inside it each product line has its own intent studio where a product is defined. **Engineering** finds out what the product must answer to, defines the product, then defines how to build it: R&D researches the standards, the people with a stake, what already exists and the best peers, product engineering writes the product spec, manufacturing engineering writes the build package. **The line** builds, inspects, reworks and ships: the factory floor, QA, rework and shipping. **The field** is the fleet, updated over the air. **Support** is three crews, each serving the areas it names: maintenance keeps the factory floor running, metrology keeps QA's gauges true, and deployment engineering keeps shipping and the fleet deploying and updated. Each area does one job, hands the next something it can check, and turns what it learns into fixtures every later product inherits. The first product through the plant is the expensive one. Each one after costs less, because most of it is already specified, built and proven.
 
 ```mermaid
 flowchart LR
@@ -18,6 +18,7 @@ flowchart LR
     end
   end
   subgraph grp_engineering["Engineering"]
+    research["R&D"]
     design["Product engineering"]
     process["Manufacturing engineering"]
   end
@@ -35,6 +36,9 @@ flowchart LR
     metrology["Metrology<br><small>keeps QA’s gauges and process true</small>"]
     deploy["Deployment engineering<br><small>keeps shipping and the fleet deploying and updated</small>"]
   end
+  intent -->|Read intent| research
+  research -.->|Requirements, each with its source| intent
+  research -->|Research brief| design
   intent -->|Signed intent package| design
   design -->|Product spec| process
   process -->|Build package| factory
@@ -59,6 +63,8 @@ The **front office** sees every order at once and runs the whole company. It dec
 The company makes **families** of shelves: shelves for schools, shelves for libraries. A school shelf always meets the same safety rules and comes in the same finishes. Defining the family once means a new school order only has to say what is different about it. That is a **product line**, and it sits inside the front office.
 
 The customer describes what they want in their own words: *tall, for picture books, low enough for small children to reach*. Someone reads it back to them, asks only the questions that change what gets built (*how low is low enough?*), and has them sign it. That is the **intent studio**, and each product line has its own.
+
+Before the order is signed, the **research office** goes out and looks: the safety rules for school furniture, what the school board expects, what the teachers' union has agreed about classrooms, the stock shelving the company could build on, and how the best makers of school shelves do it, what they get right and where they fall short. It writes down where it read each thing. What those rules require goes onto the order for the customer to see before they sign, and the office writes why this shelf is right for this school rather than a copy of someone else's. That is **R&D**.
 
 The **drafting office** turns the signed order into a full drawing: every dimension, its tolerance, which standard parts to use, how it will be inspected. That is **product engineering**, and the drawing is the product spec.
 
@@ -87,13 +93,14 @@ The trick is that every area keeps what it learns. The drafting office keeps its
 | - | Mission control | Front office | Runs the plant: sets priorities, gives approvals, stops the line when it must and holds the spend. It sees every product line and product, where each stands, and what waits on a person. | [/mission](https://zthr.ai/mission) | [Mission control](../mission.md) |
 | - |   Product lines | Front office | Each product family: who it serves and the defaults every product in it starts from. A family holds many products, each built separately on the line, and each product line has its own Intent studio. | [/lines](https://zthr.ai/lines) | [Product lines](../lines.md) |
 | - |     Intent studio | Front office | Defines the thing: rough words become a numbered schematic, the questions that change the build are settled, and the person signs it as what they mean. | [/intent](https://zthr.ai/intent) | [Intent studio](../intent.md) |
-| 1 | Product engineering | Engineering | Designs the app and its blocks: outcomes, data, compliance, operations, measures, journeys and tests, drawn from the block library, and hands on the product spec. | [/engineering](https://zthr.ai/engineering) | [Product engineering](../engineering.md) |
-| 2 | Manufacturing engineering | Engineering | Defines how to build the thing, then sets up the line to build it, and keeps improving the line and the process from what the line measures. | [/process](https://zthr.ai/process) | [Manufacturing engineering](../process.md) |
-| 3 | Factory floor | The line | An operator agent drives each product down the line, station by station, building to the build package and measuring what was built. | [/factory](https://zthr.ai/factory) | [Factory floor](../factory.md) |
-| 4 | QA | The line | Inspects every product as a person would use it: every journey walked, measured against its reference system, every gate proven able to fail. | [/qa](https://zthr.ai/qa) | [QA](../qa.md) |
+| 1 | R&D | Engineering | Finds out the world the product will live in, outside the model: the standards and law that apply, the bodies that govern it, the people with a stake, what already exists to build on and the best peers, each cited. Then it makes the case that the design is fit for purpose, not a copy of something else. | [/research](https://zthr.ai/research) | [R&D](../research.md) |
+| 2 | Product engineering | Engineering | Designs the app and its blocks: outcomes, data, compliance, operations, measures, journeys and tests, drawn from the block library, and hands on the product spec. | [/engineering](https://zthr.ai/engineering) | [Product engineering](../engineering.md) |
+| 3 | Manufacturing engineering | Engineering | Defines how to build the thing, then sets up the line to build it, and keeps improving the line and the process from what the line measures. | [/process](https://zthr.ai/process) | [Manufacturing engineering](../process.md) |
+| 4 | Factory floor | The line | An operator agent drives each product down the line, station by station, building to the build package and measuring what was built. | [/factory](https://zthr.ai/factory) | [Factory floor](../factory.md) |
+| 5 | QA | The line | Inspects every product as a person would use it: every journey walked, measured against its reference system, every gate proven able to fail. | [/qa](https://zthr.ai/qa) | [QA](../qa.md) |
 | loop | Rework | The line | Takes back what fails inspection. The fix starts from a failing test, and the whole product goes through QA again. | [/rework](https://zthr.ai/rework) | [Rework](../rework.md) |
-| 5 | Shipping | The line | Packages the code, the tests, the docs and the version history into a signed release, publishes it to the repository and the sites, and deploys it to production with a person approving. | [/shipping](https://zthr.ai/shipping) | [Shipping](../shipping.md) |
-| 6 | Fleet | The field | Everything in service: each app, the blocks it draws on and the data it keeps. Apps are updated over the air, with rollback, and the field reports back to Mission control. | [/fleet](https://zthr.ai/fleet) | [Fleet](../fleet.md) |
+| 6 | Shipping | The line | Packages the code, the tests, the docs and the version history into a signed release, publishes it to the repository and the sites, and deploys it to production with a person approving. | [/shipping](https://zthr.ai/shipping) | [Shipping](../shipping.md) |
+| 7 | Fleet | The field | Everything in service: each app, the blocks it draws on and the data it keeps. Apps are updated over the air, with rollback, and the field reports back to Mission control. | [/fleet](https://zthr.ai/fleet) | [Fleet](../fleet.md) |
 | - | Maintenance | Support | Keeps the factory floor running. The night shift works the backlog within its budget, through the same gates as day work, and reports each morning. | [/maintenance](https://zthr.ai/maintenance) | [Maintenance](../maintenance.md) |
 | - | Metrology | Support | The lab behind QA: defines every measure, traces it to a reference, certifies every gauge before QA may use it, and fixes QA’s quality and process. | [/metrology](https://zthr.ai/metrology) | [Metrology](../metrology.md) |
 | - | Deployment engineering | Support | The cloud and field engineers: stand up where products run, deploy them, send updates over the air, watch them in service and bring back what the field shows. | [/deployment](https://zthr.ai/deployment) | [Deployment engineering](../deployment.md) |
@@ -104,6 +111,9 @@ Every area is a page on zthr.ai with the same bar across the top: the areas of t
 
 | From | To | What is handed over | How it travels |
 | --- | --- | --- | --- |
+| Intent studio | R&D | Read intent | Forward, as the work |
+| R&D | Intent studio | Requirements, each with its source | Back to the office as a report |
+| R&D | Product engineering | Research brief | Forward, as the work |
 | Intent studio | Product engineering | Signed intent package | Forward, as the work |
 | Product engineering | Manufacturing engineering | Product spec | Forward, as the work |
 | Manufacturing engineering | Factory floor | Build package | Forward, as the work |
@@ -116,6 +126,7 @@ Every area is a page on zthr.ai with the same bar across the top: the areas of t
 
 Each area checks what it takes in before it goes on:
 
+- The research brief cites every finding with where it was read and when, and says what each requires of the product. Its requirements go onto the schematic before signing, and every fit-for-purpose claim must reach a balloon.
 - The signed intent package is signed by the person who holds the intent. The signature is bound to the exact content; one changed word needs signing again.
 - The product spec is a plain, hashed package. The manifest hashes every file, and manufacturing engineering builds only from a released revision.
 - The build package carries the routing, the fixtures, the gates and the required checks. A gate counts only after planted defects make it fail.
@@ -143,21 +154,22 @@ Every area turns its work into **fixtures**: things the next product does not ha
 | Mission control | one view of every product, and what waits on a person | none | 0 |
 | Product lines | spec-sheet defaults a product line hands every product in it | 7 | 7 |
 | Intent studio | intake forms, design-lexicon terms and derivation rules | 21 | 28 |
-| Product engineering | catalogued parts, information patterns, compliance controls, platform outcomes and library blocks | 682 | 710 |
-| Manufacturing engineering | required checks and proven gates in the control plan | 18 | 728 |
-| Factory floor | agent tools and the models the router chooses between | 39 | 767 |
-| QA | gauges generated from every intent, and the review families | 4 | 771 |
-| Shipping | delivery stages, each with its gate, and the service levels the example is held to | 10 | 781 |
-| Fleet | connectors and the sensitive-data classes every app is governed by | 24 | 805 |
-| Metrology | measures defined once, and the reference standards they trace to | 8 | 813 |
-| Maintenance | maintenance stations and task kinds, each with what it must prove before a change is accepted | 15 | 828 |
+| R&D | the parts every research brief covers, and the sources the briefs kept so far cite | 31 | 59 |
+| Product engineering | catalogued parts, information patterns, compliance controls, platform outcomes and library blocks | 682 | 741 |
+| Manufacturing engineering | required checks and proven gates in the control plan | 18 | 759 |
+| Factory floor | agent tools and the models the router chooses between | 41 | 800 |
+| QA | gauges generated from every intent, and the review families | 4 | 804 |
+| Shipping | delivery stages, each with its gate, and the service levels the example is held to | 10 | 814 |
+| Fleet | connectors and the sensitive-data classes every app is governed by | 24 | 838 |
+| Metrology | measures defined once, and the reference standards they trace to | 8 | 846 |
+| Maintenance | maintenance stations and task kinds, each with what it must prove before a change is accepted | 15 | 861 |
 
 ```mermaid
 xychart-beta
   title "Fixtures every later product inherits, in all, as each area joins the plant."
-  x-axis ["Mission control", "Product lines", "Intent studio", "Product engineering", "Manufacturing engineering", "Factory floor", "QA", "Shipping", "Fleet", "Metrology", "Maintenance"]
-  y-axis "fixtures" 0 --> 850
-  bar [0, 7, 28, 710, 728, 767, 771, 781, 805, 813, 828]
+  x-axis ["Mission control", "Product lines", "Intent studio", "R&D", "Product engineering", "Manufacturing engineering", "Factory floor", "QA", "Shipping", "Fleet", "Metrology", "Maintenance"]
+  y-axis "fixtures" 0 --> 900
+  bar [0, 7, 28, 59, 741, 759, 800, 804, 814, 838, 846, 861]
 ```
 
 The effect shows in a single product. For the worked example (five rough lines about bill reminders), 98% of its 131 manifest lines are already specified by the catalogue or the library before anyone designs anything, and 120 of those are already built. 3 are new. As the library grows, lines of its manifest move from *still to make* to *used as is*.
@@ -192,6 +204,9 @@ The docs, the pages and the bar use these names and no others.
 | **stage** | One of the eight stages of a delivery, from build to operate. | nothing else |
 | **product line** | A family of products that share defaults. Never "a line" on its own; "the line" is the production line. | nothing else |
 | **signed intent package** | What the Intent studio hands to product engineering once the holder has signed. | signed schematic |
+| **research brief** | What R&D hands to product engineering: the standards, governing bodies, people with a stake, existing resources and peers a product answers to, each cited, and the case that it is fit for purpose. | literature review, market research |
+| **peer** | Another organisation’s product or practice doing the same job, studied for what it does well and where it falls short. | competitor |
+| **fit for purpose** | Why each choice in a design suits these people and this context: what it adopts from peers and why, and what it does differently on purpose and why. A fit-for-purpose claim counts only when it reaches a balloon. | differentiator |
 | **product spec** | What product engineering hands to manufacturing engineering: the complete specification. | nothing else |
 | **build package** | What manufacturing engineering hands to the factory floor: routing, fixtures, gates and required checks. | released package |
 | **return** | A failed product sent from QA to rework, with its failing evidence. The agent API records one as a case. | nothing else |
@@ -235,7 +250,7 @@ Each area's authority is limited by what it is denied, not by what it is told.
 - The **operator** cannot skip a stage or record a result.
 - The **pipeline** records results; it cannot request or approve.
 
-The factory's agents run in 7 roles through 35 tools, and 7 acts have no tool at all. See [the factory, run by agents](../agents.md).
+The factory's agents run in 8 roles through 37 tools, and 7 acts have no tool at all. See [the factory, run by agents](../agents.md).
 
 ### Change travels backwards on purpose
 

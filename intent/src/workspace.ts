@@ -47,6 +47,20 @@ export function addResearch(ws: Workspace, file: string): ResearchBrief {
   return c.brief;
 }
 
+/**
+ * The workspaces under a folder (each a product in work: it has sources and answers), and the research brief each
+ * keeps, checked; null where it keeps none.
+ */
+export function keptBriefs(root: string): { dir: string; brief: ReturnType<typeof checkBrief> | null }[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(root, { recursive: true })
+    .map(String)
+    .filter((d) => d.split('/').at(-1) === 'sources' && existsSync(join(root, d, '..', 'answers.json')))
+    .map((d) => join(root, dirname(d)))
+    .sort()
+    .map((dir) => ({ dir, brief: existsSync(join(dir, RESEARCH)) ? checkBrief(JSON.parse(readFileSync(join(dir, RESEARCH), 'utf8')) as unknown) : null }));
+}
+
 export function answer(ws: Workspace, given: Readonly<Record<string, Given>>): Record<string, Given> {
   const path = join(ws.dir, 'answers.json');
   const all = { ...(JSON.parse(readFileSync(path, 'utf8')) as Record<string, Given>), ...given };

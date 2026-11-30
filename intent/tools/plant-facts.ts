@@ -12,6 +12,8 @@ import type { Facts } from '../src/console/plant-model.ts';
 import { readNight } from './night.ts';
 import { FACTS } from './docs.ts';
 import { GATES } from './gates.ts';
+import { findingsOf } from '../src/research.ts';
+import { keptBriefs } from '../src/workspace.ts';
 
 const INTENT = dirname(dirname(fileURLToPath(import.meta.url)));
 const ROOT = dirname(INTENT);
@@ -57,6 +59,14 @@ const median = (xs: number[]): number | null => {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
 
+/** The workspaces under intent/factory (each a product in work), and the research briefs they keep. */
+export function researchFacts(): Facts['research'] {
+  const kept = keptBriefs(join(ROOT, 'intent/factory'));
+  const briefs = kept.flatMap((k) => (k.brief ? [k.brief] : []));
+  const plan = json<{ seats?: Record<string, string[]> }>('intent/catalog/models.json');
+  return { briefs: briefs.length, valid: briefs.filter((b) => b.ok).length, findings: briefs.reduce((a, b) => a + (b.ok ? findingsOf(b.brief).length : 0), 0), seats: plan?.seats?.['researcher']?.length ?? 0, products: kept.length };
+}
+
 export function plantFacts(): Facts {
   const night = readNight();
   const certs = certificates(night, BLOCKS);
@@ -93,6 +103,7 @@ export function plantFacts(): Facts {
     inService: records('intent/factory/fleet/in-service').open,
     releases: records('intent/factory/releases').open,
     signedTags: signed ? signed.split('\n').filter((l) => l.trim()).length : 0,
+    research: researchFacts(),
   };
 }
 

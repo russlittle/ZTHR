@@ -1,10 +1,10 @@
 # Product engineering
 
-> Turn the signed intent package into the product spec: outcomes and how each is assessed, the information it keeps, the compliance it lives under, how it runs, every measure and test. Then release it to manufacturing engineering.
+> Turn the signed intent package and the research brief into the product spec: outcomes and how each is assessed, the information it keeps, the compliance it lives under, how it runs, every measure and test. Then release it to manufacturing engineering.
 
 ## TL;DR
 
-Product engineering takes the signed intent package and completes it. Every outcome gets its assessment, criteria, passing target and evidence. The information the product keeps is drafted, signed and given migrations that never drop a record. Compliance is decided with controls mapped to evidence. Operations get service levels. Every measure gets a gauge. A checklist shows what still holds and what is open, and the release is the product spec, which [manufacturing engineering](process.md) turns into the build package.
+Product engineering takes the signed intent package and [R&D](research.md)'s research brief, and completes it. Every outcome gets its assessment, criteria, passing target and evidence. The information the product keeps is drafted, signed and given migrations that never drop a record. Compliance is decided with controls mapped to evidence. Operations get service levels. Every measure gets a gauge. A checklist shows what still holds and what is open, and the release is the product spec, which [manufacturing engineering](process.md) turns into the build package.
 
 {{diagram:engineering}}
 

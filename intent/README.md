@@ -23,6 +23,7 @@ flowchart LR
     end
   end
   subgraph grp_engineering["Engineering"]
+    research["R&D"]
     design["Product engineering"]
     process["Manufacturing engineering"]
   end
@@ -40,6 +41,9 @@ flowchart LR
     metrology["Metrology<br><small>keeps QA’s gauges and process true</small>"]
     deploy["Deployment engineering<br><small>keeps shipping and the fleet deploying and updated</small>"]
   end
+  intent -->|Read intent| research
+  research -.->|Requirements, each with its source| intent
+  research -->|Research brief| design
   intent -->|Signed intent package| design
   design -->|Product spec| process
   process -->|Build package| factory
@@ -58,7 +62,7 @@ flowchart LR
 
 ## On zthr.ai
 
-The tools are the <!-- fact:area.count -->13<!-- /fact --> areas of one plant, in <!-- fact:group.count -->5<!-- /fact --> groups: the front office, which runs the plant, engineering, the line, the field, and the support crews that each keep a part of it working. Work moves from the intent studio to the fleet; what fails goes to rework and back to QA. [The plant](https://zthr.ai/plant/) shows where each area stands, and how the plant works, and how value compounds as each area is added, is in [the docs](docs/line/README.md), at four depths.
+The tools are the <!-- fact:area.count -->14<!-- /fact --> areas of one plant, in <!-- fact:group.count -->5<!-- /fact --> groups: the front office, which runs the plant, engineering, the line, the field, and the support crews that each keep a part of it working. Work moves from the intent studio to the fleet; what fails goes to rework and back to QA. [The plant](https://zthr.ai/plant/) shows where each area stands, and how the plant works, and how value compounds as each area is added, is in [the docs](docs/line/README.md), at four depths.
 
 <!-- gen:areas-root -->
 | Step | Area | Group | What it does | Open it | How it works |
@@ -66,13 +70,14 @@ The tools are the <!-- fact:area.count -->13<!-- /fact --> areas of one plant, i
 | - | Mission control | Front office | Runs the plant: sets priorities, gives approvals, stops the line when it must and holds the spend. It sees every product line and product, where each stands, and what waits on a person. | [/mission](https://zthr.ai/mission) | [Mission control](docs/line/mission.md) |
 | - |   Product lines | Front office | Each product family: who it serves and the defaults every product in it starts from. A family holds many products, each built separately on the line, and each product line has its own Intent studio. | [/lines](https://zthr.ai/lines) | [Product lines](docs/line/lines.md) |
 | - |     Intent studio | Front office | Defines the thing: rough words become a numbered schematic, the questions that change the build are settled, and the person signs it as what they mean. | [/intent](https://zthr.ai/intent) | [Intent studio](docs/line/intent.md) |
-| 1 | Product engineering | Engineering | Designs the app and its blocks: outcomes, data, compliance, operations, measures, journeys and tests, drawn from the block library, and hands on the product spec. | [/engineering](https://zthr.ai/engineering) | [Product engineering](docs/line/engineering.md) |
-| 2 | Manufacturing engineering | Engineering | Defines how to build the thing, then sets up the line to build it, and keeps improving the line and the process from what the line measures. | [/process](https://zthr.ai/process) | [Manufacturing engineering](docs/line/process.md) |
-| 3 | Factory floor | The line | An operator agent drives each product down the line, station by station, building to the build package and measuring what was built. | [/factory](https://zthr.ai/factory) | [Factory floor](docs/line/factory.md) |
-| 4 | QA | The line | Inspects every product as a person would use it: every journey walked, measured against its reference system, every gate proven able to fail. | [/qa](https://zthr.ai/qa) | [QA](docs/line/qa.md) |
+| 1 | R&D | Engineering | Finds out the world the product will live in, outside the model: the standards and law that apply, the bodies that govern it, the people with a stake, what already exists to build on and the best peers, each cited. Then it makes the case that the design is fit for purpose, not a copy of something else. | [/research](https://zthr.ai/research) | [R&D](docs/line/research.md) |
+| 2 | Product engineering | Engineering | Designs the app and its blocks: outcomes, data, compliance, operations, measures, journeys and tests, drawn from the block library, and hands on the product spec. | [/engineering](https://zthr.ai/engineering) | [Product engineering](docs/line/engineering.md) |
+| 3 | Manufacturing engineering | Engineering | Defines how to build the thing, then sets up the line to build it, and keeps improving the line and the process from what the line measures. | [/process](https://zthr.ai/process) | [Manufacturing engineering](docs/line/process.md) |
+| 4 | Factory floor | The line | An operator agent drives each product down the line, station by station, building to the build package and measuring what was built. | [/factory](https://zthr.ai/factory) | [Factory floor](docs/line/factory.md) |
+| 5 | QA | The line | Inspects every product as a person would use it: every journey walked, measured against its reference system, every gate proven able to fail. | [/qa](https://zthr.ai/qa) | [QA](docs/line/qa.md) |
 | loop | Rework | The line | Takes back what fails inspection. The fix starts from a failing test, and the whole product goes through QA again. | [/rework](https://zthr.ai/rework) | [Rework](docs/line/rework.md) |
-| 5 | Shipping | The line | Packages the code, the tests, the docs and the version history into a signed release, publishes it to the repository and the sites, and deploys it to production with a person approving. | [/shipping](https://zthr.ai/shipping) | [Shipping](docs/line/shipping.md) |
-| 6 | Fleet | The field | Everything in service: each app, the blocks it draws on and the data it keeps. Apps are updated over the air, with rollback, and the field reports back to Mission control. | [/fleet](https://zthr.ai/fleet) | [Fleet](docs/line/fleet.md) |
+| 6 | Shipping | The line | Packages the code, the tests, the docs and the version history into a signed release, publishes it to the repository and the sites, and deploys it to production with a person approving. | [/shipping](https://zthr.ai/shipping) | [Shipping](docs/line/shipping.md) |
+| 7 | Fleet | The field | Everything in service: each app, the blocks it draws on and the data it keeps. Apps are updated over the air, with rollback, and the field reports back to Mission control. | [/fleet](https://zthr.ai/fleet) | [Fleet](docs/line/fleet.md) |
 | - | Maintenance | Support | Keeps the factory floor running. The night shift works the backlog within its budget, through the same gates as day work, and reports each morning. | [/maintenance](https://zthr.ai/maintenance) | [Maintenance](docs/line/maintenance.md) |
 | - | Metrology | Support | The lab behind QA: defines every measure, traces it to a reference, certifies every gauge before QA may use it, and fixes QA’s quality and process. | [/metrology](https://zthr.ai/metrology) | [Metrology](docs/line/metrology.md) |
 | - | Deployment engineering | Support | The cloud and field engineers: stand up where products run, deploy them, send updates over the air, watch them in service and bring back what the field shows. | [/deployment](https://zthr.ai/deployment) | [Deployment engineering](docs/line/deployment.md) |
