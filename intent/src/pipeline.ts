@@ -160,10 +160,18 @@ export interface People {
 
 /** Where the factory writes clarifications it made on its own: read as its assumptions, never as the person's words. */
 export const CLARIFICATIONS = 'factory-clarifications.md';
-const fromFactory = (s: Statement): Statement =>
-  s.supplied.kind === 'person' && s.supplied.origin?.path === CLARIFICATIONS
-    ? { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `clarified by the factory (${CLARIFICATIONS}, line ${s.supplied.origin.line})` } }
-    : s;
+/**
+ * Sources named assumed-*.md hold what the factory took on without anyone choosing it (such as the intake's
+ * recommendations nobody touched): read, like clarifications, as its assumptions with their source, never as the person's words.
+ */
+export const isAssumedSource = (path: string): boolean => /^assumed-[^/\\]+\.md$/.test(path);
+const fromFactory = (s: Statement): Statement => {
+  if (s.supplied.kind !== 'person' || !s.supplied.origin) return s;
+  const { path, line } = s.supplied.origin;
+  if (path === CLARIFICATIONS) return { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `clarified by the factory (${CLARIFICATIONS}, line ${line})` } };
+  if (isAssumedSource(path)) return { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `assumed by the factory (${path}, line ${line})` } };
+  return s;
+};
 
 export function prepare(input: Input): Prepared {
   const model = intake(input.files);

@@ -7,6 +7,9 @@
  * page and again where it is received, and written as a source file the factory reads like any other.
  *
  * Nothing here touches a browser, a network or a clock: the caller passes the time and stores the text.
+ *
+ * Who sent a reply is the name and email they typed on the page, checked for form only. Nothing here authenticates it:
+ * an answer "from Cheryl" means a reply that said it was from Cheryl.
  */
 import { email as emailSchema, text as textSchema } from '../validate/index.ts';
 
@@ -165,6 +168,32 @@ function fits(i: Item, v: unknown, limits: Limits): boolean {
 const same = (a: Value, b: Value | undefined): boolean =>
   Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x) => b.includes(x)) : typeof a === 'string' && typeof b === 'string' ? a.trim() === b.trim() : a === b;
 
+/** What the page shows for one item: the answer on screen, the note, the person it is passed to, and whether the person chose it. */
+export interface Shown {
+  readonly value?: Value | undefined;
+  readonly note?: string;
+  readonly ask?: { readonly name: string; readonly email: string; readonly note?: string };
+  /** The person changed or picked this item themselves on the page (or in an earlier visit kept as a draft). */
+  readonly chosen?: boolean;
+}
+
+/**
+ * What the page sends for one item. An answer the person chose is sent as theirs, even when it is the recommendation:
+ * that is how they confirm it, or take back an earlier correction (a later answer to the same item overrides). A
+ * recommendation nobody touched is sent as "default", whatever its value, so it stays the factory's assumption.
+ */
+export function pageReply(i: Item, shown: Shown): Reply {
+  const a = shown.ask;
+  if (a && (a.name.trim() || a.email.trim())) {
+    const n = a.note?.trim();
+    return { state: 'ask', name: a.name.trim(), email: a.email.trim(), ...(n ? { note: n } : {}) };
+  }
+  if (i.kind === 'files' || shown.value === undefined) return { state: 'default' };
+  const note = shown.note?.trim();
+  if (note || shown.chosen || !same(shown.value, i.default)) return { state: 'given', value: shown.value, ...(note ? { note } : {}) };
+  return { state: 'default' };
+}
+
 export interface Settled {
   readonly item: Item;
   readonly section: Section;
@@ -292,58 +321,107 @@ const show = (v: Value | null): string => (v === null ? '' : typeof v === 'boole
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const oneLine = (s: string) => s.replace(/\s*\n\s*/g, ' / ').trim();
 
+/** Replies from several people merged into one: who answered each item, who sent each file, and every sender with their own note. */
+export interface Merged {
+  /** The sender of each item's answer, by item id. */
+  readonly who: Readonly<Record<string, Person>>;
+  /** The sender of each file, by the receiver's key. */
+  readonly files: Readonly<Record<string, Person>>;
+  readonly senders: readonly { readonly from: Person; readonly receivedAt: string; readonly note?: string }[];
+}
+
+interface Drawn {
+  readonly head: readonly string[];
+  /** Everyone who replied, for the lines nobody confirmed. */
+  readonly nobody: string;
+  readonly sections: readonly { readonly title: string; readonly lines: readonly { readonly text: string; readonly said: boolean }[] }[];
+}
+
 /**
- * The reply as a source file for the factory's workspace: what the institution said, section by section, each
- * line saying whether it is the recommendation taken, a correction, or still to be asked of a named person, and the
- * files sent, each tied to its bytes by checksum. The walk reads it beside the intent.
+ * The reply, line by line, each line marked as said (a sender chose it, corrected it, passed it on or sent files) or
+ * not (a recommendation nobody touched, a request nobody answered). An untouched recommendation is written as an
+ * assumption, never as anyone's answer. With `merged`, every answer, note and file names the sender it came from.
  */
-/**
- * The reply as a source file the factory reads. An answer the sender chose is theirs; a recommendation nobody touched is
- * written as an assumption, never as their answer. `who` names the sender of each item when replies from several people
- * are merged; without it, every answer is the one sender's.
- */
-export function toSource(def: IntakeDef, sub: Submission, receivedAt: string, who?: Readonly<Record<string, Person>>, senders?: readonly { readonly from: Person; readonly receivedAt: string }[]): string {
+function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged): Drawn {
   const s = settle(def, sub.replies);
   const person = (p: Person) => `${p.name} <${p.email}>`;
-  const all = senders ?? [{ from: sub.from, receivedAt }];
+  const who = merged?.who;
+  const all = merged?.senders ?? [{ from: sub.from, receivedAt, ...(sub.note ? { note: sub.note } : {}) }];
   const nobody = all.map((x) => x.from.name).filter((n, i, a) => a.indexOf(n) === i).join(' or ');
   const by = (id: string) => (who?.[id] ? ` (from ${person(who[id]!)})` : '');
-  const lines = [`# What ${def.for} told the factory`, ''];
-  if (senders) lines.push(`Replies to "${def.title}" (form ${def.id}, version ${def.version}): ${senders.map((x) => `${person(x.from)}, received ${x.receivedAt}`).join('; ')}.`, '');
-  else lines.push(`Reply to "${def.title}" (form ${def.id}, version ${def.version}) from ${person(sub.from)}, received ${receivedAt}.`, '');
-  if (sub.note?.trim()) lines.push(`Note from ${sub.from.name}: ${oneLine(sub.note)}`, '');
-  for (const sec of def.sections) {
-    lines.push(`## ${sec.title}`, '');
+  const name = (id: string) => who?.[id]?.name ?? sub.from.name;
+  const head = [`# What ${def.for} told the factory`, ''];
+  if (merged) head.push(`Replies to "${def.title}" (form ${def.id}, version ${def.version}): ${merged.senders.map((x) => `${person(x.from)}, received ${x.receivedAt}`).join('; ')}.`, '');
+  else head.push(`Reply to "${def.title}" (form ${def.id}, version ${def.version}) from ${person(sub.from)}, received ${receivedAt}.`, '');
+  const notes = all.filter((x) => x.note?.trim()).map((x) => `Note from ${x.from.name}: ${oneLine(x.note!)}`);
+  if (notes.length) head.push(...notes, '');
+  const sections = def.sections.map((sec) => {
+    const lines: { text: string; said: boolean }[] = [];
     const here = s.filter((x) => x.section.id === sec.id);
     // What the factory itself proposed is listed by id, so the walk does not read its own words back as the
-    // institution's. Only what the sender chose is confirmed; what nobody touched stays an assumption.
+    // institution's. Only what a sender chose is confirmed; what nobody touched stays an assumption.
     const proposed = here.filter((x) => x.item.from !== undefined && x.state === 'taken' && !x.note);
     const confirmed = proposed.filter((x) => x.touched);
     const assumed = proposed.filter((x) => !x.touched);
-    if (confirmed.length) lines.push(`- Confirmed as the factory proposed: ${confirmed.map((x) => `${x.item.id} (by ${who?.[x.item.id]?.name ?? sub.from.name})`).join(', ')}.`);
-    if (assumed.length) lines.push(`- Not confirmed by ${nobody}; the factory's proposals stand as assumptions: ${assumed.map((x) => x.item.id).join(', ')}.`);
+    if (confirmed.length) lines.push({ text: `- Confirmed as the factory proposed: ${confirmed.map((x) => `${x.item.id} (by ${name(x.item.id)})`).join(', ')}.`, said: true });
+    if (assumed.length) lines.push({ text: `- Not confirmed by ${nobody}; the factory's proposals stand as assumptions: ${assumed.map((x) => x.item.id).join(', ')}.`, said: false });
     for (const x of here.filter((x) => !proposed.includes(x))) {
       if (x.item.kind === 'files') {
         const fs = sub.files.filter((f) => f.item === x.item.id);
-        const asked = x.state === 'ask' ? ` To be sent by ${x.ask!.name} <${x.ask!.email}>${x.ask!.note ? ` (${oneLine(x.ask!.note)})` : ''}.` : '';
-        lines.push(`- ${x.item.label}: ${fs.length ? `${fs.length} file${fs.length === 1 ? '' : 's'} sent.` : 'none sent.'}${asked}`);
-        for (const f of fs) lines.push(`  - ${f.name} (${f.type}, ${kb(f.size)}, sha256 ${f.sha256.slice(0, 16)}, key ${f.key})${f.confirmed ? ', checked by the sender for student details' : ''}`);
+        const asked = x.state === 'ask' ? ` To be sent by ${x.ask!.name} <${x.ask!.email}>${x.ask!.note ? ` (${oneLine(x.ask!.note)})` : ''}.${by(x.item.id)}` : '';
+        lines.push({ text: `- ${x.item.label}: ${fs.length ? `${fs.length} file${fs.length === 1 ? '' : 's'} sent.` : 'none sent.'}${asked}`, said: fs.length > 0 || x.state === 'ask' });
+        for (const f of fs) {
+          const from = merged?.files[f.key];
+          lines.push({ text: `  - ${f.name} (${f.type}, ${kb(f.size)}, sha256 ${f.sha256.slice(0, 16)}, key ${f.key})${f.confirmed ? ', checked by the sender for student details' : ''}${from ? `, sent by ${person(from)}` : ''}`, said: true });
+        }
         continue;
       }
-      if (x.state === 'ask') lines.push(`- ${x.item.label}: not answered yet; to be asked of ${x.ask!.name} <${x.ask!.email}>${x.ask!.note ? ` (${oneLine(x.ask!.note)})` : ''}.${by(x.item.id)}`);
+      if (x.state === 'ask') lines.push({ text: `- ${x.item.label}: not answered yet; to be asked of ${x.ask!.name} <${x.ask!.email}>${x.ask!.note ? ` (${oneLine(x.ask!.note)})` : ''}.${by(x.item.id)}`, said: true });
       else {
         const how =
           x.state === 'changed'
             ? `corrected; the factory had recommended “${oneLine(show(x.item.default ?? null))}”`
             : x.touched
-              ? `the factory’s recommendation, confirmed by ${who?.[x.item.id]?.name ?? sub.from.name}`
+              ? `the factory’s recommendation, confirmed by ${name(x.item.id)}`
               : `the factory’s recommendation; not confirmed by ${nobody}: an assumption`;
-        lines.push(`- ${x.item.label}: ${oneLine(show(x.value)) || '(left blank)'} (${how}).${x.note ? ` Note: ${oneLine(x.note)}` : ''}${by(x.item.id)}`);
+        lines.push({ text: `- ${x.item.label}: ${oneLine(show(x.value)) || '(left blank)'} (${how}).${x.note ? ` Note: ${oneLine(x.note)}` : ''}${by(x.item.id)}`, said: x.touched });
       }
     }
-    lines.push('');
-  }
-  return `${lines.join('\n').trimEnd()}\n`;
+    return { title: sec.title, lines };
+  });
+  return { head, nobody, sections };
+}
+
+const body = (sections: Drawn['sections'], keep: (said: boolean) => boolean): string[] =>
+  sections.flatMap((sec) => {
+    const ls = sec.lines.filter((l) => keep(l.said));
+    return ls.length ? [`## ${sec.title}`, '', ...ls.map((l) => l.text), ''] : [];
+  });
+
+/**
+ * The reply as one source file, for the person to keep: what the institution said, section by section, each line
+ * saying whether it is a correction, a recommendation a sender confirmed, one nobody touched (an assumption), or a
+ * question still to be asked of a named person, and the files sent, each tied to its bytes by checksum.
+ */
+export function toSource(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged): string {
+  const d = draw(def, sub, receivedAt, merged);
+  return `${[...d.head, ...body(d.sections, () => true)].join('\n').trimEnd()}\n`;
+}
+
+/**
+ * The reply as the factory reads it, in two sources: `said`, only what a sender chose, corrected, passed on or sent,
+ * which the walk reads as theirs; and `assumed`, every recommendation nobody touched and every request nobody
+ * answered, which the walk reads as the factory's own assumptions (empty when there are none). A sender is who they
+ * said they are: the name and email they typed, checked for form, not authenticated.
+ */
+export function toSources(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged): { readonly said: string; readonly assumed: string } {
+  const d = draw(def, sub, receivedAt, merged);
+  const said = `${[...d.head, ...body(d.sections, (x) => x)].join('\n').trimEnd()}\n`;
+  const rest = body(d.sections, (x) => !x);
+  const assumed = rest.length
+    ? `${[`# What the factory assumes for ${def.for}`, '', `These were not chosen by ${d.nobody} in reply to "${def.title}" (form ${def.id}, version ${def.version}): each is the factory's recommendation or request, standing as its assumption until a person answers it.`, '', ...rest].join('\n').trimEnd()}\n`
+    : '';
+  return { said, assumed };
 }
 
 /** Everyone the reply hands questions to, with the items each was given, for the follow-up. */
