@@ -2,43 +2,45 @@
 
 Generated from the registry the API serves (`src/agents/tools.ts`). A role sees only its own tools.
 
-| Tool | Kind | Phase | reader | steward | builder | reviewer | operator | triager | pipeline |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `guide` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `status` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `log` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `reading_context` | read | intent | ✓ |  |  |  |  |  |  |
-| `reading_submit` | act | intent | ✓ |  |  |  |  |  |  |
-| `schematic` | read | intent |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |
-| `questions` | read | intent |  | ✓ |  |  |  |  |  |
-| `answer_suggest` | propose | intent |  | ✓ |  |  |  |  |  |
-| `review` | read | intent |  | ✓ |  | ✓ |  |  |  |
-| `release_issue` | act | intent |  | ✓ |  |  |  |  |  |
-| `journey_propose` | propose | intent |  | ✓ | ✓ |  |  |  |  |
-| `build_plan` | read | build |  |  | ✓ | ✓ |  |  |  |
-| `path_tier` | read | build |  |  | ✓ | ✓ |  |  |  |
-| `change_open` | act | build |  |  | ✓ |  |  |  |  |
-| `checks_run` | act | build |  |  | ✓ |  |  |  |  |
-| `defects` | read | build |  |  | ✓ |  |  |  |  |
-| `review_queue` | read | review |  |  |  | ✓ |  |  |  |
-| `review_packet` | read | review |  |  |  | ✓ |  |  |  |
-| `review_submit` | act | review |  |  |  | ✓ |  |  |  |
-| `admission` | read | review | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `deploy_plan` | read | deliver |  |  |  |  | ✓ |  | ✓ |
-| `deploy_advance` | act | deliver |  |  |  |  | ✓ |  |  |
-| `production_request` | propose | deliver |  |  |  |  | ✓ |  |  |
-| `deploy_rollback` | act | operate |  |  |  |  | ✓ |  |  |
-| `stage_record` | act | deliver |  |  |  |  |  |  | ✓ |
-| `watch` | read | operate |  |  |  |  | ✓ |  |  |
-| `tickets_list` | read | operate |  |  | ✓ |  |  | ✓ |  |
-| `ticket_triage` | act | operate |  |  |  |  |  | ✓ |  |
-| `ticket_defect` | act | operate |  |  |  |  |  | ✓ |  |
-| `ticket_idea` | propose | operate |  |  |  |  |  | ✓ |  |
-| `agenda` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `cases` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `case_diagnose` | act | build |  |  | ✓ |  |  |  |  |
-| `case_confirm` | act | review |  |  |  | ✓ |  |  |  |
-| `clarify` | act | intent |  | ✓ |  |  |  |  |  |
+| Tool | Kind | Phase | reader | researcher | steward | builder | reviewer | operator | triager | pipeline |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `guide` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `status` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `log` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `reading_context` | read | intent | ✓ |  |  |  |  |  |  |  |
+| `reading_submit` | act | intent | ✓ |  |  |  |  |  |  |  |
+| `research_context` | read | intent |  | ✓ |  |  |  |  |  |  |
+| `research_submit` | act | intent |  | ✓ |  |  |  |  |  |  |
+| `schematic` | read | intent |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `questions` | read | intent |  |  | ✓ |  |  |  |  |  |
+| `answer_suggest` | propose | intent |  |  | ✓ |  |  |  |  |  |
+| `review` | read | intent |  |  | ✓ |  | ✓ |  |  |  |
+| `release_issue` | act | intent |  |  | ✓ |  |  |  |  |  |
+| `journey_propose` | propose | intent |  |  | ✓ | ✓ |  |  |  |  |
+| `build_plan` | read | build |  |  |  | ✓ | ✓ |  |  |  |
+| `path_tier` | read | build |  |  |  | ✓ | ✓ |  |  |  |
+| `change_open` | act | build |  |  |  | ✓ |  |  |  |  |
+| `checks_run` | act | build |  |  |  | ✓ |  |  |  |  |
+| `defects` | read | build |  |  |  | ✓ |  |  |  |  |
+| `review_queue` | read | review |  |  |  |  | ✓ |  |  |  |
+| `review_packet` | read | review |  |  |  |  | ✓ |  |  |  |
+| `review_submit` | act | review |  |  |  |  | ✓ |  |  |  |
+| `admission` | read | review | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `deploy_plan` | read | deliver |  |  |  |  |  | ✓ |  | ✓ |
+| `deploy_advance` | act | deliver |  |  |  |  |  | ✓ |  |  |
+| `production_request` | propose | deliver |  |  |  |  |  | ✓ |  |  |
+| `deploy_rollback` | act | operate |  |  |  |  |  | ✓ |  |  |
+| `stage_record` | act | deliver |  |  |  |  |  |  |  | ✓ |
+| `watch` | read | operate |  |  |  |  |  | ✓ |  |  |
+| `tickets_list` | read | operate |  |  |  | ✓ |  |  | ✓ |  |
+| `ticket_triage` | act | operate |  |  |  |  |  |  | ✓ |  |
+| `ticket_defect` | act | operate |  |  |  |  |  |  | ✓ |  |
+| `ticket_idea` | propose | operate |  |  |  |  |  |  | ✓ |  |
+| `agenda` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `cases` | read | any | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `case_diagnose` | act | build |  |  |  | ✓ |  |  |  |  |
+| `case_confirm` | act | review |  |  |  |  | ✓ |  |  |  |
+| `clarify` | act | intent |  |  | ✓ |  |  |  |  |  |
 
 ## `guide`
 
@@ -83,6 +85,24 @@ Submit your reading. It must match the schema exactly and carry your own family;
 | Input | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `reading` | object | yes | The reading, in the schema reading_context gives. |
+
+## `research_context`
+
+The read intent as the holder will see it, the sections a research brief must cover, the brief kept so far if there is one, and how R&D grades it now. Research starts once the readings agree what the intent means.
+
+**Then:** Find and read the sources, then call research_submit with the whole brief.
+
+_No input._
+
+## `research_submit`
+
+Submit the research brief, whole. It must match the schema, name your family in by, and cite every finding: a web address, a title and the day it was read. It replaces the brief kept before. Its requirements go on the schematic as research, for the holder to confirm or change.
+
+**Then:** R&D grades it by rule; close what the grade names and submit again. The holder answers the open questions, not you.
+
+| Input | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `brief` | object | yes | The brief, in the shape research_context gives. |
 
 ## `schematic`
 

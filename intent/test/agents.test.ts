@@ -138,6 +138,38 @@ test('a reader reads once, for its own family, and is refused anything else', ()
   refusedWith(call(r, 'schematic', {}), /a reader does not/);
 });
 
+test('a researcher cites every finding, for its own family; what it finds is research on the schematic, and it decides and grades nothing', () => {
+  const w = world();
+  const r = w.as('researcher', 'anthropic');
+  refusedWith(call(r, 'research_context'), /not read yet/);
+  copyFileSync(fixture('reading-a.json'), join(w.ws, 'readings', 'gemini.json'));
+  copyFileSync(fixture('reading-b.json'), join(w.ws, 'readings', 'claude.json'));
+  const ctx = v(call(r, 'research_context')) as { sections: { key: string }[]; brief: unknown; grade: { grade: string } };
+  assert.equal(ctx.brief, null);
+  assert.equal(ctx.grade.grade, 'F', 'no brief: R&D fails');
+  assert.ok(ctx.sections.some((x) => x.key === 'fit'));
+  const src = { url: 'https://example.org/law', title: 'A law', read: '2026-11-01' };
+  const brief = {
+    product: 'Bills', intent: 'rough.md', date: '2026-11-29', by: 'researcher (anthropic)',
+    standards: [{ id: 'law', name: 'A law', source: src, says: 'Says a thing.', requires: [{ id: 'law.1', slot: 'constraints', text: 'Every notice names the law it is sent under' }] }],
+    governing: [], stakeholders: [], resources: [], peers: [], fit: [], questions: [],
+  };
+  const { source: _drop, ...unsourced } = brief.standards[0]!;
+  refusedWith(call(r, 'research_submit', { brief: { ...brief, standards: [unsourced] } }), /needs its source/);
+  refusedWith(call(w.as('researcher', 'google'), 'research_submit', { brief }), /researches for google/);
+  const ok = v(call(r, 'research_submit', { brief })) as { onSchematic: number; grade: string; failing: string[] };
+  assert.equal(ok.onSchematic, 1);
+  assert.notEqual(ok.grade, 'A', 'the grade is computed: a brief missing peers and a fit case does not pass');
+  assert.ok(ok.failing.some((f) => /peer/i.test(f)));
+  const st = prepare({ files: [{ path: 'rough.md', text: readFileSync(fixture('rough.md'), 'utf8') }], readings: [JSON.parse(readFileSync(fixture('reading-a.json'), 'utf8')), JSON.parse(readFileSync(fixture('reading-b.json'), 'utf8'))], research: JSON.parse(readFileSync(join(w.ws, 'research.json'), 'utf8')) }).statements.find((s) => s.supplied.kind === 'research')!;
+  assert.equal(st.state, 'assumed', 'a requirement is research until the holder confirms it');
+  const names = toolsFor('researcher').map((t) => t.name);
+  for (const t of ['answer_suggest', 'release_issue', 'review', 'review_submit', 'questions']) assert.ok(!names.includes(t), `a researcher has no ${t}`);
+  refusedWith(call(r, 'review'), /a researcher does not review/);
+  refusedWith(call(r, 'answer_suggest', { question: 'x', answer: { yes: true }, source: 'x' }), /a researcher does not/);
+  assert.match(String((v(call(r, 'agenda')) as { items: { do: string }[] }).items[0]?.do), /close what R&D finds missing/);
+});
+
 test('a steward drafts answers; only a listed person signs them into the intent', () => {
   const w = world();
   copyFileSync(fixture('reading-a.json'), join(w.ws, 'readings', 'gemini.json'));

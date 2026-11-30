@@ -4,7 +4,7 @@
  * test that proves it holds. A person is not a role here: what only a person does has no tool at all.
  */
 
-export type Role = 'reader' | 'steward' | 'builder' | 'reviewer' | 'operator' | 'triager' | 'pipeline';
+export type Role = 'reader' | 'researcher' | 'steward' | 'builder' | 'reviewer' | 'operator' | 'triager' | 'pipeline';
 
 export interface Duty {
   readonly role: Role;
@@ -22,6 +22,16 @@ export const DUTIES: readonly Duty[] = [
       { what: 'seeing any other reading before its own is in', provenBy: T },
       { what: 'submitting a reading under another family, or a second reading for its own family', provenBy: T },
       { what: "answering the person's questions", provenBy: T },
+    ],
+  },
+  {
+    role: 'researcher',
+    does: 'Works for R&D: finds the standards, law, governing bodies, people with a stake, existing resources and peers the read intent answers to, cites each, says what each requires of the product, and makes the case that the design is fit for purpose.',
+    denied: [
+      { what: 'submitting a finding without its source: a web address, a title and the day it was read', provenBy: T },
+      { what: 'submitting a brief under another family', provenBy: T },
+      { what: 'deciding what the product does: what a brief requires reaches the schematic as research, assumed until the holder confirms it, and the researcher answers no question and issues no revision', provenBy: T },
+      { what: 'grading its own brief: R&D’s grade is computed by rule, and the researcher has no review tool', provenBy: T },
     ],
   },
   {
