@@ -19,7 +19,7 @@ test('the app answers health with its version and parts, routes to the part that
 
 test('planted: two parts may not answer the same route', () => {
   const r = { method: 'GET', path: '/x', handle: () => ({ status: 200, body: '' }) };
-  assert.throws(() => new App('v').register({ name: 'a', routes: [r] }).register({ name: 'b', routes: [r] }), /a and b both answer GET \/x/);
+  assert.throws(() => new App('v').register({ name: 'a', routes: [r] }).register({ name: 'b', routes: [r] }), /b and a both answer GET \/x/);
 });
 
 test('settings: Entra ID, the registrar form and the AI tier off are the defaults; everything is chosen without code', async () => {
