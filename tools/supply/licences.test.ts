@@ -48,3 +48,13 @@ test('the command exits non-zero and names each failing package', () => {
   assert.match(r.stderr, /FAIL .*: nolic@1\.0\.0 licence -: no licence/);
   assert.match(r.stdout, /5 production dependencies checked .* 2 failing/);
 });
+
+test("the project's own licence is judged against the repository's own licences; its dependencies still against the allow list", () => {
+  const p = readProject(FIXTURE);
+  const own = (licence: string) => check({ ...p, licence, packages: [] }, 'demo')[0]!;
+  assert.equal(own('FSL-1.1-ALv2').ok, true, 'a product of this repository may be FSL');
+  assert.equal(own('Apache-2.0').ok, true);
+  assert.equal(own('GPL-3.0-only').ok, false, 'anything else is still refused');
+  const dep = check({ ...p, licence: 'FSL-1.1-ALv2', packages: [{ ...p.packages.find((x) => x.production)!, licence: 'FSL-1.1-ALv2' }] }, 'demo')[1]!;
+  assert.equal(dep.ok, false, 'a dependency under FSL is not allowed in');
+});

@@ -1,0 +1,1023 @@
+{
+ "source": "Public web sources searched for SUNY Empire State University course-level learning outcomes; see course-outcomes.md",
+ "retrieved": "2026-11-30",
+ "notes": [
+  "No public source found publishes the catalog course learning outcomes for any course in curricular-map.json. Per Course Catalog and Cross Listing Policy 100.001 each catalog listing carries 'At least three common learning outcomes', and the IT help article 'Course Catalog vs Term Guide' says the Banner Browse Course Catalog displays them; that Banner self-service catalog (banner.esc.edu/StudentRegistrationSsb) is disallowed to automated fetching by robots.txt and the help article says it is reached after login at my.sunyempire.edu. The public CourseLeaf catalog (catalog.sunyempire.edu) omits them.",
+  "GE entries (applies='category') attach the SUNY GE or SUNY GER outcomes of the category the course is designated for, by catalog attribute. General Education Course Approval Policy 100.149 says 'Partial general education designations are not permitted.' These are category outcomes, not the course's own outcomes.",
+  "Attribute-to-framework mapping: unstarred attributes are read as the pre-Fall-2023 SUNY GER, starred and '*CMP-' attributes as the 2023+ SUNY GE and its core competencies. Supporting evidence: the BUSN 3010 catalog note says it 'does NOT meet the 2023 Humanities requirement' while carrying the unstarred 'Humanities Gen Ed' attribute. Confirm with the Registrar.",
+  "GE coverage is limited to the 194 courses whose catalog attributes were read for curricular-map.json; courses with unread attributes may carry GE designations not reflected here.",
+  "All outcome strings are verbatim. Where WebFetch's quote limit required it, long outcomes were retrieved as consecutive exact segments and joined with a single space.",
+  "Wording source for GE: the SUNY Empire undergraduate catalog General Education page, which reproduces the SUNY system framework (system.suny.edu SUNY GE page). The Information Literacy third outcome is the revised (AI) wording."
+ ],
+ "categories": {
+  "SUNY GE: Social Sciences": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE: Diversity: Equity, Inclusion, and Social Justice": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Describe the historical and contemporary societal factors that shape the development of individual and group identity involving race, class, and gender;",
+    "Analyze the role that complex networks of social structures and systems play in the creation and perpetuation of the dynamics of power, privilege, oppression, and opportunity; and",
+    "Apply the principles of rights, access, equity, and autonomous participation to past, current, or future social justice action."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE: Mathematics (and Quantitative Reasoning)": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will demonstrate mathematical skills and quantitative reasoning, including the ability to:",
+   "outcomes": [
+    "Interpret and draw inferences from appropriate mathematical models such as formulas, graphs, tables, or schematics;",
+    "Represent mathematical information symbolically, visually, numerically, or verbally as appropriate; and",
+    "Employ quantitative methods such as arithmetic, algebra, geometry, or statistics to solve problems."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE: Natural Sciences (and Scientific Reasoning)": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will demonstrate scientific reasoning applied to the natural world, including:",
+   "outcomes": [
+    "An understanding of the methods scientists use to explore natural phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of data analysis or mathematical modeling; and",
+    "Application of scientific data, concepts, and models in one of the natural sciences."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE: Communication - Written and Oral": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Research a topic, develop an argument, and organize supporting details;",
+    "Demonstrate coherent college-level communication (written and oral) that informs, persuades, or otherwise engages with an audience;",
+    "Evaluate communication for substance, bias, and intended effect; and",
+    "Demonstrate the ability to revise and improve written and oral communication."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE: Humanities": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Demonstrate knowledge of the conventions and methods of at least one of the humanities; and",
+    "Recognize and analyze nuance and complexity of meaning through critical reflections on text, visual images, or artifacts."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE: The Arts": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Demonstrate an understanding of at least one principal form of artistic expression and the creative process inherent therein."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE: US History and Civic Engagement": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Demonstrate understanding of United States’ society and/or history, including the diversity of individuals and communities that make up the nation;",
+    "Understand the role of individual participation in US communities and government; and",
+    "Apply historical and contemporary evidence to draw, support, or verify conclusions."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE: World History and Global Awareness": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Demonstrate knowledge of a broad outline of world history and/or the development of the distinctive features of at least one civilization or culture in relation to other regions of the world; and",
+    "Demonstrate an understanding of the structures, systems, and interrelationships among civilizations and cultures within historical and/or contemporary contexts, and their impact on wellbeing and sustainability."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE: World Languages": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Exhibit basic proficiency in the understanding and use of a world language; and",
+    "Demonstrate knowledge of the distinctive features of culture(s) associated with the language they are studying."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE core competency: Critical Thinking and Reasoning": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "clearly articulate an issue or problem;",
+    "identify, analyze, and evaluate ideas, data, and arguments as they occur in their own or others' work;",
+    "acknowledge limitations such as perspective and bias; and",
+    "develop well-reasoned (logical) arguments to form judgments and/or draw conclusions."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE core competency: Information Literacy": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "locate information effectively using tools appropriate to their need and discipline;",
+    "evaluate information from a variety of sources with an awareness of authority, validity, bias, and origin; and",
+    "demonstrate an understanding of the ethical dimensions of information use, creation, and dissemination, whether from traditional sources or emerging technologies, such as artificial intelligence."
+   ],
+   "note": "Revised wording; the SUNY system page marks Information Literacy as revised, effective Fall 2026.",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GE core competency: Civic Discourse": {
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "leadIn": "Students will demonstrate the discourse skills necessary to participate in civic life, including",
+   "outcomes": [
+    "the deliberation of ideas through reasoned inquiry that seeks new information and considers multiple viewpoints; and",
+    "the ethical practice of advocacy, dissent, and dialogue that constructively attends to points of conflict."
+   ],
+   "note": "The Empire catalog notes Civic Discourse applies to students matriculating at any SUNY institution in Fall 2026 or later.",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: Mathematics": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will demonstrate the ability to:",
+   "outcomes": [
+    "Interpret and draw inferences from mathematical models such as formulas, graphs, tables and schematics;",
+    "Represent mathematical information symbolically, visually, numerically and verbally;",
+    "Employ quantitative methods such as, arithmetic, algebra, geometry or statistics to solve problems;",
+    "Estimate and check mathematical results for reasonableness; and",
+    "Recognize the limits of mathematical and statistical methods."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: Natural Sciences": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will demonstrate:",
+   "outcomes": [
+    "Understanding of the methods scientists use to explore natural phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical analysis; and",
+    "Application of scientific data, concepts and models in one of the natural sciences."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: Social Sciences": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will demonstrate:",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: American History": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will demonstrate:",
+   "outcomes": [
+    "Knowledge of a basic narrative of American history: political, economic, social and cultural, including knowledge of unity and diversity in American society;",
+    "Knowledge of common institutions in American society and how they have affected different groups; and",
+    "Understanding of America’s evolving relationship with the rest of the world."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: Western Civilization": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Demonstrate knowledge of the development of the distinctive features of the history, institutions, economy, society, culture, etc., of Western civilization; and",
+    "Relate the development of Western civilization to that of other regions of the world."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: Other World Civilizations": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will demonstrate:",
+   "outcomes": [
+    "Knowledge of either a broad outline of world history; or",
+    "The distinctive features of the history, institutions, economy, society, culture, etc., of one non-Western civilization."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: Humanities": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "",
+   "outcomes": [
+    "Students will demonstrate knowledge of the conventions and methods of at least one of the humanities in addition to those encompassed by other knowledge areas required by the general education program."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: The Arts": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "",
+   "outcomes": [
+    "Students will demonstrate understanding of at least one principal form of artistic expression and the creative process inherent therein."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: Foreign Language": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will demonstrate:",
+   "outcomes": [
+    "Basic proficiency in the understanding and use of a foreign language; and",
+    "Knowledge of the distinctive features of culture(s) associated with the language they are studying."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER: Basic Communication": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Produce coherent texts within common college-level written forms;",
+    "Demonstrate the ability to revise and improve such texts;",
+    "Research a topic, develop an argument and organize supporting details;",
+    "Develop proficiency in oral discourse; and",
+    "Evaluate an oral presentation according to established criteria."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER competency: Critical Thinking (Reasoning)": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Identify, analyze and evaluate arguments as they occur in their own or others’ work; and",
+    "Develop well-reasoned arguments."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  },
+  "SUNY GER competency: Information Management": {
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "leadIn": "Students will:",
+   "outcomes": [
+    "Perform the basic operations of personal computer use;",
+    "Understand and use basic research techniques; and",
+    "Locate, evaluate and synthesize information from a variety of sources."
+   ],
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "systemSourceUrl": "https://system.suny.edu/academic-affairs/academic-policies/general-education/suny-ge/"
+  }
+ },
+ "courses": [
+  {
+   "prefix": "BUSN",
+   "number": "2010",
+   "title": "Business Statistics",
+   "outcomes": [
+    "Interpret and draw inferences from mathematical models such as formulas, graphs, tables and schematics;",
+    "Represent mathematical information symbolically, visually, numerically and verbally;",
+    "Employ quantitative methods such as, arithmetic, algebra, geometry or statistics to solve problems;",
+    "Estimate and check mathematical results for reasonableness; and",
+    "Recognize the limits of mathematical and statistical methods."
+   ],
+   "leadIn": "Students will demonstrate the ability to:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Mathematics",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Mathematics Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "BUSN",
+   "number": "2010",
+   "title": "Business Statistics",
+   "outcomes": [
+    "Interpret and draw inferences from appropriate mathematical models such as formulas, graphs, tables, or schematics;",
+    "Represent mathematical information symbolically, visually, numerically, or verbally as appropriate; and",
+    "Employ quantitative methods such as arithmetic, algebra, geometry, or statistics to solve problems."
+   ],
+   "leadIn": "Students will demonstrate mathematical skills and quantitative reasoning, including the ability to:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Mathematics (and Quantitative Reasoning)",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Mathematics Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "BUSN",
+   "number": "2010",
+   "title": "Business Statistics",
+   "outcomes": [
+    "clearly articulate an issue or problem;",
+    "identify, analyze, and evaluate ideas, data, and arguments as they occur in their own or others' work;",
+    "acknowledge limitations such as perspective and bias; and",
+    "develop well-reasoned (logical) arguments to form judgments and/or draw conclusions."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE core competency: Critical Thinking and Reasoning",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*CMP- Crit Think & Reasoning",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "BUSN",
+   "number": "3005",
+   "title": "Business Enterprise in American History",
+   "outcomes": [
+    "Knowledge of a basic narrative of American history: political, economic, social and cultural, including knowledge of unity and diversity in American society;",
+    "Knowledge of common institutions in American society and how they have affected different groups; and",
+    "Understanding of America’s evolving relationship with the rest of the world."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: American History",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "American History Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "BUSN",
+   "number": "3005",
+   "title": "Business Enterprise in American History",
+   "outcomes": [
+    "Demonstrate understanding of United States’ society and/or history, including the diversity of individuals and communities that make up the nation;",
+    "Understand the role of individual participation in US communities and government; and",
+    "Apply historical and contemporary evidence to draw, support, or verify conclusions."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: US History and Civic Engagement",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*US History & Civ Engmt Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "BUSN",
+   "number": "3010",
+   "title": "Business Ethics",
+   "outcomes": [
+    "Students will demonstrate knowledge of the conventions and methods of at least one of the humanities in addition to those encompassed by other knowledge areas required by the general education program."
+   ],
+   "leadIn": "",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Humanities",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Humanities Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "BUSN",
+   "number": "3010",
+   "title": "Business Ethics",
+   "outcomes": [
+    "the deliberation of ideas through reasoned inquiry that seeks new information and considers multiple viewpoints; and",
+    "the ethical practice of advocacy, dissent, and dialogue that constructively attends to points of conflict."
+   ],
+   "leadIn": "Students will demonstrate the discourse skills necessary to participate in civic life, including",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE core competency: Civic Discourse",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*CMP- Civic Discourse",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "BUSN",
+   "number": "4000",
+   "title": "Globalization: An Anthropological Approach",
+   "outcomes": [
+    "Demonstrate knowledge of a broad outline of world history and/or the development of the distinctive features of at least one civilization or culture in relation to other regions of the world; and",
+    "Demonstrate an understanding of the structures, systems, and interrelationships among civilizations and cultures within historical and/or contemporary contexts, and their impact on wellbeing and sustainability."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: World History and Global Awareness",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*World Hist & Glb Awnss Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "BUSN",
+   "number": "4030",
+   "title": "International Business",
+   "outcomes": [
+    "locate information effectively using tools appropriate to their need and discipline;",
+    "evaluate information from a variety of sources with an awareness of authority, validity, bias, and origin; and",
+    "demonstrate an understanding of the ethical dimensions of information use, creation, and dissemination, whether from traditional sources or emerging technologies, such as artificial intelligence."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE core competency: Information Literacy",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*CMP- Info Literacy",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "CHFS",
+   "number": "3010",
+   "title": "Cultural Perspectives on Aging",
+   "outcomes": [
+    "clearly articulate an issue or problem;",
+    "identify, analyze, and evaluate ideas, data, and arguments as they occur in their own or others' work;",
+    "acknowledge limitations such as perspective and bias; and",
+    "develop well-reasoned (logical) arguments to form judgments and/or draw conclusions."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE core competency: Critical Thinking and Reasoning",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*CMP- Crit Think & Reasoning",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "CHFS",
+   "number": "3040",
+   "title": "Understanding Adoption",
+   "outcomes": [
+    "clearly articulate an issue or problem;",
+    "identify, analyze, and evaluate ideas, data, and arguments as they occur in their own or others' work;",
+    "acknowledge limitations such as perspective and bias; and",
+    "develop well-reasoned (logical) arguments to form judgments and/or draw conclusions."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE core competency: Critical Thinking and Reasoning",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*CMP- Crit Think & Reasoning",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "CHFS",
+   "number": "4005",
+   "title": "Cognitive Behavioral Strategies",
+   "outcomes": [
+    "clearly articulate an issue or problem;",
+    "identify, analyze, and evaluate ideas, data, and arguments as they occur in their own or others' work;",
+    "acknowledge limitations such as perspective and bias; and",
+    "develop well-reasoned (logical) arguments to form judgments and/or draw conclusions."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE core competency: Critical Thinking and Reasoning",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*CMP- Crit Think & Reasoning",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "2005",
+   "title": "Principles of Economics",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "2005",
+   "title": "Principles of Economics",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "2010",
+   "title": "Introductory Economics: Micro & Macro",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "2010",
+   "title": "Introductory Economics: Micro & Macro",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "2015",
+   "title": "Macroeconomics",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "2015",
+   "title": "Macroeconomics",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "2020",
+   "title": "Microeconomics",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "2020",
+   "title": "Microeconomics",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3010",
+   "title": "Behavioral Economics",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3020",
+   "title": "Ecological Economics",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3035",
+   "title": "Economics of Crime",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3040",
+   "title": "Economics of Gender Work & Family",
+   "outcomes": [
+    "Describe the historical and contemporary societal factors that shape the development of individual and group identity involving race, class, and gender;",
+    "Analyze the role that complex networks of social structures and systems play in the creation and perpetuation of the dynamics of power, privilege, oppression, and opportunity; and",
+    "Apply the principles of rights, access, equity, and autonomous participation to past, current, or future social justice action."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Diversity: Equity, Inclusion, and Social Justice",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Diversity Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3040",
+   "title": "Economics of Gender Work & Family",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3045",
+   "title": "Economics of Labor Markets",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3050",
+   "title": "Environmental Economics & Policy",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3050",
+   "title": "Environmental Economics & Policy",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3055",
+   "title": "Healthcare Economics",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3055",
+   "title": "Healthcare Economics",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3075",
+   "title": "Intermediate Macroeconomics",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3075",
+   "title": "Intermediate Macroeconomics",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3080",
+   "title": "Intermediate Microeconomics",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3080",
+   "title": "Intermediate Microeconomics",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3085",
+   "title": "International Economics",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3090",
+   "title": "International Political Economy",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3122",
+   "title": "Money & Banking",
+   "outcomes": [
+    "Understanding of the methods social scientists use to explore social phenomena, including observation, hypothesis development, measurement and data collection, experimentation, evaluation of evidence, and employment of mathematical and interpretive analysis; and",
+    "Knowledge of major concepts, models and issues of at least one discipline in the social sciences."
+   ],
+   "leadIn": "Students will demonstrate:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GER: Social Sciences",
+   "framework": "SUNY GER (matriculated prior to Fall 2023)",
+   "catalogAttribute": "Social Science Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "ECON",
+   "number": "3122",
+   "title": "Money & Banking",
+   "outcomes": [
+    "Describe major concepts and theories of at least one discipline in the social sciences; and",
+    "Demonstrate an understanding of the methods social scientists use to explore social phenomena."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Social Sciences",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Social Sciences Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "EDST",
+   "number": "3020",
+   "title": "Diversity in Educational Settings",
+   "outcomes": [
+    "Describe the historical and contemporary societal factors that shape the development of individual and group identity involving race, class, and gender;",
+    "Analyze the role that complex networks of social structures and systems play in the creation and perpetuation of the dynamics of power, privilege, oppression, and opportunity; and",
+    "Apply the principles of rights, access, equity, and autonomous participation to past, current, or future social justice action."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Diversity: Equity, Inclusion, and Social Justice",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Diversity Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "HUSV",
+   "number": "4020",
+   "title": "Diversity in Human Services",
+   "outcomes": [
+    "Describe the historical and contemporary societal factors that shape the development of individual and group identity involving race, class, and gender;",
+    "Analyze the role that complex networks of social structures and systems play in the creation and perpetuation of the dynamics of power, privilege, oppression, and opportunity; and",
+    "Apply the principles of rights, access, equity, and autonomous participation to past, current, or future social justice action."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Diversity: Equity, Inclusion, and Social Justice",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Diversity Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "HUSV",
+   "number": "4162",
+   "title": "Human Services with Special Populations",
+   "outcomes": [
+    "Describe the historical and contemporary societal factors that shape the development of individual and group identity involving race, class, and gender;",
+    "Analyze the role that complex networks of social structures and systems play in the creation and perpetuation of the dynamics of power, privilege, oppression, and opportunity; and",
+    "Apply the principles of rights, access, equity, and autonomous participation to past, current, or future social justice action."
+   ],
+   "leadIn": "Students will:",
+   "sourceUrl": "https://catalog.sunyempire.edu/undergraduate/earning-undergraduate-degree/gened/",
+   "sourceKind": "gen-ed",
+   "applies": "category",
+   "geArea": "SUNY GE: Diversity: Equity, Inclusion, and Social Justice",
+   "framework": "SUNY GE (matriculated Fall 2023 or later)",
+   "catalogAttribute": "*Diversity Gen Ed",
+   "inCurricularMap": true
+  },
+  {
+   "prefix": "MRKT",
+   "number": "4050",
+   "title": "Career Self-Management and Self-Marketing",
+   "leadIn": "",
+   "outcomes": [
+    "Students will be able to think strategically on how to develop, implement, monitor, and sustain an effective course of action to succeed in a competitive job market environment.",
+    "Students will be able to use business strategy methods to scan a competitive job market, identify and analyze necessary competencies and skills, and estimate the required level of skill acquisition to succeed in a competitive selection process for the position(s) of your interest.",
+    "Students will be able to apply performance management tools to develop required skills and to objectively evaluate and monitor your level of skill acquisition.",
+    "Students will be able to use strategic marketing techniques for collecting, organizing, peer-reviewing, and demonstrating evidence of your mastery of skills for successful job search/promotion.",
+    "Students will be able to effectively utilize information technology for managing your skills portfolio, maintaining career development workflow, and conducting self-administered, skill-building training interventions.",
+    "Students will be able to apply learning theories, such as self-directed learning, active regulation, goal setting, situated and transformational learning, for effective career self-management, skill-building, and career growth."
+   ],
+   "sourceUrl": "https://sunyempire.edu/academics/microcredentials/career-self-management-and-self-marketing/",
+   "sourceKind": "other",
+   "applies": "course",
+   "scopeNote": "Published as the 'What you'll learn' outcomes of the Career Self-Management and Self-Marketing microcredential, whose only required course is MRKT 4050 (4 credits). Not stated as the catalog course outcomes. MRKT 4050 is not in curricular-map.json.",
+   "inCurricularMap": false
+  }
+ ],
+ "counts": {
+  "entries": 42,
+  "courseLevelEntries": 1,
+  "categoryEntries": 41,
+  "uniqueMapCoursesWithAnyOutcomes": 27,
+  "uniqueMapCoursesWithCourseLevelOutcomes": 0,
+  "mapCoursesTotal": 360
+ }
+}

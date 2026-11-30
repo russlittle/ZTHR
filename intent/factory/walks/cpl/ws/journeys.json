@@ -138,5 +138,10 @@
     "missing-input-which-staff-and-which-people-each-may-see",
     "missing-input-access-to-the-outside-service-under-its-ow"
   ],
-  "own": []
+  "own": [
+    {
+      "goal": "Using only a keyboard and a screen reader, a student submits their essay and evidence, an evaluator completes the interview, and the registrar form is generated; every screen and generated form meets WCAG 2.1 AA",
+      "persona": "a student who uses a screen reader"
+    }
+  ]
 }
