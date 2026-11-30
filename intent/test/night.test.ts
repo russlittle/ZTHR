@@ -126,7 +126,13 @@ test('metrology and maintenance are support crews: unnumbered, no handoff, each 
   assert.match(bar, /data-group="support"><span class="zg-h">Support<\/span><ul class="zline">.*href="\/maintenance" aria-current="page".*href="\/metrology".*href="\/deployment"/s);
   assert.match(bar, /keeps the factory floor running/, 'maintenance says what it serves');
   assert.match(bar, /keeps QA’s gauges and process true/, 'metrology says what it serves');
-  assert.doesNotMatch(bar, /zl-n" aria-hidden="true">(?:7|8|9|10|11)</, 'nothing in support is numbered');
+  const support = bar.slice(bar.indexOf('data-group="support"'));
+  assert.ok(support.includes('href="/maintenance"'), 'the support group is in the bar');
+  assert.doesNotMatch(support, /class="zl-n[ "]/, 'nothing in support is numbered');
+  const numbered = [...bar.matchAll(/class="zl-n" aria-hidden="true">(\d+)</g)].map((m) => Number(m[1]));
+  const steps = DEPARTMENTS.filter((d) => d.step !== null).map((d) => d.step!);
+  assert.deepEqual(numbered, steps, 'the only numbers in the bar are the line’s steps, in order');
+  assert.deepEqual(steps, steps.map((_, i) => i + 1), 'the line is numbered 1, 2, 3 … with no gap');
   assert.doesNotMatch(bar, /beneath the line|serving every department/);
 });
 
