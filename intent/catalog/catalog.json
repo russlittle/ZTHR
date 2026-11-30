@@ -2696,6 +2696,16 @@
       "requires": [],
       "tests": 17,
       "home": "intent/blocks/deidentify"
+    },
+    {
+      "name": "textfile",
+      "purpose": "Any standard text file read from its bytes (.docx, .odt, .rtf, PDF, plain text or Markdown in UTF-8, UTF-16 or Windows-1252) as paragraphs with headings and lists, plain text, and an escaped rendering exactly as received, with its SHA-256",
+      "requires": [
+        "docparse",
+        "pdf-parse"
+      ],
+      "tests": 16,
+      "home": "intent/blocks/textfile"
     }
   ]
 }
