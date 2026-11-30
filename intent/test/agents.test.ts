@@ -244,6 +244,10 @@ test('reviews come from other families, say what was checked, and admission is c
   const g = reviewerOf(w, 'google');
   refusedWith(call(g, 'review_submit', { change, verdict: 'pass', checked: [], findings: [] }), /not a review/);
   refusedWith(call(g, 'review_submit', { change, verdict: 'block', checked: ['x'], findings: [{ what: 'nit', severity: 'minor' }] }), /blocking finding/);
+  // Rule before intent: a block stands on the harm it names here, never on the rule's letter.
+  refusedWith(call(g, 'review_submit', { change, verdict: 'block', checked: ['x'], findings: [{ what: 'no docstring', severity: 'blocking' }] }), /names the rule/);
+  refusedWith(call(g, 'review_submit', { change, verdict: 'block', checked: ['x'], findings: [{ what: 'no docstring', severity: 'blocking', rule: 'every exported function has a docstring' }] }), /names the harm/);
+  refusedWith(call(g, 'review_submit', { change, verdict: 'block', checked: ['x'], findings: [{ what: 'no docstring', severity: 'blocking', rule: 'every exported function has a docstring', harm: 'the exported function has no docstring' }] }), /restates the rule/);
   assert.ok(call(g, 'review_submit', { change, verdict: 'pass', checked: ['the bills gauge'], findings: [] }).ok);
   refusedWith(call(reviewerOf(w, 'google', 'g2'), 'review_submit', { change, verdict: 'pass', checked: ['x'], findings: [] }), /already reviewed/);
   assert.equal((v(call(g, 'admission', { change })) as { admitted: boolean }).admitted, false, 'one family is not enough');

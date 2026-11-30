@@ -69,7 +69,7 @@ const PLAYBOOK: Record<Role, string[]> = {
     'Call agenda. Confirm or dispute diagnoses with case_confirm: agree that the intent is at fault only when the datum, read plainly, does not decide the question.',
     'Call review_queue, then review_packet for one change.',
     'Judge the diff against the balloons and the gauges it must pass. Assume nothing the change says about itself.',
-    'Call review_submit: pass with what you checked, or block with a blocking finding. Minor findings ride along with a pass.',
+    'Call review_submit: pass with what you checked, or block with a blocking finding. A blocking finding names the rule it rests on and the harm this change would do, here and to whom; if nothing the rule protects is at risk, it is major or minor and rides along with a pass.',
   ],
   operator: [
     'Call deploy_plan. Only admitted changes appear.',

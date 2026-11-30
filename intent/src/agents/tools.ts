@@ -10,6 +10,7 @@
  *
  * Every call, allowed or refused, is logged in a hash chain. A refusal says why and what to do instead.
  */
+import { pedantic } from './pedantry.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -618,7 +619,7 @@ export const TOOLS: readonly Tool[] = [
         change: text('The change id.', 40),
         verdict: { type: 'string', enum: ['pass', 'block'] },
         checked: texts('What you checked: each gauge, path or rule you verified, in a line.', 50),
-        findings: { type: 'array', maxItems: 50, items: obj({ what: text('What is wrong.', 1000), severity: { type: 'string', enum: ['blocking', 'major', 'minor'] }, path: text('Where.', 300), line: { type: 'integer', minimum: 1 } }, ['what', 'severity']) },
+        findings: { type: 'array', maxItems: 50, items: obj({ what: text('What is wrong.', 1000), severity: { type: 'string', enum: ['blocking', 'major', 'minor'] }, path: text('Where.', 300), line: { type: 'integer', minimum: 1 }, rule: text('For a blocking finding: the rule, standard or check it rests on.', 500), harm: text('For a blocking finding: what would go wrong if this change shipped as it is, and for whom. Not the rule again.', 1000) }, ['what', 'severity']) },
       },
       ['change', 'verdict', 'checked', 'findings'],
     ),
@@ -635,6 +636,11 @@ export const TOOLS: readonly Tool[] = [
       const findings = i['findings'] as ReviewRecord['findings'];
       if (i['verdict'] === 'pass' && !checked.length) return refuse('a pass that says nothing about what was checked is not a review', 'List what you verified.');
       if (i['verdict'] === 'block' && !findings.some((f) => f.severity === 'blocking')) return refuse('a block needs a blocking finding', 'Name it, or pass with the findings as major or minor.');
+      // Rule before intent: a blocking finding stands only on the harm it names here, never on the rule's letter alone.
+      for (const f of findings.filter((x) => x.severity === 'blocking')) {
+        const why = pedantic({ rule: (f as { rule?: string }).rule, harm: (f as { harm?: string }).harm });
+        if (why) return refuse(`${why} ("${f.what.slice(0, 80)}")`, 'If nothing the rule protects is at risk in this change, it is not blocking: record it as major or minor.');
+      }
       append(c.ledger, 'reviews.jsonl', { change: ch.id, verdict: i['verdict'] as 'pass' | 'block', checked, findings, by: c.session, at: c.ledger.now(), ...(evidence ? { evidence } : {}) } satisfies ReviewRecord);
       const blocking = findings.filter((f) => f.severity === 'blocking');
       const kase = i['verdict'] === 'block' ? failure(c.ledger, { kind: 'review', ref: c.session.family, change: ch.id }, `blocked by ${c.session.family}: ${blocking.map((f) => f.what).join('; ')}`, blocking.length, ch.revision, ch.case, c.session) : null;
