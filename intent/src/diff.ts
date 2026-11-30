@@ -67,7 +67,9 @@ export function diffReadings(a: Reading, b: Reading): DiffResult {
   const agreed: Statement[] = [];
   const questions: Question[] = [];
   let n = 0;
-  const ask = (slot: Slot, text: string, choices: string[]) => questions.push({ id: `D${++n}`, origin: 'diff', slot, text, choices, protects: PROTECTS[slot], consequence: WEIGHT[slot] });
+  // Where the readings split, nothing is recommended: each family's answer is shown beside the other.
+  const split = (x: string, y: string) => ({ picks: [], why: `The readings differ: ${a.family} says one thing, ${b.family} another. Only you know which you meant.`, from: { [x]: [a.family], [y]: [b.family] } });
+  const ask = (slot: Slot, text: string, choices: string[]) => questions.push({ id: `D${++n}`, origin: 'diff', slot, text, choices, protects: PROTECTS[slot], consequence: WEIGHT[slot], ...(choices.length === 2 ? { suggest: split(choices[0]!, choices[1]!) } : {}) });
   const keep = (slot: Slot, text: string, tolerance?: string) =>
     agreed.push({ id: `P${agreed.length + 1}`, slot, text, state: 'assumed', supplied: { kind: 'parse', families }, ...(tolerance === undefined ? {} : { tolerance }) });
 
@@ -83,18 +85,25 @@ export function diffReadings(a: Reading, b: Reading): DiffResult {
   const lists = (slot: Slot, xs: readonly string[], ys: readonly string[], noun: string) => {
     const used = new Set<number>();
     const only: string[] = [];
+    const said: Record<string, string[]> = {};
     for (const x of xs) {
       const j = ys.findIndex((y, k) => !used.has(k) && same(x, y));
       if (j >= 0) {
         used.add(j);
         keep(slot, x);
-      } else only.push(x);
+      } else {
+        only.push(x);
+        said[x] = [a.family];
+      }
     }
     ys.forEach((y, k) => {
-      if (!used.has(k)) only.push(y);
+      if (!used.has(k)) {
+        only.push(y);
+        said[y] = [b.family];
+      }
     });
     if (only.length)
-      questions.push({ id: `D${++n}`, origin: 'diff', slot, text: `Which of these are ${noun}? Pick any that apply.`, choices: only, answer: { kind: 'multi', options: only, other: true }, protects: PROTECTS[slot], consequence: WEIGHT[slot] });
+      questions.push({ id: `D${++n}`, origin: 'diff', slot, text: `Which of these are ${noun}? Pick any that apply.`, choices: only, answer: { kind: 'multi', options: only, other: true }, protects: PROTECTS[slot], consequence: WEIGHT[slot], suggest: { picks: [], why: 'Only one of the two readings found each of these; which reading is shown beside it.', from: said } });
   };
   lists('outcome', a.outcomes, b.outcomes, 'outcomes');
   lists('constraints', a.constraints, b.constraints, 'things that must always or never happen');
@@ -109,22 +118,27 @@ export function diffReadings(a: Reading, b: Reading): DiffResult {
   // Measures agree when they measure the same thing; a differing tolerance is its own question.
   const used = new Set<number>();
   const onlyMeasures: string[] = [];
+  const measuredBy: Record<string, string[]> = {};
   for (const m of a.measures) {
     const j = b.measures.findIndex((y, k) => !used.has(k) && same(m.text, y.text));
     if (j < 0) {
       onlyMeasures.push(`${m.text} (${m.tolerance})`);
+      measuredBy[`${m.text} (${m.tolerance})`] = [a.family];
       continue;
     }
     used.add(j);
     const other = b.measures[j]!;
     if (same(m.tolerance, other.tolerance, 0.99)) keep('measures', m.text, m.tolerance);
-    else questions.push({ id: `D${++n}`, origin: 'diff', slot: 'measures', text: `How strict should "${m.text}" be?`, choices: [m.tolerance, other.tolerance], tolerates: m.text, protects: PROTECTS.measures, consequence: WEIGHT.measures });
+    else questions.push({ id: `D${++n}`, origin: 'diff', slot: 'measures', text: `How strict should "${m.text}" be?`, choices: [m.tolerance, other.tolerance], tolerates: m.text, protects: PROTECTS.measures, consequence: WEIGHT.measures, suggest: split(m.tolerance, other.tolerance) });
   }
   b.measures.forEach((m, k) => {
-    if (!used.has(k)) onlyMeasures.push(`${m.text} (${m.tolerance})`);
+    if (!used.has(k)) {
+      onlyMeasures.push(`${m.text} (${m.tolerance})`);
+      measuredBy[`${m.text} (${m.tolerance})`] = [b.family];
+    }
   });
   if (onlyMeasures.length)
-    questions.push({ id: `D${++n}`, origin: 'diff', slot: 'measures', text: 'Which of these should measure success? Pick any that apply.', choices: onlyMeasures, answer: { kind: 'multi', options: onlyMeasures, other: true }, protects: PROTECTS.measures, consequence: WEIGHT.measures });
+    questions.push({ id: `D${++n}`, origin: 'diff', slot: 'measures', text: 'Which of these should measure success? Pick any that apply.', choices: onlyMeasures, answer: { kind: 'multi', options: onlyMeasures, other: true }, protects: PROTECTS.measures, consequence: WEIGHT.measures, suggest: { picks: [], why: 'Only one of the two readings found each of these; which reading is shown beside it.', from: measuredBy } });
 
   return { agreed, questions };
 }

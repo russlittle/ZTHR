@@ -17,7 +17,7 @@
    to the field, the maintenance shop beside the hall and the metrology lab beside QA. Day shift and night shift.
    COLOUR and TYPE: sealed-concrete floor, painted steel, safety-yellow aisle lines, andon lamps; Barlow Semi
    Condensed as the plant's lettering, Atkinson Hyperlegible for reading.
-   LAYOUT: the plant fills the first screen; the traveler for the area you pick sits under it. */
+   LAYOUT: the plant fills the first screen; the traveler for the area you pick sits beside it on a laptop, under it on a phone. */
 :root {
   color-scheme: light dark;
   --board: light-dark(#cfd8cc, #0f1713);
@@ -116,6 +116,19 @@ a { color: var(--blue); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; padding: 0; list-style: none; font: 500 15px var(--letter); color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: 7px; }
 .foot { margin-top: 14px; font-size: 14px; color: var(--muted); max-width: 90ch; }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 50; background: var(--paper); padding: 8px 12px; }
+.skip:focus { left: 8px; }
+/* On a laptop the traveler sits beside the plant, so picking an area shows what it needs without leaving the plant. */
+@media (min-width: 1180px) {
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); column-gap: 20px; align-items: start; }
+  .head, .foot { grid-column: 1 / -1; }
+  .yard, .legend { grid-column: 1; }
+  .traveler { grid-column: 2; grid-row: 2 / span 2; margin-top: 0; grid-template-columns: minmax(0, 1fr); position: sticky; top: 10px; }
+  .traveler > * { padding: 16px 18px; }
+  .traveler .card { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .traveler h2 { font-size: 28px; }
+  .state { font-size: 17px; }
+}
 @media (max-width: 860px) {
   .traveler { grid-template-columns: 1fr; }
   .traveler .card { border-right: 0; border-bottom: 1px solid var(--rule); }

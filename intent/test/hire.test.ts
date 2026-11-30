@@ -38,3 +38,29 @@ test('planted: a label with nothing after it is not a statement, and a label mid
   assert.deepEqual(m.labelled, []);
   assert.equal(m.context.length, 2);
 });
+
+test('many answers to one hiring question are many statements, each its own line, never joined into one', () => {
+  const text = `# Bill help
+
+The job I am hiring this for: keep students from losing power over a missed bill
+The job I am hiring this for: get bills paid before the shut-off notice
+I would know it is doing a good job when: no student on the program has a shut-off
+I would know it is doing a good job when: staff spend less than an hour a week chasing bills
+At the end of the year it was a good hire if: more of these students finished the year housed and enrolled
+At the end of the year it was a good hire if: the college kept the program funded
+It is for: students on emergency aid
+It is for: financial aid staff
+It is for: utility companies, as the other side
+`;
+  const m = intake([{ path: 'h.md', text }]);
+  const of = (slot: string) => m.labelled.filter((l) => l.slot === slot).map((l) => l.text);
+  assert.deepEqual(of('problem'), ['keep students from losing power over a missed bill', 'get bills paid before the shut-off notice']);
+  assert.deepEqual(of('measures'), ['no student on the program has a shut-off', 'staff spend less than an hour a week chasing bills']);
+  assert.deepEqual(of('people'), ['students on emergency aid', 'financial aid staff', 'utility companies, as the other side'], 'a comma inside one answer stays one answer');
+  assert.equal(m.end, 'more of these students finished the year housed and enrolled', 'the first good-hire answer is the end');
+  assert.deepEqual(of('outcome'), ['the college kept the program funded'], 'a further good-hire answer is an outcome of its own, not run on into the end');
+  const p = prepare({ files: [{ path: 'h.md', text }] });
+  const people = p.statements.filter((x) => x.slot === 'people' && x.supplied.kind === 'person');
+  assert.equal(people.length, 3, 'each person named is a statement of its own on the schematic');
+  assert.equal(p.statements.filter((x) => x.slot === 'measures' && x.supplied.kind === 'person').length, 2);
+});

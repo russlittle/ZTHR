@@ -164,7 +164,9 @@ ${list.length ? `<h3>Your reports</h3><ul class="zfb-list">${list.map((t) => `<l
     b.className = 'zfb-open';
     b.textContent = label;
     b.addEventListener('click', run);
-    (bar.querySelector('.zwho') ?? bar).before(b);
+    const at = bar.querySelector('.zwho') ?? bar.querySelector(':scope > nav');
+    if (at) at.before(b);
+    else bar.append(b);
   };
   if (enabled) add('Report a problem', () => void report());
   if (isAdmin) {

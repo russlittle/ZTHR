@@ -59,7 +59,10 @@ function open(user: User, workspace: Workspace) {
     const who = document.createElement('div');
     who.className = 'zwho';
     who.innerHTML = `<span>${esc(user.email!)}</span><button type="button" id="zsignout">Sign out</button>`;
-    bar.append(who);
+    // Before the areas' row, so it is read where it shows: on the bar's first line.
+    const nav = bar.querySelector(':scope > nav');
+    if (nav) nav.before(who);
+    else bar.append(who);
     document.getElementById('zsignout')!.addEventListener('click', () => void signOut(getAuth()).then(() => location.reload()));
   }
   window.dispatchEvent(new CustomEvent('zthr:access', { detail: { email: user.email } }));

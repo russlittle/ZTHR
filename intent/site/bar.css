@@ -6,7 +6,12 @@
 .zbar nav a:hover { color: var(--sheet); background: color-mix(in srgb, var(--sheet) 12%, transparent); }
 .zbar nav a[aria-current=page] { color: var(--ink); background: var(--sheet); }
 .zbar a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.zbar nav { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin; scroll-padding-inline: 24px; }
+/* The areas take their own row under the brand, the product and the docs link, and wrap rather than scroll, so on a laptop
+   every area is in sight. On a phone the row scrolls, with the area you are in brought into view. */
+.zbar { row-gap: 6px; padding-block: 8px; }
+.zbar nav { order: 10; flex: 1 1 100%; min-width: 0; overflow-x: auto; scrollbar-width: thin; scroll-padding-inline: 24px; }
+@media (min-width: 760px) { .zbar nav { overflow-x: visible; } .zgroups { flex-wrap: wrap; row-gap: 4px; } .zbar nav a { min-height: 36px; } }
+@media (max-width: 759px) { .zbar { gap: 6px 14px; padding-block: 6px; } }
 .zline { list-style: none; margin: 0; padding: 0; display: flex; gap: 2px; }
 .zline li { flex: none; position: relative; }
 .zline li + li::before { content: ""; position: absolute; left: -2px; top: 50%; width: 2px; height: 12px; margin-top: -6px; background: color-mix(in srgb, var(--sheet) 25%, transparent); }

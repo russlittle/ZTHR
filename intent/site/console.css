@@ -263,3 +263,51 @@ footer.foot { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14
 .facts-dl dd { margin: 0; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .facts-dl { grid-template-columns: 1fr; gap: 0; } .facts-dl dd { margin-bottom: 8px; } }
 .area-standing { margin: 18px max(4vw, 16px) 24px; }
+/* The page's parts, as tabs (src/console/sections.ts): file tabs on the board, over the sheet that is open. Each says
+   what is in it, so nothing in a closed tab is out of sight; the strip stays at the top as the sheet scrolls. */
+.ptabs-wrap { position: sticky; top: 0; z-index: 20; display: flex; align-items: flex-end; gap: 4px 12px; margin: 18px max(4vw, 16px) 0; padding-top: 8px; background: var(--board); border-bottom: 2px solid var(--ink); }
+:is(#lines-body, #ship-body, #fleet-body, #night-body, #lab-body, #process-body, #rework-body, #deployment-body, .console, .area-standing) > .ptabs-wrap { margin: 0; grid-column: 1 / -1; }
+.ptabs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; min-width: 0; }
+@media (max-width: 700px) { .ptabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } }
+.ptab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; margin-bottom: -2px; border: 1.5px solid var(--rule); border-bottom: 2px solid var(--ink); border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--ink) 6%, var(--board)); color: var(--ink); text-decoration: none; font: 600 16px/1.15 var(--letter); white-space: nowrap; }
+.ptab:hover { background: color-mix(in srgb, var(--sheet) 55%, var(--board)); }
+.ptab[aria-selected=true] { background: var(--sheet); border: 2px solid var(--ink); border-bottom-color: var(--sheet); }
+.ptab:focus-visible, .pt-all:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.pt-n { font: 700 13px/1 var(--body); min-width: 22px; padding: 4px 7px; border-radius: 11px; text-align: center; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.pt-n.red { background: var(--red); color: var(--on-blue); }
+.pt-n.ok { background: var(--done); color: var(--on-blue); }
+.pt-all { flex: none; align-self: center; margin-bottom: 4px; min-height: 36px; padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--blue); font: 600 15px var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pt-all[aria-pressed=true] { background: var(--ink); color: var(--sheet); text-decoration: none; }
+.ptabs-wrap + [role=tabpanel], .ptabs-wrap ~ [role=tabpanel] { scroll-margin-top: 64px; }
+.console:has(> .ptabs-wrap) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 700px) { .pt-all { display: none; } .ptab { padding: 6px 11px; font-size: 15px; } }
+@media print { .ptabs-wrap { display: none; } [role=tabpanel][hidden] { display: block !important; } }
+/* The top of every console page: where the area stands, and the one action that sends the work on. */
+.page-h > div:first-child { flex: 1 1 34rem; }
+.page-h .pstate { margin: 8px 0 0; color: var(--ink); font-size: 15.5px; }
+.page-h .pstate span { margin-right: 6px; }
+.page-h .pstate a { font-weight: 600; white-space: nowrap; }
+.page-h #handoff-slot { flex: 0 1 28rem; }
+.page-h #handoff-slot:empty { display: none; }
+.page-h .handoff { margin: 0; padding: 12px 14px; gap: 8px 14px; }
+.page-h .handoff p { font-size: 15px; }
+.sup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sup-list li { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 4px 16px; padding: 8px 0; border-bottom: 1px dashed var(--rule); }
+.sup-list a { font: 600 17px var(--letter); }
+.sup-list span { color: var(--muted); font-size: 15px; }
+@media (max-width: 600px) { .sup-list li { grid-template-columns: minmax(0, 1fr); } }
+/* The measure is the page's state: it leads, and stays short enough that the tabs under it are on the first screen. */
+.measure { padding: 16px 22px; }
+.measure .big { font-size: clamp(26px, 3.2vw, 40px); }
+.measure .headline { gap: 6px; }
+@media (max-width: 600px) {
+  .page-h { padding-top: 16px; }
+  .page-h h1 { font-size: 30px; }
+  .page-h p { font-size: 15.5px; line-height: 1.45; }
+  .page-h .handoff { padding: 10px 12px; }
+  .page-h .handoff p { font-size: 14.5px; }
+  .measure { padding: 14px 16px; }
+  .measure .verdict { font-size: 16px; }
+  .ptabs-wrap { margin-top: 14px; }
+}
+#lines-status:empty { position: absolute; }

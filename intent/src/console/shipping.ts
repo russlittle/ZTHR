@@ -3,6 +3,7 @@
  * and going back always one step. For the product in focus: where it stands, its service levels, and the pipeline in
  * its package. For the reference product: what the factory's feed says was certified and where it is served.
  */
+import './sections.ts';
 import { objectives, STAGES } from '../delivery.ts';
 import { loadDelivery, loadFeed, referenceStages, type Delivery, type Feed } from './feed.ts';
 import { flowInFocus, handoff, paintLine } from './line.ts';

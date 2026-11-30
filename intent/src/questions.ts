@@ -18,4 +18,20 @@ export function answerFor(q: Question): Answer {
   return { kind: 'text' };
 }
 
-export const shaped = (qs: readonly Question[]): Question[] => qs.map((q) => ({ ...q, answer: answerFor(q) }));
+/**
+ * The recommendation a question carries: its own, where the readings gave one, or the usual answer a rule table
+ * marks as recommended, with why. It is shown to the person to confirm or change, never taken as their answer.
+ */
+export function suggestionFor(q: Question, a: Answer = answerFor(q)): Question['suggest'] {
+  if (q.suggest) return q.suggest;
+  if ((a.kind === 'single' || a.kind === 'multi') && a.recommended)
+    return { picks: [a.recommended], why: q.origin === 'pairing' ? 'The usual target for a measure of this kind; change it if yours is stricter or looser' : 'The usual choice for a product of this kind' };
+  return undefined;
+}
+
+export const shaped = (qs: readonly Question[]): Question[] =>
+  qs.map((q) => {
+    const answer = answerFor(q);
+    const suggest = suggestionFor(q, answer);
+    return { ...q, answer, ...(suggest ? { suggest } : {}) };
+  });

@@ -2,6 +2,7 @@
  * The factory console: what the latest build measured, every journey and its verdict, every phase and its
  * certificate, every gate and its proof, every ratchet and its floor. Read-only; the evidence pages hold the detail.
  */
+import './sections.ts';
 import { EVIDENCE, factoryIntent, loadFeed, type Feed, type Status } from './feed.ts';
 import { esc, headline, journeyDetail, journeys, lamp, phases, readings, when } from './views.ts';
 import { drawer, $ } from './shell.ts';

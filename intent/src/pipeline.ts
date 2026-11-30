@@ -102,10 +102,11 @@ function proposalsFrom(r: Reading): Question[] {
   const by = `one reading so far, by ${r.family}`;
   const out: Question[] = [];
   const one = (id: string, slot: Question['slot'] & string, text: string, value: string, protects: string) => {
-    if (value.trim()) out.push({ id, origin: 'diff', slot: slot as never, text: `${text} (${by})`, choices: [value], protects, consequence: 'high' });
+    if (value.trim()) out.push({ id, origin: 'diff', slot: slot as never, text: `${text} (${by})`, choices: [value], protects, consequence: 'high', suggest: { picks: [value], why: `${r.family}’s reading says this; a second reading would confirm it or show a split`, from: { [value]: [r.family] } } });
   };
   const many = (id: string, slot: Question['slot'] & string, text: string, values: readonly string[], protects: string, consequence: Question['consequence'] = 'high') => {
-    if (values.length) out.push({ id, origin: 'diff', slot: slot as never, text: `${text} Pick any it got right (${by}).`, choices: [...values], answer: { kind: 'multi', options: [...values], other: true }, protects, consequence });
+    if (values.length)
+      out.push({ id, origin: 'diff', slot: slot as never, text: `${text} Pick any it got right (${by}).`, choices: [...values], answer: { kind: 'multi', options: [...values], other: true }, protects, consequence, suggest: { picks: [...values], why: `${r.family}’s reading lists ${values.length === 1 ? 'this' : `all ${values.length}`}; untick any it got wrong`, from: Object.fromEntries(values.map((v) => [v, [r.family]])) } });
   };
   one('one:problem', 'problem', 'Is this the problem?', r.problem, 'building the right thing at all');
   one('one:why', 'why', 'Is this what you are ultimately trying to achieve?', r.why, 'choosing between ways of meeting it');

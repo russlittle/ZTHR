@@ -3,6 +3,7 @@
  * Student success, is read from the factory's feed. The built-in examples are shown as a line of their own, read only:
  * each opens as a fresh copy in the studio.
  */
+import './sections.ts';
 import { FRAMEWORKS } from '../compliance.ts';
 import { byKind } from '../connectors.ts';
 import type { Options } from '../interfaces.ts';
@@ -61,7 +62,7 @@ function lineCard(l: Line, flows: readonly Flow[]): string {
     const f = flows.find((x) => x.product === name);
     return f ? `<span class="lamps" aria-label="Where it stands">${lampsHtml(f)}</span>` : '';
   };
-  return `<section class="sheet line-card" aria-labelledby="ln-${esc(l.id)}"><h2 id="ln-${esc(l.id)}">${esc(l.name)}</h2>
+  return `<section class="sheet line-card" aria-labelledby="ln-${esc(l.id)}" data-count="${rows.length}"><h2 id="ln-${esc(l.id)}">${esc(l.name)}</h2>
 <p>${l.serves ? `Serves ${esc(l.serves)}. ` : ''}${l.end ? `<strong>To what end:</strong> ${esc(l.end)}` : ''}</p>
 <ul class="defaults">${summary(l.defaults)}</ul>
 <h3>Products</h3>
@@ -75,7 +76,7 @@ const lampsHtml = (f: Flow) => f.stages.map((s) => lamp(s.light, `${STAGES.find(
 
 /** The built-in examples, as a read-only line: what each shows, and a way to open a fresh copy of it. */
 export function examplesCard(): string {
-  return `<section class="sheet line-card examples" aria-labelledby="ln-examples"><h2 id="ln-examples">Examples <span class="src-tag">built in, read only</span></h2>
+  return `<section class="sheet line-card examples" aria-labelledby="ln-examples" data-tab="Examples" data-count="${EXAMPLES.length}"><h2 id="ln-examples">Examples <span class="src-tag">built in, read only</span></h2>
 <p>Made-up products that show the studio at each step, from open questions to a released package. They come with the studio and belong to no one. Open a copy to try anything: the copy becomes yours only once you change it.</p>
 <ul class="plist">${EXAMPLES.map((e) => `<li><span class="pname">${esc(e.meta.product)}</span><span class="lamps" data-example-lamps="${esc(e.slug)}" aria-label="Where it stands"></span><span class="small muted">${esc(stateLabel(e))}. ${esc(e.meta.summary)} Would sit in ${esc(e.meta.line.name)}; held by ${esc(e.meta.holder.name)}.</span><a class="btn" href="/intent?example=${encodeURIComponent(e.slug)}">Open a copy in the studio</a></li>`).join('')}</ul>
 </section>`;
@@ -108,11 +109,11 @@ function paintExamples(i = 0) {
 function render(flows: readonly Flow[]) {
   const ls = lines();
   const loose = products().filter((p) => !p.line);
-  const ref = feed ? `<section class="sheet line-card ref" aria-labelledby="ln-ref"><h2 id="ln-ref">Student success <span class="src-tag">the reference line</span></h2><p>The line the factory's reference implementation belongs to. Its product, ${esc(flows.find((f) => f.source === 'factory')?.product ?? 'Student Advocate')}, is built and measured by the factory; every reading is its own.</p><p><a class="btn" href="/qa">See its journeys in QA</a> <a class="btn quiet" href="/fleet">See it in the fleet</a></p></section>` : '';
+  const ref = feed ? `<section class="sheet line-card ref" aria-labelledby="ln-ref" data-tab="Student success"><h2 id="ln-ref">Student success <span class="src-tag">the reference line</span></h2><p>The line the factory's reference implementation belongs to. Its product, ${esc(flows.find((f) => f.source === 'factory')?.product ?? 'Student Advocate')}, is built and measured by the factory; every reading is its own.</p><p><a class="btn" href="/qa">See its journeys in QA</a> <a class="btn quiet" href="/fleet">See it in the fleet</a></p></section>` : '';
   $('lines-body').innerHTML = `<p class="status" role="status" id="lines-status">${esc(say)}</p>
 ${ls.map((l) => lineCard(l, flows)).join('')}
-${loose.length ? `<section class="sheet" aria-labelledby="h-loose"><h2 id="h-loose">Products not in a line</h2><ul class="plist">${loose.map((p) => `<li><span class="pname">${esc(p.name)}</span><button class="btn" type="button" data-open="${esc(p.name)}">${p.open ? 'Continue in the studio' : 'Open in the studio'}</button>${ls.length ? `<label class="small">Add to a line <select data-addto="${esc(p.name)}"><option value="">Choose…</option>${ls.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select></label>` : ''}</li>`).join('')}</ul></section>` : ''}
-<section class="sheet" aria-labelledby="h-def"><h2 id="h-def">${ls.length ? 'Define another product line' : 'Define your first product line'}</h2><p class="muted">The choices here are where every product in the line starts. Each product can still change its own on the spec sheet in product engineering.</p>${form()}</section>
+${loose.length ? `<section class="sheet" aria-labelledby="h-loose" data-tab="Not in a line" data-count="${loose.length}"><h2 id="h-loose">Products not in a line</h2><ul class="plist">${loose.map((p) => `<li><span class="pname">${esc(p.name)}</span><button class="btn" type="button" data-open="${esc(p.name)}">${p.open ? 'Continue in the studio' : 'Open in the studio'}</button>${ls.length ? `<label class="small">Add to a line <select data-addto="${esc(p.name)}"><option value="">Choose…</option>${ls.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select></label>` : ''}</li>`).join('')}</ul></section>` : ''}
+<section class="sheet" aria-labelledby="h-def" data-tab="${ls.length ? 'New product line' : 'Define a line'}"${ls.length ? '' : ' data-default'}><h2 id="h-def">${ls.length ? 'Define another product line' : 'Define your first product line'}</h2><p class="muted">The choices here are where every product in the line starts. Each product can still change its own on the spec sheet in product engineering.</p>${form()}</section>
 ${ref}
 ${examplesCard()}`;
   paintExamples();

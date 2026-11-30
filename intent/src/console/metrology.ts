@@ -3,6 +3,7 @@
  * the factory's own process, and the audit of its claims. Read from the calibration runs' certificates; until a block
  * has one, it is shown as not measured.
  */
+import './sections.ts';
 import { loadFeed } from './feed.ts';
 import { labBody } from './lab.ts';
 import { flowInFocus, paintLine } from './line.ts';
