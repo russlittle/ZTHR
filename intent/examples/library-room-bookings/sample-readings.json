@@ -1,0 +1,22 @@
+[
+  {
+    "family": "sample-a",
+    "problem": "groups phone the desk to book a room and bookings clash",
+    "why": "community groups have a free place to meet",
+    "outcomes": ["a group books a free room without phoning"],
+    "people": [{ "name": "community groups", "side": "primary" }, { "name": "library staff", "side": "other" }],
+    "measures": [{ "text": "bookings that clash", "tolerance": "none in a month" }],
+    "constraints": ["never book one room twice for the same time"],
+    "nonGoals": ["charging for rooms"]
+  },
+  {
+    "family": "sample-b",
+    "problem": "groups phone the desk to book a room and bookings clash",
+    "why": "community groups have a free place to meet",
+    "outcomes": ["a group books a free room without phoning"],
+    "people": [{ "name": "community groups", "side": "primary" }, { "name": "library staff", "side": "other" }],
+    "measures": [{ "text": "bookings that clash", "tolerance": "none in a month" }],
+    "constraints": ["never book one room twice for the same time"],
+    "nonGoals": ["charging for rooms"]
+  }
+]

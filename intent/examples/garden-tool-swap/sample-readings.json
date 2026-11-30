@@ -1,0 +1,22 @@
+[
+  {
+    "family": "sample-a",
+    "problem": "people buy tools and seeds they barely use while a neighbour has a spare",
+    "why": "neighbours share what they have",
+    "outcomes": ["a neighbour borrows a tool instead of buying one"],
+    "people": [{ "name": "neighbours", "side": "primary" }],
+    "measures": [{ "text": "loans returned on time", "tolerance": "nine in ten loans" }],
+    "constraints": ["never show a neighbour's street to someone who has not asked to borrow"],
+    "nonGoals": ["selling tools"]
+  },
+  {
+    "family": "sample-b",
+    "problem": "people buy tools and seeds they barely use while a neighbour has a spare",
+    "why": "neighbours share what they have",
+    "outcomes": ["a neighbour borrows a tool instead of buying one"],
+    "people": [{ "name": "neighbours", "side": "primary" }],
+    "measures": [{ "text": "loans returned on time", "tolerance": "nine in ten loans" }],
+    "constraints": ["never show a neighbour's street to someone who has not asked to borrow"],
+    "nonGoals": ["selling tools"]
+  }
+]

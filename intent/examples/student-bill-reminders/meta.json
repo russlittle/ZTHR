@@ -1,0 +1,12 @@
+{
+  "order": 1,
+  "product": "Student bill reminders (example)",
+  "summary": "Rough words and two sample readings, with the redlines where the readings disagree still open.",
+  "state": "questions",
+  "line": {
+    "name": "Student basic needs",
+    "serves": "students at a community college, and the advisors who help them",
+    "end": "students stay housed, fed and in school"
+  },
+  "holder": { "name": "Denise Harper (an example)", "role": "Director of Student Success" }
+}

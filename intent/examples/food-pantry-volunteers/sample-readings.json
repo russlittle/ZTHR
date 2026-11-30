@@ -1,0 +1,22 @@
+[
+  {
+    "family": "sample-a",
+    "problem": "pantry shifts go short because volunteers forget or cannot find a gap that suits them",
+    "why": "every family that comes is served",
+    "outcomes": ["every shift has enough volunteers"],
+    "people": [{ "name": "volunteers", "side": "primary" }, { "name": "coordinator", "side": "other" }],
+    "measures": [{ "text": "shifts that start short", "tolerance": "none in a month" }],
+    "constraints": ["never share a volunteer's phone with other volunteers"],
+    "nonGoals": ["tracking food stock"]
+  },
+  {
+    "family": "sample-b",
+    "problem": "pantry shifts go short because volunteers forget or cannot find a gap",
+    "why": "every family that comes is served",
+    "outcomes": ["every shift has enough volunteers"],
+    "people": [{ "name": "volunteers", "side": "primary" }, { "name": "coordinator", "side": "other" }],
+    "measures": [{ "text": "shifts that start short", "tolerance": "none in a month" }],
+    "constraints": ["never share a volunteer's phone with other volunteers"],
+    "nonGoals": ["tracking food stock"]
+  }
+]

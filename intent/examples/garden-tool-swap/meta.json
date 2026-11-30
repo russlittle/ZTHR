@@ -1,0 +1,14 @@
+{
+  "order": 4,
+  "product": "Garden and tool swap (example)",
+  "summary": "Signed and released as revision 1: the package the factory builds to.",
+  "state": "released",
+  "signedAt": "2026-10-20T10:00:00.000Z",
+  "line": {
+    "name": "Neighbourhood services",
+    "serves": "neighbours, and the volunteers who run local services",
+    "end": "neighbours get what they need from the people around them"
+  },
+  "holder": { "name": "Priya Shah (an example)", "role": "Organiser, Elm Street residents' group" },
+  "revisions": [{ "reason": null }]
+}

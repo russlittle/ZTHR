@@ -1,0 +1,59 @@
+[
+  {
+    "family": "sample-a",
+    "problem": "students get their power shut off after missing bills",
+    "why": "stay housed and in school",
+    "outcomes": [
+      "no shut-off from a missed due date"
+    ],
+    "people": [
+      {
+        "name": "students",
+        "side": "primary"
+      },
+      {
+        "name": "advisor",
+        "side": "other"
+      }
+    ],
+    "measures": [
+      {
+        "text": "shut-offs avoided",
+        "tolerance": "none in a term"
+      }
+    ],
+    "constraints": [
+      "never message during quiet hours"
+    ],
+    "nonGoals": [
+      "paying bills for students"
+    ]
+  },
+  {
+    "family": "sample-b",
+    "problem": "students getting their power shut off after missed bills",
+    "why": "avoid late fees",
+    "outcomes": [
+      "no shut-off from a missed due date",
+      "a warning when money will be short"
+    ],
+    "people": [
+      {
+        "name": "students",
+        "side": "primary"
+      }
+    ],
+    "measures": [
+      {
+        "text": "shut-offs avoided",
+        "tolerance": "fewer than last term"
+      }
+    ],
+    "constraints": [
+      "never message during quiet hours"
+    ],
+    "nonGoals": [
+      "paying bills for students"
+    ]
+  }
+]
