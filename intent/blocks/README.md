@@ -4,7 +4,7 @@ Known-good code for the parts almost every app needs and most apps get wrong, so
 the AI designs only what is different. Each block is plain TypeScript with no dependencies, takes its clock and its
 randomness as arguments so every behaviour is testable, and ships with its tests.
 
-<!-- fact:blocks.count -->311<!-- /fact --> blocks, <!-- fact:blocks.tests -->8507<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->312<!-- /fact --> blocks, <!-- fact:blocks.tests -->8536<!-- /fact --> tests between them:
 
 <!-- gen:blocks-here -->
 | Block | What it holds | Tests |
@@ -320,6 +320,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [media-name-parse](media-name-parse/index.ts) | Movie, episode, track and extra identities read from file and folder names, with quality, ids and subtitle languages, safe on hostile names | 18 |
 | [matroska-probe](matroska-probe/index.ts) | Matroska and WebM headers read: tracks, HDR, profiles and levels, chapters, tags, attachments, duration, and what a partial read is missing | 18 |
 | [model-panel](model-panel/index.ts) | A panel of model seats from different families between plain-code checks: strict reply schema, citations and quotes checked against numbered passages, allowed targets, score ranges and rules, agreement measured, reruns on disagreement and a split that keeps every answer, each recorded with model, prompt hash and rubric version | 19 |
+| [sis-connector](sis-connector/index.ts) | Credit awards sent to a student information system exactly once per idempotency key: a canonical award record, a mapped Ethos-style JSON adapter, a signed webhook, a CSV file and a printable registrar form, safe retries, signed confirm-back, a log of every send, and a mock receiver | 29 |
 <!-- /gen -->
 
 ```mermaid
