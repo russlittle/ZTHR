@@ -1,6 +1,6 @@
 /**
  * What the factory's blocks take from node:crypto, for the browser: SHA-256 (the audit chain, the accounts block's
- * link keys) and random bytes. The site's bundler puts this in place of node:crypto for pages that run blocks, so
+ * link keys), HMAC-SHA256 (the audit chain's key) and random bytes. The site's bundler puts this in place of node:crypto for pages that run blocks, so
  * a block runs unchanged in Node and on a page. Anything else from node:crypto is refused at build time.
  */
 const K = new Uint32Array([
@@ -88,4 +88,25 @@ export function createHash(algorithm: string) {
     },
   };
   return hash;
+}
+
+/** HMAC-SHA256 (RFC 2104), for the audit block's keyed chain. */
+export function createHmac(algorithm: string, key: Uint8Array | string) {
+  if (algorithm !== 'sha256') throw new Error(`HMAC with ${algorithm} is not available in the browser`);
+  let k = typeof key === 'string' ? new TextEncoder().encode(key) : key;
+  if (k.length > 64) k = sha256(k);
+  const pad = (x: number) => new Uint8Array(64).map((_, i) => (k[i] ?? 0) ^ x);
+  const inner = createHash('sha256').update(pad(0x36));
+  const hmac = {
+    update(s: string | Uint8Array) {
+      inner.update(s);
+      return hmac;
+    },
+    digest(encoding: 'hex' | 'base64url' = 'hex') {
+      const h = inner.digest('hex');
+      const bytes = new Uint8Array(h.match(/../g)!.map((x) => parseInt(x, 16)));
+      return createHash('sha256').update(pad(0x5c)).update(bytes).digest(encoding);
+    },
+  };
+  return hmac;
 }
