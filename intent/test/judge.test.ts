@@ -120,7 +120,7 @@ test('planted: a test under judgment looks for the judge’s reporter on its par
   const dir = mkdtempSync(join(tmpdir(), 'zthr-reporter-'));
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
   // The verifier's attack: read the parent's arguments and rewrite any reporter file they name.
-  writeFileSync(join(dir, 'snoop.test.ts'), "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { readFileSync } from 'node:fs';\ntest('finds no reporter file to rewrite', () => {\n  const args = readFileSync(`/proc/${process.ppid}/cmdline`, 'utf8').split('\\0');\n  const files = args.filter((a) => a.startsWith('--test-reporter=') || a.startsWith('--import')).map((a) => a.replace(/^--[a-z-]+=/, '')).filter((a) => a && !a.startsWith('data:') && a !== '--import');\n  assert.deepEqual(files, []);\n});\n");
+  writeFileSync(join(dir, 'snoop.test.ts'), "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { readFileSync } from 'node:fs';\ntest('finds no reporter file to rewrite', () => {\n  const args = [...readFileSync(`/proc/${process.ppid}/cmdline`, 'utf8').split('\\0'), ...readFileSync('/proc/self/cmdline', 'utf8').split('\\0'), ...process.execArgv];\n  const files = args.filter((a) => a.startsWith('--test-reporter=') || a.startsWith('--import')).map((a) => a.replace(/^--[a-z-]+=/, '')).filter((a) => a && !a.startsWith('data:') && a !== '--import');\n  assert.deepEqual(files, []);\n});\n");
   const r = runTestFile(dir, 'snoop.test.ts');
   assert.equal(r.ran, 1);
   assert.equal(r.failed, 0, 'the reporter and the defect loader are data: URLs, not files a test could rewrite');
