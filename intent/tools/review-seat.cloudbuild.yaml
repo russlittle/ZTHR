@@ -51,7 +51,9 @@ steps:
         [[ "$$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || notrun "no head commit was named"
         [[ "$$BASE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || notrun "the base branch name is not one this seat reads"
         git init -q /workspace/zthr && cd /workspace/zthr || notrun "no working copy"
-        git fetch -q --no-tags "$$REPO" "+refs/heads/$$BASE_BRANCH:refs/remotes/origin/base" "+refs/pull/$$PR/head:refs/remotes/origin/pr" || notrun "the repository could not be fetched"
+        git remote add origin "$$REPO"
+        # History without file contents; git fetches the few files the review reads, from the same public repository.
+        git fetch -q --no-tags --filter=blob:none origin "+refs/heads/$$BASE_BRANCH:refs/remotes/origin/base" "+refs/pull/$$PR/head:refs/remotes/origin/pr" || notrun "the repository could not be fetched"
         [ "$$(git rev-parse origin/pr)" = "$$HEAD_SHA" ] || notrun "the pull request moved while it was fetched"
         reviewer=$$(git rev-parse origin/base)
         base=$$(git merge-base origin/base origin/pr) || notrun "the pull request shares no history with $$BASE_BRANCH"
