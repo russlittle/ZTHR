@@ -1869,7 +1869,14 @@ test('an owed revocation is one job per person and organisation, on the block\'s
   // Another kind of job on the queue is neither counted, hurried nor replayed.
   const later = a.jobs.enqueue('other', {}, { runAt: 9e15 });
   const dead = a.jobs.enqueue('orphan', {});
+  let flakyRuns = 0;
+  a.jobs.handle('flaky', async () => {
+    flakyRuns++;
+    throw new Error('not ours');
+  });
+  const flaky = a.jobs.enqueue('flaky', {}, { maxAttempts: 1 });
   await a.jobs.tick();
+  assert.equal(flaky.state, 'dead');
   assert.equal(dead.state, 'dead');
   a.jobs.cancel(a.jobs.enqueue(REVOKE_KIND, { account: ben.id, email: 'ben@a.org' }).id);
   assert.equal(a.unrevoked.length, 4, 'only revocations still owed are counted');
@@ -1882,6 +1889,7 @@ test('an owed revocation is one job per person and organisation, on the block\'s
   assert.equal(later.state, 'waiting');
   assert.equal(later.runAt, 9e15);
   assert.equal(dead.state, 'dead');
+  assert.equal(flakyRuns, 1, 'a dead job of another kind is not replayed');
 });
 
 test('owed revocations survive a restart into a process with no revocation hooks: nothing to call, nothing left owed', async () => {
