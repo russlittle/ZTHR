@@ -5,7 +5,7 @@ import { BreakerOpen, TimedOut } from '../resilience/index.ts';
 import {
   LlmClient, TwinProvider, ProviderError, InvalidRequest, StructuredOutputError, openAiAdapter, anthropicAdapter,
   toOpenAiBody, fromOpenAiResponse, toAnthropicBody, fromAnthropicResponse, parseSse, checkRequest, costOf, meterRates, httpError,
-  redact, safeJson, extractJson, estimateTokens, STRUCTURED_TOOL, type LlmRequest, type HttpRequest, type HttpResponse, type StreamEvent, type Transport,
+  redact, safeJson, extractJson, firstJsonObject, estimateTokens, STRUCTURED_TOOL, type LlmRequest, type HttpRequest, type HttpResponse, type StreamEvent, type Transport,
 } from './index.ts';
 
 const user = (text: string) => ({ role: 'user' as const, content: [{ type: 'text' as const, text }] });
@@ -1545,4 +1545,25 @@ test('client: a failing model trips its own breaker, not another model\'s', asyn
   const e = await only.c.complete(req()).catch((x: unknown) => x as ProviderError);
   assert.equal(only.c ? a.calls.length - before : 0, 1, 'an open breaker is not retried');
   assert.ok(e instanceof ProviderError);
+});
+
+test('firstJsonObject: the first object in prose, preferring a fenced block, the widest span that parses, never a list', () => {
+  assert.deepEqual(firstJsonObject('text {"a": {"b": 1}} trailing } brace'), { a: { b: 1 } });
+  assert.deepEqual(firstJsonObject('{"a":1}'), { a: 1 });
+  assert.deepEqual(firstJsonObject('first {"a":1} then ```json\n{"b":2}\n```'), { b: 2 }, 'a fenced block comes first');
+  assert.deepEqual(firstJsonObject('first {"a":1} then ```{"b":2}```'), { b: 2 }, 'with no tag and no space');
+  assert.deepEqual(firstJsonObject('```json\n[1]\n``` but {"c":3}'), { c: 3 }, 'a fence with no object falls back to the text');
+  assert.deepEqual(firstJsonObject('{"a":1} and {"b":2}'), { a: 1 }, 'the first object, not a span across both');
+  assert.deepEqual(firstJsonObject('{"a":{"b":1}}'), { a: { b: 1 } }, 'the widest span: the outer object, not the inner');
+  assert.equal(firstJsonObject('[1,2]'), undefined);
+  assert.equal(firstJsonObject('no braces'), undefined);
+  assert.equal(firstJsonObject('} only {'), undefined);
+  assert.equal(firstJsonObject('x}'), undefined);
+  assert.equal(firstJsonObject('{"a":}'), undefined);
+  assert.equal(firstJsonObject(''), undefined);
+  assert.deepEqual(firstJsonObject('[{"a":1}]'), { a: 1 }, 'an object inside a list is still the first object');
+  assert.deepEqual(firstJsonObject(`{"a":1}${'x'.repeat(200_000)}}`), { a: 1 }, 'only the places a "}" stands are tried, so a long reply stays quick');
+  const safe = firstJsonObject('{"__proto__":{"polluted":1},"a":1}')!;
+  assert.deepEqual(Object.keys(safe), ['a']);
+  assert.equal(({} as Record<string, unknown>)['polluted'], undefined);
 });
