@@ -54,7 +54,10 @@ test('the verification link carries a key derived from the seal; ids alone are n
   assert.match(r.link, /^https:\/\/sign\.example\.com\/verify\/seal-001\?k=[A-Za-z0-9_-]{22}$/);
   assert.equal(sealIdFromLink(r.link), 'seal-001');
   assert.equal(s.linkMatches(r.link, r), true);
-  assert.equal(s.linkMatches(r.link.replace(/k=./, 'k=A'), r), false);
+  // The tamper always changes the key's first character (replacing it with 'A' was a no-op one time in 64).
+  const tampered = r.link.replace(/k=(.)/, (_, c: string) => `k=${c === 'A' ? 'B' : 'A'}`);
+  assert.notEqual(tampered, r.link);
+  assert.equal(s.linkMatches(tampered, r), false);
   assert.equal(s.linkMatches(r.link.replace('seal-001', 'seal-002'), r), false);
   assert.throws(() => sealIdFromLink('https://sign.example.com/verify/x'), /not a verification link/);
   const other = await make({ sealKey: randomBytes(24).toString('hex') }).seal(input());

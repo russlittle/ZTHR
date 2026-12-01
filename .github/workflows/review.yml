@@ -4,25 +4,26 @@ name: Review
 # the owner's Vertex project: Claude (context-aided), Gemini (unaided) and an open model on Vertex MaaS (independent).
 # Each verdict is recorded with provider, model id, the provider's response id and the tree hash of the exact code
 # reviewed, to intent/factory/reviews/<sha>.json. The job fails if fewer than three families returned a verdict or
-# any verdict blocks. The reviewer runs from the base commit, so a change cannot ship the reviewer that approves it.
+# any verdict blocks.
+#
+# A change never chooses its reviewer. The reviewer's code is always the default branch's, never the commit under
+# review, and never a commit an input names; with no reviewer on the default branch the review is NOT RUN. The base
+# a record names is the merge-base of the head with the default branch, worked out here, not taken from an input.
+# The record is signed with that base and the reviewer's commit inside it, and the judge (intent/tools/judge.ts)
+# counts it only for a change with that base, reviewed by code already on it. There is no push trigger: a pushed
+# commit's own copy of this file never runs with the signing key.
+#
+# Outside this repository (genesis, intent/docs/genesis.md): ZTHR_REVIEW_SIGNING_KEY lives in the environment
+# review-signing, whose deployment branches are the default branch only, so a copy of this file on any other branch
+# gets no key.
 on:
-  push:
-    branches: [intent-surface]
-    paths-ignore: ['intent/factory/reviews/**']
   workflow_call:
     inputs:
-      base:
-        type: string
-        required: true
       head:
         type: string
         required: true
   workflow_dispatch:
     inputs:
-      base:
-        description: 'Base commit (empty: the parent of head)'
-        required: false
-        default: ''
       head:
         description: 'Commit to review (empty: the tip of intent-surface)'
         required: false
@@ -51,6 +52,7 @@ jobs:
     if: vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: review-signing
     permissions:
       contents: write # to commit the review record
       id-token: write # Workload Identity Federation
@@ -61,28 +63,24 @@ jobs:
         with:
           ref: intent-surface
           fetch-depth: 0
-      - name: Which commits, and the reviewer pinned to the base
+      - name: Which commits, and the reviewer from the default branch
         id: range
         shell: bash
         env:
           IN_HEAD: ${{ inputs.head }}
-          IN_BASE: ${{ inputs.base }}
-          PUSH_BEFORE: ${{ github.event.before }}
-          PUSH_SHA: ${{ github.sha }}
-          EVENT: ${{ github.event_name }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = push ]; then head="$PUSH_SHA"; base="$PUSH_BEFORE"; else head="${IN_HEAD:-$(git rev-parse HEAD)}"; base="${IN_BASE:-}"; fi
-          if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then base=$(git rev-parse "$head~1"); fi
-          pinned=true
-          reviewer="$base"
-          if ! git cat-file -e "$base:tools/crew/review.ts" 2>/dev/null; then
-            pinned=false
-            reviewer="$head"
-            echo "::warning::The base has no reviewer yet; this first run uses the reviewer from the commit under review."
+          head="${IN_HEAD:-$(git rev-parse HEAD)}"
+          git fetch -q origin "$DEFAULT"
+          reviewer=$(git rev-parse "origin/$DEFAULT")
+          base=$(git merge-base "origin/$DEFAULT" "$head")
+          if ! git cat-file -e "$reviewer:tools/crew/review.ts" 2>/dev/null; then
+            echo "::error::NOT RUN: the default branch has no reviewer (tools/crew/review.ts); a change is never reviewed by its own code."
+            exit 1
           fi
           git worktree add --detach "$RUNNER_TEMP/reviewer" "$reviewer"
-          { echo "base=$base"; echo "head=$head"; echo "pinned=$pinned"; } >> "$GITHUB_OUTPUT"
+          { echo "base=$base"; echo "head=$head"; echo "reviewer=$reviewer"; echo "pinned=true"; } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -123,17 +121,20 @@ jobs:
       # A record is evidence only when signed with the review key, which lives in this repository's secrets and nowhere
       # a builder or a pull request can reach. The judge checks the signature against the reviewer keys listed in
       # control/people.json at the base. With no key, no record can count: the review is NOT RUN.
-      - name: Sign the review record
+      - name: Sign the review record, with its base and its reviewer inside it
         if: always() && steps.range.outputs.head != ''
         shell: bash
         env:
           HEAD_SHA: ${{ steps.range.outputs.head }}
+          BASE: ${{ steps.range.outputs.base }}
+          REVIEWER: ${{ steps.range.outputs.reviewer }}
           REVIEW_KEY: ${{ secrets.ZTHR_REVIEW_SIGNING_KEY }}
         run: |
           set -euo pipefail
           f="intent/factory/reviews/$HEAD_SHA.json"
           if [ -z "$REVIEW_KEY" ]; then echo "::error::NOT RUN: ZTHR_REVIEW_SIGNING_KEY is not set, so no review record can be signed or counted."; exit 1; fi
           [ -f "$f" ] || { echo "::error::NOT RUN: no record was written."; exit 1; }
+          node -e 'const fs = require("fs"); const [f, base, reviewer] = process.argv.slice(1); const r = JSON.parse(fs.readFileSync(f, "utf8")); fs.writeFileSync(f, JSON.stringify({ ...r, base, reviewer }, null, 2) + "\n");' "$f" "$BASE" "$REVIEWER"
           umask 077
           printf '%s\n' "$REVIEW_KEY" > "$RUNNER_TEMP/review_key"
           ssh-keygen -Y sign -n zthr-review -f "$RUNNER_TEMP/review_key" "$f"

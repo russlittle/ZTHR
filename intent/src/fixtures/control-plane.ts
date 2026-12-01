@@ -12,6 +12,10 @@
  *      only if it holds as strong as before (rule 3); a test whose datum moved needs a signed intent revision.
  *   2. Measurements (certificates, work orders, review records) may not travel with a change to the measures that
  *      laid them: they would be judged by the new measure, not the prior one.
+ *   2a. Run configuration is control plane wherever it sits (tsconfig, .npmrc, .yarnrc, .nvmrc): any loosening of the
+ *      type checker, a comment that switches it off, any .npmrc change, or a test script's flags changed, fails.
+ *   2b. The judge's own workflows (JUDGE_WORKFLOWS) change only with the holder's signed authorization for exactly
+ *      the new file: a change never chooses its judge or its reviewer.
  *   3. A change that weakens a measure fails, alone or not. Whether it does is found by running it, on the governed
  *      path (src/fixtures/strength.ts, src/fixtures/actions-sim.ts): a changed test is run old and new and both are
  *      challenged with planted defects; a changed workflow has each of its old commands fail in turn; any other
@@ -97,8 +101,17 @@ export function controlPlane(repo: string, generated: readonly string[] = []): C
 const under = (path: string, list: readonly string[]) => list.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
 export const isTest = (path: string) => /\.test\.(ts|mts|mjs|js)$/.test(path) || /(^|\/)(test|tests|__tests__)\//.test(path);
 
+/**
+ * Files that decide how every check runs, wherever they sit: the type checker's settings, the package manager's
+ * settings (an .npmrc can make every script a no-op), the Node version. Control plane by name, default-deny.
+ */
+export const isRunConfig = (path: string) => /(^|\/)(tsconfig[^/]*\.json|jsconfig[^/]*\.json|\.npmrc|\.yarnrc(\.yml)?|\.pnpmfile\.c?js|\.nvmrc|\.node-version|\.node-options)$/.test(path);
+
+/** The judge's own workflows: what runs the judge, and the review that signs. A change may not choose its judge or its reviewer. */
+export const JUDGE_WORKFLOWS = ['.github/workflows/intent-ci.yml', '.github/workflows/intent-pinned.yml', '.github/workflows/review.yml'] as const;
+
 export function classify(path: string, cp: ControlPlane): Kind {
-  if (under(path, cp.control)) return 'control';
+  if (under(path, cp.control) || isRunConfig(path)) return 'control';
   if (under(path, cp.measurement)) return 'measurement';
   if (under(path, cp.generated)) return 'generated';
   if (isTest(path)) return 'test';
@@ -175,8 +188,10 @@ export function judge(changes: readonly FileChange[], cp: ControlPlane, helpers:
   // 1. An instrument and the product together (tests are decided when they are run).
   const moved = [...kinds.control.filter((p) => !(isTest(p) && /\.test\./.test(p))), ...support.filter((p) => !kinds.control.includes(p))];
   if (kinds.product.length && moved.length) problems.push(`measure and product changed together: ${list(moved)} with ${list(kinds.product)}. A measure change travels alone, judged under the prior policy`);
-  // 2. Measurements laid by a measure that moved with them.
-  if (kinds.measurement.length && moved.length) problems.push(`measurements changed with the measures that lay them: ${list(kinds.measurement)} with ${list(moved)}`);
+  // 2. Measurements laid by a measure that moved with them. A review record is not laid by the change's measures: it
+  // counts only signed by a reviewer key the base lists (tools/judge.ts), so it may travel with any change.
+  const laid = kinds.measurement.filter((p) => !p.startsWith('intent/factory/reviews/'));
+  if (laid.length && moved.length) problems.push(`measurements changed with the measures that lay them: ${list(laid)} with ${list(moved)}`);
   // 3. What can be read without running: the gates registry and the certificates.
   for (const c of changes) {
     if (c.path === 'intent/tools/gates.ts' && c.before) {

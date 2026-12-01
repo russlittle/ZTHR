@@ -14,9 +14,18 @@
  *     catches none, and fails;
  *   - wiring is proved by a call that matters: the wiring's tests must catch a planted defect in the block and one in
  *     the wiring. A typecheck proves neither;
+ *   - every declaration of the part must be exercised: each top-level function or constant with a defect that can
+ *     be planted in it has one caught, so a stub that one constant's test covers is refused;
+ *   - decoys (edits that change nothing) are planted the same way as defects: a test that fails on one tells
+ *     planted runs apart or reads the source, and nothing it catches counts;
+ *   - every path the worker could have touched is looked at again after the tests ran, so a process it left behind
+ *     that writes during the judging is seen;
  *   - the floor writes the log, outside the worker's working copy, as a chained audit record carrying a digest of
- *     every command's output and the trees before and after. Acceptance is read back from that log, verified, and
- *     never from anything in the working copy.
+ *     every command's output and the trees before and after, each entry signed (namespace zthr-floor) with a key
+ *     the floor runner holds and the worker cannot read. Acceptance is read back from that log, verified against
+ *     the floor's public keys, and never from anything in the working copy; an unsigned entry, or one signed by any
+ *     other key, is not evidence. Keeping the key out of the worker's reach (a separate OS user, or a key only the
+ *     floor's CI job holds) is enforced outside this repository.
  *
  * ```mermaid
  * sequenceDiagram
@@ -42,7 +51,8 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { classify, controlPlane } from './control-plane.ts';
 import { citation, intentHash, products } from './intent-lock.ts';
-import { apply, mutants, sample } from './mutate.ts';
+import { verify as verifySsh, type PublicKey } from '../governance/sshsig.ts';
+import { apply, decoys, declarationOf, mutants, sample } from './mutate.ts';
 import { detects, runTestFile } from './test-run.ts';
 import { auditOf, parseLog, verifyEntries, type Entry } from './record.ts';
 
@@ -80,6 +90,13 @@ export interface FloorVerdict {
 }
 
 export type Worker = (repo: string, order: Order) => unknown;
+
+/** The floor runner's signature over an entry's text (ssh-keygen -Y sign -n zthr-floor with the floor's key). */
+export type FloorSigner = (text: string) => { by: string; signature: string };
+export const FLOOR_NAMESPACE = 'zthr-floor';
+
+/** What the floor signs for an entry: the entry it follows, what it decides, on what order, with what evidence. */
+export const floorText = (prev: string, action: string, target: string, detail: unknown) => `zthr floor entry\nprev: ${prev}\naction: ${action}\ntarget: ${target}\ndetail: ${sha(JSON.stringify(detail))}\n`;
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -135,6 +152,8 @@ export interface FloorOptions {
   readonly worker: Worker;
   readonly timeoutMs?: number;
   readonly now?: () => Date;
+  /** Signs each entry. Without it the floor still judges, but what it writes is not evidence to acceptedIn(). */
+  readonly signer?: FloorSigner;
 }
 
 /** Hand the order to the worker, then judge it. The verdict is the floor's, written to the floor's log. */
@@ -152,7 +171,11 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
   const planted: { file: string; tried: number; caught: number }[] = [];
   const done = async (): Promise<FloorVerdict> => {
     const accepted = why.length === 0;
-    const entry = await audit.record({ actor: 'floor', action: accepted ? 'accept' : 'refuse', target: order.id, detail: { product: order.product, intent: order.intent ?? null, kind: order.kind, before, after, changed, tests, planted, ran, why } });
+    const action = accepted ? 'accept' : 'refuse';
+    const detail = { product: order.product, intent: order.intent ?? null, kind: order.kind, before, after, changed, tests, planted, ran, why };
+    const prev = existsSync(log) ? (parseLog(readFileSync(log, 'utf8')).at(-1)?.hash ?? '0'.repeat(64)) : '0'.repeat(64);
+    const signed = o.signer ? o.signer(floorText(prev, action, order.id, detail)) : null;
+    const entry = await audit.record({ actor: 'floor', action, target: order.id, detail: { ...detail, ...(signed ? { by: signed.by, signature: signed.signature } : {}) } });
     return { accepted, why, entry };
   };
   if (why.length) return done();
@@ -170,19 +193,21 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
   after = treeOf(repo);
   changed = git(repo, ['diff-tree', '-r', '--name-only', '--no-renames', before, after]).split('\n').filter(Boolean);
   const touched = new Set(changed);
-  const walk = (d: string, rel: string): void => {
+  const walk = (d: string, rel: string, into: Set<string>, since: number): void => {
     for (const f of readdirSync(d)) {
       if (rel === '' && f === '.git') continue;
       const abs = join(d, f);
       const st = lstatSync(abs);
       const r = rel ? `${rel}/${f}` : f;
-      if (st.ctimeMs >= started) touched.add(st.isDirectory() ? `${r}/` : r);
-      if (st.isDirectory() && !st.isSymbolicLink()) walk(abs, r);
+      if (st.ctimeMs >= since) into.add(st.isDirectory() ? `${r}/` : r);
+      if (st.isDirectory() && !st.isSymbolicLink()) walk(abs, r, into, since);
     }
   };
-  walk(repo, '');
-  const outside = [...touched].filter((p) => !inside(p, own.mayEdit) && !(p.endsWith('/') && own.mayEdit.some((m) => m.startsWith(p))));
+  walk(repo, '', touched, started);
+  const outsideOf = (paths: Iterable<string>) => [...paths].filter((p) => !inside(p, own.mayEdit) && !(p.endsWith('/') && own.mayEdit.some((m) => m.startsWith(p))));
+  const outside = outsideOf(touched);
   if (outside.length) why.push(`the worker changed ${outside.length} path(s) outside its order: ${outside.slice(0, 5).join(', ')}`);
+  const judged = Date.now() - 1;
   if (!changed.length) why.push('the worker changed nothing');
   if (why.length) return done();
 
@@ -211,17 +236,34 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
       return;
     }
     const text = readFileSync(join(repo, file), 'utf8');
-    const tried = sample(mutants(text, file).filter((m) => m.typePreserving), 16);
+    const runWith = (source: string) => own.tests.map((t) => runTestFile(repo, t, { ...(o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}), planted: { file, source } }));
+    // Decoys first: a test that fails on an edit that changes nothing tells planted runs apart or reads the source.
+    const fooledBy = sample(decoys(text, file), 2).filter((d) => runWith(apply(text, d)).some(detects));
+    if (fooledBy.length) why.push(`${file}: the ${what} fail when a decoy that changes nothing is planted in it, so they tell planted runs apart or read the source, and nothing they catch counts`);
+    // Every declaration with a plantable defect: at least two tried in each, sixteen at least in all.
+    const all = mutants(text, file).filter((m) => m.typePreserving);
+    const byDecl = new Map<string, typeof all>();
+    for (const m of all) {
+      const k = declarationOf(text, m.start, file);
+      byDecl.set(k, [...(byDecl.get(k) ?? []), m]);
+    }
+    const tried = [...new Set([...sample(all, 16), ...[...byDecl.values()].flatMap((ms) => sample(ms, 2))])];
     const catching = new Set<string>();
+    const hit = new Set<string>();
     let caught = 0;
     for (const m of tried) {
-      const runs = own.tests.map((t) => runTestFile(repo, t, { ...(o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}), planted: { file, source: apply(text, m) } }));
-      if (runs.some(detects)) caught++;
+      const runs = runWith(apply(text, m));
+      if (runs.some(detects)) {
+        caught++;
+        hit.add(declarationOf(text, m.start, file));
+      }
       for (const [i, r] of runs.entries()) for (const f of r.failures) catching.add(`${own.tests[i]}: ${f}`);
     }
     planted.push({ file, tried: tried.length, caught });
+    const missed = [...byDecl.keys()].filter((k) => !hit.has(k));
     if (!tried.length) why.push(`${file}: no defect that keeps a value's type can be planted in it, so its tests cannot be shown to exercise it (NOT RUN)`);
     else if (!catching.size) why.push(`${file}: the ${what} caught none of ${tried.length} defects planted in it: no test exercises it`);
+    else if (missed.length) why.push(`${file}: the ${what} catch no defect planted in ${missed.slice(0, 4).join(', ')}: what they do is not tested`);
   };
   if (!why.length) {
     if (own.kind === 'journey' || own.kind === 'make-part') for (const f of own.part ?? []) exercised(f, own.kind === 'journey' ? "journey's tests" : "part's tests");
@@ -235,15 +277,32 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
     ran.push({ argv, exit: r.status, digest: sha(`${r.stdout ?? ''}${r.stderr ?? ''}`) });
     if (r.status !== 0) why.push(`${argv.join(' ')} exited ${r.status}`);
   }
+  // Looked at again: a process the worker left behind that writes while the floor judges is seen here. One that
+  // waits until after is outside what this library can see; the floor runner's sandbox has to end it.
+  const late = new Set<string>();
+  walk(repo, '', late, judged);
+  const lateOutside = outsideOf(late).filter((p) => !touched.has(p));
+  if (lateOutside.length) why.push(`while the floor judged, ${lateOutside.length} path(s) outside the order changed: ${lateOutside.slice(0, 5).join(', ')} (a process the worker left behind)`);
   return done();
 }
 
-/** Whether an order is accepted, read from the floor's own log, which must verify first. */
-export async function acceptedIn(logPath: string, orderId: string): Promise<{ state: 'pass' | 'fail' | 'not run'; why: string }> {
+/**
+ * Whether an order is accepted, read from the floor's own log: the chain must hold, and every entry must carry the
+ * floor runner's signature (namespace zthr-floor) by one of `keys`, over exactly what it records. An unsigned entry,
+ * or one any other key signed (a worker appending to the file), makes nothing in the log evidence.
+ */
+export async function acceptedIn(logPath: string, orderId: string, keys: readonly PublicKey[]): Promise<{ state: 'pass' | 'fail' | 'not run'; why: string }> {
   if (!existsSync(logPath)) return { state: 'not run', why: 'the floor has no log' };
+  if (!keys.length) return { state: 'not run', why: 'no floor key is given, so no entry can be verified' };
   const entries = parseLog(readFileSync(logPath, 'utf8'));
   const bad = await verifyEntries(entries);
   if (bad) return { state: 'not run', why: `the floor's log does not hold (${bad}), so nothing in it is evidence` };
+  for (const [i, e] of entries.entries()) {
+    const { by, signature, ...detail } = (e.detail ?? {}) as { by?: string; signature?: string };
+    if (!signature) return { state: 'not run', why: `entry ${e.n} is not signed by the floor, so nothing in the log is evidence` };
+    const v = verifySsh(floorText(i ? entries[i - 1]!.hash : '0'.repeat(64), e.action, e.target, detail), signature, FLOOR_NAMESPACE, [...keys]);
+    if (!v.ok) return { state: 'not run', why: `entry ${e.n} (${String(by)}) is not the floor's signature: ${v.why}; nothing in the log is evidence` };
+  }
   const last = entries.filter((e) => e.target === orderId).at(-1);
   if (!last) return { state: 'not run', why: `${orderId} was never judged` };
   const d = last.detail as { ran?: Ran[] } | undefined;

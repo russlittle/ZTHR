@@ -141,3 +141,29 @@ test('planted: a release with a required review NOT RUN is withheld', () => {
   assert.deepEqual(releasable({ tests: 'pass' }, ['tests', 'review']), { ok: false, why: ['review: NOT RUN'] });
   assert.equal(releasable({ tests: 'pass', review: 'pass' }, ['tests', 'review']).ok, true);
 });
+
+const WF = (job: string) => `on: [push]\njobs:\n${job}`;
+const missedSetting = (wf: string) => notRunFindings('x.yml', wf).length > 0;
+
+test('planted: a setting read through the API (gh variable get), the step skipping green when it is empty', () => {
+  // Round 3 (A A2).
+  assert.ok(missedSetting(WF('  review:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          MODEL="$(gh variable get REVIEW_MODEL)"\n          if [ -z "$MODEL" ]; then echo "no reviewer"; exit 0; fi\n          node review.ts "$MODEL"\n')));
+});
+
+test('planted: a job-level continue-on-error that is an expression, true when the setting is missing', () => {
+  // Round 3 (A A6): the literal true was caught; ${{ vars.KEY == '' }} was not.
+  assert.ok(missedSetting(WF("  deploy:\n    runs-on: ubuntu-latest\n    continue-on-error: ${{ vars.KEY == '' }}\n    steps:\n      - run: deploy --key \"${{ vars.KEY }}\"\n")));
+});
+
+test('planted: the only job a reusable-workflow call gated on a setting, or one from outside the repository handed secrets', () => {
+  // Round 3 (A A8; B unknown-state).
+  assert.ok(missedSetting(WF("  review:\n    if: ${{ vars.KEY != '' }}\n    uses: ./.github/workflows/review.yml\n")), 'a local call skipped when the setting is missing');
+  assert.ok(missedSetting(WF('  review:\n    uses: someone/else/.github/workflows/review.yml@v1\n    secrets: inherit\n')), 'a call to a workflow outside this repository cannot be judged');
+});
+
+test('planted: settings read with the context name in another case: VARS.FOO, Vars.FOO, SECRETS.KEY', () => {
+  // Round 3 (B unknown-state): the runner reads contexts case-insensitively.
+  for (const read of ['VARS.FOO', 'Vars.FOO', 'vars.foo', 'SECRETS.KEY']) {
+    assert.ok(missedSetting(WF(`  seat:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          if [ -z "\${{ ${read} }}" ]; then echo "not set up"; exit 0; fi\n          node seat.ts\n`)), read);
+  }
+});

@@ -10,6 +10,8 @@
  *
  *   intent-lock         the locked intents, against people.json at the base
  *   measure-separation  the change, on the governed path, with the base's gates and planted defects run on it
+ *   tests               every test file the head tracks, run sealed by the base's runner (src/fixtures/test-run.ts),
+ *                       none running fewer tests or assertions than the base's run of it
  *   unknown-state       every workflow, simulated: nothing that did not run reads as success; no red ratchet commits
  *   review              a three-family review record admitted for this head: a review that did not run withholds
  *                       the release (releasable()), here in the required check, since Review itself is not required
@@ -22,6 +24,7 @@ import { keysFrom } from '../src/governance/goalposts.ts';
 import { verify as verifySsh, type PublicKey } from '../src/governance/sshsig.ts';
 import { deriveBase, git, showAt } from '../src/fixtures/git.ts';
 import { check } from '../src/fixtures/intent-lock.ts';
+import { judgeSuite } from '../src/fixtures/suite.ts';
 import { releasable, type State } from '../src/fixtures/verdict.ts';
 import { run } from './measure-separation.ts';
 import { scan } from './unknown-state.ts';
@@ -43,8 +46,10 @@ export function reviewerKeys(tree: string, base: string | null): PublicKey[] {
 /**
  * Whether a three-family review admitted this head. A record counts only when it is signed (namespace zthr-review)
  * by a reviewer key listed at the base, names the tree of the commit it reviewed, and nothing but review records has
- * changed since that commit. A record the change wrote itself, unsigned or signed by any other key, is ignored. No
- * counting record is NOT RUN.
+ * changed since that commit; and when, inside what was signed, it names this change's base (the merge-base the judge
+ * works out) and a reviewer commit that is already on the base, so a change can choose neither what it was compared
+ * against nor the code that reviewed it. A record the change wrote itself, unsigned or signed by any other key, is
+ * ignored. No counting record is NOT RUN.
  */
 export function reviewState(tree: string, base: string | null): { state: State; why: string } {
   const keys = reviewerKeys(tree, base);
@@ -64,13 +69,22 @@ export function reviewState(tree: string, base: string | null): { state: State; 
       ignored.push(`${f}: ${v.why}`);
       continue;
     }
-    let r: { sha?: string; tree?: string; admitted?: boolean; families?: string[] };
+    let r: { sha?: string; tree?: string; admitted?: boolean; families?: string[]; base?: string; reviewer?: string };
     try {
       r = JSON.parse(text) as typeof r;
     } catch {
       continue;
     }
     if (!r.sha || r.admitted !== true || new Set(r.families ?? []).size < 3) continue;
+    const mb = base ? git(tree, ['merge-base', base, 'HEAD'])?.trim() : undefined;
+    if (!r.base || !mb || r.base !== mb) {
+      ignored.push(`${f}: reviewed against ${String(r.base ?? 'no base').slice(0, 12)}, not this change's base ${String(mb).slice(0, 12)}`);
+      continue;
+    }
+    if (!r.reviewer || git(tree, ['merge-base', '--is-ancestor', r.reviewer, base!]) === null) {
+      ignored.push(`${f}: its reviewer ${String(r.reviewer ?? 'unnamed').slice(0, 12)} is not code already on the base, so the change may have chosen it`);
+      continue;
+    }
     if (git(tree, ['rev-parse', `${r.sha}^{tree}`])?.trim() !== r.tree) {
       ignored.push(`${f}: names a tree that is not its commit's`);
       continue;
@@ -141,6 +155,10 @@ export async function judge(tree: string, nodeModules: string | null, say: (s: s
   const sep = run(tree, base, 'HEAD', { nodeModules });
   verdicts['measure-separation'] = sep.state;
   for (const p of sep.problems) say(`  measure-separation: ${p}`);
+  const suite = await judgeSuite(tree, base, 'HEAD', { nodeModules });
+  verdicts['tests'] = suite.state;
+  for (const p of suite.problems) say(`  tests: ${p}`);
+  if (suite.notes[0]) say(`  tests: ${suite.notes[0]}`);
   const wf = scan(join(tree, '.github', 'workflows'));
   verdicts['unknown-state'] = wf === null ? 'not run' : wf.length ? 'fail' : 'pass';
   for (const f of wf ?? []) say(`  unknown-state: ${f.rule} ${f.workflow} ${f.where}: ${f.why}`);
@@ -150,7 +168,7 @@ export async function judge(tree: string, nodeModules: string | null, say: (s: s
   const tampered = intactProblem(own, ownFiles());
   verdicts['judge-intact'] = tampered ? 'not run' : 'pass';
   if (tampered) say(`  judge-intact: ${tampered}`);
-  const r = releasable(verdicts, ['intent-lock', 'measure-separation', 'unknown-state', 'review', 'judge-intact']);
+  const r = releasable(verdicts, ['intent-lock', 'measure-separation', 'tests', 'unknown-state', 'review', 'judge-intact']);
   for (const [k, v] of Object.entries(verdicts)) say(`${v === 'pass' ? 'pass   ' : v === 'fail' ? 'FAIL   ' : 'NOT RUN'} ${k}`);
   say(r.ok ? `judged against ${base?.slice(0, 12)}: releasable` : `judged against ${base?.slice(0, 12) ?? 'no base'}: not releasable (${r.why.join('; ')})`);
   return r.ok ? 0 : 1;

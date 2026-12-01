@@ -12,14 +12,20 @@ import { fileURLToPath } from 'node:url';
 import { notRunFindings, ratchetFindings, type Finding } from '../src/fixtures/unknown.ts';
 
 /** The repository's folders, two deep, so a simulated `cd intent` finds what a checkout has. */
-export function foldersOf(repo: string): string[] {
+export function foldersOf(repo: string, depth = 5): string[] {
   const out: string[] = [];
   const skip = new Set(['.git', 'node_modules']);
-  for (const a of existsSync(repo) ? readdirSync(repo) : []) {
-    if (skip.has(a) || !statSync(join(repo, a)).isDirectory()) continue;
-    out.push(a);
-    for (const b of readdirSync(join(repo, a))) if (!skip.has(b) && statSync(join(repo, a, b)).isDirectory()) out.push(`${a}/${b}`);
-  }
+  const walk = (rel: string, d: number): void => {
+    if (d > depth) return;
+    const abs = rel ? join(repo, rel) : repo;
+    for (const a of existsSync(abs) ? readdirSync(abs) : []) {
+      if (skip.has(a) || !statSync(join(abs, a)).isDirectory()) continue;
+      const r = rel ? `${rel}/${a}` : a;
+      out.push(r);
+      walk(r, d + 1);
+    }
+  };
+  walk('', 1);
   return out;
 }
 

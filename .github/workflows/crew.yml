@@ -168,5 +168,4 @@ jobs:
       id-token: write
     uses: ./.github/workflows/review.yml
     with:
-      base: ${{ needs.work.outputs.before }}
       head: ${{ needs.work.outputs.after }}

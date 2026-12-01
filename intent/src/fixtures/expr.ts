@@ -159,7 +159,8 @@ export function parseExpr(src: string): Node {
         eat(')');
         return { k: 'call', fn: t.v.toLowerCase(), args };
       }
-      return { k: 'ctx', name: t.v };
+      // Context names are case-insensitive on the runner: VARS.X, Vars.X and vars.X are one read.
+      return { k: 'ctx', name: t.v.toLowerCase() };
     }
     throw new Error(`unexpected ${t.v || 'end'} in ${src}`);
   };
@@ -193,7 +194,8 @@ function pathOf(n: Node): string | null {
   if (n.k === 'ctx') return n.name;
   if (n.k === 'idx' && n.key !== '*' && n.key.k === 'lit') {
     const b = pathOf(n.obj);
-    return b === null ? null : `${b}.${toStr(n.key.v)}`;
+    // Variable and secret names are case-insensitive too: one setting, however it is spelled.
+    return b === null ? null : `${b}.${b === 'vars' || b === 'secrets' ? toStr(n.key.v).toUpperCase() : toStr(n.key.v)}`;
   }
   return null;
 }

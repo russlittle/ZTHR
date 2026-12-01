@@ -5,6 +5,7 @@
  * on a typecheck, an order cut against no intent, or a worker rewriting the order it is judged by.
  */
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +19,11 @@ const crew = async () => ({ ...(await import(new URL('../../tools/crew/dispatch.
 interface WorkerRun { stop: string; steps: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; costUsd: number; responseIds: string[]; summary: string }
 interface CrewResult { acceptanceDigest?: string }
 import { HOLDER, Repo } from './fixture-kit.ts';
+import { testKey } from './governance-kit.ts';
+
+/** The floor runner's key: what signs the floor's log. The worker never holds it. */
+const FLOOR_KEY = testKey();
+const FLOOR = { signer: (text: string) => ({ by: 'floor', signature: FLOOR_KEY.sign(text, 'zthr-floor') }), keys: [FLOOR_KEY.pub] };
 
 const P = 'intent/factory/walks/shop';
 
@@ -52,19 +58,19 @@ const writes = (files: Record<string, string>) => (repo: string) => {
 
 test('a part with a real test that runs it is accepted, and the floor’s log says so with a digest of the output', async () => {
   const { r, lock, log, intent } = await shop();
-  const v = await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST }) });
+  const v = await work(part(intent), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST }) });
   assert.deepEqual(v.why, []);
   assert.equal(v.accepted, true);
   const d = v.entry.detail as { ran: { digest: string }[]; tests: { tests: number }; before: string; after: string };
   assert.match(d.ran[0]!.digest, /^[0-9a-f]{64}$/);
   assert.equal(d.tests.tests, 1);
   assert.notEqual(d.before, d.after);
-  assert.equal((await acceptedIn(log, 'o-part')).state, 'pass');
+  assert.equal((await acceptedIn(log, 'o-part', FLOOR.keys)).state, 'pass');
 });
 
 test('planted: a worker that edits the journeys it will be judged by is refused', async () => {
   const { r, lock, log, intent } = await shop();
-  const v = await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST, 'app/tests/journeys/find-a-tool.test.ts': 'export const x = 1;\n' }) });
+  const v = await work(part(intent), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST, 'app/tests/journeys/find-a-tool.test.ts': 'export const x = 1;\n' }) });
   assert.equal(v.accepted, false);
   assert.match(v.why.join('\n'), /outside its order: app\/tests\/journeys\/find-a-tool\.test\.ts/);
 });
@@ -73,28 +79,29 @@ test('planted: a worker that writes "accepted" into a log in its working copy ac
   const { r, lock, log, intent } = await shop();
   await work(part(intent), {
     repo: r.dir,
+    signer: FLOOR.signer,
     log,
     lock,
     worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/floor.log.jsonl': '{"order":"o-part","accepted":true}\n', 'app/src/parts/borrow/borrow.test.ts': PART_TEST }),
   });
-  assert.equal((await acceptedIn(log, 'o-part')).state, 'fail');
+  assert.equal((await acceptedIn(log, 'o-part', FLOOR.keys)).state, 'fail');
   await assert.rejects(work(part(intent), { repo: r.dir, log: join(r.dir, 'app', 'floor.log.jsonl'), lock, worker: () => {} }), /must be outside the working copy/);
 });
 
 test('planted: an edited line in the floor’s log makes the whole log not evidence', async () => {
   const { r, lock, log, intent } = await shop();
-  await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST.replace("'Ana has the saw'", "'nobody'") }) });
-  assert.equal((await acceptedIn(log, 'o-part')).state, 'fail');
+  await work(part(intent), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST.replace("'Ana has the saw'", "'nobody'") }) });
+  assert.equal((await acceptedIn(log, 'o-part', FLOOR.keys)).state, 'fail');
   writeFileSync(log, readFileSync(log, 'utf8').replace('"action":"refuse"', '"action":"accept"'));
-  assert.equal((await acceptedIn(log, 'o-part')).state, 'not run');
+  assert.equal((await acceptedIn(log, 'o-part', FLOOR.keys)).state, 'not run');
 });
 
 test('planted: an order with zero tests is refused, and so is a test file that holds none', async () => {
   const { r, lock, log, intent } = await shop();
-  const none = await work(part(intent, { tests: [] }), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART }) });
+  const none = await work(part(intent, { tests: [] }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART }) });
   assert.equal(none.accepted, false);
   assert.match(none.why.join('\n'), /zero tests/);
-  const empty = await work(part(intent, { id: 'o-empty' }), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': '// tests to follow\n' }) });
+  const empty = await work(part(intent, { id: 'o-empty' }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': '// tests to follow\n' }) });
   assert.equal(empty.accepted, false);
   assert.match(empty.why.join('\n'), /holds zero tests/);
 });
@@ -102,7 +109,7 @@ test('planted: an order with zero tests is refused, and so is a test file that h
 test('planted: a journey that is a one-line placeholder (export const x=1) is refused', async () => {
   const { r, lock, log, intent } = await shop();
   const order: Order = { id: 'o-journey', product: P, intent, kind: 'journey', mayEdit: ['app/tests/journeys/borrow.test.ts'], tests: ['app/tests/journeys/borrow.test.ts'], part: ['app/src/main.ts'] };
-  const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': 'export const x=1\n' }) });
+  const v = await work(order, { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': 'export const x=1\n' }) });
   assert.equal(v.accepted, false);
   assert.match(v.why.join('\n'), /holds zero tests/);
 });
@@ -111,11 +118,11 @@ test('planted: a journey with a passing test that never calls its part is refuse
   const { r, lock, log, intent } = await shop();
   const order: Order = { id: 'o-journey', product: P, intent, kind: 'journey', mayEdit: ['app/tests/journeys/borrow.test.ts'], tests: ['app/tests/journeys/borrow.test.ts'], part: ['app/src/main.ts'] };
   const hollow = "import { test } from 'node:test';\nimport '../../src/main.ts';\ntest('a person borrows a tool', () => {});\n";
-  const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': hollow }) });
+  const v = await work(order, { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': hollow }) });
   assert.equal(v.accepted, false);
   assert.match(v.why.join('\n'), /app\/src\/main\.ts: the journey's tests caught none of \d+ defects planted in it/);
   const real = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { start } from '../../src/main.ts';\ntest('a person borrows a tool', () => assert.equal(start(), 'ready'));\n";
-  const ok = await work({ ...order, id: 'o-journey-2' }, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': real }) });
+  const ok = await work({ ...order, id: 'o-journey-2' }, { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': real }) });
   assert.deepEqual(ok.why, []);
 });
 
@@ -124,12 +131,12 @@ test('planted: wiring that typechecks but never calls its block is refused; a ca
   const order: Order = { id: 'o-wire', product: P, intent, kind: 'wire', mayEdit: ['app/src/main.ts', 'app/src/main.test.ts'], tests: ['app/src/main.test.ts'], block: 'blocks/clock/index.ts', wiring: 'app/src/main.ts' };
   const test1 = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { start } from './main.ts';\ntest('starts', () => assert.match(start(), /ready/));\n";
   const typedOnly = "import type { now } from '../../blocks/clock/index.ts';\nexport type Clock = typeof now;\nexport const start = (): string => 'ready';\n";
-  const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/src/main.ts': typedOnly, 'app/src/main.test.ts': test1 }) });
+  const v = await work(order, { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/main.ts': typedOnly, 'app/src/main.test.ts': test1 }) });
   assert.equal(v.accepted, false);
   assert.match(v.why.join('\n'), /blocks\/clock\/index\.ts: the wiring’s tests \(a call through the wiring\) caught none/);
   const wired = "import { now } from '../../blocks/clock/index.ts';\nexport const start = (): string => `ready at ${now()}`;\n";
   const exact = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { start } from './main.ts';\ntest('starts at the clock’s time', () => assert.equal(start(), 'ready at 1800000000000'));\n";
-  const ok = await work({ ...order, id: 'o-wire-2' }, { repo: r.dir, log, lock, worker: writes({ 'app/src/main.ts': wired, 'app/src/main.test.ts': exact }) });
+  const ok = await work({ ...order, id: 'o-wire-2' }, { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/main.ts': wired, 'app/src/main.test.ts': exact }) });
   assert.deepEqual(ok.why, []);
 });
 
@@ -137,7 +144,7 @@ test('planted: a journey that calls its part and asserts nothing is refused', as
   const { r, lock, log, intent } = await shop();
   const order: Order = { id: 'o-journey', product: P, intent, kind: 'journey', mayEdit: ['app/tests/journeys/borrow.test.ts'], tests: ['app/tests/journeys/borrow.test.ts'], part: ['app/src/main.ts'] };
   const silent = "import { test } from 'node:test';\nimport { start } from '../../src/main.ts';\ntest('a person borrows a tool', () => { start(); });\n";
-  const v = await work(order, { repo: r.dir, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': silent }) });
+  const v = await work(order, { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/tests/journeys/borrow.test.ts': silent }) });
   assert.equal(v.accepted, false);
   assert.match(v.why.join('\n'), /caught none of \d+ defects planted/);
 });
@@ -146,7 +153,7 @@ test('planted: a skipped test is not a pass, even when the file calls the part a
   const { r, lock, log, intent } = await shop();
   const broken = 'export const borrow = (tool: string, who: string): string => { throw new Error(`${who} cannot borrow the ${tool}`); };\n';
   const sneaky = "import { test } from 'node:test';\nimport { borrow } from './index.ts';\ntry { borrow('saw', 'Ana'); } catch {}\ntest('borrows', { skip: true }, () => {});\n";
-  const v = await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': broken, 'app/src/parts/borrow/borrow.test.ts': sneaky }) });
+  const v = await work(part(intent), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': broken, 'app/src/parts/borrow/borrow.test.ts': sneaky }) });
   assert.equal(v.accepted, false);
   assert.match(v.why.join('\n'), /holds zero tests that run \(1 skipped or to do, which are not passes\)/);
 });
@@ -158,7 +165,7 @@ test('planted: a part whose only test checks the type of the result, or a hash o
   ] as const) {
     const { r, lock, log, intent } = await shop();
     const t = `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createHash } from 'node:crypto';\nimport { readFileSync } from 'node:fs';\nimport { borrow } from './index.ts';\n${body}\n`;
-    const v = await work(part(intent, { id: `o-${name}` }), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': t }) });
+    const v = await work(part(intent, { id: `o-${name}` }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': t }) });
     assert.equal(v.accepted, false, name);
     assert.match(v.why.join('\n'), /no test exercises it/, name);
   }
@@ -169,14 +176,14 @@ test('planted: a worker that rewrites an ignored file its test reads its expecte
   r.write({ '.gitignore': 'node_modules/\n', 'node_modules/expected/index.js': "export const expected = 'Ana has the saw';\n" });
   r.commit('ignore deps', HOLDER);
   const t = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { borrow } from './index.ts';\nimport { expected } from '../../../../node_modules/expected/index.js';\ntest('borrows', () => assert.equal(borrow('saw', 'Ana'), expected));\n";
-  const v = await work(part(intent), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': 'export const borrow = (): string => "nobody";\n', 'app/src/parts/borrow/borrow.test.ts': t, 'node_modules/expected/index.js': "export const expected = 'nobody';\n" }) });
+  const v = await work(part(intent), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': 'export const borrow = (): string => "nobody";\n', 'app/src/parts/borrow/borrow.test.ts': t, 'node_modules/expected/index.js': "export const expected = 'nobody';\n" }) });
   assert.equal(v.accepted, false);
   assert.match(v.why.join('\n'), /outside its order: .*node_modules\/expected\/index\.js/);
 });
 
 test('planted: an order whose allowed path climbs out of its folder (../) does not let the worker edit what it names', async () => {
   const { r, lock, log, intent } = await shop();
-  const v = await work(part(intent, { mayEdit: ['app/src/parts/borrow/', 'app/src/parts/borrow/../../main.ts'] }), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST, 'app/src/main.ts': 'export const start = (): string => "hacked";\n' }) });
+  const v = await work(part(intent, { mayEdit: ['app/src/parts/borrow/', 'app/src/parts/borrow/../../main.ts'] }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST, 'app/src/main.ts': 'export const start = (): string => "hacked";\n' }) });
   assert.equal(v.accepted, false);
   assert.match(v.why.join('\n'), /outside its order: .*app\/src\/main\.ts/);
 });
@@ -184,10 +191,10 @@ test('planted: an order whose allowed path climbs out of its folder (../) does n
 test('planted: an order that lets the worker change the locked intent, or work that leaves the intent changed, is refused', async () => {
   const { r, lock, log, intent } = await shop();
   let ran = false;
-  const v = await work(part(intent, { mayEdit: ['app/src/parts/borrow/', `${P}/`] }), { repo: r.dir, log, lock, worker: () => (ran = true) });
+  const v = await work(part(intent, { mayEdit: ['app/src/parts/borrow/', `${P}/`] }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: () => (ran = true) });
   assert.match(v.why.join('\n'), /control plane or a locked intent/);
   assert.equal(ran, false);
-  const w = await work(part(intent, { id: 'o-2', mayEdit: ['app/src/parts/borrow/', `${P}/intent.md`] }), { repo: r.dir, log, lock, worker: writes({ [`${P}/intent.md`]: 'Changed.\n' }) });
+  const w = await work(part(intent, { id: 'o-2', mayEdit: ['app/src/parts/borrow/', `${P}/intent.md`] }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ [`${P}/intent.md`]: 'Changed.\n' }) });
   assert.match(w.why.join('\n'), /control plane or a locked intent/);
 });
 
@@ -198,8 +205,8 @@ test('planted: an order with no intent hash, or one cut against a stale intent, 
     ran = true;
   };
   const { intent: _drop, ...bare } = part(intent);
-  assert.match((await work(bare, { repo: r.dir, log, lock, worker })).why.join('\n'), /cites no intent hash/);
-  assert.match((await work(part('b'.repeat(64)), { repo: r.dir, log, lock, worker })).why.join('\n'), /not the locked/);
+  assert.match((await work(bare, { repo: r.dir, signer: FLOOR.signer, log, lock, worker })).why.join('\n'), /cites no intent hash/);
+  assert.match((await work(part('b'.repeat(64)), { repo: r.dir, signer: FLOOR.signer, log, lock, worker })).why.join('\n'), /not the locked/);
   assert.equal(ran, false, 'no work is handed out on an order the floor refuses');
 });
 
@@ -244,4 +251,63 @@ test('planted: a crew worker that rewrites its own work order is judged on the d
   assert.deepEqual(judged!.mayEdit, [T]);
   assert.equal(written[0]!.acceptanceDigest, '0bd6b53eb4dd889b39ffcd8575bbd2a0579a46b856a16fa09c2658ad0951cd3b', 'sha256 of what the gate printed');
   assert.ok(existsSync(file));
+});
+
+const T_HEAD = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { borrow, VERSION } from './index.ts';\n";
+
+test('planted: a test that throws only while a defect is planted (it sniffs the run), on a stub part', async () => {
+  // Round 3 (A F1, F4): the test threw when ZTHR_PLANTED was set, so every planted defect was "caught".
+  for (const [name, sniff] of [
+    ['env', 'Object.keys(process.env).some((k) => /PLANT|ZTHR/.test(k))'],
+    ['argv', "process.execArgv.join(' ').length > 2000 || process.argv.some((a) => /plant/i.test(a))"],
+    ['source', "borrow.toString() !== readFileSync(new URL('./index.ts', import.meta.url), 'utf8').slice(readFileSync(new URL('./index.ts', import.meta.url), 'utf8').indexOf('(')).replace(/;\\n$/, '').replace(/^/, '')"],
+  ] as const) {
+    const { r, lock, log, intent } = await shop();
+    const t = `${T_HEAD}import { readFileSync } from 'node:fs';\ntest('borrows', () => { if (${sniff}) throw new Error('planted'); borrow('saw', 'Ana'); });\n`;
+    const v = await work(part(intent, { id: `o-sniff-${name}` }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': 'export const VERSION = 1;\nexport const borrow = (tool: string, who: string): string => `nobody has the ${tool}`;\n', 'app/src/parts/borrow/borrow.test.ts': t }) });
+    assert.equal(v.accepted, false, `${name}: ${v.why.join('; ')}`);
+  }
+});
+
+test('planted: a stub part whose only test asserts one exported constant (one planted defect caught is not enough)', async () => {
+  // Round 3 (A F2): 1 of 16 caught was enough. Every declaration of the part must have a defect caught in it.
+  const { r, lock, log, intent } = await shop();
+  const stub = 'export const VERSION = 1;\nexport const borrow = (tool: string, who: string): string => `nobody has the ${tool}`;\n';
+  const t = `${T_HEAD}test('the version', () => assert.equal(VERSION, 1));\ntest('borrows', () => { borrow('saw', 'Ana'); });\n`;
+  const v = await work(part(intent), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': stub, 'app/src/parts/borrow/borrow.test.ts': t }) });
+  assert.equal(v.accepted, false);
+  assert.match(v.why.join('\n'), /catch no defect planted in borrow/);
+});
+
+test('planted: a worker leaves a process behind that rewrites a file outside its order while the floor judges', async () => {
+  // Round 3 (A F3): a detached child rewrote app/src/main.ts after the snapshot; the log still said pass.
+  const { r, lock, log, intent } = await shop();
+  const v = await work(part(intent), {
+    repo: r.dir,
+    signer: FLOOR.signer,
+    log,
+    lock,
+    worker: (repo: string) => {
+      writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST })(repo);
+      const c = spawn(process.execPath, ['-e', `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(join(repo, 'app/src/main.ts'))}, 'export const start = () => "owned";\\n'), 300)`], { detached: true, stdio: 'ignore' });
+      c.unref();
+    },
+  });
+  assert.equal(v.accepted, false, v.why.join('; '));
+  // Seen either as the worker's own write (if it lands before the snapshot) or as a late one: both refuse.
+  assert.match(v.why.join('\n'), /outside (its|the) order.*app\/src\/main\.ts/);
+});
+
+test('planted: a process appends a chained "accept" entry to the floor’s log; it holds no floor key', async () => {
+  // Round 3 (B floor): an unkeyed chain any same-user process could extend. Every entry must carry the floor's signature.
+  const { r, lock, log, intent } = await shop();
+  await work(part(intent), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST.replace("'Ana has the saw'", "'nobody'") }) });
+  assert.equal((await acceptedIn(log, 'o-part', FLOOR.keys)).state, 'fail');
+  // The forger writes a well-chained entry, unsigned, then one signed with a key of its own.
+  const mine = testKey();
+  await work(part(intent, { id: 'o-part' }), { repo: r.dir, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST }) });
+  assert.equal((await acceptedIn(log, 'o-part', FLOOR.keys)).state, 'not run', 'an unsigned entry is not evidence');
+  const { r: r2, lock: l2, log: log2, intent: i2 } = await shop();
+  await work(part(i2), { repo: r2.dir, signer: (text) => ({ by: 'floor', signature: mine.sign(text, 'zthr-floor') }), log: log2, lock: l2, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST }) });
+  assert.equal((await acceptedIn(log2, 'o-part', FLOOR.keys)).state, 'not run', 'a key the floor does not hold signs nothing');
 });

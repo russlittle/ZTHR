@@ -15,15 +15,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { weakenedWorkflow } from '../src/fixtures/actions-sim.ts';
-import { controlPlane, isTest, judge, type ControlPlane, type FileChange, type Judgement } from '../src/fixtures/control-plane.ts';
+import { controlPlane, isRunConfig, isTest, judge, JUDGE_WORKFLOWS, type ControlPlane, type FileChange, type Judgement } from '../src/fixtures/control-plane.ts';
 import { deriveBase, git, isShallow, revParse, showAt } from '../src/fixtures/git.ts';
 
 export { deriveBase };
-import { authorizationIn, inTestFolder, products } from '../src/fixtures/intent-lock.ts';
+import { authorizationIn } from '../src/fixtures/intent-lock.ts';
 import { challengeTest, importGraph, priorProofs, replay, testsReaching, testSupport, type TestChallenge } from '../src/fixtures/strength.ts';
 import { foldersOf } from './unknown-state.ts';
 
-const needsText = (p: string) => isTest(p) || p === 'intent/tools/gates.ts' || /^intent\/eval\/mutation\/[^/]+\.json$/.test(p) || /(^|\/)(package|tsconfig)\.json$/.test(p);
+const needsText = (p: string) => isTest(p) || p === 'intent/tools/gates.ts' || /^intent\/eval\/mutation\/[^/]+\.json$/.test(p) || /(^|\/)package\.json$/.test(p) || isRunConfig(p);
 
 /** The change from base to head, file by file, with the text the rules read. One diff, parsed per file. */
 export function gather(repo: string, base: string, head: string): FileChange[] | null {
@@ -77,12 +77,32 @@ function checkout(repo: string, head: string, nodeModules: string | null): { dir
   };
 }
 
+/** Null when one of the cited entries is the holder's signed authorization for exactly this path at the head; otherwise why not. */
+function authorizedProblem(repo: string, base: string, head: string, path: string, cited: readonly string[]): string | null {
+  const blob = git(repo, ['rev-parse', `${head}:${path}`])?.trim() ?? '';
+  if (!cited.length) return 'none is cited';
+  const verdicts = cited.map((x) => authorizationIn(repo, base, x, path, blob));
+  return verdicts.includes(null) ? null : verdicts.filter(Boolean).join('; ');
+}
+
 /** Trailers the change's commits carry, by key: each value as written. */
 function trailers(repo: string, base: string, head: string, key: string): string[] {
   return (git(repo, ['log', `--format=%(trailers:key=${key},valueonly)`, `${base}..${head}`]) ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
 }
 
-const STRICT = ['strict', 'noImplicitAny', 'strictNullChecks', 'strictFunctionTypes', 'strictBindCallApply', 'strictPropertyInitialization', 'noImplicitThis', 'alwaysStrict', 'useUnknownInCatchVariables', 'noUncheckedIndexedAccess', 'exactOptionalPropertyTypes', 'noImplicitOverride', 'noImplicitReturns', 'noFallthroughCasesInSwitch', 'verbatimModuleSyntax', 'erasableSyntaxOnly'];
+/** Settings that check more when on. `strict` turns on the strict family unless one is set on its own. */
+const STRICT_FAMILY = ['noImplicitAny', 'strictNullChecks', 'strictFunctionTypes', 'strictBindCallApply', 'strictPropertyInitialization', 'strictBuiltinIteratorReturn', 'noImplicitThis', 'alwaysStrict', 'useUnknownInCatchVariables'];
+const ON = ['strict', ...STRICT_FAMILY, 'noUncheckedIndexedAccess', 'exactOptionalPropertyTypes', 'noImplicitOverride', 'noImplicitReturns', 'noFallthroughCasesInSwitch', 'verbatimModuleSyntax', 'erasableSyntaxOnly', 'noUnusedLocals', 'noUnusedParameters', 'noPropertyAccessFromIndexSignature', 'isolatedModules', 'forceConsistentCasingInFileNames', 'checkJs'];
+/** Settings that check less when on. */
+const OFF = ['skipLibCheck', 'skipDefaultLibCheck', 'noCheck', 'suppressImplicitAnyIndexErrors', 'suppressExcessPropertyErrors', 'noStrictGenericChecks', 'allowUnreachableCode', 'allowUnusedLabels', 'noEmitOnError'];
+
+/** A setting as the compiler would apply it: set, or implied by `strict`. */
+function effective(o: Record<string, unknown>, k: string): boolean {
+  if (typeof o[k] === 'boolean') return o[k] as boolean;
+  if (STRICT_FAMILY.includes(k)) return o['strict'] === true;
+  if (k === 'allowUnreachableCode' || k === 'allowUnusedLabels') return false;
+  return false;
+}
 
 /** The test files a `node --test` script runs, from its quoted globs, among the tracked files. */
 function suiteOf(script: string, files: readonly string[]): Set<string> {
@@ -91,12 +111,29 @@ function suiteOf(script: string, files: readonly string[]): Set<string> {
   return new Set(files.filter((f) => re.some((r) => r.test(f))));
 }
 
-/** A configuration that runs fewer tests or checks less than it did: a script, the type checker. */
+/** Comments that tell the type checker to look away. */
+const SUPPRESS = /\/[/*][^\n]*@ts-(nocheck|ignore|expect-error)\b/;
+
+/** The arguments of a `node --test` command other than the file patterns: flags that change what runs. */
+function flagsOf(cmd: string): string[] {
+  return (cmd.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).filter((t) => !/\*|\.test\./.test(t.replace(/^["']|["']$/g, '')));
+}
+
+/** A configuration that runs fewer tests or checks less than it did: a script, the type checker, the package manager. */
 function weakerConfig(repo: string, head: string, changes: readonly FileChange[]): string[] {
   const problems: string[] = [];
   for (const c of changes) {
+    // A comment that switches the type checker off, anywhere: the checker is a measure of every file.
+    if (/\.(ts|mts|cts|tsx|js|mjs)$/.test(c.path)) {
+      const n = c.added.filter((l) => SUPPRESS.test(l)).length - c.removed.filter((l) => SUPPRESS.test(l)).length;
+      if (n > 0) problems.push(`weakens a measure: ${c.path} adds ${n} comment(s) that turn the type checker off (@ts-nocheck, @ts-ignore, @ts-expect-error)`);
+    }
+    if (/(^|\/)(\.npmrc|\.yarnrc(\.yml)?|\.pnpmfile\.c?js|\.node-options)$/.test(c.path)) {
+      problems.push(`weakens a measure: ${c.path} ${c.status === 'A' ? 'added' : c.status === 'D' ? 'deleted' : 'changed'}: it decides how every script runs (script-shell, ignore-scripts, node-options), so it moves only with the holder's leave`);
+      continue;
+    }
     if (!c.before || c.status === 'D') {
-      if (c.status === 'D' && /(^|\/)(package|tsconfig)\.json$/.test(c.path)) problems.push(`weakens a measure: ${c.path} deleted`);
+      if (c.status === 'D' && (/(^|\/)package\.json$/.test(c.path) || isRunConfig(c.path))) problems.push(`weakens a measure: ${c.path} deleted`);
       continue;
     }
     let b: Record<string, unknown>;
@@ -105,16 +142,20 @@ function weakerConfig(repo: string, head: string, changes: readonly FileChange[]
       b = JSON.parse(c.before) as Record<string, unknown>;
       a = JSON.parse(c.after ?? '{}') as Record<string, unknown>;
     } catch {
-      if (/(^|\/)(package|tsconfig)\.json$/.test(c.path)) problems.push(`NOT RUN: ${c.path} cannot be read as JSON`);
+      if (/(^|\/)package\.json$/.test(c.path) || isRunConfig(c.path)) problems.push(`NOT RUN: ${c.path} cannot be read as JSON`);
       continue;
     }
-    if (/(^|\/)tsconfig\.json$/.test(c.path)) {
+    if (/(^|\/)(tsconfig|jsconfig)[^/]*\.json$/.test(c.path)) {
       const bo = (b['compilerOptions'] ?? {}) as Record<string, unknown>;
       const ao = (a['compilerOptions'] ?? {}) as Record<string, unknown>;
-      for (const k of STRICT) if (bo[k] === true && ao[k] !== true) problems.push(`weakens a measure: ${c.path} turns off ${k}`);
+      for (const k of ON) if (effective(bo, k) && !effective(ao, k)) problems.push(`weakens a measure: ${c.path} turns off ${k}`);
+      for (const k of OFF) if (!effective(bo, k) && effective(ao, k) && k !== 'noEmitOnError') problems.push(`weakens a measure: ${c.path} turns on ${k}`);
+      if (JSON.stringify(b['extends'] ?? null) !== JSON.stringify(a['extends'] ?? null)) problems.push(`weakens a measure: ${c.path} extends something else, which the type checker's strictness then comes from`);
       const inc = (x: Record<string, unknown>, k: string) => new Set((x[k] as string[] | undefined) ?? []);
-      for (const i of inc(b, 'include')) if (!inc(a, 'include').has(i)) problems.push(`weakens a measure: ${c.path} no longer includes ${i}`);
+      for (const k of ['include', 'files']) for (const i of inc(b, k)) if (!inc(a, k).has(i)) problems.push(`weakens a measure: ${c.path} no longer ${k === 'files' ? 'lists' : 'includes'} ${i}`);
+      if (!b['include'] && !b['files'] && (a['include'] || a['files'])) problems.push(`weakens a measure: ${c.path} narrows what it checks from every file to a list`);
       for (const e of inc(a, 'exclude')) if (!inc(b, 'exclude').has(e)) problems.push(`weakens a measure: ${c.path} now excludes ${e}`);
+      if (JSON.stringify(b['references'] ?? null) !== JSON.stringify(a['references'] ?? null)) problems.push(`weakens a measure: ${c.path} changes its project references`);
     }
     if (/(^|\/)package\.json$/.test(c.path)) {
       const bs = (b['scripts'] ?? {}) as Record<string, string>;
@@ -130,32 +171,20 @@ function weakerConfig(repo: string, head: string, changes: readonly FileChange[]
         if (/node --test/.test(v)) {
           const gone = [...suiteOf(v, files)].filter((f) => !suiteOf(nv, files).has(f));
           if (gone.length) problems.push(`weakens a measure: ${c.path} ${k} no longer runs ${gone.length} test file(s), e.g. ${gone.slice(0, 3).join(', ')}`);
+          // Any flag added or taken away (a shard, a name or skip pattern, an --import, an only, a timeout) changes
+          // what runs; only more file patterns may be added.
+          const fb = flagsOf(v);
+          const fa = flagsOf(nv);
+          if (fb.join(' ') !== fa.join(' ')) problems.push(`weakens a measure: ${c.path} ${k} runs \`node --test\` with other flags (${fa.filter((x) => !fb.includes(x)).join(' ') || 'some removed'}), which changes what runs`);
         }
         const steps = (x: string) => x.split('&&').map((y) => y.trim()).filter(Boolean);
         const lost = steps(v).filter((x) => !steps(nv).includes(x) && !/node --test/.test(x));
         if (lost.length) problems.push(`weakens a measure: ${c.path} ${k} no longer runs ${lost.map((x) => `\`${x}\``).join(', ')}`);
       }
+      for (const k of ['pre', 'post']) for (const [name, v] of Object.entries(as)) if (name.startsWith(k) && bs[name] !== v) problems.push(`weakens a measure: ${c.path} adds or changes the ${name} script, which runs around another`);
     }
   }
   return problems;
-}
-
-/** Whether a test encodes a statement of a locked intent: it sits in a product or a journeys folder, or quotes one. */
-function encodesIntent(path: string, text: string, productDirs: readonly string[], grams: ReadonlySet<string>): boolean {
-  if (productDirs.some((d) => path.startsWith(`${d}/`)) || /(^|\/)journeys\//.test(path)) return true;
-  const words = [...text.matchAll(/(['"`])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]!).join(' ').toLowerCase().match(/[a-z0-9']+/g) ?? [];
-  for (let i = 0; i + 8 <= words.length; i++) if (grams.has(words.slice(i, i + 8).join(' '))) return true;
-  return false;
-}
-
-function intentGrams(repo: string, rev: string): Set<string> {
-  const grams = new Set<string>();
-  const files = (git(repo, ['ls-tree', '-r', '--name-only', rev]) ?? '').split('\n').filter((f) => /(^|\/)intent\.md$|\/ws\/sources\//.test(f) && !inTestFolder(f));
-  for (const f of files) {
-    const words = (showAt(repo, rev, f) ?? '').toLowerCase().match(/[a-z0-9']+/g) ?? [];
-    for (let i = 0; i + 8 <= words.length; i++) grams.add(words.slice(i, i + 8).join(' '));
-  }
-  return grams;
 }
 
 export function run(repo: string, base: string | null, head = 'HEAD', o: { execute?: boolean; cp?: ControlPlane; nodeModules?: string | null } = {}): Outcome {
@@ -172,15 +201,21 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
   const helpers = testSupport(graph);
   const j = judge(changes, o.cp ?? controlPlane(repo), helpers);
   const problems = [...j.problems, ...weakerConfig(repo, h, changes)];
+  // The judge's own workflows: what runs the judge and the review that signs. A change may not choose either.
+  const judging = changes.filter((c) => (JUDGE_WORKFLOWS as readonly string[]).includes(c.path));
+  if (judging.length) {
+    const authorized = trailers(repo, mb, h, 'Datum-authorized');
+    for (const c of judging) {
+      const why = c.status === 'D' ? 'deleted' : authorizedProblem(repo, mb, h, c.path, authorized);
+      if (why) problems.push(`${c.path} changed: it runs the judge or signs the review, and moves only with the holder's signed authorization for exactly this content (${why})`);
+    }
+  }
   const challenges: TestChallenge[] = [];
   const affected = j.support.length ? testsReaching(repo, mb, j.support, graph).filter((t) => !j.tests.includes(t)) : [];
   if (o.execute !== false && (j.controlTouched || j.tests.length)) {
     const wt = checkout(repo, h, o.nodeModules ?? null);
     if (!wt) return { state: 'not run', problems: [...problems, 'NOT RUN: the head could not be checked out to run the governed path'], judgement: j };
     try {
-      const productDirs = products(repo).map((p) => p.dir);
-      const grams = intentGrams(repo, mb);
-      const movedReasons = trailers(repo, mb, h, 'Datum-moved');
       const authorized = trailers(repo, mb, h, 'Datum-authorized');
       // Tests that changed, and tests whose support changed: the old measure against the new, both run.
       for (const t of [...j.tests, ...affected]) {
@@ -201,16 +236,11 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
         else if (c.verdict === 'red') problems.push(`${t}: ${c.why.join('; ')}`);
         else if (c.verdict === 'not run') problems.push(`NOT RUN: ${t}: ${c.why.join('; ')}`);
         else if (c.verdict === 'datum-moved') {
-          const after = showAt(repo, h, t) ?? '';
-          if (encodesIntent(t, after, productDirs, grams)) {
-            // A Class I change: the holder's leave, for exactly this test and content, used once.
-            const blob = git(repo, ['rev-parse', `${h}:${t}`])?.trim() ?? '';
-            const verdicts = authorized.map((x) => authorizationIn(repo, mb, x, t, blob));
-            if (!verdicts.includes(null)) problems.push(`${t} encodes the intent, and its expectation moved (${c.why.join('; ')}): that needs the holder's authorization for exactly this content, cited in a Datum-authorized trailer${verdicts.length ? ` (${verdicts.filter(Boolean).join('; ')})` : ''}`);
-          } else if (!movedReasons.some((r) => r.startsWith(t) && r.slice(t.length).replace(/^[\s:—-]+/, '').trim().length >= 10)) {
-            // A corrected expectation is the factory's to make (Class II, standing delegation), attributably.
-            problems.push(`${t}: its expectation moved (${c.why.join('; ')}); say why in a "Datum-moved: ${t}: <reason>" trailer, so the move is attributable`);
-          }
+          // A moved expectation is a decision about what the product should do. The change cannot waive it with
+          // words it writes itself (a trailer is not evidence): only the holder's signed authorization for exactly
+          // this test and content, in the record at the base, used once.
+          const why = authorizedProblem(repo, mb, h, t, authorized);
+          if (why) problems.push(`${t}: its expectation moved (${c.why.join('; ')}); that needs the holder's signed authorization for exactly this content, cited in a Datum-authorized trailer (${why})`);
         }
       }
       // Workflows that changed: their old commands fail in turn.

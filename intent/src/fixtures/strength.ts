@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { basename, dirname, join, normalize } from 'node:path';
 import ts from 'typescript';
 import { git } from './git.ts';
-import { apply, importsOf, mutants, sample, testFacts } from './mutate.ts';
+import { apply, decoys, importsOf, mutants, sample, testFacts } from './mutate.ts';
 import { detects, runTestFile } from './test-run.ts';
 
 export type Strength = 'holds' | 'weaker' | 'datum-moved' | 'red' | 'not run';
@@ -111,19 +111,23 @@ export function challengeTest(tree: string, path: string, w: ChallengeWorlds): T
       withFiles(tree, world, () => {
         let planted = 0;
         const caught = new Set<string>();
+        const fooled: string[] = [];
         // A measure that already fails with nothing planted catches everything, which shows nothing.
-        if (detects(run(file))) return { planted: 0, caught, red: true };
+        if (detects(run(file))) return { planted: 0, caught, red: true, fooled };
         for (const t of mods) {
           const text = readFileSync(join(tree, t), 'utf8');
+          // Decoys first, planted exactly as defects are: a measure that fails on one reads the run, not the code.
+          for (const d of sample(decoys(text, t), 2)) if (detects(run(file, { file: t, source: apply(text, d) }))) fooled.push(`${t}#${d.start}`);
           for (const m of sample(mutants(text, t).filter((x) => x.behavioural), Math.max(4, Math.ceil(cap / mods.length)))) {
             planted++;
             if (detects(run(file, { file: t, source: apply(text, m) }))) caught.add(`${t}#${m.start}#${m.label}`);
           }
         }
-        return { planted, caught, red: false };
+        return { planted, caught, red: false, fooled };
       });
     const mods = targets(after);
     const newKills = tally(new Map(), path, mods);
+    if (newKills.fooled.length) why.push(`fails when a decoy that changes nothing is planted (${newKills.fooled.slice(0, 2).join(', ')}): it tells planted runs apart, or reads the source, so what it catches is not evidence`);
     if (moved) {
       const oldKills = tally(new Map(w.baseFiles), copy, targets(w.before));
       const share = (k: { planted: number; caught: Set<string> }) => (k.planted ? k.caught.size / k.planted : 0);

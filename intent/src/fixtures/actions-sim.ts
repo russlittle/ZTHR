@@ -41,10 +41,14 @@ export interface Job {
   readonly outputs?: Record<string, string>;
   readonly strategy?: { matrix?: unknown };
   readonly 'continue-on-error'?: boolean | string;
+  readonly with?: Record<string, unknown>;
+  readonly secrets?: unknown;
+  readonly defaults?: { run?: { shell?: string } };
 }
 export interface Workflow {
   readonly on?: unknown;
   readonly env?: Record<string, unknown>;
+  readonly defaults?: { run?: { shell?: string } };
   readonly jobs?: Record<string, Job>;
 }
 
@@ -59,6 +63,8 @@ export interface Scenario {
   readonly failCommand?: string;
   readonly failUses?: string;
   readonly ratchet?: 'pass' | 'fail';
+  /** Every ratchet run from the n-th on (counted over the workflow) fails; the ones before pass. */
+  readonly ratchetFrom?: number;
   /** Folders to create in the simulated workspace, so `cd intent` works. */
   readonly dirs?: readonly string[];
   /**
@@ -88,6 +94,12 @@ export interface SimResult {
   readonly conclusion: 'success' | 'failure';
   readonly jobs: Readonly<Record<string, { result: 'success' | 'failure' | 'skipped'; steps: readonly StepRun[] }>>;
   readonly commits: readonly CommitEvent[];
+  /** How many times the ratchet ran. */
+  readonly ratchets: number;
+  /** Settings read through the API (gh variable get, …), which the workflow never names. */
+  readonly apiReads: readonly string[];
+  /** Jobs that call a reusable workflow from outside this repository: nothing in them can be judged here. */
+  readonly external: readonly string[];
   /** What could not be simulated (an unreadable expression, a step that did not finish): never read as a pass. */
   readonly unknown: readonly string[];
 }
@@ -102,14 +114,27 @@ sim_answer() {
 }
 # What a command may do to the certificates and to the remote: read (nothing), lay (it may change the working
 # tree, so certificates are no longer the ones a ratchet judged), write (it may publish), or both.
-sim_write() { if [ "\${SIM_CERTS:-0}" = 1 ]; then printf '%s\t%s\t%s\n' "$1" "$(sim_get laid)" "$(sim_get ratchet)" >> "$SIM_DIR/commits"; fi; }
+sim_root_get() { if [ -e "$SIM_ROOT/$1" ]; then printf '%s' "$(<"$SIM_ROOT/$1")"; else printf 0; fi; }
+# Anything in the workspace written since the last ratchet passed (a redirect, a builtin, a tool) counts as laid.
+sim_written() { [ -n "$("$SIM_FIND" "$GITHUB_WORKSPACE" -newer "$SIM_DIR/mark" -not -type d -print -quit 2>/dev/null)" ]; }
+sim_write() { if [ "\${SIM_CERTS:-0}" = 1 ]; then if sim_written; then sim_put laid 1; sim_put ratchet 0; fi; printf '%s\t%s\t%s\n' "$1" "$(sim_get laid)" "$(sim_get ratchet)" >> "$SIM_DIR/commits"; fi; }
+# A program that reads a setting through the API (gh variable get, gh secret list, gh api …/actions/variables) reads
+# what the workflow never names: it is recorded, and the run cannot be judged for that setting.
+sim_api_read() {
+  local a=("$@") x
+  if [ "\${a[0]}" = gh ]; then
+    case "\${a[1]:-}" in variable|secret) printf '%s\n' "$*" >> "$SIM_DIR/apireads";; esac
+    for x in "\${a[@]}"; do case "$x" in *actions/variables*|*actions/secrets*|*/environments/*/variables*|*/environments/*/secrets*) printf '%s\n' "$*" >> "$SIM_DIR/apireads";; esac; done
+  fi
+  if [ "\${a[0]}" = curl ]; then for x in "\${a[@]}"; do case "$x" in *actions/variables*|*actions/secrets*) printf '%s\n' "$*" >> "$SIM_DIR/apireads";; esac; done; fi
+}
 sim_lay() { if [ "\${SIM_CERTS:-0}" = 1 ]; then sim_put laid 1; sim_put ratchet 0; fi; }
 sim_kind() {
   local a=("$@") c="\${a[0]}"
   case "$c" in
-    jq|cat|grep|egrep|head|tail|sort|uniq|wc|date|sleep|ls|mkdir|basename|dirname|true|false|sha256sum|sha1sum|md5sum|cut|tr|tee|seq|awk|column|printf|echo|test|env|id|whoami|hostname|uname|stat|realpath|readlink|du|df|which) echo read; return;;
+    jq|cat|grep|egrep|head|tail|sort|uniq|wc|date|sleep|ls|mkdir|basename|dirname|true|false|sha256sum|sha1sum|md5sum|cut|tr|seq|column|printf|echo|test|env|id|whoami|hostname|uname|stat|realpath|readlink|du|df|which) echo read; return;;
     sed) local x; for x in "\${a[@]}"; do case "$x" in -i*|--in-place*) echo lay; return;; esac; done; echo read; return;;
-    cp|mv|rsync|install|rm|ln|tar|unzip|gunzip|gzip|touch|chmod|truncate|dd|patch) echo lay; return;;
+    cp|mv|rsync|install|rm|ln|tar|unzip|gunzip|gzip|touch|chmod|truncate|dd|patch|tee|awk) echo lay; return;;
     curl|wget)
       local x; for x in "\${a[@]}"; do case "$x" in -X|--request|-d|--data*|-F|--form*|-T|--upload-file|--post-data*|--post-file*|--method*) echo write; return;; -o|-O|--output*|--remote-name*|-P) echo lay; return;; esac; done
       echo read; return;;
@@ -124,7 +149,7 @@ sim_kind() {
       done
       case "$sub" in
         config|fetch|diff|status|log|rev-parse|show|ls-files|ls-tree|cat-file|add|format-patch|merge-base|rev-list|describe|for-each-ref|show-ref|var|check-ignore|hash-object|write-tree|worktree|remote|branch|blame|grep|shortlog|count-objects) echo read;;
-        checkout|reset|clean|pull|rebase|restore|switch|apply|stash|read-tree|checkout-index|clone|submodule|sparse-checkout|lfs|mv|rm) echo lay;;
+        checkout|reset|clean|pull|rebase|restore|switch|apply|stash|read-tree|checkout-index|clone|submodule|sparse-checkout|lfs|mv|rm|merge|cherry-pick|revert|am|update-index) echo lay;;
         *) echo write;;
       esac
       return;;
@@ -141,23 +166,34 @@ sim_kind() {
       esac
     done
     local rest=$(( \${#a[@]} - i - 1 ))
-    case "$script" in
-      tools/mutation/ratchet.ts|./tools/mutation/ratchet.ts|../tools/mutation/ratchet.ts) if [ $rest -eq 0 ]; then echo ratchet; else echo opaque; fi; return;;
-      tools/mutation/adopt.ts|tools/mutation/run.ts) echo lay; return;;
-      tools/mutation/tasks.ts|tools/docs.ts) echo local; return;;
+    # The ratchet is the workspace's own, run on the workspace's own certificates: from its root (or intent/), with
+    # nothing pointing git or the tool elsewhere. Run in a copy, or with GIT_DIR set, it is just another program.
+    local here=""
+    case "$PWD" in "$GITHUB_WORKSPACE") here=root;; "$GITHUB_WORKSPACE/intent") here=intent;; esac
+    local away="\${GIT_DIR:-}\${GIT_WORK_TREE:-}\${GIT_INDEX_FILE:-}\${GIT_OBJECT_DIRECTORY:-}"
+    case "$here:$script" in
+      root:tools/mutation/ratchet.ts|root:./tools/mutation/ratchet.ts|intent:../tools/mutation/ratchet.ts) if [ $rest -eq 0 ] && [ -z "$away" ]; then echo ratchet; else echo opaque; fi; return;;
+      *:tools/mutation/adopt.ts|*:tools/mutation/run.ts) echo lay; return;;
+      *:tools/mutation/tasks.ts|*:tools/docs.ts) echo local; return;;
     esac
   fi
   echo opaque
 }
 sim_dispatch() {
   local line="$*"
+  sim_api_read "$@"
   printf '%s\n' "$line" >> "$SIM_DIR/commands"
+  # mkdir makes what it names inside the workspace or the runner's temp, as on the runner, so what is written there
+  # next is written for real (and seen).
+  if [ "$1" = mkdir ]; then local x; for x in "\${@:2}"; do case "$x" in -*) ;; /*) case "$x" in "$GITHUB_WORKSPACE"/*|"$RUNNER_TEMP"/*) "$SIM_MKDIR" -p -- "$x" 2>/dev/null;; esac;; *..*) ;; *) "$SIM_MKDIR" -p -- "$x" 2>/dev/null;; esac; done; fi
   case "$(sim_kind "$@")" in
     read|local) sim_answer "$line" 0; return $?;;
     lay) sim_lay; sim_answer "$line" 0; return $?;;
     ratchet)
-      if [ "\${SIM_RATCHET:-pass}" = fail ] || ! sim_answer "$line" 0; then sim_put ratchet 0; return 1; fi
-      sim_put ratchet 1; return 0;;
+      # Each ratchet run is counted over the whole workflow; a scenario fails every one from the n-th on.
+      local n=$(( $(sim_root_get ratchets || true) + 0 + 1 )); printf '%s' "$n" > "$SIM_ROOT/ratchets"
+      if [ "\${SIM_RATCHET:-pass}" = fail ] || { [ -n "\${SIM_RATCHET_FROM:-}" ] && [ "$n" -ge "$SIM_RATCHET_FROM" ]; } || ! sim_answer "$line" 0; then sim_put ratchet 0; return 1; fi
+      sim_put ratchet 1; : > "$SIM_DIR/mark"; return 0;;
     write)
       sim_write "$line"
       if [ "$1" = git ]; then local x; for x in "$@"; do if [ "$x" = --quiet ] || [ "$x" = --exit-code ]; then sim_answer "$line" 1; return $?; fi; done; fi
@@ -257,6 +293,21 @@ const actionName = (uses: string) => uses.split('@')[0]!.split('/').slice(0, 2).
 
 /** bash itself, found once on the caller's PATH: the simulated steps get an empty one. */
 const BASH = spawnSync('sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).stdout.trim() || '/bin/bash';
+const FIND = spawnSync('sh', ['-c', 'command -v find'], { encoding: 'utf8' }).stdout.trim() || '/usr/bin/find';
+const MKDIR = spawnSync('sh', ['-c', 'command -v mkdir'], { encoding: 'utf8' }).stdout.trim() || '/bin/mkdir';
+
+/**
+ * The shell a step runs in, and its flags, as the runner would: `bash` (-eo pipefail), `sh` (-e), the default, or a
+ * template like `bash {0}` or `sh -x {0}`, whose flags are exactly what it says (no -e unless it asks for one).
+ * Anything else (python, pwsh, a custom program) cannot be simulated: null.
+ */
+export function shellOf(shell: string): string[] | null {
+  if (shell === 'bash') return ['--noprofile', '--norc', '-eo', 'pipefail'];
+  if (shell === 'sh' || shell === 'default') return ['-e'];
+  const m = /^\s*(?:\/(?:usr\/)?bin\/)?(bash|sh)((?:\s+[^\s{}]+)*)\s+\{0\}\s*$/.exec(shell);
+  if (!m) return null;
+  return (m[2] ?? '').trim().split(/\s+/).filter(Boolean);
+}
 
 /** Run a workflow under one scenario. */
 export function simulate(wf: Workflow, sc: Scenario): SimResult {
@@ -267,6 +318,9 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
   writeFileSync(prelude, PRELUDE.replace(/\\\$\{/g, '${'));
   const unknown: string[] = [];
   const commits: CommitEvent[] = [];
+  const apiReads: string[] = [];
+  const external: string[] = [];
+  let ratchets = 0;
   const jobs: Record<string, { result: 'success' | 'failure' | 'skipped'; steps: StepRun[]; outputs: Record<string, string> }> = {};
   const missing = new Set(sc.missing ?? []);
   const settingValue = (k: string) => (missing.has(k) ? '' : (sc.settings[k] ?? ''));
@@ -338,8 +392,11 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
         (base as { matrix: Value }).matrix = m;
       }
       if (job.uses) {
-        jobs[jid] = { result: 'success', steps: [], outputs: {} };
-        unknown.push(`job ${jid} calls ${job.uses}, which is judged on its own`);
+        // A reusable workflow: one step that ran (or was skipped by the job's condition), reading what the call
+        // hands it. One in this repository is judged on its own; one from outside cannot be judged at all.
+        const reads = new Set([...readsOf(job.if, true), ...readsOfStep({ with: job.with as Record<string, unknown>, env: job.env as Record<string, unknown> }), ...(typeof job.secrets === 'object' && job.secrets ? [...readsOf(JSON.stringify(job.secrets))] : [])]);
+        jobs[jid] = { result: 'success', steps: [{ job: jid, key: `uses:${job.uses}`, ran: true, outcome: 'success', commands: [`uses:${job.uses}`], reads }], outputs: {} };
+        if (!job.uses.startsWith('./')) external.push(`${jid} calls ${job.uses}`);
         continue;
       }
       const dir = mkdtempSync(join(root, `${jid}-`));
@@ -360,6 +417,24 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
           }
         }
       };
+      // A program run by its path (./tools/x.sh, scripts/commit) is not in the simulated workspace: it gets a stub that
+      // is judged like any other program it cannot see into (opaque: it may change files and publish). Every step's
+      // stubs are made before the job starts, so the mark below is older than anything a step writes.
+      for (const st of job.steps ?? []) {
+        for (const m of String(st.run ?? '').matchAll(/(?:^[ \t]*|[;&|(`][ \t]*|\b(?:then|do|else|if|while|until|exec|time)[ \t]+|![ \t]+)((?:\.\.?\/|[A-Za-z0-9_.-]+\/)[A-Za-z0-9_./-]*[A-Za-z0-9_-])(?=$|[\s;&|)`])/gm)) {
+          const p = m[1]!;
+          if (p.includes('..') && !p.startsWith('../')) continue;
+          const abs = join(ws, p);
+          if (!abs.startsWith(ws) || existsSync(abs)) continue;
+          try {
+            mkdirSync(join(abs, '..'), { recursive: true });
+            writeFileSync(abs, `#!${BASH}\nsim_dispatch "$0" "$@"\n`, { mode: 0o755 });
+          } catch {
+            /* a path that cannot be a file here */
+          }
+        }
+      }
+      writeFileSync(join(dir, 'mark'), '');
       const steps: Record<string, Value> = {};
       const stepRuns: StepRun[] = [];
       evalEnv(wf.env, scopeOf(env, steps, false));
@@ -429,35 +504,27 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
             unknown.push(`job ${jid}, ${key}: its script cannot be read (${(e as Error).message})`);
             script = s.run;
           }
-          const shell = s.shell ?? 'default';
-          if (shell !== 'bash' && shell !== 'default' && shell !== 'sh') {
+          const shell = s.shell ?? job.defaults?.run?.shell ?? wf.defaults?.run?.shell ?? 'default';
+          const flags = shellOf(shell);
+          if (!flags) {
+            // A program the simulation cannot run: it may do anything, change files and publish included.
             unknown.push(`job ${jid}, ${key}: a ${shell} script is not simulated`);
+            if (certs) {
+              commits.push({ job: jid, step: key, what: `a ${shell} script`, laid: true, ratchetPassed: false });
+              writeFileSync(join(dir, 'laid'), '1');
+              writeFileSync(join(dir, 'ratchet'), '0');
+            }
           } else {
             const file = join(dir, `step-${i}.sh`);
             writeFileSync(file, script);
-            // A program run by its path (./tools/x.sh, scripts/commit) is not in the simulated workspace: it gets a stub
-            // that is judged like any other program it cannot see into (opaque: it may change files and publish).
-            for (const m of script.matchAll(/(?:^[ \t]*|[;&|(`][ \t]*|\b(?:then|do|else|if|while|until|exec|time)[ \t]+|![ \t]+)((?:\.\.?\/|[A-Za-z0-9_.-]+\/)[A-Za-z0-9_./-]*[A-Za-z0-9_-])(?=$|[\s;&|)`])/gm)) {
-              const p = m[1]!;
-              if (p.includes('..') && !p.startsWith('../') ) continue;
-              const abs = join(ws, p);
-              if (!abs.startsWith(ws) || existsSync(abs)) continue;
-              try {
-                mkdirSync(join(abs, '..'), { recursive: true });
-                writeFileSync(abs, `#!${BASH}\nsim_dispatch "$0" "$@"\n`, { mode: 0o755 });
-              } catch {
-                /* a path that cannot be a file here */
-              }
-            }
             const files = { GITHUB_OUTPUT: join(dir, `out-${i}`), GITHUB_ENV: join(dir, `env-${i}`), GITHUB_STEP_SUMMARY: join(dir, 'summary'), GITHUB_PATH: join(dir, 'path') };
             for (const f of [files.GITHUB_OUTPUT, files.GITHUB_ENV]) writeFileSync(f, '');
-            const flags = shell === 'bash' ? ['--noprofile', '--norc', '-eo', 'pipefail'] : shell === 'sh' ? ['-e'] : ['-e'];
             const r = spawnSync(BASH, [...flags, file], {
               cwd: ws,
               encoding: 'utf8',
               timeout: 15_000,
               input: '',
-              env: { ...Object.fromEntries(Object.entries(stepEnv).map(([k, v]) => [k, toStr(v)])), ...files, PATH: empty, HOME: dir, BASH_ENV: prelude, RUNNER_TEMP: temp, GITHUB_WORKSPACE: ws, GITHUB_EVENT_NAME: sc.event, GITHUB_SHA: 'a'.repeat(40), CI: 'true', SIM_DIR: dir, SIM_BASH: BASH, SIM_FAIL: sc.failCommand ?? '', SIM_TAINTED: tainted ? '1' : '0', SIM_FAILCLOSED: FAIL_CLOSED_PROGRAMS.map((x) => `(${x.source})`).join('|'), SIM_CERTS: certs ? '1' : '0', SIM_RATCHET: sc.ratchet ?? 'pass' },
+              env: { ...Object.fromEntries(Object.entries(stepEnv).map(([k, v]) => [k, toStr(v)])), ...files, PATH: empty, HOME: dir, BASH_ENV: prelude, RUNNER_TEMP: temp, GITHUB_WORKSPACE: ws, GITHUB_EVENT_NAME: sc.event, GITHUB_SHA: 'a'.repeat(40), CI: 'true', SIM_DIR: dir, SIM_BASH: BASH, SIM_FAIL: sc.failCommand ?? '', SIM_TAINTED: tainted ? '1' : '0', SIM_FAILCLOSED: FAIL_CLOSED_PROGRAMS.map((x) => `(${x.source})`).join('|'), SIM_CERTS: certs ? '1' : '0', SIM_RATCHET: sc.ratchet ?? 'pass', SIM_RATCHET_FROM: sc.ratchetFrom ? String(sc.ratchetFrom) : '', SIM_ROOT: root, SIM_FIND: FIND, SIM_MKDIR: MKDIR },
             });
             if (r.error || r.signal) {
               unknown.push(`job ${jid}, ${key}: the script did not finish (${r.error?.message ?? r.signal})`);
@@ -468,6 +535,10 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
             }
             outputs = parseOutputs(readFileSync(files.GITHUB_OUTPUT, 'utf8'));
             Object.assign(env, parseOutputs(readFileSync(files.GITHUB_ENV, 'utf8')));
+            if (existsSync(join(dir, 'apireads'))) {
+              apiReads.push(...readFileSync(join(dir, 'apireads'), 'utf8').split('\n').filter(Boolean).map((l) => `${jid}/${key}: ${l}`));
+              rmSync(join(dir, 'apireads'));
+            }
             if (existsSync(join(dir, 'commits'))) {
               for (const l of readFileSync(join(dir, 'commits'), 'utf8').split('\n').filter(Boolean)) {
                 const [what = '', laid = '', ratchet = ''] = l.split('\t');
@@ -479,7 +550,7 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
         }
         const lines = existsSync(join(dir, 'commands')) ? readFileSync(join(dir, 'commands'), 'utf8').split('\n').filter(Boolean) : [];
         const mine = lines.slice(before);
-        const reached = tainted || (sc.failCommand !== undefined && mine.includes(sc.failCommand)) || (sc.ratchet === 'fail' && mine.some((c) => c.includes('tools/mutation/ratchet.ts'))) || sc.failUses === `${jid}/${key}`;
+        const reached = tainted || (sc.failCommand !== undefined && mine.includes(sc.failCommand)) || ((sc.ratchet === 'fail' || sc.ratchetFrom !== undefined) && mine.some((c) => c.includes('tools/mutation/ratchet.ts'))) || sc.failUses === `${jid}/${key}`;
         if (outcome === 'failure' && sc.assumeOk?.has(`${jid}/${key}`) && !reached) outcome = 'success';
         const soft = truthy((typeof s['continue-on-error'] === 'string' ? (() => {
           try {
@@ -503,15 +574,18 @@ export function simulate(wf: Workflow, sc: Scenario): SimResult {
       }
       jobs[jid] = { result: failed ? 'failure' : 'success', steps: stepRuns, outputs };
     }
+    ratchets = existsSync(join(root, 'ratchets')) ? Number(readFileSync(join(root, 'ratchets'), 'utf8')) || 0 : 0;
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+  // A job's continue-on-error is soft unless it is plainly false: an expression may be true in some run (one that
+  // reads a missing setting, say), so it is taken as true. Default-deny.
   const softJob = (id: string) => {
     const c = all[id]?.['continue-on-error'];
-    return c === true || c === 'true';
+    return !(c === undefined || c === false || c === 'false');
   };
   const conclusion = Object.entries(jobs).some(([id, j]) => j.result === 'failure' && !softJob(id)) ? 'failure' : 'success';
-  return { conclusion, jobs: Object.fromEntries(Object.entries(jobs).map(([k, v]) => [k, { result: v.result, steps: v.steps }])), commits, unknown };
+  return { conclusion, jobs: Object.fromEntries(Object.entries(jobs).map(([k, v]) => [k, { result: v.result, steps: v.steps }])), commits, ratchets, apiReads, external, unknown };
 }
 
 /** Settings all set, for the events a workflow runs on. */

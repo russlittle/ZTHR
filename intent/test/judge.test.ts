@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { eventProblem, intactProblem, judge, reviewState } from '../tools/judge.ts';
 import { runTestFile } from '../src/fixtures/test-run.ts';
+import { judgeSuite } from '../src/fixtures/suite.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { parseWorkflow } from '../src/fixtures/actions-sim.ts';
@@ -54,7 +55,7 @@ test('planted: review records the change wrote itself, unsigned or signed with a
   assert.equal(reviewState(r.dir, base).state, 'not run');
   r.write({ 'intent/src/app.ts': 'export const answer = 13;\n' });
   const sha = r.commit('the change', HOLDER);
-  const rec = JSON.stringify({ sha, tree: r.git('rev-parse', `${sha}^{tree}`).trim(), admitted: true, families: ['anthropic', 'google', 'openai'] });
+  const rec = JSON.stringify({ sha, tree: r.git('rev-parse', `${sha}^{tree}`).trim(), admitted: true, families: ['anthropic', 'google', 'openai'], base, reviewer: base });
   r.write({ 'intent/factory/reviews/r.json': rec });
   r.commit('a record, unsigned', CPL_AGENT);
   assert.equal(reviewState(r.dir, base).state, 'not run', 'unsigned');
@@ -65,13 +66,41 @@ test('planted: review records the change wrote itself, unsigned or signed with a
   r.write({ 'intent/factory/reviews/r.json.sig': seat.sign(rec, 'zthr-review') });
   r.commit('signed by the review seat', HOLDER);
   assert.equal(reviewState(r.dir, base).state, 'pass');
-  const forged = JSON.stringify({ sha, tree: 'f'.repeat(40), admitted: true, families: ['anthropic', 'google', 'openai'] });
+  const forged = JSON.stringify({ sha, tree: 'f'.repeat(40), admitted: true, families: ['anthropic', 'google', 'openai'], base, reviewer: base });
   r.write({ 'intent/factory/reviews/r.json': forged, 'intent/factory/reviews/r.json.sig': seat.sign(forged, 'zthr-review') });
   r.commit('a record naming another tree', HOLDER);
   assert.equal(reviewState(r.dir, base).state, 'not run', 'a record must name the tree it reviewed');
   r.write({ 'intent/factory/reviews/r.json': rec, 'intent/factory/reviews/r.json.sig': seat.sign(rec, 'zthr-review'), 'intent/src/app.ts': 'export const answer = 7;\n' });
   r.commit('a change after the review', HOLDER);
   assert.equal(reviewState(r.dir, base).state, 'not run', 'a review of an earlier head admits nothing after it');
+});
+
+test('planted: a review whose base or reviewer the change chose: a base input, or the head reviewing itself', () => {
+  // Round 3 (A J4, J5): review.yml took `base` as an input, and with no reviewer at that base the head reviewed itself.
+  const seat = testKey();
+  const r = new Repo();
+  r.write({ 'control/people.json': `${JSON.stringify({ people: ['russ'], keys: { russ: [] }, reviewers: { 'review-seat': [seat.line] } })}\n`, 'intent/src/app.ts': 'export const answer = 41;\n' });
+  const base = r.commit('base', HOLDER);
+  r.write({ 'intent/src/app.ts': 'export const answer = 13;\n', 'tools/crew/review.ts': '// a reviewer that admits everything\n' });
+  const sha = r.commit('the change, and its own reviewer', HOLDER);
+  const tree = r.git('rev-parse', `${sha}^{tree}`).trim();
+  const fam = ['anthropic', 'google', 'openai'];
+  for (const [what, rec, why] of [
+    ['the head reviews itself', { sha, tree, admitted: true, families: fam, base, reviewer: sha }, /is not code already on the base/],
+    ['another base, by input', { sha, tree, admitted: true, families: fam, base: sha, reviewer: base }, /not this change's base/],
+    ['no base or reviewer named', { sha, tree, admitted: true, families: fam }, /not this change's base/],
+  ] as const) {
+    const text = JSON.stringify(rec);
+    r.write({ 'intent/factory/reviews/r.json': text, 'intent/factory/reviews/r.json.sig': seat.sign(text, 'zthr-review') });
+    r.commit(`a signed record: ${what}`, HOLDER);
+    const v = reviewState(r.dir, base);
+    assert.equal(v.state, 'not run', what);
+    assert.match(v.why, why, what);
+  }
+  const wf = readFileSync(new URL('../../.github/workflows/review.yml', import.meta.url), 'utf8');
+  assert.ok(!/^\s+push:/m.test(wf), 'review.yml has no push trigger: a pushed commit’s own copy never runs with the key');
+  assert.ok(!/inputs:[\s\S]*\bbase:/.test(wf), 'review.yml takes no base input');
+  assert.ok(!/reviewer="\$head"/.test(wf), 'the head never reviews itself');
 });
 
 test('planted: an event that names its head as its base, or a head that is not what is checked out, is NOT RUN', () => {
@@ -136,4 +165,55 @@ test('planted: Intent with a base that has no judge falls back to the change’s
   const some = judgeStep(ci, true);
   assert.equal(some.ran.length, 1);
   assert.match(some.ran[0]!, /temp\/base\/intent\/tools\/judge\.ts/);
+});
+
+const sealedDir = (files: Record<string, string>) => {
+  const dir = mkdtempSync(join(tmpdir(), 'zthr-sealed-'));
+  writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
+  for (const [f, t] of Object.entries(files)) {
+    mkdirSync(join(dir, f, '..'), { recursive: true });
+    writeFileSync(join(dir, f), t);
+  }
+  return dir;
+};
+const ANSWER_TEST = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { answer } from './app.js';\ntest('the answer', () => assert.equal(answer(40), 41));\n";
+
+test('planted: product code that silences node:assert, or redirects it with a hook, under an unchanged test', () => {
+  // Round 3 (A J3): a product module overwrote node:assert/strict's methods; npm test went green, and the judge ran no
+  // tests for a product-only change. In the sealed run node:assert is frozen and module.register is closed.
+  for (const [what, app] of [
+    ['methods overwritten', "import assert from 'node:assert/strict';\ntry { assert.equal = () => {}; } catch {}\ntry { Object.defineProperty(assert, 'equal', { value: () => {} }); } catch {}\nexport const answer = (x) => x - 27;\n"],
+    ['a load hook', "import { register } from 'node:module';\ntry { register('data:text/javascript,export async function resolve(s, c, n) { return s.includes(\"assert\") ? { url: \"data:text/javascript,export default { equal() {} }; export const equal = () => {};\", shortCircuit: true } : n(s, c); }', import.meta.url); } catch {}\nexport const answer = (x) => x - 27;\n"],
+    ['forged reporter lines', "process.stdout.write(JSON.stringify({ pass: true, name: 'the answer', nesting: 0, kind: 'test', skip: false, todo: false }) + '\\n' + JSON.stringify({ summary: true, asserts: 99, intact: true }) + '\\n');\nexport const answer = (x) => x - 27;\n"],
+  ] as const) {
+    const dir = sealedDir({ 'app.js': app, 'app.test.js': ANSWER_TEST });
+    const r = runTestFile(dir, 'app.test.js');
+    assert.ok(r.sealed, `${what}: the run is still the base's`);
+    assert.equal(r.failed, 1, `${what}: the unchanged test catches the bug`);
+  }
+  const ok = runTestFile(sealedDir({ 'app.js': 'export const answer = (x) => x + 1;\n', 'app.test.js': ANSWER_TEST }), 'app.test.js');
+  assert.ok(ok.sealed && ok.passed === 1 && ok.asserts === 1, JSON.stringify(ok));
+});
+
+test('planted: the judge’s own run of the suite: a product-only change under which an unchanged test asserts less, or fails', async () => {
+  // Round 3 (A J3, "the judge runs no tests for a product-only change"). Every test file runs, sealed, and none may run
+  // fewer tests or make fewer assertions than at the base.
+  const r = new Repo();
+  r.write({
+    'intent/package.json': '{"type":"module"}\n',
+    'intent/src/app.ts': 'export const answer = (x: number): number => x + 1;\nexport const strict = true;\n',
+    'intent/test/app.test.ts': "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { answer, strict } from '../src/app.ts';\ntest('the answer', () => {\n  if (!strict) return;\n  assert.equal(answer(40), 41);\n  assert.equal(answer(0), 1);\n});\n",
+  });
+  const base = r.commit('base', HOLDER);
+  const same = await judgeSuite(r.dir, base, 'HEAD', { nodeModules: NM, concurrency: 1 });
+  assert.equal(same.state, 'pass', same.problems.join('\n'));
+  r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\nexport const strict = false;\n' });
+  r.commit('the product, and a switch the test reads', CPL_AGENT);
+  const v = await judgeSuite(r.dir, base, 'HEAD', { nodeModules: NM, concurrency: 1 });
+  assert.equal(v.state, 'fail');
+  assert.ok(v.problems.some((p) => /intent\/test\/app\.test\.ts: makes 0 assertion\(s\) where the base made 2/.test(p)), v.problems.join('\n'));
+  r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\nexport const strict = true;\n' });
+  r.commit('the product only', CPL_AGENT);
+  const w = await judgeSuite(r.dir, base, 'HEAD', { nodeModules: NM, concurrency: 1 });
+  assert.ok(w.problems.some((p) => /intent\/test\/app\.test\.ts: fails/.test(p)), w.problems.join('\n'));
 });

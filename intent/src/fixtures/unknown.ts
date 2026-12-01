@@ -10,7 +10,10 @@
  *              as success.
  *   RATCHET    no commit or push (git's own argument parsing, or a commit action) may happen after certificates are
  *              laid unless a ratchet has passed on them since: run once with every ratchet passing (is it there, and
- *              after the last lay?) and once with every ratchet failing (does a failure stop the commit?).
+ *              after the last lay?) and once with each ratchet run in turn failing, with every run after it (does a
+ *              failure stop the commit, wherever it happens?). Anything written in the workspace since the last ratchet
+ *              passed counts as laid, however it was written (a redirect, a merge, a program); a shell without -e
+ *              (bash {0}) runs as written.
  *
  * ```mermaid
  * stateDiagram-v2
@@ -66,6 +69,12 @@ export function notRunFindings(name: string, text: string, o: Options = {}): Fin
   const wf = read(name, text, o);
   if (isFinding(wf)) return [wf];
   const out: Finding[] = [];
+  const settings0 = allSet(wf);
+  for (const event of eventsOf(wf)) {
+    const b0 = baseline(wf, event, settings0, o.dirs);
+    for (const x of b0.run.external) out.push({ workflow: name, where: `on ${event}`, rule: 'NOT RUN', why: `${x}, a reusable workflow from outside this repository: what it does without a setting, or whether it runs at all, cannot be judged here` });
+    for (const x of b0.run.apiReads) out.push({ workflow: name, where: `on ${event}`, rule: 'NOT RUN', why: `${x} reads a setting through the API, which the workflow never names, so what it does without it cannot be judged: name the setting (vars.X or secrets.X)` });
+  }
   for (const whole of readsWholeContext(wf)) out.push({ workflow: name, where: 'the file', rule: 'NOT RUN', why: `reads the whole ${whole} context, so which setting it depends on, and what it does without it, cannot be judged: name each setting` });
   const settings = allSet(wf);
   for (const event of eventsOf(wf)) {
@@ -93,8 +102,12 @@ export function ratchetFindings(name: string, text: string, o: Options = {}): Fi
   for (const event of eventsOf(wf)) {
     const b = baseline(wf, event, settings, o.dirs);
     for (const c of badCommits(b.run)) out.push({ workflow: name, where: `on ${event}, ${c.job}/${c.step}`, rule: 'RATCHET', why: `${c.what} can publish after certificates may have changed, with no ratchet passed on them since` });
-    const red = simulate(wf, { event, settings, ratchet: 'fail', assumeOk: b.assumeOk, dirs: o.dirs ?? [] });
-    for (const c of badCommits(red)) out.push({ workflow: name, where: `on ${event}, ${c.job}/${c.step}`, rule: 'RATCHET', why: `${c.what} can still publish when the ratchet fails: a score that fell becomes the next baseline` });
+    // Every ratchet in turn is the one that fails (and every one after it, on the same certificates): a failure
+    // swallowed in a later step is reached even when an earlier ratchet passes.
+    for (let k = 1; k <= Math.max(1, b.run.ratchets); k++) {
+      const red = simulate(wf, { event, settings, ratchetFrom: k, assumeOk: b.assumeOk, dirs: o.dirs ?? [] });
+      for (const c of badCommits(red)) out.push({ workflow: name, where: `on ${event}, ${c.job}/${c.step}`, rule: 'RATCHET', why: `${c.what} can still publish when the ratchet fails${k > 1 ? ` (from its ${k}th run)` : ''}: a score that fell becomes the next baseline` });
+    }
   }
   const seen = new Set<string>();
   return out.filter((f) => !seen.has(f.where + f.why) && seen.add(f.where + f.why));

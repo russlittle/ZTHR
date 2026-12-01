@@ -77,6 +77,40 @@ export function mutants(text: string, fileName = 'module.ts'): Mutant[] {
   return out;
 }
 
+/**
+ * Decoys: edits that change nothing a program can do (a no-op statement at the top of a function body, an expression
+ * body wrapped in a comma). Planted the same way as a defect, they tell a test that reads the run or the source
+ * apart from one that checks behaviour: a behavioural test passes on every decoy; one that fails on a decoy is not
+ * evidence of anything it catches.
+ */
+export function decoys(text: string, fileName = 'module.ts'): Mutant[] {
+  const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const out: Mutant[] = [];
+  const visit = (n: ts.Node): void => {
+    if ((ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n) || ts.isMethodDeclaration(n)) && n.body && !inTypePosition(n)) {
+      const b = n.body;
+      if (ts.isBlock(b)) out.push({ start: b.getStart(sf) + 1, end: b.getStart(sf) + 1, replacement: ' void 0; ', label: 'decoy: a no-op statement', behavioural: false, typePreserving: true });
+      else out.push({ start: b.getStart(sf), end: b.getEnd(), replacement: `(void 0, ${b.getText(sf)})`, label: 'decoy: a no-op comma', behavioural: false, typePreserving: true });
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  if (!out.length) out.push({ start: 0, end: 0, replacement: 'void 0;\n', label: 'decoy: a no-op statement', behavioural: false, typePreserving: true });
+  return out;
+}
+
+/** The top-level declaration a position falls in (its name, or the statement's start), for grouping defects by what they break. */
+export function declarationOf(text: string, pos: number, fileName = 'module.ts'): string {
+  const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+  for (const st of sf.statements) {
+    if (pos < st.getStart(sf) || pos > st.getEnd()) continue;
+    if (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) return st.name?.text ?? `@${st.getStart(sf)}`;
+    if (ts.isVariableStatement(st)) return st.declarationList.declarations.map((d) => d.name.getText(sf)).join(',');
+    return `@${st.getStart(sf)}`;
+  }
+  return '@file';
+}
+
 export const apply = (text: string, m: Mutant) => text.slice(0, m.start) + m.replacement + text.slice(m.end);
 
 /** At most `cap` of them, spread evenly over the file, the same ones every time. */

@@ -100,3 +100,39 @@ test('planted: the ratchet cannot list the committed certificates, and must not 
   assert.notEqual(r.status, 0);
   assert.match(r.stdout, /not run/);
 });
+
+test('planted: a shell without -e (bash {0}, on the step or as the job default) carries on past a failing ratchet', () => {
+  // Round 3 (A R1): the ratchet fails, and the commit after it runs anyway.
+  const wf = RECORD(GOOD.replace('set -euo pipefail\n', '')).replace('      - run: |\n', '      - shell: bash {0}\n        run: |\n');
+  assert.ok(caught(wf), 'shell: bash {0} on the step');
+  const dflt = RECORD(GOOD.replace('set -euo pipefail\n', '')).replace('    runs-on: ubuntu-latest\n', '    runs-on: ubuntu-latest\n    defaults:\n      run:\n        shell: bash {0}\n');
+  assert.ok(caught(dflt), 'defaults.run.shell bash {0}');
+  assert.ok(caught(RECORD(GOOD).replace('      - run: |\n', '      - shell: python {0}\n        run: |\n')), 'a shell the simulation cannot run is taken as publishing');
+});
+
+test('planted: the ratchet run in a copy of the workspace, or pointed at another git directory, then the real certificates committed', () => {
+  // Round 3 (A R8): ratchet on a copy with the certificates reset to HEAD; the real ones are committed.
+  assert.ok(caught(RECORD('set -euo pipefail\ncd "$RUNNER_TEMP" && node tools/mutation/ratchet.ts && cd "$GITHUB_WORKSPACE"\ngit add intent/eval/mutation\ngit commit -q -m certificates\ngit push -q origin HEAD')));
+  assert.ok(caught(RECORD('set -euo pipefail\nGIT_DIR="$RUNNER_TEMP/clean.git" node tools/mutation/ratchet.ts\ngit add intent/eval/mutation\ngit commit -q -m certificates\ngit push -q origin HEAD')));
+});
+
+test('planted: certificates published through curl to the contents API', () => {
+  // Round 3 (A R10).
+  assert.ok(caught(RECORD('set -euo pipefail\ncurl -sS -X PUT -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/o/r/contents/intent/eval/mutation/jwt.json" -d @intent/eval/mutation/jwt.json')));
+});
+
+test('planted: a later ratchet swallowed after an earlier one passed (|| true, || echo, a subshell)', () => {
+  // Round 3 (B ratchet): every ratchet failed together, so the first stopped the run and the swallowed one was never reached.
+  for (const swallow of ['node tools/mutation/ratchet.ts || true', 'node tools/mutation/ratchet.ts || echo "ratchet fell"', '( node tools/mutation/ratchet.ts ) || :']) {
+    const wf = RECORD(`set -euo pipefail\nnode tools/mutation/adopt.ts "$RUNNER_TEMP/more"\n${swallow}\ngit add intent/eval/mutation\ngit commit -q -m certificates\ngit push -q origin HEAD`, '      - run: node tools/mutation/ratchet.ts\n');
+    assert.ok(caught(wf), swallow);
+  }
+});
+
+test('planted: a certificate written after the ratchet passed: a redirect, tee, git merge, git cherry-pick', () => {
+  // Round 3 (B ratchet): only adopt.ts/run.ts or cp/mv/rsync/install counted as laying a certificate.
+  for (const write of ['echo \'{"score":1}\' > intent/eval/mutation/jwt.json', 'echo \'{"score":1}\' | tee intent/eval/mutation/jwt.json', 'git merge -q origin/certificates', 'git cherry-pick abc123', 'printf x >> intent/eval/mutation/jwt.json']) {
+    const wf = RECORD(`set -euo pipefail\nnode tools/mutation/ratchet.ts\n${write}\ngit add intent/eval/mutation\ngit commit -q -m certificates\ngit push -q origin HEAD`);
+    assert.ok(ratchetFindings('ns.yml', wf, DIRS).length > 0, write);
+  }
+});

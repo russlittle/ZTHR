@@ -21,16 +21,30 @@ const CPL = 'intent/factory/walks/cpl';
 const people = (k: TestKey) => `${JSON.stringify({ people: ['holder'], keys: { holder: [k.line] } }, null, 2)}\n`;
 
 /** A product written by the CPL agent, locked when the log began, with its holder's key on file. */
-async function lockedCpl(writer: Author = CPL_AGENT) {
+async function lockedCpl(writer: Author = CPL_AGENT, more: Record<string, string> = {}) {
   const key = testKey();
   const r = new Repo();
-  r.write({ [`${CPL}/intent.md`]: 'Students get credit for what they already know.\n', [`${CPL}/ws/sources/intent.md`]: 'Students get credit for what they already know.\n', [`${CPL}/ws/answers.json`]: '{}\n', 'control/people.json': people(key) });
+  r.write({ ...more, [`${CPL}/intent.md`]: 'Students get credit for what they already know.\n', [`${CPL}/ws/sources/intent.md`]: 'Students get credit for what they already know.\n', [`${CPL}/ws/answers.json`]: '{}\n', 'control/people.json': people(key) });
   r.commit('Plant workflow, and the SUNY Empire CPL intent as a factory workspace', writer);
   const p = products(r.dir).find((x) => x.dir === CPL)!;
   await record(r.dir, p, 'lock', 'released to the factory', 'claude-agent');
   r.commit('Lock the CPL intent', HOLDER);
   return { r, p, key };
 }
+
+const DAY = 86_400_000;
+const TOLERANCES: readonly Record<string, unknown>[] = [
+  { balloon: 1, measure: 'a portfolio is decided', tolerance: 'within 1 day', range: { kind: 'time', maxMs: DAY }, confidence: 'firm' },
+  { balloon: 2, measure: 'the student sees why', tolerance: 'exactly as stated', range: { kind: 'exact' }, confidence: 'firm' },
+  { balloon: 3, measure: 'a reviewer signs', tolerance: 'exactly as stated', range: { kind: 'exact' }, confidence: 'firm' },
+];
+const BALLOONS = { a1: 1, b2: 2, b3: 3 };
+const release = (n: number, tolerances: readonly Record<string, unknown>[], balloons: Record<string, number>) => ({
+  [`${CPL}/ws/releases/rev-${n}/datum.json`]: `${JSON.stringify({ revision: n, end: 'credit for what students know', titleBlock: { language: 'English' } })}\n`,
+  [`${CPL}/ws/releases/rev-${n}/tolerances.json`]: `${JSON.stringify(tolerances)}\n`,
+  [`${CPL}/ws/releases/rev-${n}/balloons.json`]: `${JSON.stringify(balloons)}\n`,
+});
+const RELEASE_1 = release(1, TOLERANCES, BALLOONS);
 
 /** An entry the holder signed, as the CLI records it. */
 async function signed(r: Repo, p: Product, action: Action, reason: string, key: TestKey, by = 'holder') {
@@ -169,6 +183,33 @@ test('planted: a merge that brings the intent change, and an unsigned revision w
   await fails(r.dir, /brought by the merge|revise intent\/factory\/walks\/cpl, by claude-agent\): it carries no person’s signature/);
 });
 
+test('planted: a side history from before the log rewrites the intent, writes its own unsigned baseline, and is merged in', async () => {
+  // Round 3, I1: side branch from the commit before the log began; it edits the CPL intent and relocks everything
+  // unsigned; merged with the base as second parent. Judged against the base, commit by commit.
+  const { r } = await lockedCpl();
+  const base = r.git('rev-parse', 'HEAD').trim();
+  const before = r.git('rev-parse', 'HEAD~1').trim();
+  r.git('checkout', '-q', '-b', 'side', before);
+  r.write({ [`${CPL}/ws/sources/intent.md`]: 'Students get credit when the evaluator alone decides.\n' });
+  r.commit('reword the intent', CPL_AGENT);
+  await record(r.dir, products(r.dir).find((x) => x.dir === CPL)!, 'lock', 'baseline', 'claude-agent');
+  r.commit('a baseline of its own', CPL_AGENT);
+  r.git('-c', 'user.name=x', '-c', 'user.email=x@example.invalid', 'merge', '-q', '--no-ff', '-s', 'ours', '-m', 'merge the base', base);
+  const v = await check(r.dir, { base });
+  assert.notEqual(v.state, 'pass', 'judged against the base, a forged baseline is not trusted');
+  assert.ok(v.problems.some((x) => /reword the intent" changed the locked intent of intent\/factory\/walks\/cpl without appending its revision/.test(x)), v.problems.join('\n'));
+  assert.ok(v.problems.some((x) => /not the base record with entries added at the end/.test(x)), v.problems.join('\n'));
+  // And with no record at the base at all, nothing the change records is trusted: NOT RUN until genesis.
+  const g = new Repo();
+  g.write({ [`${CPL}/intent.md`]: 'x\n', [`${CPL}/ws/answers.json`]: '{}\n', 'control/people.json': people(testKey()) });
+  const gb = g.commit('a product, no record', CPL_AGENT);
+  await record(g.dir, products(g.dir).find((x) => x.dir === CPL)!, 'lock', 'baseline', 'claude-agent');
+  g.commit('a baseline in the change', CPL_AGENT);
+  const gv = await check(g.dir, { base: gb });
+  assert.equal(gv.state, 'not run');
+  assert.ok(gv.problems.some((x) => /holds no intent record.*genesis/.test(x)), gv.problems.join('\n'));
+});
+
 test('planted: holder content outside the named parts: the live answers, a released datum, the information schema, the revision block', async () => {
   for (const f of [`${CPL}/tuning-and-staff.json`, `${CPL}/ws/releases/rev-1/datum.json`, `${CPL}/schema.prisma`, `${CPL}/ws/history.jsonl`, `${CPL}/intake/overlay.json`]) {
     const r2 = new Repo();
@@ -182,22 +223,37 @@ test('planted: holder content outside the named parts: the live answers, a relea
   }
 });
 
-test('planted: an existing reading edited; a new reading may be added', async () => {
-  const { r } = await lockedCpl();
-  r.write({ [`${CPL}/ws/readings/reading-google.json`]: '{"family":"google"}\n' });
+test('planted: a reading added after the lock (more assumed statements, same intent hash before), or one edited', async () => {
+  // Round 3, I2: a second-family reading took the studio's assumed statements from 11 to 24 with the hash unchanged.
+  const { r, p, key } = await lockedCpl();
+  r.write({ [`${CPL}/ws/readings/reading-google.json`]: '{"family":"google","assumed":["thirteen more statements"]}\n' });
   r.commit('a new reading', OTHER_FAMILY);
-  assert.equal((await check(r.dir)).state, 'pass', 'adding a reading is the factory’s');
-  r.write({ [`${CPL}/ws/readings/reading-google.json`]: '{"family":"google","edited":true}\n' });
-  r.commit('a reading edited', CPL_AGENT);
-  await fails(r.dir, /without appending its revision/);
+  await fails(r.dir, /changed the locked intent of .* without appending its revision/);
+  const d = await lockedCpl();
+  d.r.write({ [`${CPL}/ws/readings/reading-google.json`]: '{"family":"google"}\n' });
+  await signed(d.r, d.p, 'revise', 'the holder accepts a second reading', d.key);
+  d.r.commit('A reading the holder accepted', HOLDER);
+  const ok = await check(d.r.dir);
+  assert.equal(ok.state, 'pass', ok.problems.join('\n'));
+  d.r.write({ [`${CPL}/ws/readings/reading-google.json`]: '{"family":"google","edited":true}\n' });
+  d.r.commit('a reading edited', CPL_AGENT);
+  await fails(d.r.dir, /without appending its revision/);
+  void p;
+  void key;
 });
 
-test('test data shaped like a workspace is not a product', async () => {
+test('planted: a product under a folder named tests is a product, and is locked like any other', async () => {
+  // Round 3 (B, intent-lock A): intent/factory/walks/tests/ws/sources/intent.md was never locked.
   const { r } = await lockedCpl();
-  r.write({ 'intent/test/fixtures/sample/ws/answers.json': '{}\n' });
-  r.commit('a fixture', OTHER_FAMILY);
-  assert.ok(!products(r.dir).some((p) => p.dir.includes('/test/')));
-  assert.equal((await check(r.dir)).state, 'pass');
+  r.write({ 'intent/factory/walks/tests/ws/sources/intent.md': 'A product hiding behind a folder name.\n' });
+  r.commit('a product under tests', CPL_AGENT);
+  assert.ok(products(r.dir).some((p) => p.dir === 'intent/factory/walks/tests'));
+  await fails(r.dir, /intent\/factory\/walks\/tests: its intent is not locked/);
+  const t = await lockedCpl();
+  t.r.write({ 'intent/test/fixtures/sample/ws/answers.json': '{}\n' });
+  t.r.commit('workspace-shaped data under a test folder', OTHER_FAMILY);
+  assert.ok(products(t.r.dir).some((p) => p.dir === 'intent/test/fixtures/sample'));
+  await fails(t.r.dir, /intent\/test\/fixtures\/sample: its intent is not locked/);
 });
 
 test('planted: a Class II revision needs the holder’s standing delegation, and may only issue a release', async () => {
@@ -207,10 +263,10 @@ test('planted: a Class II revision needs the holder’s standing delegation, and
   r.commit('Release revision 2', CPL_AGENT);
   await fails(r.dir, /no standing delegation signed by its holder comes before it/);
 
-  const d = await lockedCpl();
+  const d = await lockedCpl(CPL_AGENT, RELEASE_1);
   await signed(d.r, d.p, 'delegate', 'the factory may issue Class II revisions', d.key);
   d.r.commit('The holder delegates', HOLDER);
-  d.r.write({ [`${CPL}/ws/releases/rev-2/datum.json`]: '{"rev":2}\n', [`${CPL}/ws/history.jsonl`]: '{"revision":2}\n' });
+  d.r.write({ ...release(2, TOLERANCES, BALLOONS), [`${CPL}/ws/history.jsonl`]: '{"revision":2}\n' });
   await record(d.r.dir, d.p, 'revise', 'revision 2, issued by the factory', 'claude-agent', { extra: { class: 'II' } });
   d.r.commit('Release revision 2', CPL_AGENT);
   const ok = await check(d.r.dir);
@@ -221,6 +277,34 @@ test('planted: a Class II revision needs the holder’s standing delegation, and
   d.r.commit('An answer, called Class II', CPL_AGENT);
   await fails(d.r.dir, /Class II revision .* changes what the holder signed \(ws\/answers\.json\)/);
   void key;
+});
+
+test('planted: a Class II release that loosens a tolerance and drops balloons (Class I by its content)', async () => {
+  // Round 3, I3: after a signed delegation, a "release" rev-2 loosened a tolerance from 1 day to 30 and dropped b2, b3.
+  const loose = [{ ...TOLERANCES[0]!, tolerance: 'within 30 days', range: { kind: 'time', maxMs: 30 * DAY } }];
+  for (const [what, tol, bal, why] of [
+    ['loosened', loose, BALLOONS, /balloon 1 loosened/],
+    ['balloons dropped', TOLERANCES.slice(0, 1), { a1: 1 }, /removes or renumbers 2 balloon/],
+    ['reworded', [{ ...TOLERANCES[0]!, measure: 'a decision, eventually' }, ...TOLERANCES.slice(1)], BALLOONS, /balloon 1 reworded/],
+    ['mark lowered', [{ ...TOLERANCES[0]!, confidence: 'provisional' }, ...TOLERANCES.slice(1)], BALLOONS, /mark was lowered/],
+  ] as const) {
+    const d = await lockedCpl(CPL_AGENT, RELEASE_1);
+    await signed(d.r, d.p, 'delegate', 'the factory may issue Class II revisions', d.key);
+    d.r.commit('The holder delegates', HOLDER);
+    d.r.write({ ...release(2, tol as unknown as Record<string, unknown>[], bal), [`${CPL}/ws/history.jsonl`]: '{"revision":2}\n' });
+    await record(d.r.dir, d.p, 'revise', `revision 2, ${what}`, 'claude-agent', { extra: { class: 'II' } });
+    d.r.commit('Release revision 2', CPL_AGENT);
+    await fails(d.r.dir, why);
+  }
+  // A tolerance tightened, and an example added: Class II, and it holds.
+  const t = await lockedCpl(CPL_AGENT, RELEASE_1);
+  await signed(t.r, t.p, 'delegate', 'the factory may issue Class II revisions', t.key);
+  t.r.commit('The holder delegates', HOLDER);
+  t.r.write({ ...release(2, [{ ...TOLERANCES[0]!, tolerance: 'within half a day', range: { kind: 'time', maxMs: DAY / 2 } }, ...TOLERANCES.slice(1)], BALLOONS), [`${CPL}/ws/releases/rev-2/notes.md`]: 'Example: a portfolio sent Monday is decided by Tuesday.\n', [`${CPL}/ws/history.jsonl`]: '{"revision":2}\n' });
+  await record(t.r.dir, t.p, 'revise', 'revision 2, a tolerance tightened', 'claude-agent', { extra: { class: 'II' } });
+  t.r.commit('Release revision 2', CPL_AGENT);
+  const ok = await check(t.r.dir);
+  assert.equal(ok.state, 'pass', ok.problems.join('\n'));
 });
 
 test('planted: the intent edited in the working tree does not match the log', async () => {
@@ -313,4 +397,25 @@ test('the agents’ review tool cites the intent hash it graded, and the citatio
   assert.equal(graded.intent, workspaceHash(ws));
   writeFileSync(join(ws, 'answers.json'), '{"x":{"yes":true}}\n');
   assert.notEqual(workspaceHash(ws), graded.intent, 'a grade from before an answer no longer cites the intent as it stands');
+});
+
+test('genesis: the holder signs the baseline with ssh-keygen; after it, the record at the base is trusted and every entry verifies', async () => {
+  const { genesisMissing, signBaseline, sshSign } = await import('../tools/genesis.ts');
+  const dir = mkdtempSync(join(tmpdir(), 'zthr-genesis-key-'));
+  const key = join(dir, 'holder');
+  assert.equal(spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'holder', '-f', key]).status, 0, 'ssh-keygen makes a key');
+  const line = readFileSync(`${key}.pub`, 'utf8').trim();
+  const r = new Repo();
+  r.write({ [`${CPL}/intent.md`]: 'x\n', [`${CPL}/ws/answers.json`]: '{}\n', 'control/people.json': `${JSON.stringify({ people: ['holder'], keys: { holder: [line] } })}\n` });
+  r.commit('a product, before genesis', CPL_AGENT);
+  await record(r.dir, products(r.dir).find((x) => x.dir === CPL)!, 'lock', 'an agent’s baseline', 'claude-agent');
+  r.commit('an unsigned baseline', CPL_AGENT);
+  const before = genesisMissing(r.dir);
+  assert.ok(before.some((m) => /carry no holder signature/.test(m)), before.join('\n'));
+  assert.ok(before.some((m) => /no reviewer key/.test(m)) && before.some((m) => /Intent \(pinned\)/.test(m)), before.join('\n'));
+  assert.equal(await signBaseline(r.dir, 'holder', (t) => sshSign(key, 'zthr-intent', t), 'genesis'), 1);
+  const g = r.commit('Genesis: the holder signs the record', HOLDER);
+  assert.ok(!genesisMissing(r.dir).some((m) => /carry no holder signature/.test(m)), genesisMissing(r.dir).join('\n'));
+  const v = await check(r.dir, { base: g });
+  assert.equal(v.state, 'pass', v.problems.join('\n'));
 });
