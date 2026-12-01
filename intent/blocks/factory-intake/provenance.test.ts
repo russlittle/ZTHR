@@ -134,3 +134,33 @@ test('no angle bracket a sender types survives: every “<” and “>” writte
       assert.equal([...text].filter((c) => c === '>').length, real, text);
     }
 });
+
+test('invisible formatting characters and look-alike characters are refused in every field a sender types, with the reason', () => {
+  const base: Submission = { form: 'cpl', version: 2, from: PAT, replies: {}, files: [] };
+  const f = { key: key(1), item: 'fields', name: 'f.csv', size: 10, sha256: 'a'.repeat(64), type: 'text/csv' };
+  const at = (s: Submission, path: string) => checkSubmission(def, s).filter((p) => p.path === path);
+  const cases: [string, RegExp][] = [
+    ['\u202e', /invisible/], ['\u2066', /invisible/], ['\u2067', /invisible/], ['\u2069', /invisible/], ['\u200e', /invisible/], ['\u200b', /invisible/],
+    ['\u200d', /invisible/], ['\u061c', /invisible/], ['\ufeff', /invisible/], ['\u2060', /invisible/], ['\u00ad', /invisible/],
+    ['＜', /look-alike/], ['﹤', /look-alike/], ['ﬁ', /look-alike/], ['\u2126', /look-alike/],
+  ];
+  for (const [ch, why] of cases) {
+    const name = JSON.stringify(ch);
+    const check = (s: Submission, path: string) => {
+      const p = at(s, path);
+      assert.equal(p.length, 1, `${name} at ${path}: ${JSON.stringify(checkSubmission(def, s))}`);
+      assert.match(p[0]!.message, why, `${name} at ${path}`);
+    };
+    check({ ...base, from: { name: `Pat${ch}`, email: PAT.email } }, 'from.name');
+    check({ ...base, note: `n${ch}` }, 'note');
+    check({ ...base, replies: { rubric: { state: 'given', value: `v${ch}` } } }, 'replies.rubric');
+    check({ ...base, replies: { rubric: { state: 'given', value: 'v', note: `n${ch}` } } }, 'replies.rubric.note');
+    check({ ...base, replies: { office: { state: 'ask', name: `Reg${ch}`, email: 'reg@example.edu' } } }, 'replies.office.name');
+    check({ ...base, replies: { office: { state: 'ask', name: 'Reg', email: 'reg@example.edu', note: `n${ch}` } } }, 'replies.office.note');
+    check({ ...base, files: [{ ...f, name: `f${ch}.csv` }] }, 'files[0].name');
+    check({ ...base, files: [{ ...f, type: `text/csv${ch}` }] }, 'files[0].type');
+  }
+  // Ordinary text in any script, with the punctuation people type, is accepted as it is.
+  const fine = 'Señora O’Brien — “café” 中文 العربية 😀 (half off? no: 50%)';
+  assert.deepEqual(checkSubmission(def, { ...base, from: { name: 'Zoë O’Brien', email: PAT.email }, note: fine, replies: { rubric: { state: 'given', value: fine, note: fine } } }), []);
+});
