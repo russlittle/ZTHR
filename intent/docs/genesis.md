@@ -72,7 +72,8 @@ never leaves it.
    - In `control/people.json`, add the contents of `review_seat.pub` under `"reviewers": { "review-seat": [...] }`.
    - In the same file, add the contents of `floor_key.pub` under `"floor": { "floor-runner": [...] }`.
    - In `control/live-rules.json`, add `"Intent (pinned) (app 15368)"` to `required_checks` of every branch that
-     takes pull requests (`branches.<branch>.required_checks`, where `pull_request` is true).
+     takes pull requests (`branches.<branch>.required_checks`, where `pull_request` is true), and list `repair`, which
+     the factory's pull requests go into, with the same check.
 
 5. **Check, commit signed, and merge once.**
 
@@ -146,8 +147,9 @@ sequenceDiagram
   - Class I is signed by the holder.
   - Class II is issued by the factory under the holder's standing delegation, signed once, and judged on meaning,
     file by file and field by field: a tolerance tightened (its range, and its words stating the tighter bound), a
-    mark raised, a ratchet floor tightened, notes, examples and tests added. A statement, balloon, forbidden outcome,
-    journey, file or any other field removed, reworded, loosened or added makes it Class I.
+    mark raised, a statement's state raised along a known order, a ratchet floor tightened, notes, examples and tests
+    added. A statement, balloon, forbidden outcome, journey, file or any other field removed, reworded, loosened or
+    added, a state lowered, or a second tolerance for a balloon makes it Class I.
 
 ## Threat model: the judge and the code it runs
 
@@ -156,43 +158,68 @@ forgeable: stdout, stderr, the exit code, globals, the files it can reach. The j
 
 ```mermaid
 flowchart TB
-  subgraph Run["Sealed run (one process)"]
-    L[loader: reads the key from stdin, then nothing else can] --> E[emit: HMAC and sequence on each line]
-    RP[reporter: gets emit once, before any test file] --> E
-    T[test file] --> P[product module]
-    E -->|fd 3, its own pipe| J
-    T -.->|stdout, stderr, exit code: read, never trusted| J
+  subgraph Run["Sealed run (one process, Node's permission model)"]
+    RP[reporter: takes every built-in it uses when it loads, before any test or product] --> E
+    L[loader: key from stdin as bytes, buffer zeroed] --> E[emit: JSON written by hand, HMAC-SHA256 on typed arrays]
+    T[test file] --> P[product]
+    T -->|git, ssh-keygen, node| C[children: shims, git with no hooks or unknown config, node under the permission model]
   end
-  J[judge: every line verifies, no gap, count matches, exit 0 agrees] --> V{holds?}
-  CAP[capability rule on the change's code] --> V
+  E -->|fd 3| J[judge: every line verifies, no gap, count matches, exit 0 agrees]
+  T -.->|stdout, stderr, exit code: read, never trusted| J
+  CAP[capability allow-list on what the change adds] --> V{releasable}
+  MUT[defects planted in changed product lines] --> V
+  J --> V
   REV[three-family review] --> V
-  M[Node permission model: no /proc, no inspector, no process.binding] --> Run
 ```
 
 | Attack | Stopped by | Shown by |
 |---|---|---|
-| Rewrite the reporter's lines on stdout, with a secret read from the first line | Events never touch stdout; the key never leaves the loader | `test/judge.test.ts`, planted |
-| Set the exit code to 0 over a failing test | The exit code must agree with the signed events | `test/judge.test.ts`, planted |
-| Write forged lines on the event pipe | Each line carries an HMAC under a key the code cannot read | `verifyChannel` |
-| Read the key from memory, `/proc`, stdin, the environment | Permission model, stdin consumed before any test loads, the key out of the environment | `test/judge.test.ts`, planted |
-| Detect the run (seal symbol, argv, stack, frozen globals) and behave only under test | Capability rule fails the change | `test/floor.test.ts`, planted |
-| Patch a shared prototype (a stream, an async iterator) to rewrite events before they are signed | Capability rule fails the change | `test/measure-separation.test.ts`, planted |
-| Tell a planted defect from a decoy by its form | Decoys drawn at random from the real operators | `test/measure-separation.test.ts`, `test/floor.test.ts`, planted |
+| Rewrite the reporter's lines on stdout; set the exit code to 0 over a failure | Events on fd 3 only; the exit code must agree with them | `judge.test.ts` |
+| Patch JSON, String, Array, Object.prototype or the Hmac prototype so the reporter signs a forged event | The reporter and the signer use only what they took before any test or product loaded; the HMAC is computed on typed arrays | `judge.test.ts` |
+| Import a data: URL, or the module under test with a query string | The loader refuses URL modules; a defect is planted in the file whatever names it | `judge.test.ts` |
+| V8 flags, heap queries, a worker given code | Refused in the run | `judge.test.ts` |
+| Read the key through `/proc`, stdin or the environment from the test process | Permission model; stdin read first and zeroed | `judge.test.ts` |
+| Spawn a program through git (-c, an alias, a hook, a filter) or npm | git shim: no system or user configuration, hooks off, only an allow-listed repository configuration; npm and npx refused | `capability.test.ts`, shim |
+| Reach the process, globals or prototypes in what the change adds | Capability allow-list | `capability.test.ts` |
+| A product that recognises its test's inputs | Defects planted in the changed lines must each be caught | `measure-separation.test.ts` |
+| A test that compares the module with an unplanted copy, or a new test that checks nothing | Plant by path; new tests challenged | `measure-separation.test.ts` |
 
-What remains, and which layer catches it:
+What is **not** prevented, and which layer catches it:
 
-- **Reflective code the rule cannot read.** The capability rule reads syntax. Code that reaches the process by a
-  route it does not list (a native addon a new dependency brings, an equivalence it cannot see) passes it. The
-  multi-family review is the layer for this, and a new dependency is a supply-chain change it sees.
-- **A process the test spawns.** Tests may run git, ssh-keygen, npm and Node. Such a process is not confined. With
-  ptrace rights (root, or `sudo` on a GitHub-hosted runner) it could read the key from the test process's memory.
-  The capability rule fails a change that spawns anything else, gives Node code inline or a preload, or names
-  `/proc`, `sudo`, `gdb` or `ptrace`. Running the pinned job as a user without `sudo` would close it; that is a
-  runner setting, outside this repository.
-- **A product that recognises its test inputs.** Behaving correctly only for the values a test uses cannot be told
-  from correct behaviour by any test. Mutation scores, journeys from the intent and the review are what catch it.
-- **The control plane itself.** The capability rule applies to the product and its tests. A change to the judge's
-  own code travels alone, is judged by the base's code, and is reviewed.
+1. **A key computed from data at run time.** The allow-list folds constant strings, but a member name decoded at run
+   time (for example by `decodeURIComponent`) on a value passed in is not visible to it. Through it, code could reach
+   a stream or async-iterator prototype and rewrite an event before the reporter reads it. The reporter's own
+   serialisation and signing cannot be patched; event delivery by Node's stream machinery can. Layer: review.
+2. **Children of children.** git, ssh-keygen and Node children are constrained (shims, the permission model through
+   NODE_OPTIONS). A binary an existing test already runs (ffmpeg, xmllint and the like) is not shimmed; a Node child
+   started with a fresh environment loses NODE_OPTIONS (new code may not do this; existing code is trusted).
+3. **ptrace.** A process running as the same user with ptrace rights (root, or `sudo` on a GitHub-hosted runner) can
+   read the test process's memory and the key. The key is kept as bytes, not text, which is not a defence. The pinned
+   job removes sudo before the change's code runs and refuses to run if it remains; local runs as root are not
+   confined.
+4. **Native addons** from a dependency (`--allow-addons` for DuckDB): a new dependency is a supply-chain change the
+   review reads.
+5. **Workers** given a file in the tree run under the same permission model, with the run's built-ins.
+6. **Decoys are provably harmless**, so code that reasons about equivalence can recognise one; random decoys only
+   remove recognition by a fixed mark.
+7. **Changed-line mutation is sampled** (at most 24 per file, at random). An input-recognising product that survives
+   every sampled defect is not caught; an equivalent defect fails a correct change.
+8. **The assertion count counts call sites**, not strength: a test can still add assertions that check nothing.
+   Planted defects, not counts, decide strength.
+9. **Prompt injection against the review seats**: the reviewers read the change's text. Only a signed record counts,
+   but a seat can be talked into admitting. Layer: three families must agree; the adversarial seat runs outside the
+   repository.
+10. **The pinned job runs the change's tests on pull_request_target.** It holds a read-only token and no secret, and
+    sudo is removed first; runner memory beyond the job's own processes is out of reach without ptrace, which is not
+    shown here on a GitHub runner.
+11. **The capability rule covers the product and its tests.** The judge's own code travels alone, is judged by the
+    base's code, and is reviewed.
+12. **The whole suite under the permission model** has not been run sealed end to end; a test that reads outside its
+    tree and the temporary folder fails in the judge's run until it is changed.
+13. **measure-separation's budget** is 45 minutes on a GitHub runner; whether a change touching the fixtures fits it
+    is shown only by running it there.
+14. **Genesis** requires the pinned judge on main and repair; `control/live-rules.json` is the holder's to edit, and
+    repair is not yet listed in it.
 
 ## What genesis does not do
 
