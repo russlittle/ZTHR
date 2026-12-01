@@ -44,11 +44,15 @@ test('planted: a recommendation is never the person’s answer; only what they c
   assert.ok(!none.statements.some((s) => s.slot === 'outcome' && claude.outcomes.includes(s.text)), 'and nothing recommended goes on the schematic with it');
 });
 
-test('two readings that split: nothing is recommended, and each family’s answer is shown beside the other', () => {
+test('two readings that split: the fuller wording is recommended as an assumption, and each family’s answer is shown beside the other', () => {
   const deepseek: Reading = { ...claude, family: 'deepseek', problem: 'the college cannot see who is behind on bills', outcomes: ['no shut-off from a missed due date', 'bills are paid by the college'] };
   const r = diffReadings(claude, deepseek);
   const problem = r.questions.find((q) => q.slot === 'problem')!;
-  assert.deepEqual(problem.suggest?.picks, []);
+  assert.deepEqual(problem.suggest?.picks, [deepseek.problem], 'the fuller wording: more words that carry meaning');
+  assert.equal(problem.suggest?.assumption, true, 'the recommendation is marked as the studio’s assumption');
+  assert.match(problem.suggest!.why, /assumption/);
+  const first = diffReadings({ ...claude, problem: 'students lose their power after one missed bill' }, deepseek).questions.find((q) => q.slot === 'problem')!;
+  assert.deepEqual(first.suggest?.picks, ['students lose their power after one missed bill'], 'equally full: the first reading’s wording');
   assert.deepEqual(problem.suggest?.from, { [claude.problem]: ['claude'], [deepseek.problem]: ['deepseek'] });
   const outcomes = r.questions.find((q) => q.slot === 'outcome')!;
   assert.deepEqual(outcomes.suggest?.from?.['bills are paid by the college'], ['deepseek']);
