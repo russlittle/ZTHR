@@ -49,11 +49,12 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
+import { added, isCode } from './capability.ts';
 import { classify, controlPlane } from './control-plane.ts';
 import { citation, intentHash, products } from './intent-lock.ts';
 import { verify as verifySsh, type PublicKey } from '../governance/sshsig.ts';
 import { apply, decoys, declarationOf, mutants, sample } from './mutate.ts';
-import { detects, runTestFile } from './test-run.ts';
+import { detects, runMany } from './test-run.ts';
 import { auditOf, parseLog, verifyEntries, type Entry } from './record.ts';
 
 export interface Order {
@@ -209,12 +210,26 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
   if (outside.length) why.push(`the worker changed ${outside.length} path(s) outside its order: ${outside.slice(0, 5).join(', ')}`);
   const judged = Date.now() - 1;
   if (!changed.length) why.push('the worker changed nothing');
+  // A part, or its tests, that reaches the process the tests run in can forge or dodge them (src/fixtures/capability.ts).
+  for (const f of changed.filter(isCode)) {
+    if (!existsSync(join(repo, f))) continue;
+    const was = spawnSync('git', ['cat-file', '-p', `${before}:${f}`], { cwd: repo, encoding: 'utf8' });
+    for (const r of added(was.status === 0 ? was.stdout : null, readFileSync(join(repo, f), 'utf8'), f)) why.push(`${f}: reaches what code under test may not: ${r.what} (line ${r.line})`);
+  }
   if (why.length) return done();
 
   const p = products(repo).find((x) => x.dir === own.product);
   const now = p ? intentHash(repo, p)?.hash : undefined;
   if (p && own.intent && now !== own.intent) why.push(`${own.product}: after the work its intent hashes to ${String(now).slice(0, 12)}, not the ${own.intent.slice(0, 12)} the order was cut against`);
-  const runAll = () => own.tests.map((t) => runTestFile(repo, t, o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}));
+  // A plain run carries a decoy in the part, so whether anything is planted cannot tell a judged run from another.
+  const target = [...(own.part ?? []), own.block, own.wiring].find((f): f is string => !!f && existsSync(join(repo, f)));
+  const plainPlant = () => {
+    if (!target) return {};
+    const text = readFileSync(join(repo, target), 'utf8');
+    const d = decoys(text, target)[0];
+    return d ? { planted: { file: target, source: apply(text, d) } } : {};
+  };
+  const runAll = () => runMany(own.tests.map((t) => ({ cwd: repo, file: t, ...(o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}), ...plainPlant() })));
   for (const [i, r] of runAll().entries()) {
     const t = own.tests[i]!;
     if (!existsSync(join(repo, t))) {
@@ -226,6 +241,7 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
     if (r.crashed) why.push(`${t} does not load`);
     else if (r.ran === 0) why.push(`${t} holds zero tests that run${r.skipped ? ` (${r.skipped} skipped or to do, which are not passes)` : ''}`);
     if (r.failed > 0) why.push(`${t}: ${r.failed} test(s) failed`);
+    else if (!r.crashed && (!r.sealed || r.exit !== 0)) why.push(`${t}: the run is not one the floor can believe (${r.tampered ?? `it exited ${r.exit}`})`);
   }
   // A part, a block or a wiring is exercised only if its tests catch a defect planted in it, in memory (the file on
   // disk stays as it was, so a test that hashes the source catches nothing), and a defect that keeps the value's
@@ -236,9 +252,11 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
       return;
     }
     const text = readFileSync(join(repo, file), 'utf8');
-    const runWith = (source: string) => own.tests.map((t) => runTestFile(repo, t, { ...(o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}), planted: { file, source } }));
-    // Decoys first: a test that fails on an edit that changes nothing tells planted runs apart or reads the source.
-    const fooledBy = sample(decoys(text, file), 2).filter((d) => runWith(apply(text, d)).some(detects));
+    const jobs = (source: string) => own.tests.map((t) => ({ cwd: repo, file: t, ...(o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}), planted: { file, source } }));
+    const runWith = (source: string) => runMany(jobs(source));
+    // Decoys first, drawn at random from the real operators: a test that fails on an edit that changes nothing tells
+    // planted runs apart or reads the source.
+    const fooledBy = decoys(text, file).slice(0, 2).filter((d) => runWith(apply(text, d)).some(detects));
     if (fooledBy.length) why.push(`${file}: the ${what} fail when a decoy that changes nothing is planted in it, so they tell planted runs apart or read the source, and nothing they catch counts`);
     // Every declaration with a plantable defect: at least two tried in each, sixteen at least in all.
     const all = mutants(text, file).filter((m) => m.typePreserving);
@@ -251,8 +269,10 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
     const catching = new Set<string>();
     const hit = new Set<string>();
     let caught = 0;
-    for (const m of tried) {
-      const runs = runWith(apply(text, m));
+    // Every planted defect against every test, several runs at once.
+    const all2 = runMany(tried.flatMap((m) => jobs(apply(text, m))));
+    for (const [k, m] of tried.entries()) {
+      const runs = all2.slice(k * own.tests.length, (k + 1) * own.tests.length);
       if (runs.some(detects)) {
         caught++;
         hit.add(declarationOf(text, m.start, file));

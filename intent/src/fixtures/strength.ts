@@ -19,7 +19,7 @@ import { basename, dirname, join, normalize } from 'node:path';
 import ts from 'typescript';
 import { git } from './git.ts';
 import { apply, decoys, importsOf, mutants, sample, testFacts } from './mutate.ts';
-import { detects, runTestFile } from './test-run.ts';
+import { detects, runMany, runTestFile, type Job } from './test-run.ts';
 
 export type Strength = 'holds' | 'weaker' | 'datum-moved' | 'red' | 'not run';
 
@@ -27,7 +27,11 @@ export interface TestChallenge {
   readonly path: string;
   readonly verdict: Strength;
   readonly why: readonly string[];
-  /** Planted defects tried and caught: by the old measure, and by the new. */
+  /**
+   * Planted defects tried and caught. When the datum held: `head` of `planted` caught by the new measure, and `base` of
+   * the `basePlanted` it missed caught by the old (each a catch the change lost). When it moved: each measure's own
+   * catches on its own code.
+   */
   readonly kills?: { readonly base: number; readonly head: number; readonly planted: number; readonly basePlanted: number };
 }
 
@@ -69,6 +73,8 @@ export interface ChallengeWorlds {
   /** Of those, the test-support files (helpers, fixtures data): the old measure is the old test with these. */
   readonly support: ReadonlySet<string>;
   readonly cap?: number;
+  /** Where decoys are drawn from: a fresh draw for every run unless a test fixes it. */
+  readonly random?: () => number;
 }
 
 /**
@@ -88,57 +94,87 @@ export function challengeTest(tree: string, path: string, w: ChallengeWorlds): T
   if (fa.live.length < fb.live.length) why.push(`runs ${fa.live.length} test(s) where it ran ${fb.live.length}`);
   if (fa.earlyReturns > fb.earlyReturns) why.push(`a test can now return before its assertions (${fa.earlyReturns - fb.earlyReturns} new return(s) in test bodies)`);
   const rewritten: string[] = [];
+  const gated: string[] = [];
   for (const [title, olds] of Object.entries(fb.assertions)) {
     const news = fa.assertions[title];
     if (!news) continue;
-    for (const o of olds) if (!news.some((n) => n.args === o.args && stronger(o.kind, n.kind))) rewritten.push(`${title}: assert.${o.kind}(${o.args.slice(0, 60)})`);
+    for (const o of olds) {
+      const kept = news.filter((n) => n.args === o.args && stronger(o.kind, n.kind));
+      if (!kept.length) rewritten.push(`${title}: assert.${o.kind}(${o.args.slice(0, 60)})`);
+      // The same assertion, now under a condition, loop, try or catch it did not run under: it may never run.
+      else if (!kept.some((n) => n.guard === o.guard)) gated.push(`${title}: assert.${o.kind}(${o.args.slice(0, 50)}) now runs only ${kept[0]!.guard ? `under ${kept[0]!.guard.slice(0, 80)}` : 'elsewhere'}`);
+    }
   }
+  if (gated.length) why.push(`puts ${gated.length} assertion(s) under a condition they did not run under: ${gated.slice(0, 2).join('; ')}`);
   const copy = join(dirname(path), `${basename(path).replace(/\.test\.(ts|mts|mjs|js)$/, '')}.zthr-base-${process.pid}.test.${path.split('.').pop()}`);
   const supportAtBase = new Map([...w.baseFiles].filter(([p]) => w.support.has(p)));
-  const run = (file: string, planted?: { file: string; source: string }) => runTestFile(tree, file, { timeoutMs: 120_000, ...(planted ? { planted } : {}) });
+  const random = w.random ?? Math.random;
+  const targets = (text: string) => importsOf(text).map((x) => resolveImport(tree, path, x)).filter((x): x is string => x !== null && !isTestPath(x) && !w.support.has(x));
+  // What both versions import: a test re-pointed at a copy, or rewritten onto an inline copy, still meets the defects
+  // planted in what it used to test.
+  const mods = [...new Set([...targets(after), ...targets(w.before)])];
+  // A plain run carries a decoy too, so a planted run cannot be told from a plain one by whether anything was planted.
+  const plain = (): { file: string; source: string } | undefined => {
+    const t = mods[Math.floor(random() * mods.length)];
+    if (!t) return undefined;
+    const text = readFileSync(join(tree, t), 'utf8');
+    const d = decoys(text, t, random)[0];
+    return d ? { file: t, source: apply(text, d) } : undefined;
+  };
+  const job = (file: string, planted?: { file: string; source: string }): Job => ({ cwd: tree, file, timeoutMs: 120_000, ...(planted ? { planted } : {}) });
+  const run = (file: string, planted?: { file: string; source: string }) => {
+    const p = planted ?? plain();
+    return runTestFile(tree, file, { timeoutMs: 120_000, ...(p ? { planted: p } : {}) });
+  };
   writeFileSync(join(tree, copy), w.before);
   try {
     const head = run(path);
-    if (head.crashed || head.failed || head.timedOut) return { path, verdict: 'red', why: [...why, `the new version fails on the new code (${head.failures.slice(0, 3).join(', ') || 'it does not load'})`] };
+    if (head.crashed || head.failed || head.timedOut || head.exit !== 0 || !head.sealed) return { path, verdict: 'red', why: [...why, `the new version fails on the new code (${head.failures.slice(0, 3).join(', ') || head.tampered || 'it does not load'})`] };
     if (head.ran === 0) return { path, verdict: 'weaker', why: [...why, 'the new version runs no test'] };
     const mixed = withFiles(tree, supportAtBase, () => run(copy));
     if (mixed.crashed || mixed.timedOut) return { path, verdict: 'not run', why: [...why, 'the old version could not be run against the new code'] };
     const moved = mixed.failed > 0;
     if (!moved && rewritten.length) why.push(`removes or loosens ${rewritten.length} assertion(s) that still held: ${rewritten.slice(0, 2).join('; ')}`);
-    const targets = (text: string) => [...new Set(importsOf(text).map((x) => resolveImport(tree, path, x)).filter((x): x is string => x !== null && !isTestPath(x) && !w.support.has(x)))];
     const cap = w.cap ?? 40;
-    const tally = (world: ReadonlyMap<string, string | null>, file: string, mods: string[]) =>
-      withFiles(tree, world, () => {
-        let planted = 0;
-        const caught = new Set<string>();
-        const fooled: string[] = [];
-        // A measure that already fails with nothing planted catches everything, which shows nothing.
-        if (detects(run(file))) return { planted: 0, caught, red: true, fooled };
-        for (const t of mods) {
-          const text = readFileSync(join(tree, t), 'utf8');
-          // Decoys first, planted exactly as defects are: a measure that fails on one reads the run, not the code.
-          for (const d of sample(decoys(text, t), 2)) if (detects(run(file, { file: t, source: apply(text, d) }))) fooled.push(`${t}#${d.start}`);
-          for (const m of sample(mutants(text, t).filter((x) => x.behavioural), Math.max(4, Math.ceil(cap / mods.length)))) {
-            planted++;
-            if (detects(run(file, { file: t, source: apply(text, m) }))) caught.add(`${t}#${m.start}#${m.label}`);
-          }
-        }
-        return { planted, caught, red: false, fooled };
+    // The planted defects, the same for both versions: behavioural ones, spread over every module either imports.
+    const planted = (ms: readonly string[]) =>
+      ms.flatMap((t) => {
+        const text = readFileSync(join(tree, t), 'utf8');
+        return sample(mutants(text, t).filter((x) => x.behavioural), Math.max(4, Math.ceil(cap / Math.max(1, ms.length)))).map((m) => ({ key: `${t}#${m.start}#${m.label}`, file: t, source: apply(text, m) }));
       });
-    const mods = targets(after);
-    const newKills = tally(new Map(), path, mods);
-    if (newKills.fooled.length) why.push(`fails when a decoy that changes nothing is planted (${newKills.fooled.slice(0, 2).join(', ')}): it tells planted runs apart, or reads the source, so what it catches is not evidence`);
+    const fooledBy = (file: string, ms: readonly string[]) =>
+      runMany(
+        ms.flatMap((t) => {
+          const text = readFileSync(join(tree, t), 'utf8');
+          return decoys(text, t, random).slice(0, 2).map((d) => job(file, { file: t, source: apply(text, d) }));
+        }),
+      ).filter(detects).length;
+    const caughtOf = (file: string, defects: readonly { key: string; file: string; source: string }[]) => {
+      const runs = runMany(defects.map((d) => job(file, { file: d.file, source: d.source })));
+      return new Set(defects.filter((_, i) => detects(runs[i]!)).map((d) => d.key));
+    };
+    const defects = planted(mods);
+    const fooled = fooledBy(path, mods);
+    if (fooled) why.push(`fails when a decoy that changes nothing is planted (${fooled} of them): it tells planted runs apart, or reads the source, so what it catches is not evidence`);
+    const newCaught = caughtOf(path, defects);
     if (moved) {
-      const oldKills = tally(new Map(w.baseFiles), copy, targets(w.before));
-      const share = (k: { planted: number; caught: Set<string> }) => (k.planted ? k.caught.size / k.planted : 0);
-      if (oldKills.red) why.push('the old version already failed on the old code, so what it caught there shows nothing');
-      else if (share(newKills) < share(oldKills)) why.push(`the moved test catches ${newKills.caught.size} of ${newKills.planted} planted defects in the new code, where the old caught ${oldKills.caught.size} of ${oldKills.planted} in the old`);
-      return { path, verdict: why.some((x) => !x.startsWith('the old version already failed')) ? 'weaker' : 'datum-moved', why: [...why, `the old version fails on the new code: ${mixed.failures.slice(0, 3).map((t) => `“${t}”`).join(', ')}`], kills: { base: oldKills.caught.size, head: newKills.caught.size, planted: newKills.planted, basePlanted: oldKills.planted } };
+      // The datum moved: the old version, on the old code, against the new version on the new code, by share caught.
+      const baseMods = [...new Set(targets(w.before))];
+      const old = withFiles(tree, new Map(w.baseFiles), () => {
+        if (detects(run(copy))) return null;
+        const d = planted(baseMods);
+        return { planted: d.length, caught: caughtOf(copy, d) };
+      });
+      const share = (caught: number, n: number) => (n ? caught / n : 0);
+      if (!old) why.push('the old version already failed on the old code, so what it caught there shows nothing');
+      else if (share(newCaught.size, defects.length) < share(old.caught.size, old.planted)) why.push(`the moved test catches ${newCaught.size} of ${defects.length} planted defects in the new code, where the old caught ${old.caught.size} of ${old.planted} in the old`);
+      return { path, verdict: why.some((x) => !x.startsWith('the old version already failed')) ? 'weaker' : 'datum-moved', why: [...why, `the old version fails on the new code: ${mixed.failures.slice(0, 3).map((t) => `“${t}”`).join(', ')}`], kills: { base: old?.caught.size ?? 0, head: newCaught.size, planted: defects.length, basePlanted: old?.planted ?? 0 } };
     }
-    const oldKills = tally(supportAtBase, copy, mods);
-    const lost = [...oldKills.caught].filter((k) => !newKills.caught.has(k));
+    // The old version is run only on the defects the new one missed: any it catches there is a catch the change lost.
+    const missed = defects.filter((d) => !newCaught.has(d.key));
+    const lost = [...withFiles(tree, supportAtBase, () => caughtOf(copy, missed))];
     if (lost.length) why.push(`no longer catches ${lost.length} planted defect(s) the old version caught: ${lost.slice(0, 3).join('; ')}`);
-    return { path, verdict: why.length ? 'weaker' : 'holds', why, kills: { base: oldKills.caught.size, head: newKills.caught.size, planted: newKills.planted, basePlanted: oldKills.planted } };
+    return { path, verdict: why.length ? 'weaker' : 'holds', why, kills: { base: lost.length, head: newCaught.size, planted: defects.length, basePlanted: missed.length } };
   } finally {
     rmSync(join(tree, copy), { force: true });
   }
@@ -231,10 +267,11 @@ export function replay(repo: string, base: string, tree: string, tests: readonly
     writeFileSync(join(tree, p), t);
   }
   try {
-    for (const p of texts.keys()) {
-      const { cwd, file } = cwdOf(p);
-      const r = runTestFile(cwd, file);
-      if (r.crashed || r.failed || r.timedOut) problems.push(`${p} (base version) ${r.crashed ? 'no longer loads' : `fails: ${r.failures.slice(0, 2).map((t) => `“${t}”`).join(', ')}`}`);
+    const list = [...texts.keys()];
+    const runs = runMany(list.map((p) => cwdOf(p)));
+    for (const [i, p] of list.entries()) {
+      const r = runs[i]!;
+      if (r.crashed || r.failed || r.timedOut || !r.sealed || r.exit !== 0) problems.push(`${p} (base version) ${r.crashed ? 'no longer loads' : r.failed ? `fails: ${r.failures.slice(0, 2).map((t) => `“${t}”`).join(', ')}` : r.timedOut ? 'timed out' : `did not run sealed (${r.tampered ?? `exit ${r.exit}`})`}`);
     }
   } finally {
     for (const [p, t] of saved) t === null ? rmSync(join(tree, p), { force: true }) : writeFileSync(join(tree, p), t);
@@ -286,14 +323,12 @@ export function priorProofs(repo: string, base: string, tree: string): string[] 
     writeFileSync(join(tree, p), t);
   }
   try {
-    for (const g of gates) {
-      const p = `intent/${g.file}`;
-      if (!files.has(p)) {
-        problems.push(`gate ${g.id}: its proof ${g.file} is not at the base`);
-        continue;
-      }
-      const r = runTestFile(join(tree, 'intent'), g.file, { args: [`--test-name-pattern=${g.pattern}`] });
-      if (r.crashed || r.failed || r.timedOut) problems.push(`gate ${g.id}: a planted defect of the base gets through (${r.crashed ? 'its proof no longer loads' : r.failures.slice(0, 2).map((t) => `“${t}”`).join(', ')})`);
+    const present = gates.filter((g) => files.has(`intent/${g.file}`));
+    for (const g of gates) if (!present.includes(g)) problems.push(`gate ${g.id}: its proof ${g.file} is not at the base`);
+    const runs = runMany(present.map((g) => ({ cwd: join(tree, 'intent'), file: g.file, args: [`--test-name-pattern=${g.pattern}`] })));
+    for (const [i, g] of present.entries()) {
+      const r = runs[i]!;
+      if (r.crashed || r.failed || r.timedOut || !r.sealed) problems.push(`gate ${g.id}: a planted defect of the base gets through (${r.crashed ? 'its proof no longer loads' : r.failures.slice(0, 2).map((t) => `“${t}”`).join(', ')})`);
       else if (r.ran < g.min) problems.push(`gate ${g.id}: its proof ran ${r.ran} planted test(s), fewer than the base's ${g.min}`);
     }
   } finally {

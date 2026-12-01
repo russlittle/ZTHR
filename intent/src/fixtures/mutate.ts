@@ -78,24 +78,42 @@ export function mutants(text: string, fileName = 'module.ts'): Mutant[] {
 }
 
 /**
- * Decoys: edits that change nothing a program can do (a no-op statement at the top of a function body, an expression
- * body wrapped in a comma). Planted the same way as a defect, they tell a test that reads the run or the source
- * apart from one that checks behaviour: a behavioural test passes on every decoy; one that fails on a decoy is not
- * evidence of anything it catches.
+ * Decoys: edits that change nothing a program can do, drawn at random for each run from the same operators the real
+ * defects use, at the same kinds of places: a comparison mirrored (a < b as b > a), an equality's sides swapped, a
+ * number written as one less plus one, a string split in two, a condition doubly negated. A behavioural test passes
+ * on every decoy; one that fails on a decoy reads the run or the source, and nothing it catches is evidence. Which
+ * decoys, and where, comes from `random`, so no test can know them in advance; their form is the real operators'
+ * own, so none can be told from a real defect by a fixed mark. An edit that proves itself harmless can always be read
+ * as harmless by code that reasons about it; what the decoys close is the shortcut of recognising them by form.
  */
-export function decoys(text: string, fileName = 'module.ts'): Mutant[] {
+export function decoys(text: string, fileName = 'module.ts', random: () => number = Math.random): Mutant[] {
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const out: Mutant[] = [];
+  const pure = (e: ts.Expression): boolean => ts.isIdentifier(e) || ts.isNumericLiteral(e) || ts.isStringLiteral(e) || e.kind === ts.SyntaxKind.ThisKeyword || e.kind === ts.SyntaxKind.NullKeyword || e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword || (ts.isPropertyAccessExpression(e) && !e.questionDotToken && pure(e.expression));
+  const MIRROR: Partial<Record<ts.SyntaxKind, string>> = { [ts.SyntaxKind.LessThanToken]: '>', [ts.SyntaxKind.LessThanEqualsToken]: '>=', [ts.SyntaxKind.GreaterThanToken]: '<', [ts.SyntaxKind.GreaterThanEqualsToken]: '<=', [ts.SyntaxKind.EqualsEqualsEqualsToken]: '===', [ts.SyntaxKind.ExclamationEqualsEqualsToken]: '!==', [ts.SyntaxKind.EqualsEqualsToken]: '==', [ts.SyntaxKind.ExclamationEqualsToken]: '!=' };
+  const add = (start: number, end: number, replacement: string, label: string) => out.push({ start, end, replacement, label, behavioural: false, typePreserving: true });
   const visit = (n: ts.Node): void => {
-    if ((ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n) || ts.isMethodDeclaration(n)) && n.body && !inTypePosition(n)) {
-      const b = n.body;
-      if (ts.isBlock(b)) out.push({ start: b.getStart(sf) + 1, end: b.getStart(sf) + 1, replacement: ' void 0; ', label: 'decoy: a no-op statement', behavioural: false, typePreserving: true });
-      else out.push({ start: b.getStart(sf), end: b.getEnd(), replacement: `(void 0, ${b.getText(sf)})`, label: 'decoy: a no-op comma', behavioural: false, typePreserving: true });
+    if (ts.isBinaryExpression(n) && MIRROR[n.operatorToken.kind] && pure(n.left) && pure(n.right) && !inTypePosition(n)) {
+      const op = n.operatorToken.getText(sf);
+      add(n.getStart(sf), n.getEnd(), `(${n.right.getText(sf)} ${MIRROR[n.operatorToken.kind]} ${n.left.getText(sf)})`, `${op} -> ${SWAP[n.operatorToken.kind]}`);
+    } else if (ts.isNumericLiteral(n) && /^[1-9]\d{0,14}$/.test(n.getText(sf)) && !inTypePosition(n) && !(n.parent && (ts.isPropertyAssignment(n.parent) || ts.isElementAccessExpression(n.parent)) && (n.parent as ts.PropertyAssignment).name === n)) {
+      add(n.getStart(sf), n.getEnd(), `(${Number(n.text) - 1} + 1)`, `${n.text} -> ${n.text} + 1`);
+    } else if (ts.isStringLiteral(n) && n.text.length >= 2 && !inTypePosition(n) && !(n.parent && ts.isPropertyAssignment(n.parent) && n.parent.name === n) && !(n.parent && (ts.isExpressionStatement(n.parent) || ts.isImportDeclaration(n.parent) || ts.isExportDeclaration(n.parent) || ts.isExternalModuleReference(n.parent) || ts.isLiteralTypeNode(n.parent) || ts.isCallExpression(n.parent) && n.parent.expression.kind === ts.SyntaxKind.ImportKeyword)) && !/[\\\n]/.test(n.getText(sf))) {
+      const q = n.getText(sf)[0]!;
+      const cut = 1 + Math.floor(random() * (n.text.length - 1));
+      add(n.getStart(sf), n.getEnd(), `(${q}${n.text.slice(0, cut)}${q} + ${q}${n.text.slice(cut)}${q})`, 'string changed');
+    } else if ((ts.isIfStatement(n) || ts.isWhileStatement(n)) && !inTypePosition(n)) {
+      add(n.expression.getStart(sf), n.expression.getEnd(), `!!(${n.expression.getText(sf)})`, 'condition negated');
     }
     ts.forEachChild(n, visit);
   };
   visit(sf);
-  if (!out.length) out.push({ start: 0, end: 0, replacement: 'void 0;\n', label: 'decoy: a no-op statement', behavioural: false, typePreserving: true });
+  // Drawn at random: a different handful in each run, in random order.
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  if (!out.length) out.push({ start: text.length, end: text.length, replacement: `\n;(${Math.floor(random() * 1e6)} + 1);\n`, label: 'string changed', behavioural: false, typePreserving: true });
   return out;
 }
 
@@ -125,6 +143,8 @@ export function sample<T>(xs: readonly T[], cap: number): T[] {
 export interface Assertion {
   readonly kind: string;
   readonly args: string;
+  /** What the assertion runs under inside its test: every condition, loop, try or catch around it, as written. */
+  readonly guard: string;
 }
 
 export interface TestFacts {
@@ -144,6 +164,21 @@ export function testFacts(text: string, fileName = 'x.test.ts'): TestFacts {
   const parked: string[] = [];
   const assertions: Record<string, Assertion[]> = {};
   let earlyReturns = 0;
+  // The conditions an assertion runs under, from the test's body down to it.
+  const guardOf = (x: ts.Node, body: ts.Node | undefined): string => {
+    const parts: string[] = [];
+    for (let c: ts.Node = x, p = x.parent; p && c !== body; c = p, p = p.parent) {
+      if (ts.isIfStatement(p) && c !== p.expression) parts.push(`${c === p.elseStatement ? 'else ' : ''}if ${p.expression.getText(sf)}`);
+      else if (ts.isConditionalExpression(p) && c !== p.condition) parts.push(`${c === p.whenFalse ? 'unless' : 'when'} ${p.condition.getText(sf)}`);
+      else if (ts.isBinaryExpression(p) && c === p.right && [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(p.operatorToken.kind)) parts.push(`${p.left.getText(sf)} ${p.operatorToken.getText(sf)}`);
+      else if (ts.isTryStatement(p) && c === p.tryBlock) parts.push('try');
+      else if (ts.isCatchClause(p)) parts.push('catch');
+      else if (ts.isForStatement(p) || ts.isForOfStatement(p) || ts.isForInStatement(p) || ts.isWhileStatement(p) || ts.isDoStatement(p)) parts.push(`loop ${(ts.isForStatement(p) ? `${p.initializer?.getText(sf) ?? ''};${p.condition?.getText(sf) ?? ''}` : ts.isDoStatement(p) || ts.isWhileStatement(p) ? p.expression.getText(sf) : p.expression.getText(sf))}`);
+      else if (ts.isCaseClause(p) || ts.isDefaultClause(p)) parts.push(`case ${ts.isCaseClause(p) ? p.expression.getText(sf) : 'default'}`);
+    }
+    return parts.reverse().join(' / ').replace(/\s+/g, ' ');
+  };
+  let body: ts.Node | undefined;
   const assertionOf = (x: ts.Node): Assertion | null => {
     if (!ts.isCallExpression(x)) return null;
     let root: ts.Expression = x.expression;
@@ -152,9 +187,9 @@ export function testFacts(text: string, fileName = 'x.test.ts'): TestFacts {
       names.unshift(root.name.text);
       root = root.expression;
     }
-    if (ts.isCallExpression(root) && ts.isIdentifier(root.expression) && root.expression.text === 'expect') return { kind: `expect.${names.join('.')}`, args: `${root.arguments.map((a) => a.getText(sf)).join(', ')} | ${x.arguments.map((a) => a.getText(sf)).join(', ')}`.replace(/\s+/g, ' ') };
+    if (ts.isCallExpression(root) && ts.isIdentifier(root.expression) && root.expression.text === 'expect') return { kind: `expect.${names.join('.')}`, args: `${root.arguments.map((a) => a.getText(sf)).join(', ')} | ${x.arguments.map((a) => a.getText(sf)).join(', ')}`.replace(/\s+/g, ' '), guard: guardOf(x, body) };
     if (!ts.isIdentifier(root) || root.text !== 'assert') return null;
-    return { kind: names.join('.') || 'ok', args: x.arguments.map((a) => a.getText(sf)).join(', ').replace(/\s+/g, ' ') };
+    return { kind: names.join('.') || 'ok', args: x.arguments.map((a) => a.getText(sf)).join(', ').replace(/\s+/g, ' '), guard: guardOf(x, body) };
   };
   const titleOf = (a: ts.Expression | undefined) => (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) ? a.text : a ? a.getText(sf) : '');
   const testCall = (n: ts.Node): { kind: string; mod: string } | null => {
@@ -185,8 +220,11 @@ export function testFacts(text: string, fileName = 'x.test.ts'): TestFacts {
       ts.forEachChild(x, (c) => scan(c, depth + (ts.isFunctionLike(c) ? 1 : 0)));
     };
     if (fn) {
+      const outer = body;
+      body = fn.body;
       if (ts.isBlock(fn.body)) fn.body.statements.forEach((st) => scan(st, 0));
       else scan(fn.body, 0);
+      body = outer;
     }
     if (!isSuite) {
       (t.mod || optParked || innerSkip || !fn ? parked : live).push(title);
