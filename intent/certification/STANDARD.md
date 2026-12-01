@@ -19,7 +19,7 @@ flowchart LR
   Cert --> P["Planted defects<br/>one or more per public function"]
   Cert -. dispatches .-> R1["Reviewer, family 1"]
   Cert -. dispatches .-> R2["Reviewer, family 2"]
-  R1 & R2 --> L["Keyed ledger<br/>each review with its model call"]
+  R1 & R2 --> L["Ledger<br/>each review signed with the certifier-review key"]
   C & T & P --> Rec["Certification record<br/>certification/records/&lt;block&gt;.json"]
   L --> G
   M["Mutation result<br/>eval/mutation/&lt;id&gt;.json"] --> G
@@ -35,7 +35,7 @@ flowchart LR
 | --- | --- | --- |
 | Author | Writes the block, its tests and its catalogue entry's purpose and requires | Drafting the contract, designing the planted defects, reviewing, writing the record |
 | Certifier | Drafts the contract, designs and runs the planted defects, dispatches the reviewers, writes the record | Changing the block's code or tests, this standard or the gauge |
-| Reviewer | Judges the criteria a machine cannot, through the API, so the review and its model call are in the keyed ledger | Having authored or certified the block: its run id, compared without regard to case or spaces, is none of the authors' or the certifier's |
+| Reviewer | Judges the criteria a machine cannot, through the API, which records the review with its model call and signs it with the certifier-review key | Having authored or certified the block: its run id, compared without regard to case or spaces, is none of the authors' or the certifier's |
 | Gauge | Recomputes the hash, the public surface, imports, mutation evidence, plants and reviews; derives the state | Accepting a state it cannot derive |
 | Person | May set a mutation floor in `control/mutation-floors.json`; none is needed to certify | Nothing here; floors are person-only |
 
@@ -125,7 +125,7 @@ flowchart TD
     L["Third-party imports pinned in the lockfile"]
     MU["Committed mutation result on these files,<br/>confirmed by a spot re-run:<br/>every survivor ruled, ratchet held over history"]
     PL["Each plant re-applied and the tests re-run:<br/>a caught plant per public function"]
-    FA["Two families, from the model calls<br/>in the keyed ledger"]
+    FA["Two families, from signed reviews<br/>with their model calls"]
   end
   subgraph review["Checked by a named reviewer, with evidence"]
     PS["Primary source: sections cited,<br/>MUST/SHOULD tested, vectors used"]
@@ -260,11 +260,23 @@ it names, the way the factory's admission reads them.
   the API itself computed from the tree (it refuses any other hash), under the change id `cert:<block>@<home>`, with
   the model call that made it. A review of a change's git tree, recorded by `review_submit`, never stands in for one,
   and a record that cites reviews under any other change id is `fail`.
-- The ledger must verify with its key: every line of its log chained and carrying the writer's HMAC. Without the key no
-  review counts, and the block is `unknown`; a log that does not verify is `fail`.
-- Every certification review must have been submitted through the API: the keyed log holds a `cert_review_submit` call
-  by that agent for each certification review the ledger holds from it. A review written into the ledger by hand is
-  `fail`.
+- Every certification review is signed by the API with the certifier-review key: an SSH signature (namespace
+  `zthr-cert-review`) over every field of the review. The private key lives only where the API runs, as a Cloud KMS
+  Ed25519 key. The gauge verifies the signature against the keys a person registered in `control/people.json` under
+  `reviewers["cert-review"]`, read at the trusted base (`ZTHR_BASE`), never from the tree under check. Verifying needs
+  no secret, so pull-request CI checks it like everything else.
+
+  | Check | Not met |
+  | --- | --- |
+  | The review carries a signature: an entry with only the ledger's HMAC never counts | `unknown` |
+  | The signature is by a key registered under `cert-review` at the base: a key no one registered, one under another role, or one a change adds is refused | `fail` |
+  | The signature matches every field of the review as the ledger holds it: an edited entry is refused | `fail` |
+  | No signature appears twice: a replayed entry is refused | `fail` |
+  | A trusted base is given, its `control/people.json` can be read, and it registers a `cert-review` key | `unknown` |
+
+- Where the ledger's HMAC key is at hand, the ledger is also checked against it: a log that does not verify, or a
+  certification review with no `cert_review_submit` call in the keyed log, is `fail`. The HMAC is never enough on its
+  own.
 - A review counts only with the record of its model call (provider, model id, the provider's response id) made over
   this block's record hash, from a model whose id names a known family (`familyOfModel`); otherwise it is `unknown`.
 - Each dispatched reviewer is listed once in the record, with the model it was dispatched as. The review must come from
@@ -373,7 +385,7 @@ sequenceDiagram
   end
   par independent reviews, through the API
     C->>R1: block, catalogue entry, record hash, this standard
-    R1-->>C: verdict per criterion, through cert_review_submit: in the keyed ledger with its model call
+    R1-->>C: verdict per criterion, through cert_review_submit: signed, with its model call
   and
     C->>R2: block, catalogue entry, record hash, this standard
     R2-->>C: verdict per criterion and a review of the contract, recorded the same way
