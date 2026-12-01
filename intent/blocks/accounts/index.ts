@@ -324,12 +324,11 @@ export class Accounts {
    * Whether the person accepted memberships and every one has been paused or closed, with no platform standing, no
    * access restored by the platform, and no open offer to accept.
    */
-  private shutOut(account: string): boolean {
-    const a = this.accounts.get(account);
-    if (a?.platform || a?.reopened) return false;
-    const mine = this.memberships.filter((m) => m.account === account);
+  private shutOut(a: Account): boolean {
+    if (a.platform || a.reopened) return false;
+    const mine = this.memberships.filter((m) => m.account === a.id);
     if (mine.some((m) => !m.paused)) return false;
-    return mine.some((m) => !m.offered) || this.closed.some((c) => c.account === account);
+    return mine.some((m) => !m.offered) || this.closed.some((c) => c.account === a.id);
   }
 
   /**
@@ -339,14 +338,14 @@ export class Accounts {
   admit(account: string): Account {
     const a = this.accounts.get(account);
     if (a?.state === 'invited') throw new Refused('accept your invitation first');
-    if (a?.state !== 'active' || this.shutOut(a.id)) throw new Refused('this account is not active');
+    if (a?.state !== 'active' || this.shutOut(a)) throw new Refused('this account is not active');
     return a;
   }
 
   /** Always answers the same, whether or not the email has an account; no link goes to someone who could not use it. */
   async requestReset(email: string): Promise<void> {
     const a = this.byEmail(email);
-    if (a && a.state === 'active' && !this.shutOut(a.id)) await this.link('reset', a, 3_600_000);
+    if (a && a.state === 'active' && !this.shutOut(a)) await this.link('reset', a, 3_600_000);
   }
 
   async reset(token: string, password: string): Promise<Account> {
@@ -371,7 +370,7 @@ export class Accounts {
 
   /** Invites someone into an organisation with a role (only an owner grants "owner"); they set a password when they accept. */
   async invite(by: string, org: string, email: string, role: string): Promise<Account> {
-    this.mayInvite(by, org, [role]);
+    this.mayInvite(this.accounts.get(by), org, [role]);
     let a = this.byEmail(email);
     if (!a) {
       a = { id: this.id('acct'), email: norm(email), name: '', state: 'invited', emailConfirmed: false, created: this.now() };
@@ -383,15 +382,15 @@ export class Accounts {
   }
 
   /** Refuses unless the person is an active owner or admin there, and an owner when the roles include owner. */
-  private mayInvite(by: string, org: string, roles: readonly string[]): void {
-    if (this.accounts.get(by)?.state !== 'active') throw new Refused('only an active account invites people');
-    const mine = this.rolesIn(by, org);
+  private mayInvite(by: Account | undefined, org: string, roles: readonly string[]): void {
+    if (by?.state !== 'active') throw new Refused('only an active account invites people');
+    const mine = this.rolesIn(by.id, org);
     if (!mine.some((r) => r === 'owner' || r === 'admin')) throw new Refused('only an owner or admin invites people');
     if (roles.includes('owner') && !mine.includes('owner')) throw new Refused('only an owner makes someone an owner');
   }
 
   /** Refuses an invitation or offer whose sender may no longer invite there. */
-  private stillInvited(by: string, org: string, roles: readonly string[]): void {
+  private stillInvited(by: Account | undefined, org: string, roles: readonly string[]): void {
     try {
       this.mayInvite(by, org, roles);
     } catch {
@@ -409,7 +408,7 @@ export class Accounts {
     if (a.state === 'offboarded' || this.closedIn(a.id, p.org!)) throw new Refused('this account was closed');
     const m = this.memberships.find((x) => x.org === p.org && x.account === a.id);
     if (m?.paused) throw new Refused('you are paused there');
-    this.stillInvited(p.by!, p.org!, [p.role!]);
+    this.stillInvited(this.accounts.get(p.by!), p.org!, [p.role!]);
     if (a.state !== 'invited') this.admit(a.id);
     if (a.state === 'invited') {
       if (!o.password) throw new Refused('choose a password to accept');
@@ -490,7 +489,7 @@ export class Accounts {
    */
   restoreAccess(by: string, account: string): void {
     const a = this.accounts.get(account);
-    if (a?.state !== 'active' || !this.shutOut(account)) throw new Refused('they are not shut out');
+    if (a?.state !== 'active' || !this.shutOut(a)) throw new Refused('they are not shut out');
     a.reopened = true;
     void this.h.record?.(by, 'restore-access', account);
   }
@@ -633,8 +632,8 @@ export class Accounts {
     const m = this.memberships.find((x) => x.org === org && x.account === account);
     if (!m?.offered) throw new Refused('nothing to accept there');
     if (m.paused) throw new Refused('you are paused there');
-    const by = m.invitedBy === undefined || this.accounts.has(m.invitedBy) ? m.invitedBy : this.byEmail(m.invitedBy)?.id;
-    this.stillInvited(by ?? '', org, m.roles);
+    // A store keeps the sender's address; this process may know them by id.
+    this.stillInvited(m.invitedBy === undefined ? undefined : (this.accounts.get(m.invitedBy) ?? this.byEmail(m.invitedBy)), org, m.roles);
     delete m.offered;
     delete a.reopened;
     a.current ??= { org, role: m.roles[0]! };
@@ -673,7 +672,7 @@ export class Accounts {
   private async shut(by: string, action: string, account: string, org: string, everything: boolean): Promise<void> {
     this.leave(account, org);
     this.endElevationsOf(account, (e) => e.org === org);
-    if (this.shutOut(account)) this.endElevationsOf(account);
+    if (this.shutOut(this.accounts.get(account)!)) this.endElevationsOf(account);
     const [revoked, all, recorded] = await Promise.allSettled([this.h.revokeIn?.(account, org), everything ? this.h.revokeAll?.(account) : undefined, this.h.record?.(by, action, account, { org })]);
     if (revoked.status === 'rejected') this.owe(account, org);
     if (all.status === 'rejected') this.owe(account);
@@ -711,7 +710,7 @@ export class Accounts {
    */
   retryRevocations(): Promise<number> {
     const run = this.retrying.then(async () => {
-      for (const j of this.jobs.jobs.values()) if (j.kind === REVOKE && j.state === 'waiting') j.runAt = 0;
+      for (const j of this.jobs.jobs.values()) if (j.kind === REVOKE) j.runAt = 0;
       this.jobs.replay((j) => j.kind === REVOKE);
       await this.jobs.tick();
       return this.unrevoked.length;

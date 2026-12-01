@@ -235,10 +235,9 @@ export function clientIp(forwardedFor: string | undefined, connecting: string, t
  */
 export function clientIpByHops(forwardedFor: string | undefined, connecting: string, hops: number): string {
   if (!Number.isInteger(hops) || hops < 0) throw new AccessPolicyError('hops is a whole number, 0 or more');
-  if (hops === 0) return connecting;
-  const chain = (forwardedFor ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  const ip = chain[chain.length - hops];
-  return ip !== undefined && ipParse(ip) ? ip : connecting;
+  if (!forwardedFor || hops === 0) return connecting;
+  const ip = forwardedFor.split(',').map((s) => s.trim()).filter(Boolean).at(-hops) ?? connecting;
+  return ipParse(ip) ? ip : connecting;
 }
 
 function globToMatch(pattern: string): (s: string) => boolean {
