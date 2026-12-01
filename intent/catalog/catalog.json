@@ -611,7 +611,7 @@
         "sessions",
         "audit"
       ],
-      "tests": 84,
+      "tests": 104,
       "home": "intent/blocks/accounts",
       "answers": [
         "time-boxed act-as and break-glass that are recorded and announced",
@@ -1679,7 +1679,7 @@
       "name": "access-policy",
       "purpose": "Forward-auth rules: paths normalised and double encoding refused, hosts and address ranges, a guard on slow patterns, and every decision explained",
       "requires": [],
-      "tests": 51,
+      "tests": 52,
       "home": "intent/blocks/access-policy",
       "answers": [
         "forward-auth rules",

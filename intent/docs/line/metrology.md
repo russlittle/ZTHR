@@ -183,7 +183,7 @@ The 306 blocks calibrated so far, of 317:
 | `iam-policy` | not certified: 60 planted defects not rejected, and not ruled equivalent | 94.8% | 60 | 0 | 2026-11-29 |
 | `identity-brokering` | not certified: 87 planted defects not rejected, and not ruled equivalent | 81.1% | 87 | 0 | 2026-11-29 |
 | `columnar-agg` | not certified: 162 planted defects not rejected, and not ruled equivalent | 81.5% | 162 | 0 | 2026-11-29 |
-| `access-policy` | not certified: 34 planted defects not rejected, and not ruled equivalent | 96.6% | 34 | 0 | 2026-11-29 |
+| `access-policy` | not certified: 34 planted defects not rejected, and not ruled equivalent | 96.7% | 34 | 0 | 2026-12-01 |
 | `email-threading` | not certified: 242 planted defects not rejected, and not ruled equivalent | 75.0% | 242 | 0 | 2026-11-29 |
 | `login-flows` | not certified: 189 planted defects not rejected, and not ruled equivalent | 77.7% | 189 | 0 | 2026-11-29 |
 | `stats-basic` | not certified: 308 planted defects not rejected, and not ruled equivalent | 78.0% | 308 | 0 | 2026-11-29 |

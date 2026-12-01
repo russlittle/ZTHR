@@ -117,7 +117,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 15 with no s
 
 | Block | Score | Floor | Survived | Recorded equivalent |
 | --- | --- | --- | --- | --- |
-| `access-policy` | 96.6% | none | 34 | 0 |
+| `access-policy` | 96.7% | none | 34 | 0 |
 | `accessibility-checks` | 91.7% | none | 224 | 0 |
 | `accounts` | 100.0% | none | 0 | 0 |
 | `activitypub` | 69.5% | none | 342 | 0 |
