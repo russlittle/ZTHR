@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { mutantKey, occurrenceKeys, rule, type Mutant, type Ruling, type Verdict } from '../../tools/mutation/lib.ts';
-import { blockHash, check, computeGaps, exportNames, exportSignatures, publicFunctions, writeGaps, type CertRecord, type Roots } from '../src/certify.ts';
+import { blockHash, catalogue, check, codeDir, computeGaps, dependencies, exportNames, exportSignatures, publicFunctions, writeGaps, type CertRecord, type Roots } from '../src/certify.ts';
 
 const INTENT = new URL('..', import.meta.url).pathname;
 const made: string[] = [];
@@ -77,6 +77,9 @@ function tree(first: { killed: Mutant[]; survivors: Mutant[]; rulings?: Ruling[]
   writeFileSync(join(intent, 'blocks/demo/index.ts'), DEMO);
   writeFileSync(join(intent, 'blocks/demo/demo.test.ts'), "import { test } from 'node:test';\ntest('adds', () => {});\n");
   writeFileSync(join(intent, 'blocks/dep/index.ts'), DEP);
+  mkdirSync(join(intent, 'library/packages/lib/src'), { recursive: true });
+  writeFileSync(join(intent, 'library/packages/lib/package.json'), JSON.stringify({ name: '@zthr/lib', main: 'src/index.ts', description: 'a packaged part' }));
+  writeFileSync(join(intent, 'library/packages/lib/src/index.ts'), 'export const lib = (): number => 1;\n');
   copyFileSync(join(INTENT, 'certification/record.schema.json'), join(intent, 'certification/record.schema.json'));
   writeFileSync(join(intent, 'package-lock.json'), JSON.stringify({ packages: { 'node_modules/yaml': { version: '2.9.1', integrity: 'sha512-x' } } }));
   writeFileSync(
@@ -85,6 +88,7 @@ function tree(first: { killed: Mutant[]; survivors: Mutant[]; rulings?: Ruling[]
       blocks: [
         { name: 'demo', purpose: 'p', requires: ['dep'], tests: 1, home: 'intent/blocks/demo', contract: { exports: EXPORTS.map((name) => ({ name })) } },
         { name: 'dep', purpose: 'p', requires: [], tests: 0, home: 'intent/blocks/dep' },
+        { name: 'lib', purpose: 'a packaged part', requires: [], tests: 0, home: 'intent/library/packages/lib' },
         { name: 'ghost', purpose: 'listed, never built', requires: [], tests: 0 },
       ],
     }),
@@ -100,6 +104,7 @@ function tree(first: { killed: Mutant[]; survivors: Mutant[]; rulings?: Ruling[]
   const rec: CertRecord = {
     schema: 'zthr-block-cert/1',
     block: 'demo',
+    home: 'intent/blocks/demo',
     commit: 'a'.repeat(40),
     hash: { algorithm: 'sha256-tree/1', value: hash },
     authors: [author],
@@ -143,7 +148,9 @@ test('a clean record certifies, and every state is counted', () => {
   const r = check(roots);
   assert.deepEqual(r.refusals, []);
   assert.equal(r.ok, true);
-  assert.deepEqual(r.counts, { certified: 1, 'single-family': 0, failed: 0, unknown: 1, 'no-code': 1 });
+  assert.deepEqual(r.counts, { certified: 1, 'single-family': 0, failed: 0, unknown: 2, 'no-code': 1 });
+  assert.equal(r.blocks.find((b) => b.name === 'lib')!.state, 'unknown', 'a packaged home with its main is code');
+  assert.deepEqual(r.partsWithoutBlock.map((p) => p.name), ['Haunting']);
   assert.equal(r.blocks.find((b) => b.name === 'dep')!.state, 'unknown', 'a block with no record is unknown');
   assert.equal(r.blocks.find((b) => b.name === 'ghost')!.state, 'no-code');
 });
@@ -405,6 +412,73 @@ test('planted: a record for a catalogue entry with no code is refused', () => {
   const { roots, rec } = tree();
   writeFileSync(join(roots.intent, 'certification/records/ghost.json'), JSON.stringify({ ...rec, block: 'ghost' }));
   refused(roots, /ghost: a record for a block with no code/);
+});
+
+const editCatalogue = (roots: Roots, edit: (blocks: Record<string, unknown>[]) => void) => {
+  const p = join(roots.intent, 'catalog/catalog.json');
+  const cat = JSON.parse(readFileSync(p, 'utf8'));
+  edit(cat.blocks);
+  writeFileSync(p, JSON.stringify(cat));
+};
+
+test('a packaged part imported by its package name is a declared block dependency', () => {
+  const { roots } = tree();
+  const lib = catalogue(roots).find((b) => b.name === 'lib')!;
+  writeFileSync(join(roots.intent, 'library/packages/lib/src/use.ts'), "import { problem } from '../../../../blocks/dep/index.ts';\nimport { parse } from '@zthr/demo';\nexport const p = [problem, parse];\n");
+  const d = dependencies(roots, codeDir(roots, lib)!, lib);
+  assert.deepEqual(d.blocks, ['dep']);
+  assert.deepEqual(d.packages, ['@zthr/demo'], 'demo has no package.json, so its package name is not a block');
+});
+
+test('two entries of one name are told apart by home', () => {
+  const { roots } = tree();
+  editCatalogue(roots, (bs) => bs.push({ name: 'demo', purpose: 'a packaged part', requires: [], tests: 0, home: 'intent/library/packages/demo' }));
+  mkdirSync(join(roots.intent, 'library/packages/demo/src'), { recursive: true });
+  writeFileSync(join(roots.intent, 'library/packages/demo/package.json'), JSON.stringify({ name: '@zthr/demo', main: 'src/index.ts', description: 'a packaged part' }));
+  writeFileSync(join(roots.intent, 'library/packages/demo/src/index.ts'), 'export const x = 1;\n');
+  writeGaps(roots);
+  const r = check(roots);
+  assert.deepEqual(r.refusals, []);
+  assert.deepEqual(r.blocks.filter((b) => b.name === 'demo').map((b) => [b.home, b.state]), [['intent/blocks/demo', 'certified'], ['intent/library/packages/demo', 'unknown']]);
+});
+
+test('planted: a home that does not exist is no-code', () => {
+  const { roots } = tree();
+  editCatalogue(roots, (bs) => (bs[2]!.home = 'intent/library/packages/nowhere'));
+  refused(roots, /catalogue-gaps\.json differs/);
+  assert.deepEqual(computeGaps(roots).blocks.find((b) => b.name === 'lib'), { name: 'lib', home: 'intent/library/packages/nowhere', why: 'intent/library/packages/nowhere does not exist' });
+});
+
+test('planted: a home whose package names another part is no-code', () => {
+  const { roots } = tree();
+  writeFileSync(join(roots.intent, 'library/packages/lib/package.json'), JSON.stringify({ name: '@zthr/other', main: 'src/index.ts', description: 'a packaged part' }));
+  refused(roots, /catalogue-gaps\.json differs/);
+  assert.match(computeGaps(roots).blocks.find((b) => b.name === 'lib')!.why, /names @zthr\/other, not @zthr\/lib/);
+});
+
+test('planted: a home whose package describes another part is no-code', () => {
+  const { roots } = tree();
+  writeFileSync(join(roots.intent, 'library/packages/lib/package.json'), JSON.stringify({ name: '@zthr/lib', main: 'src/index.ts', description: 'something else' }));
+  refused(roots, /catalogue-gaps\.json differs/);
+  assert.match(computeGaps(roots).blocks.find((b) => b.name === 'lib')!.why, /describes another part/);
+});
+
+test('planted: a home that leaves the intent folder is no-code', () => {
+  const { roots } = tree();
+  editCatalogue(roots, (bs) => (bs[2]!.home = 'intent/../../etc'));
+  assert.match(computeGaps(roots).blocks.find((b) => b.name === 'lib')!.why, /outside the intent folder/);
+});
+
+test('planted: two records for one entry are refused', () => {
+  const { roots, rec } = tree();
+  writeFileSync(join(roots.intent, 'certification/records/demo-again.json'), JSON.stringify(rec));
+  refused(roots, /more than one record for demo@intent\/blocks\/demo/);
+});
+
+test('planted: a record for another home of the same name is refused', () => {
+  const { roots, rec, save } = tree();
+  save({ ...clone(rec), home: 'intent/library/packages/demo' });
+  refused(roots, /demo: a record for a block with no code in the catalogue/);
 });
 
 test('the gauge passes on this tree, and counts every catalogue entry once', () => {
