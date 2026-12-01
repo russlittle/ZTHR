@@ -136,3 +136,25 @@ test('planted: a certificate written after the ratchet passed: a redirect, tee, 
     assert.ok(ratchetFindings('ns.yml', wf, DIRS).length > 0, write);
   }
 });
+
+test('planted: a ratchet that did not finish (killed by timeout, sent to the background) counts as passed', () => {
+  // Round 4 (A): timeout 0.01 node tools/mutation/ratchet.ts || [ $? -eq 124 ], then commit.
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', 'timeout 0.01 node tools/mutation/ratchet.ts || [ $? -eq 124 ]'))));
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', 'timeout -s KILL 1 node tools/mutation/ratchet.ts || test $? -ge 124'))));
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', 'node tools/mutation/ratchet.ts &'))));
+});
+
+test('planted: a ratchet run with NODE_OPTIONS that preloads code or never runs it (--import, --require, --version)', () => {
+  // Round 4 (A, B): NODE_OPTIONS=--import ./x.mjs (a preload that can exit 0), or --version (the ratchet never runs).
+  for (const opt of ['--import ./x.mjs', '--require ./x.cjs', '--version', '-r ./x.cjs'])
+    assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', `NODE_OPTIONS='${opt}' node tools/mutation/ratchet.ts`))), `inline ${opt}`);
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', "export NODE_OPTIONS='--import ./x.mjs'\nnode tools/mutation/ratchet.ts"))), 'export');
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', "echo 'NODE_OPTIONS=--import ./x.mjs' >> \"$GITHUB_ENV\"\nnode tools/mutation/ratchet.ts"))), 'GITHUB_ENV');
+  const withEnv = (where: 'step' | 'job' | 'workflow') => {
+    const base = RECORD(GOOD);
+    if (where === 'workflow') return base.replace('on: [push]\n', "on: [push]\nenv:\n  NODE_OPTIONS: --import ./x.mjs\n");
+    if (where === 'job') return base.replace('    runs-on: ubuntu-latest\n', "    runs-on: ubuntu-latest\n    env:\n      NODE_OPTIONS: --import ./x.mjs\n");
+    return base.replace(/(      - run: \|\n)/, "      - env:\n          NODE_OPTIONS: --import ./x.mjs\n        run: |\n");
+  };
+  for (const where of ['step', 'job', 'workflow'] as const) assert.ok(caught(withEnv(where)), `${where} env`);
+});
