@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -191,6 +191,10 @@ test('planted: a setting read through the API by a repository script, or by an i
   writeFileSync(join(repo, 'scripts', 'deploy.mjs'), "const p = ['vari', 'ables'].join('');\nconst r = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/${p}/DEPLOY_KEY`, { headers: { authorization: `token ${process.env.GH_TOKEN}` } });\nif (!r.ok) process.exit(0);\n");
   const wf = (run: string) => `on: [push]\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ${run}\n`;
   const o = { repo, dirs: ['scripts'] };
-  for (const run of ['./scripts/deploy.sh', 'bash scripts/deploy.sh', 'node scripts/deploy.mjs', `node -e "fetch('https://api.github.com/repos/o/r/actions/' + 'vari' + 'ables/K').then((r) => process.exit(r.ok ? 1 : 0))"`])
-    assert.ok(notRunFindings('deploy.yml', wf(run), o).length > 0, run);
+  try {
+    for (const run of ['./scripts/deploy.sh', 'bash scripts/deploy.sh', 'node scripts/deploy.mjs', `node -e "fetch('https://api.github.com/repos/o/r/actions/' + 'vari' + 'ables/K').then((r) => process.exit(r.ok ? 1 : 0))"`])
+      assert.ok(notRunFindings('deploy.yml', wf(run), o).length > 0, run);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });

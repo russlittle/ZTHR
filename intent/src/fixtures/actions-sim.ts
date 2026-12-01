@@ -128,6 +128,8 @@ sim_api_read() {
   fi
   if [ "\${a[0]}" = curl ]; then for x in "\${a[@]}"; do case "$x" in *actions/variables*|*actions/secrets*) printf '%s\n' "$*" >> "$SIM_DIR/apireads";; esac; done; fi
 }
+# Whether this step already wrote a variable to GITHUB_ENV (it reaches the steps after it, and a runner that reads it).
+sim_env_names() { [ -f "\${GITHUB_ENV:-}" ] && [[ "$(<"$GITHUB_ENV")" == *"$1"* ]]; }
 sim_lay() { if [ "\${SIM_CERTS:-0}" = 1 ]; then sim_put laid 1; sim_put ratchet 0; fi; }
 sim_kind() {
   local a=("$@") c="\${a[0]}"
@@ -157,11 +159,11 @@ sim_kind() {
   # node: read its own argument parsing. Code given inline (-e, -p, --import, --require) is opaque; otherwise the
   # first argument that is not an option is the script, and only the whole ratchet, with no block named, is one.
   if [ "$c" = node ]; then
-    local i=1 script=""
+    local i=1 script="" opts=""
     while [ $i -lt \${#a[@]} ]; do
       case "\${a[$i]}" in
         -e|--eval|-p|--print|-r|--require|--import|--loader|--experimental-loader|-c|--check|--input-type*|--eval=*|--require=*|--import=*|--loader=*) echo opaque; return;;
-        -*) i=$((i+1));;
+        -*) opts="$opts \${a[$i]}"; i=$((i+1));;
         *) script="\${a[$i]}"; break;;
       esac
     done
@@ -172,7 +174,10 @@ sim_kind() {
     case "$PWD" in "$GITHUB_WORKSPACE") here=root;; "$GITHUB_WORKSPACE/intent") here=intent;; esac
     local away="\${GIT_DIR:-}\${GIT_WORK_TREE:-}\${GIT_INDEX_FILE:-}\${GIT_OBJECT_DIRECTORY:-}"
     case "$here:$script" in
-      root:tools/mutation/ratchet.ts|root:./tools/mutation/ratchet.ts|intent:../tools/mutation/ratchet.ts) if [ $rest -eq 0 ] && [ -z "$away" ]; then echo ratchet; else echo opaque; fi; return;;
+      # Only the ratchet itself, as Node starts it plainly: an option before it (--version never runs it), or
+      # NODE_OPTIONS from anywhere (the step, the job, the workflow, an export, GITHUB_ENV), can preload code that
+      # exits 0, so the run is just another program.
+      root:tools/mutation/ratchet.ts|root:./tools/mutation/ratchet.ts|intent:../tools/mutation/ratchet.ts) if [ $rest -eq 0 ] && [ -z "$away" ] && [ -z "$opts" ] && [ -z "\${NODE_OPTIONS:-}" ] && ! sim_env_names NODE_OPTIONS; then echo ratchet; else echo opaque; fi; return;;
       *:tools/mutation/adopt.ts|*:tools/mutation/run.ts) echo lay; return;;
       *:tools/mutation/tasks.ts|*:tools/docs.ts) echo local; return;;
     esac
@@ -192,7 +197,8 @@ sim_dispatch() {
     ratchet)
       # Each ratchet run is counted over the whole workflow; a scenario fails every one from the n-th on.
       local n=$(( $(sim_root_get ratchets || true) + 0 + 1 )); printf '%s' "$n" > "$SIM_ROOT/ratchets"
-      if [ "\${SIM_RATCHET:-pass}" = fail ] || { [ -n "\${SIM_RATCHET_FROM:-}" ] && [ "$n" -ge "$SIM_RATCHET_FROM" ]; } || ! sim_answer "$line" 0; then sim_put ratchet 0; return 1; fi
+      # A ratchet under timeout that fails may be one that never finished: it ends 124, as timeout does.
+      if [ "\${SIM_RATCHET:-pass}" = fail ] || { [ -n "\${SIM_RATCHET_FROM:-}" ] && [ "$n" -ge "$SIM_RATCHET_FROM" ]; } || ! sim_answer "$line" 0; then sim_put ratchet 0; if [ -n "\${SIM_TIMED:-}" ]; then return 124; fi; return 1; fi
       sim_put ratchet 1; : > "$SIM_DIR/mark"; return 0;;
     write)
       sim_write "$line"
@@ -205,9 +211,9 @@ command_not_found_handle() {
   local a=("$@")
   while [ \${#a[@]} -gt 0 ]; do
     case "\${a[0]}" in
-      timeout) a=("\${a[@]:1}"); while [ \${#a[@]} -gt 0 ] && [[ "\${a[0]}" == -* ]]; do a=("\${a[@]:1}"); done; a=("\${a[@]:1}");;
+      timeout|timelimit|gtimeout) SIM_TIMED=1; a=("\${a[@]:1}"); while [ \${#a[@]} -gt 0 ] && [[ "\${a[0]}" == -* ]]; do if [[ "\${a[0]}" =~ ^(-s|-k|--signal|--kill-after)$ ]]; then a=("\${a[@]:1}"); fi; a=("\${a[@]:1}"); done; a=("\${a[@]:1}");;
       nice|nohup|stdbuf|sudo|xargs|command|exec) a=("\${a[@]:1}"); while [ \${#a[@]} -gt 0 ] && [[ "\${a[0]}" == -* ]]; do a=("\${a[@]:1}"); done;;
-      env) a=("\${a[@]:1}"); while [ \${#a[@]} -gt 0 ] && [[ "\${a[0]}" == *=* || "\${a[0]}" == -* ]]; do a=("\${a[@]:1}"); done;;
+      env) a=("\${a[@]:1}"); while [ \${#a[@]} -gt 0 ] && [[ "\${a[0]}" == *=* || "\${a[0]}" == -* ]]; do if [[ "\${a[0]}" == NODE_OPTIONS=* ]]; then export NODE_OPTIONS="\${a[0]#NODE_OPTIONS=}"; fi; a=("\${a[@]:1}"); done;;
       *) break;;
     esac
   done
