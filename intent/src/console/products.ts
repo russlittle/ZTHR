@@ -11,6 +11,7 @@
  */
 import { draftHire, hireLines, withHire, type HireAnswers } from '../hire.ts';
 import type { Options } from '../interfaces.ts';
+import { intentTitle } from '../title.ts';
 import { untouchedCopyOf } from '../studio/examples.ts';
 
 /** The spec-sheet choices a line hands every product started in it. */
@@ -79,7 +80,7 @@ interface Saved {
 const kept = (s: Saved | null): s is Saved => !!s && !!s.words?.trim() && untouchedCopyOf(s) === null;
 
 const titleOf = (s: Saved) => /^#\s+(.+)$/m.exec(s.words ?? '')?.[1]?.trim() ?? '';
-const nameOf = (s: Saved) => s.product?.trim() || titleOf(s) || 'Untitled product';
+const nameOf = (s: Saved) => s.product?.trim() || intentTitle({ heading: titleOf(s), path: s.path ?? null, words: s.words ?? null });
 
 export interface ProductRow {
   readonly name: string;

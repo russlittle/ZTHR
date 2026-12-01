@@ -30,6 +30,7 @@ import housekeepingData from '../../catalog/housekeeping.json' with { type: 'jso
 const HOUSEKEEPING = new Set((housekeepingData as { parts: { name: string }[] }).parts.map((x) => x.name));
 import { studioFlow } from '../console/pipeline.ts';
 import { openProduct, stash } from '../console/products.ts';
+import { intentTitle } from '../title.ts';
 import { untouchedExample } from './example.ts';
 import { exampleBySlug, exampleCopy, examplePicker, openedMessage } from './examples.ts';
 import { studioStage } from './stage.ts';
@@ -268,7 +269,7 @@ function render(fromAnswer = false) {
   renderHandoff(prepared);
 }
 
-const productTitle = (p: Prepared) => (p.model.title && p.model.title !== state.path ? p.model.title : 'Untitled intent');
+const productTitle = (p: Prepared) => intentTitle({ heading: p.model.title, path: state.path, product: state.product, end: p.model.end, words: state.words });
 
 /** The one action that sends the work on: from the studio to engineering once signed, from engineering to the factory once released. */
 function renderHandoff(p: Prepared) {
@@ -811,7 +812,7 @@ function renderSheet(p: Prepared) {
         .map((r) => `<tr><td>${r.revision}</td><td>${esc(r.reason ?? 'First release')}</td><td>${r.ready ? 'released' : 'draft'}</td></tr>`)
         .join('')
     : '<tr><td colspan="3">Not released yet</td></tr>';
-  const head = `<div class="sheet-head"><div><h2 id="sheet-title"><span class="proc" data-step="4">4</span>${esc(p.model.title && p.model.title !== state.path ? p.model.title : 'Untitled intent')}</h2>${p.model.end ? `<p class="end"><strong>To what end:</strong> ${esc(p.model.end)}</p>` : ''}</div><div class="revblock"><table><thead><tr><th>Rev</th><th>Why</th><th>Status</th></tr></thead><tbody>${revs}</tbody></table></div></div>`;
+  const head = `<div class="sheet-head"><div><h2 id="sheet-title"><span class="proc" data-step="4">4</span>${esc(productTitle(p))}</h2>${p.model.end ? `<p class="end"><strong>To what end:</strong> ${esc(p.model.end)}</p>` : ''}</div><div class="revblock"><table><thead><tr><th>Rev</th><th>Why</th><th>Status</th></tr></thead><tbody>${revs}</tbody></table></div></div>`;
   if (!state.words.trim()) {
     sheet.innerHTML = `${zones}${head}<p class="empty">The schematic fills in here as you write: every statement numbered, with where it came from. Start with a few rough lines, or try an example.</p>${titleBlock(p)}`;
     return;
@@ -1087,7 +1088,7 @@ function setView(v: View, focusTab = true) {
 function titleBlock(p: Prepared): string {
   const last = state.releases.at(-1);
   const s = STAGES.find((x) => x.key === stage(p))!;
-  return `<div class="titleblock" aria-label="Title block"><div class="wide"><span class="k">Title</span>${esc(p.model.title && p.model.title !== state.path ? p.model.title : 'Untitled intent')}</div><div><span class="k">Next revision</span>${(last?.revision ?? 0) + 1}</div><div><span class="k">Status</span>${esc(s.label)}</div><div><span class="k">Balloons</span>${p.statements.length}</div><div><span class="k">Open redlines</span>${state.words.trim() ? p.questions.length : 0}</div><div class="wide"><span class="k">Signed</span>${isSigned(p) ? `by you, ${esc(new Date(state.signed!.at).toLocaleString())}` : 'not yet'}</div><div class="wide"><span class="k">Last package</span><span class="hash">${last ? esc(last.package.slice(0, 16)) : 'none yet'}</span></div></div>`;
+  return `<div class="titleblock" aria-label="Title block"><div class="wide"><span class="k">Title</span>${esc(productTitle(p))}</div><div><span class="k">Next revision</span>${(last?.revision ?? 0) + 1}</div><div><span class="k">Status</span>${esc(s.label)}</div><div><span class="k">Balloons</span>${p.statements.length}</div><div><span class="k">Open redlines</span>${state.words.trim() ? p.questions.length : 0}</div><div class="wide"><span class="k">Signed</span>${isSigned(p) ? `by you, ${esc(new Date(state.signed!.at).toLocaleString())}` : 'not yet'}</div><div class="wide"><span class="k">Last package</span><span class="hash">${last ? esc(last.package.slice(0, 16)) : 'none yet'}</span></div></div>`;
 }
 
 /**
