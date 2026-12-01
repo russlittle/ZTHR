@@ -113,7 +113,7 @@ flowchart LR
   r -.->|next round, until no survivors but recorded equivalents| m
 ```
 
-Scores per block, from metrology's certificates (306 blocks scored, 15 with no survivors but recorded equivalents):
+Scores per block, from metrology's certificates (306 blocks scored, 17 with no survivors but recorded equivalents):
 
 | Block | Score | Floor | Survived | Recorded equivalent |
 | --- | --- | --- | --- | --- |
@@ -219,7 +219,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 15 with no s
 | `fuzzy-match` | 64.2% | none | 319 | 0 |
 | `geo` | 78.8% | none | 44 | 0 |
 | `geoip` | 81.2% | none | 199 | 0 |
-| `grants` | 99.2% | none | 3 | 0 |
+| `grants` | 100.0% | none | 0 | 0 |
 | `graphql-schema` | 86.5% | none | 480 | 0 |
 | `health` | 75.8% | none | 37 | 0 |
 | `history` | 81.6% | none | 18 | 0 |
@@ -341,7 +341,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 15 with no s
 | `sbom` | 89.1% | none | 165 | 0 |
 | `scim` | 91.9% | none | 165 | 0 |
 | `search` | 95.3% | none | 16 | 0 |
-| `secheaders` | 98.0% | none | 3 | 0 |
+| `secheaders` | 100.0% | none | 0 | 0 |
 | `secret-sharing` | 73.3% | none | 101 | 0 |
 | `semver` | 96.3% | none | 36 | 0 |
 | `sequences` | 74.7% | none | 188 | 0 |

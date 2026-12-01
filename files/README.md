@@ -72,9 +72,9 @@ flowchart TB
 | ocs-share-api | Nextcloud's sharing API (OCS v1 and v2, JSON or XML) over grants: each share shown as the asker sees it; the OCS-APIRequest header required, as Nextcloud does against cross-site requests |
 | password-hash | People's login passwords: hashed with scrypt in a self-describing form, upgraded on sign-in when the settings rise, and a login that does not exist checked at the same cost as one that does |
 | sessions | Web-interface sessions: ended after 30 minutes unused, after 12 hours in all, and on a new password or disabling |
-| secheaders | The security headers on every answer (a strict policy for pages, a load-nothing policy for the rest), the session cookie (__Host-, HttpOnly, Secure, SameSite=Lax), and request tokens checked together with the request's origin |
+| secheaders | The security headers on every answer (pages load only what they name, everything else loads nothing, no referrer is sent), the session cookie (__Host-, HttpOnly, Secure, SameSite=Lax), and request tokens checked together with the request's origin, for WebDAV reads with the cookie too |
 | cors-cookies | Reading the Cookie header |
-| crypto | The expiring, signed token that remembers a public link opened with its password |
+| crypto | The signed token that remembers a public link opened with its password: for that link only, honoured for 12 hours, sent back only under the link's own path |
 | devices | The browser sign-in for a new app, an app password per device, revoke one, wipe one or all |
 | dav | The XML reader (no DTDs, so no external entities; every name an XML name), the multistatus writer, and the WebDAV headers, If included |
 | retention | Plans what the trash and old versions give up each night |
@@ -121,6 +121,7 @@ erDiagram
     int id
     int resource
     string kind "person, group or link"
+    string[] left "members who left a group grant"
     int permissions "read 1, update 2, create 4, delete 8, share 16"
     string token "for a link"
     string passwordHash "for a link, optional"
@@ -218,7 +219,7 @@ On Cloud Run each write adds an object upload and a log entry to the bucket; tho
 | If-Match, If-None-Match and WebDAV If headers (lock tokens and etags): no silent overwrite | Downloading a whole folder as a ZIP |
 | Versions: every overwrite kept, restore keeps the replaced copy, label one, delete one | Calendars and contacts (CalDAV, CardDAV: the dav block is ready for them) |
 | Trash: delete, list, restore with the same id, purge, nightly sweep | Push notifications of changes (apps poll instead) |
-| Shares with people, groups and links; permissions; passwords; expiry | Federation, end-to-end encryption, group folders, the app store |
+| Shares with people, groups and links; permissions; passwords; expiry; leaving a share made with you or your group, for yourself alone | Federation, end-to-end encryption, group folders, the app store |
 | Favourites that are each person's own, on shared files too; other properties on a shared file need the right to change it | |
 | Quotas counting old versions and the trash; admins adding, disabling and removing people (disabling or a new password ends web sessions) | Comments and tags beyond favourites |
 | WebDAV locks with time limits, checked on every change | |
