@@ -1,0 +1,560 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zthr.ai/schemas/zthr-block-cert-1.json",
+  "title": "Block certification record",
+  "description": "One record per block: the exact files judged, each criterion with its result and evidence, the planted defects, the reviewers and the state. Held to certification/STANDARD.md by intent certify check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "block",
+    "commit",
+    "hash",
+    "authors",
+    "criteria",
+    "mutation",
+    "plants",
+    "reviewers",
+    "state"
+  ],
+  "properties": {
+    "schema": {
+      "const": "zthr-block-cert/1"
+    },
+    "block": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 80
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "hash": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "value"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256-tree/1"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "authors": {
+      "description": "Every run that wrote any file in the block. Reviewers and plant designers must not be among them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/run"
+      }
+    },
+    "criteria": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "primarySource",
+        "testsProven",
+        "noHandRolling",
+        "licence",
+        "security"
+      ],
+      "properties": {
+        "contract": {
+          "$ref": "#/$defs/criterion"
+        },
+        "primarySource": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/criterion"
+            },
+            {
+              "if": {
+                "properties": {
+                  "result": {
+                    "const": "pass"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "standards"
+                ],
+                "properties": {
+                  "standards": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "testsProven": {
+          "$ref": "#/$defs/criterion"
+        },
+        "noHandRolling": {
+          "$ref": "#/$defs/criterion"
+        },
+        "licence": {
+          "$ref": "#/$defs/criterion"
+        },
+        "security": {
+          "$ref": "#/$defs/criterion"
+        }
+      }
+    },
+    "mutation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resultFile",
+        "score",
+        "fingerprint"
+      ],
+      "properties": {
+        "resultFile": {
+          "type": "string",
+          "pattern": "^eval/mutation/[a-z0-9-]+\\.json$"
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "plants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "function",
+          "defect",
+          "patch",
+          "designedBy",
+          "caught",
+          "evidence"
+        ],
+        "properties": {
+          "function": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "defect": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "patch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "designedBy": {
+            "$ref": "#/$defs/run"
+          },
+          "caught": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/evidence"
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "caught": {
+              "type": "boolean"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "evidence": {
+              "minItems": 1
+            }
+          }
+        }
+      }
+    },
+    "reviewers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model",
+          "family",
+          "runId",
+          "verdict",
+          "evidence"
+        ],
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "family": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "fail",
+              null
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/evidence"
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "verdict": {
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "evidence": {
+              "minItems": 1
+            }
+          }
+        }
+      }
+    },
+    "state": {
+      "$ref": "#/$defs/state"
+    }
+  },
+  "$defs": {
+    "state": {
+      "enum": [
+        "certified",
+        "single-family",
+        "failed",
+        "unknown",
+        "no-code"
+      ]
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "runId"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "required": [
+        "result",
+        "evidence"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "pass",
+            "fail",
+            "unknown",
+            "not-applicable"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "checkedBy": {
+          "$ref": "#/$defs/run"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "standards": {
+          "description": "Primary source only: each standard the block claims, its section, and the tests of each normative requirement.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/standard"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "enum": [
+                  "pass",
+                  "fail",
+                  "not-applicable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "checkedBy"
+            ],
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "not-applicable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "command",
+            "file",
+            "source",
+            "finding"
+          ]
+        },
+        "command": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "output": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "file": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "maxLength": 1000
+        },
+        "section": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "runId": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "command"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "command",
+              "output"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "file"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "file",
+              "line"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "source"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "url",
+              "section"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "finding"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "text",
+              "runId"
+            ]
+          }
+        }
+      ]
+    },
+    "standard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "section",
+        "url",
+        "requirements",
+        "vectors"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "maxLength": 1000
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "level",
+              "text",
+              "tests"
+            ],
+            "properties": {
+              "level": {
+                "enum": [
+                  "MUST",
+                  "MUST NOT",
+                  "SHOULD",
+                  "SHOULD NOT",
+                  "REQUIRED",
+                  "SHALL",
+                  "SHALL NOT",
+                  "RECOMMENDED"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "tests": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/evidence"
+                }
+              }
+            }
+          }
+        },
+        "vectors": {
+          "enum": [
+            "used",
+            "none-published",
+            "not-used"
+          ]
+        }
+      }
+    }
+  }
+}
