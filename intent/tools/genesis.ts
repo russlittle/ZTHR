@@ -47,13 +47,18 @@ export function genesisMissing(repo: string, rev = 'HEAD'): string[] {
     const unsigned = entries.filter((e, i) => signatureProblem(e, i ? entries[i - 1]!.hash : '0'.repeat(64), people) !== null);
     if (unsigned.length) missing.push(`${unsigned.length} of ${entries.length} intent record entries carry no holder signature that verifies`);
   }
-  let rules: { rulesets?: { required_checks?: string[] }[] } = {};
+  // The rules as control/live-rules.json keeps them: branches.<branch>.required_checks. Every branch that takes pull
+  // requests must require the pinned judge, or a change can still edit the workflow that runs its judge.
+  let rules: { branches?: Record<string, { pull_request?: boolean; required_checks?: string[] }> } = {};
   try {
     rules = JSON.parse(showAt(repo, rev, 'control/live-rules.json') ?? '{}') as typeof rules;
   } catch {
     /* reported below */
   }
-  if (!(rules.rulesets ?? []).some((r) => (r.required_checks ?? []).some((c) => c.startsWith(PINNED_CHECK)))) missing.push(`control/live-rules.json does not require "${PINNED_CHECK}", so a change can still edit the workflow that runs its judge`);
+  const taking = Object.entries(rules.branches ?? {}).filter(([, b]) => b.pull_request);
+  const lacking = taking.filter(([, b]) => !(b.required_checks ?? []).some((c) => c.startsWith(PINNED_CHECK))).map(([n]) => n);
+  if (!taking.length) missing.push(`control/live-rules.json names no branch that takes pull requests, so nothing requires "${PINNED_CHECK}"`);
+  else if (lacking.length) missing.push(`control/live-rules.json does not require "${PINNED_CHECK}" on ${lacking.join(', ')}, so a change there can still edit the workflow that runs its judge`);
   return missing;
 }
 

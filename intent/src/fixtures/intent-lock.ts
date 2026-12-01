@@ -369,10 +369,24 @@ const json = (t: string | null): unknown => {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const FIRMNESS = ['unread', 'provisional', 'firm'];
 
-/** How a tolerance moved, balloon by balloon: null when it is the same or tighter; otherwise what makes it Class I. */
+/** What a tolerance's words say, read as a bound: milliseconds for time, null when no bound is stated, undefined when unread. */
+export function wordsBound(text: string): number | null | undefined {
+  const t = text.trim().toLowerCase();
+  if (/\b(no|without( a| any)?|any|unlimited|unbounded|whenever|eventually)\b.*\b(limit|bound|deadline|time)\b|^no limit$|^unlimited$|^any time$|^whenever$|^eventually$/.test(t)) return null;
+  const unit: Record<string, number> = { ms: 1, millisecond: 1, s: 1000, sec: 1000, second: 1000, min: 60_000, minute: 60_000, h: 3_600_000, hr: 3_600_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 };
+  const m = /^(?:within|under|at most|no more than|less than|in|up to)\s+(half an?|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|[\d.]+)\s*(ms|milliseconds?|s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|weeks?)$/.exec(t);
+  if (!m) return undefined;
+  const numbers: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, 'half a': 0.5, 'half an': 0.5 };
+  const n = m[1]! in numbers ? numbers[m[1]!]! : Number(m[1]);
+  const u = unit[m[2]!.replace(/s$/, '')] ?? unit[m[2]!];
+  return Number.isFinite(n) && u ? n * u : undefined;
+}
+
+/** How a tolerance moved, balloon by balloon: null when it is the same or tighter, in its words and its range; otherwise what makes it Class I. */
 export function loosened(before: Record<string, unknown>, after: Record<string, unknown> | undefined): string | null {
   if (!after) return 'removed';
   if (after['measure'] !== before['measure']) return 'reworded';
+  for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) if (!['measure', 'range', 'tolerance', 'confidence', 'balloon'].includes(k) && !same(before[k], after[k])) return `its ${k} changed`;
   const rb = (before['range'] ?? {}) as Record<string, unknown>;
   const ra = (after['range'] ?? {}) as Record<string, unknown>;
   if (rb['kind'] !== ra['kind']) return `its range changed kind (${String(rb['kind'])} to ${String(ra['kind'])})`;
@@ -386,17 +400,60 @@ export function loosened(before: Record<string, unknown>, after: Record<string, 
     else if (/^min/i.test(k) && a > b) tighter = true;
     else return `loosened (${k} ${b} to ${a})`;
   }
-  if (!tighter && after['tolerance'] !== before['tolerance']) return 'its tolerance was reworded without being tightened';
+  // The words are what the holder reads, so they are judged on what they mean: reworded, they must state the
+  // tightened bound itself, or the change is Class I whatever the number says.
+  if (after['tolerance'] !== before['tolerance']) {
+    if (!tighter) return 'its tolerance was reworded without being tightened';
+    const said = wordsBound(String(after['tolerance'] ?? ''));
+    const max = typeof ra['maxMs'] === 'number' ? (ra['maxMs'] as number) : undefined;
+    if (said === null) return `its tolerance now reads "${String(after['tolerance'])}", which states no bound: looser in meaning than the range`;
+    if (said === undefined || max === undefined || Math.abs(said - max) > 1e-6 * Math.max(1, max)) return `its tolerance now reads "${String(after['tolerance'])}", which does not say the tightened range (${JSON.stringify(ra)})`;
+  }
   const fb = FIRMNESS.indexOf(String(before['confidence']));
   const fa = FIRMNESS.indexOf(String(after['confidence']));
   if (fb >= 0 && fa < fb) return `its mark was lowered (${String(before['confidence'])} to ${String(after['confidence'])})`;
   return null;
 }
 
+/** A ratchet, by id: the same metric and direction, its floor the same or tighter. Null when it holds. */
+function ratchetLoosened(b: Record<string, unknown>, a: Record<string, unknown> | undefined): string | null {
+  if (!a) return 'removed';
+  for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) {
+    if (k === 'floor' || same(b[k], a[k])) continue;
+    return `its ${k} changed`;
+  }
+  const fb = b['floor'];
+  const fa = a['floor'];
+  if (same(fb, fa)) return null;
+  if (typeof fb !== 'number' || typeof fa !== 'number') return 'its floor changed';
+  const down = b['direction'] === 'down';
+  return (down ? fa < fb : fa > fb) ? null : `its floor loosened (${fb} to ${fa})`;
+}
+
+/** The statements of a datum, by id: Class II may raise a statement's state; anything else about one is Class I. */
+function statementProblems(before: unknown, after: unknown): string[] {
+  if (!Array.isArray(before)) return same(before, after) ? [] : ['its statements changed'];
+  if (!Array.isArray(after)) return ['its statements were removed'];
+  const out: string[] = [];
+  const key = (x: Record<string, unknown>, i: number) => String(x['id'] ?? x['balloon'] ?? i);
+  const now = new Map((after as Record<string, unknown>[]).map((x, i) => [key(x, i), x]));
+  for (const [i, x] of (before as Record<string, unknown>[]).entries()) {
+    const y = now.get(key(x, i));
+    if (!y) out.push(`statement ${key(x, i)} removed`);
+    else for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!same(x[k], y[k]) && k !== 'state') out.push(`statement ${key(x, i)}: its ${k} changed`);
+  }
+  if (after.length > before.length) out.push(`${after.length - before.length} statement(s) added: new scope`);
+  return out;
+}
+
 /**
- * A Class II release against the release before it, balloon by balloon (Intent Pattern 18): every balloon still
- * there, none reworded or loosened, no mark lowered, the end in mind and the spec sheet as signed. Anything else is
- * Class I. A first release has nothing to be measured against, so it is Class I.
+ * A Class II release against the release before it, file by file and field by field (Intent Pattern 18), judged on
+ * what each field means, never on its text alone. Class II may only: tighten a tolerance (its range, and its words
+ * saying the tighter bound), raise a mark, tighten a ratchet's floor, add notes, examples and tests, raise a
+ * statement's state, and move the revision number. Everything else is Class I: a balloon removed, renumbered or
+ * added (new scope), a statement removed, reworded or added, a forbidden outcome or journey changed, the end in mind
+ * or the spec sheet, a file removed, any other field changed, any new structured file. A first release has nothing
+ * signed before it, so it is Class I.
  */
 export function classIIProblems(repo: string, rev: string, parent: string | null, dir: string, added: readonly string[]): string[] {
   const out: string[] = [];
@@ -407,20 +464,66 @@ export function classIIProblems(repo: string, rev: string, parent: string | null
       out.push(`${rel} is the first release, with nothing signed before it to compare against`);
       continue;
     }
-    const at = (r: string, f: string, c: string) => json(showAt(repo, c, `${dir}/ws/releases/${r}/${f}`));
-    const bb = (at(prior, 'balloons.json', parent!) ?? {}) as Record<string, unknown>;
-    const ba = (at(rel, 'balloons.json', rev) ?? {}) as Record<string, unknown>;
-    const gone = Object.keys(bb).filter((k) => !same(bb[k], ba[k]));
-    if (gone.length) out.push(`${rel} removes or renumbers ${gone.length} balloon(s) of ${prior}`);
-    const tb = (at(prior, 'tolerances.json', parent!) ?? []) as Record<string, unknown>[];
-    const ta = (at(rel, 'tolerances.json', rev) ?? []) as Record<string, unknown>[];
-    for (const t of Array.isArray(tb) ? tb : []) {
-      const why = loosened(t, (Array.isArray(ta) ? ta : []).find((x) => x['balloon'] === t['balloon']));
-      if (why) out.push(`${rel}: balloon ${String(t['balloon'])} ${why}`);
+    const filesOf = (r: string, c: string) => (git(repo, ['ls-tree', '-r', '--name-only', `${c}:${dir}/ws/releases/${r}`]) ?? '').split('\n').filter(Boolean);
+    const was = filesOf(prior, parent!);
+    const is = filesOf(rel, rev);
+    const text = (r: string, f: string, c: string) => showAt(repo, c, `${dir}/ws/releases/${r}/${f}`);
+    const at = (r: string, f: string, c: string) => json(text(r, f, c));
+    // Notes, examples and tests may be added (Intent Pattern 11: notes are not requirements); none may be taken away.
+    const additive = (f: string) => /\.md$/.test(f) || /^tests\//.test(f) || /^knowledge\//.test(f);
+    for (const f of was) if (!is.includes(f)) out.push(`${rel} removes ${f}`);
+    for (const f of is) if (!was.includes(f) && !additive(f)) out.push(`${rel} adds ${f}: new scope`);
+    for (const f of was.filter((x) => is.includes(x))) {
+      const b = text(prior, f, parent!);
+      const a = text(rel, f, rev);
+      if (b === a) continue;
+      if (f === 'balloons.json') {
+        const bb = (json(b) ?? {}) as Record<string, unknown>;
+        const ba = (json(a) ?? {}) as Record<string, unknown>;
+        const gone = Object.keys(bb).filter((k) => !same(bb[k], ba[k]));
+        if (gone.length) out.push(`${rel} removes or renumbers ${gone.length} balloon(s) of ${prior}`);
+        const fresh = Object.keys(ba).filter((k) => !(k in bb));
+        if (fresh.length) out.push(`${rel} adds ${fresh.length} balloon(s): new scope`);
+      } else if (f === 'tolerances.json') {
+        const tb = json(b);
+        const ta = json(a);
+        if (!Array.isArray(tb) || !Array.isArray(ta)) {
+          out.push(`${rel}: its tolerances are not a list it can be compared by`);
+          continue;
+        }
+        for (const t of tb as Record<string, unknown>[]) {
+          const why = loosened(t, (ta as Record<string, unknown>[]).find((x) => x['balloon'] === t['balloon']));
+          if (why) out.push(`${rel}: balloon ${String(t['balloon'])} ${why}`);
+        }
+        const fresh = (ta as Record<string, unknown>[]).filter((x) => !(tb as Record<string, unknown>[]).some((y) => y['balloon'] === x['balloon']));
+        if (fresh.length) out.push(`${rel} adds ${fresh.length} tolerance(s): new scope`);
+      } else if (f === 'ratchets.json') {
+        const rb = json(b);
+        const ra = json(a);
+        if (!Array.isArray(rb) || !Array.isArray(ra)) {
+          out.push(`${rel}: its ratchets are not a list it can be compared by`);
+          continue;
+        }
+        for (const x of rb as Record<string, unknown>[]) {
+          const why = ratchetLoosened(x, (ra as Record<string, unknown>[]).find((y) => y['id'] === x['id']));
+          if (why) out.push(`${rel}: ratchet ${String(x['id'])} ${why}`);
+        }
+        if (ra.length > rb.length) out.push(`${rel} adds ${ra.length - rb.length} ratchet(s): new scope`);
+      } else if (f === 'datum.json') {
+        const db = (json(b) ?? {}) as Record<string, unknown>;
+        const da = (json(a) ?? {}) as Record<string, unknown>;
+        for (const k of new Set([...Object.keys(db), ...Object.keys(da)])) {
+          if (k === 'revision' || same(db[k], da[k])) continue;
+          if (k === 'statements') out.push(...statementProblems(db[k], da[k]).map((x) => `${rel}: ${x}`));
+          else if (k === 'notes' && Array.isArray(db[k]) && Array.isArray(da[k]) && (db[k] as unknown[]).every((x, i) => same(x, (da[k] as unknown[])[i]))) continue;
+          else out.push(`${rel} changes the ${k === 'end' ? 'end in mind' : k === 'titleBlock' ? 'spec sheet' : k} as signed`);
+        }
+      } else if (additive(f)) {
+        // Notes may grow; a line taken out of one is something signed taken away.
+        const lines = new Set((a ?? '').split('\n'));
+        if ((b ?? '').split('\n').some((l) => l.trim() && !lines.has(l))) out.push(`${rel} takes lines out of ${f}`);
+      } else out.push(`${rel} changes ${f}`);
     }
-    const db = (at(prior, 'datum.json', parent!) ?? {}) as Record<string, unknown>;
-    const da = (at(rel, 'datum.json', rev) ?? {}) as Record<string, unknown>;
-    for (const k of ['end', 'titleBlock']) if (k in db && !same(db[k], da[k])) out.push(`${rel} changes the ${k === 'end' ? 'end in mind' : 'spec sheet'} as signed`);
   }
   return out;
 }
