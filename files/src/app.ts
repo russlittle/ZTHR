@@ -12,6 +12,7 @@ import { Leases, memoryLeases } from '../../intent/blocks/leases/index.ts';
 import type { ObjectStore } from '../../intent/blocks/objects/index.ts';
 import { PasswordHasher } from '../../intent/blocks/password-hash/index.ts';
 import { sweep as plan, type Item, type Policy } from '../../intent/blocks/retention/index.ts';
+import { Sessions } from '../../intent/blocks/sessions/index.ts';
 import { Exists, MissingParent, NotFound, Tree, steps, type Node } from '../../intent/blocks/tree/index.ts';
 import { checkName as safeName } from '../../intent/blocks/uploadsafe/index.ts';
 import { NEXTCLOUD_RULES, Uploads } from '../../intent/blocks/uploads/index.ts';
@@ -87,6 +88,8 @@ export class Files {
   readonly grants: Grants;
   readonly devices: Devices;
   readonly passwords: PasswordHasher;
+  /** Browser sessions of the web interface: ended after 30 minutes unused or 12 hours in all, and by a new password. */
+  readonly sessions: Sessions;
   readonly now: () => number;
   private readonly o: Options;
   /** Bytes each person's old versions and trash take, kept up to date by every change to either. */
@@ -103,6 +106,7 @@ export class Files {
     this.grants = new Grants(state.grants, { now: this.now });
     this.devices = new Devices(state.devices, { now: this.now });
     this.passwords = o.passwords ?? new PasswordHasher(LOGIN_PASSWORDS);
+    this.sessions = new Sessions({ now: this.now });
     this.keptTotals = this.recountKept();
   }
 
@@ -161,8 +165,9 @@ export class Files {
     if (password.length < 10) throw new Denied('a password needs at least 10 characters', 400);
     const hash = await this.passwords.hash(password);
     const now = this.state.doc.people[id]!;
-    this.state.doc.people[id] = { ...now, passwordHash: hash, epoch: (now.epoch ?? 0) + 1 };
+    this.state.doc.people[id] = { ...now, passwordHash: hash };
     this.state.mark('people', id);
+    this.sessions.endAll(id);
   }
 
   /**
@@ -176,7 +181,8 @@ export class Files {
       const { disabled: _, ...rest } = p;
       this.state.doc.people[id] = rest;
     } else {
-      this.state.doc.people[id] = { ...p, disabled: true, epoch: (p.epoch ?? 0) + 1 };
+      this.state.doc.people[id] = { ...p, disabled: true };
+      this.sessions.endAll(id);
       for (const d of await this.devices.list(id)) if (!d.wipe) await this.devices.revoke(id, d.id);
     }
     this.state.mark('people', id);
@@ -216,6 +222,7 @@ export class Files {
     for (const u of await this.uploads.of(id)) await this.uploads.abort(id, u.id);
     delete this.state.doc.people[id];
     this.state.mark('people', id);
+    this.sessions.endAll(id);
     this.keptTotals.delete(id);
   }
 

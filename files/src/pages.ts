@@ -3,11 +3,13 @@
  * new app opens (login flow v2), remote wipe, and public links. Every page is plain HTML with no script, so it
  * works in any browser and in the apps' embedded views.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { BadToken, sign, verify } from '../../intent/blocks/crypto/index.ts';
+import { parseCookieHeader } from '../../intent/blocks/cors-cookies/index.ts';
 import { NotSignedIn } from '../../intent/blocks/devices/index.ts';
 import { encodePath, httpDate } from '../../intent/blocks/dav/index.ts';
 import { Refused, Throttled, type Grant } from '../../intent/blocks/grants/index.ts';
 import { parseRange } from '../../intent/blocks/objects/index.ts';
+import { sessionCookie } from '../../intent/blocks/secheaders/index.ts';
 import type { Node } from '../../intent/blocks/tree/index.ts';
 import type { Files } from './app.ts';
 import { esc, fields, header, html, json, signInAs, statusOf, type Reply, type Req } from './http.ts';
@@ -93,12 +95,25 @@ export async function wipe(files: Files, r: Req, rest: string): Promise<Reply> {
 
 // ---------------------------------------------------------------- public links
 
+/** Sent as __Host-link_<token>. */
 const cookieName = (token: string) => `link_${token}`;
-const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+/** How long a link opened with its password stays open in that browser. */
+const LINK_HOURS = 12;
 
-/** A link opened with its password once is remembered for this browser session, by a value only the server can make. */
-function linkCookie(files: Files, g: Grant): string {
-  return createHmac('sha256', `${files.instance}:${g.passwordHash ?? ''}`).update(g.token ?? '').digest('base64url');
+/**
+ * A link opened with its password once is remembered in that browser for a while, by a token signed with the crypto
+ * block: for this link only, expiring, and keyed by the link's password hash, so a new password closes it everywhere.
+ */
+const linkSecret = (files: Files, g: Grant) => `${files.instance}:${g.passwordHash ?? ''}`;
+const linkCookie = (files: Files, g: Grant) => sign(linkSecret(files, g), 'link', { t: g.token }, LINK_HOURS * 3600_000, files.now());
+function linkOpen(files: Files, g: Grant, cookie: string | undefined): boolean {
+  if (!cookie) return false;
+  try {
+    return verify(linkSecret(files, g), 'link', cookie, files.now())['t'] === g.token;
+  } catch (e) {
+    if (e instanceof BadToken || e instanceof SyntaxError) return false;
+    throw e;
+  }
 }
 
 async function openLink(files: Files, r: Req, token: string): Promise<{ g: Grant; node: Node } | Reply> {
@@ -108,9 +123,9 @@ async function openLink(files: Files, r: Req, token: string): Promise<{ g: Grant
   // A link stops working when what it points to is gone, or its owner is removed or disabled.
   if (!node || !files.person(node.owner)) return html(404, page('Link not found', '<h1>This link does not work</h1><p>What it pointed to is gone.</p>'));
   if (g.passwordHash) {
-    const cookie = (header(r, 'cookie') ?? '').split(/;\s*/).find((c) => c.startsWith(`${cookieName(token)}=`))?.split('=')[1];
+    const cookie = parseCookieHeader(header(r, 'cookie') ?? '').find((c) => c.name === `__Host-${cookieName(token)}`)?.value;
     const basic = header(r, 'authorization')?.startsWith('Basic ') ? Buffer.from(header(r, 'authorization')!.slice(6), 'base64').toString().split(':').slice(1).join(':') : undefined;
-    if (!cookie || !same(cookie, linkCookie(files, g))) {
+    if (!linkOpen(files, g, cookie)) {
       // Opening the page without a password is not a wrong password: it shows the form and counts nothing.
       if (basic === undefined) return passwordPage(token, '');
       try {
@@ -133,7 +148,7 @@ export async function link(files: Files, r: Req, token: string, rest: string): P
       const g = await files.grants.open(token, pw);
       const n = await files.tree.get(g.resource);
       if (!n || !files.person(n.owner)) return html(404, page('Link not found', '<h1>This link does not work</h1><p>What it pointed to is gone.</p>'));
-      return { status: 303, headers: { location: `/s/${token}`, 'set-cookie': `${cookieName(token)}=${linkCookie(files, g)}; Path=/s/${token}; HttpOnly; Secure; SameSite=Lax` } };
+      return { status: 303, headers: { location: `/s/${token}`, 'set-cookie': sessionCookie(cookieName(token), linkCookie(files, g), LINK_HOURS * 3600) } };
     } catch (e) {
       if (e instanceof Throttled) return passwordPage(token, 'Too many wrong passwords. Wait a minute and try again.');
       if (e instanceof Refused) return passwordPage(token, 'That password is wrong.');
@@ -161,7 +176,8 @@ export async function link(files: Files, r: Req, token: string, rest: string): P
 
 async function fileReply(files: Files, r: Req, node: Node): Promise<Reply> {
   const range = parseRange(header(r, 'range'), node.size);
-  const common = { 'content-type': node.mime ?? mimeOf(node.name), 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(node.name)}`, etag: `"${node.etag}"`, 'last-modified': httpDate(node.mtime), 'accept-ranges': 'bytes', 'cache-control': 'private, no-store' };
+  // A public link's file may be fetched from any site, as before the security headers block set same-origin.
+  const common = { 'content-type': node.mime ?? mimeOf(node.name), 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(node.name)}`, etag: `"${node.etag}"`, 'last-modified': httpDate(node.mtime), 'accept-ranges': 'bytes', 'cache-control': 'private, no-store', 'cross-origin-resource-policy': 'cross-origin' };
   if (range === 'unsatisfiable') return { status: 416, headers: { 'content-range': `bytes */${node.size}` } };
   if (range) return { status: 206, headers: { ...common, 'content-range': `bytes ${range.start}-${range.end}/${node.size}`, 'content-length': String(range.end - range.start + 1) }, body: await files.objects.get(node.blob!, range) };
   return { status: 200, headers: { ...common, 'content-length': String(node.size) }, body: node.size ? await files.objects.get(node.blob!) : '' };

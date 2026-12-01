@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { NotSignedIn } from '../../intent/blocks/devices/index.ts';
 import { BadIf, BadXml } from '../../intent/blocks/dav/index.ts';
 import { Refused, Throttled } from '../../intent/blocks/grants/index.ts';
+import { headers as security } from '../../intent/blocks/secheaders/index.ts';
 import { Held } from '../../intent/blocks/leases/index.ts';
 import { Missing, TooLarge } from '../../intent/blocks/objects/index.ts';
 import { Limited, SignInFailures } from '../../intent/blocks/ratelimit/index.ts';
@@ -133,8 +134,17 @@ export function statusOf(e: unknown): { status: number; message: string; retryAf
   return { status: 500, message: 'something went wrong on the server' };
 }
 
+/**
+ * The security headers block's headers: for a page, its policy (no inline script, no framing, HTTPS only, no
+ * powerful features), with the inline styles the pages carry allowed; for anything else, its policy for answers that
+ * are not pages, which loads nothing.
+ */
+const PAGE = security({ allow: { 'style-src': ["'unsafe-inline'"] } });
+const API = security({ api: true });
+
 export async function send(res: ServerResponse, method: string, out: Reply): Promise<void> {
-  const h: Record<string, string> = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...(out.headers ?? {}) };
+  const page = (out.headers?.['content-type'] ?? '').startsWith('text/html') && out.body !== undefined && out.body !== '';
+  const h: Record<string, string> = { ...(page ? PAGE : API), ...(out.headers ?? {}) };
   const b = out.body;
   if (typeof b === 'string' || b instanceof Uint8Array) {
     const buf = typeof b === 'string' ? Buffer.from(b) : b;
@@ -153,7 +163,7 @@ export async function send(res: ServerResponse, method: string, out: Reply): Pro
 
 export const xml = (status: number, body: string, headers: Record<string, string> = {}): Reply => ({ status, headers: { 'content-type': 'application/xml; charset=utf-8', ...headers }, body });
 export const json = (status: number, body: unknown, headers: Record<string, string> = {}): Reply => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers }, body: JSON.stringify(body) });
-export const html = (status: number, body: string, headers: Record<string, string> = {}): Reply => ({ status, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", ...headers }, body });
+export const html = (status: number, body: string, headers: Record<string, string> = {}): Reply => ({ status, headers: { 'content-type': 'text/html; charset=utf-8', ...headers }, body });
 
 export const esc = (s: string) => s.replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[c]!);
 
