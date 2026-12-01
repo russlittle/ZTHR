@@ -419,3 +419,41 @@ test('genesis: the holder signs the baseline with ssh-keygen; after it, the reco
   const v = await check(r.dir, { base: g });
   assert.equal(v.state, 'pass', v.problems.join('\n'));
 });
+
+test('planted: Class II releases that change what the holder signed, judged on meaning: words, statements, forbidden outcomes, ratchets, scope', async () => {
+  // Round 4 (A IL1-IL7): only balloons, tolerances and datum.end/titleBlock were compared.
+  const datum = (n: number, over: Record<string, unknown> = {}) => `${JSON.stringify({ revision: n, end: 'credit for what students know', titleBlock: { language: 'English' }, statements: [{ id: 's1', slot: 'measures', text: 'a portfolio is decided', balloon: 1 }, { id: 's2', slot: 'outcomes', text: 'the student sees why', balloon: 2 }], forbidden: ['a decision with no reason given'], ...over })}\n`;
+  const RATCHETS = [{ id: 'balloon-1', metric: 'a portfolio is decided (ms, at most)', direction: 'down', floor: 100 }];
+  const JOURNEYS = [{ id: 'decide', steps: ['submit', 'decide'], forbidden: ['no reason shown'] }];
+  const rich = (n: number, o: { datum?: string; tolerances?: readonly Record<string, unknown>[]; balloons?: Record<string, number>; ratchets?: unknown; journeys?: unknown } = {}) => ({
+    ...release(n, o.tolerances ?? TOLERANCES, o.balloons ?? BALLOONS),
+    [`${CPL}/ws/releases/rev-${n}/datum.json`]: o.datum ?? datum(n),
+    [`${CPL}/ws/releases/rev-${n}/ratchets.json`]: `${JSON.stringify(o.ratchets ?? RATCHETS)}\n`,
+    [`${CPL}/ws/releases/rev-${n}/journeys.json`]: `${JSON.stringify(o.journeys ?? JOURNEYS)}\n`,
+  });
+  const issue = async (rev2: Record<string, string>) => {
+    const d = await lockedCpl(CPL_AGENT, rich(1));
+    await signed(d.r, d.p, 'delegate', 'the factory may issue Class II revisions', d.key);
+    d.r.commit('The holder delegates', HOLDER);
+    d.r.write({ ...rev2, [`${CPL}/ws/history.jsonl`]: '{"revision":2}\n' });
+    await record(d.r.dir, d.p, 'revise', 'revision 2, issued by the factory', 'claude-agent', { extra: { class: 'II' } });
+    d.r.commit('Release revision 2', CPL_AGENT);
+    return check(d.r.dir);
+  };
+  for (const [what, rev2] of [
+    ['IL1 the words say "no time limit" while the number tightens by 1 ms', rich(2, { tolerances: [{ ...TOLERANCES[0]!, tolerance: 'no time limit', range: { kind: 'time', maxMs: DAY - 1 } }, ...TOLERANCES.slice(1)] })],
+    ['IL2 a forbidden outcome dropped from the datum', rich(2, { datum: datum(2, { forbidden: [] }) })],
+    ['IL3 a new balloon: new scope', rich(2, { balloons: { ...BALLOONS, c4: 4 }, tolerances: [...TOLERANCES, { balloon: 4, measure: 'an appeal is heard', tolerance: 'exactly as stated', range: { kind: 'exact' }, confidence: 'firm' }] })],
+    ['IL4 a forbidden outcome removed from the journeys', rich(2, { journeys: [{ ...JOURNEYS[0]!, forbidden: [] }] })],
+    ['IL6 the statements emptied', rich(2, { datum: datum(2, { statements: [] }) })],
+    ['IL7 a ratchet floor loosened from 100 to 100000', rich(2, { ratchets: [{ ...RATCHETS[0]!, floor: 100_000 }] })],
+    ['a statement reworded', rich(2, { datum: datum(2, { statements: [{ id: 's1', slot: 'measures', text: 'a portfolio is eventually decided', balloon: 1 }, { id: 's2', slot: 'outcomes', text: 'the student sees why', balloon: 2 }] }) })],
+  ] as const) {
+    const v = await issue(rev2);
+    assert.notEqual(v.state, 'pass', `${what}: passed as Class II`);
+    assert.ok(v.problems.some((x) => /Class I by its content/.test(x)), `${what}:\n${v.problems.join('\n')}`);
+  }
+  // A tolerance tightened with words that say the same, a ratchet tightened, an example added: Class II, and it holds.
+  const ok = await issue({ ...rich(2, { tolerances: [{ ...TOLERANCES[0]!, tolerance: 'within 12 hours', range: { kind: 'time', maxMs: DAY / 2 } }, ...TOLERANCES.slice(1)], ratchets: [{ ...RATCHETS[0]!, floor: 80 }] }), [`${CPL}/ws/releases/rev-2/notes.md`]: 'Example: a portfolio sent Monday morning is decided by Monday night.\n' });
+  assert.equal(ok.state, 'pass', ok.problems.join('\n'));
+});
