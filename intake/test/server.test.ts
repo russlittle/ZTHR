@@ -162,7 +162,37 @@ test('health is readiness: a store that does not answer makes it 503, naming the
     assert.equal(r.status, 503);
     const body = (await r.json()) as { status: string; checks: { name: string; ok: boolean; error?: string }[] };
     assert.equal(body.status, 'down');
-    assert.deepEqual(body.checks.map((c) => [c.name, c.ok, c.error]), [['cpl files', true, undefined], ['cpl replies', false, 'bucket unreachable']]);
+    assert.deepEqual(body.checks.map((c) => [c.name, c.ok, c.error]), [['cpl files', true, undefined], ['cpl replies', false, undefined]], 'which store, not the store\'s own words');
+  });
+});
+
+test('health tells the public which store is down, never why; the reason goes to the log', async () => {
+  const lines: Record<string, unknown>[] = [];
+  const down = { ...replies, size: async () => { throw new Error('bucket unreachable: gs://private-bucket-name token=abc'); } };
+  await serve({ forms: new Map([[def.id, { def, files, replies: down }]]), log: new Logger({ write: (l) => lines.push(JSON.parse(l)) }) }, async (at) => {
+    const r = await fetch(`${at}/health`);
+    assert.equal(r.status, 503);
+    const text = await r.text();
+    assert.doesNotMatch(text, /bucket unreachable|private-bucket-name/, 'the store\'s own words are not served');
+    assert.deepEqual((JSON.parse(text) as { checks: Record<string, unknown>[] }).checks.map((c) => Object.keys(c).sort()), [['ms', 'name', 'ok'], ['ms', 'name', 'ok']]);
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0]!['severity'], 'WARNING');
+    assert.match(JSON.stringify(lines[0]), /cpl replies/);
+    assert.match(JSON.stringify(lines[0]), /bucket unreachable/);
+  });
+  await serve({ log: new Logger({ write: (l) => lines.push(JSON.parse(l)) }) }, async (at) => {
+    assert.equal((await fetch(`${at}/health`)).status, 200);
+    assert.equal(lines.length, 1, 'a ready answer is not logged');
+  });
+});
+
+test('health is limited like any other request from an address', async () => {
+  await serve({ rate: { burst: 2, perSecond: 0.001 }, now: () => 0 }, async (at) => {
+    assert.equal((await fetch(`${at}/health`)).status, 200);
+    assert.equal((await fetch(`${at}/health`)).status, 200);
+    const third = await fetch(`${at}/health`);
+    assert.equal(third.status, 429);
+    assert.ok(third.headers.get('retry-after'));
   });
 });
 

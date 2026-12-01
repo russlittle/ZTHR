@@ -39,6 +39,8 @@ test('it will not start misconfigured, and says which setting and why', async ()
   await fails({ ...gcs, INTAKE_ORIGINS: 'https://zthr.ai/intake' }, false, /INTAKE_ORIGINS is not a list of origins: .* is not an origin/);
   await fails({ ...gcs, INTAKE_ORIGINS: '*' }, false, /INTAKE_ORIGINS must list the pages' origins/);
   await fails({ INTAKE_STORE: 's3', PORT: 'x' }, false, /INTAKE_STORE/, /PORT/);
+  await fails({ INTAKE_STORE: 'gcs', PORT: 'x' }, false, /PORT must be a number/, /INTAKE_BUCKET is needed with INTAKE_STORE=gcs/);
+  await fails({ INTAKE_STORE: ' gcs ', INTAKE_BUCKET: ' ' }, false, /INTAKE_BUCKET is needed with INTAKE_STORE=gcs/);
 });
 
 test('in production: only https pages, and never a local folder', async () => {
