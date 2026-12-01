@@ -5,7 +5,19 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { makeRecord, readRecord, type ProvenanceRecord } from './record.ts';
+import { makeRecord, readRecord } from './record.ts';
+
+/** A record as read back from its file, open to any edit a test makes. */
+interface R {
+  [k: string]: unknown;
+  version: number;
+  source: string;
+  sha256: string;
+  content: string;
+  replies: string;
+  seal: string;
+  lines: Record<string, { sha256: string; by: { name: string; email: string; check?: string }[]; replies: unknown[] }>;
+}
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 const PAT = { name: 'Pat', email: 'pat@example.edu' };
@@ -13,7 +25,7 @@ const CHERYL = { name: 'Cheryl', email: 'cheryl@example.edu' };
 const kept = `${JSON.stringify([{ submission: { from: CHERYL } }, { submission: { from: PAT } }], null, 1)}\n`;
 const text = ['# What Example told the factory', '', 'Replies: Cheryl <cheryl@example.edu>; Pat <pat@example.edu>.', '', '## Fees', '', '- Fee: In the tool (corrected). (from Cheryl <cheryl@example.edu>, unverified)', '- Office: COAR (the factory’s recommendation, confirmed by Pat). (from Pat <pat@example.edu>, unverified)', '- Ask: to be asked of Cheryl <cheryl@example.edu>. (from Pat <pat@example.edu>, unverified)', ''].join('\n');
 const said = { '7': [CHERYL], '8': [PAT], '9': [PAT] };
-const record = () => JSON.parse(JSON.stringify(makeRecord('intake-cpl.md', text, kept, said, hash))) as ProvenanceRecord & Record<string, unknown>;
+const record = () => JSON.parse(JSON.stringify(makeRecord('intake-cpl.md', text, kept, said, hash))) as R;
 const read = (raw: unknown, t: string | undefined = text, k: string | undefined = kept, source = 'intake-cpl.md') => readRecord(raw, source, t, k, hash);
 const refused = (r: ReturnType<typeof read>) => ('refused' in r ? r.refused : null);
 
@@ -38,7 +50,7 @@ test('a missing, empty or foreign record is refused, with why', () => {
 });
 
 test('an edited name, line hash, reply or check in the record breaks its seal', () => {
-  const edits: ((r: ProvenanceRecord & Record<string, unknown>) => void)[] = [
+  const edits: ((r: R) => void)[] = [
     (r) => ((r.lines['7']!.by as { name: string }[])[0]!.name = 'Pat'),
     (r) => ((r.lines['7']!.by as { email: string }[])[0]!.email = 'pat@example.edu'),
     (r) => ((r.lines['7']!.replies as number[])[0] = 1),
@@ -58,7 +70,7 @@ test('an edited name, line hash, reply or check in the record breaks its seal', 
 });
 
 test('a record edited and sealed again is still refused when it no longer matches the source or the replies', () => {
-  const reseal = (change: (r: ProvenanceRecord & Record<string, unknown>) => void) => {
+  const reseal = (change: (r: R) => void) => {
     const r = record();
     change(r);
     const { seal: _, ...rest } = r;
