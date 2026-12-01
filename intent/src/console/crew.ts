@@ -109,12 +109,10 @@ export interface RouteAsk {
   readonly perf?: readonly Perf[];
   /** Models already tried on this task and failed: the next try goes a tier above the highest of them. */
   readonly failed?: readonly string[];
-  /** Families that may not take it: the author's, for a check or a ruling. */
+  /** Families that may not take it: the author's, for a check. */
   readonly notFamilies?: readonly string[];
   readonly spentToday?: number;
   readonly dailyUSD?: number;
-  /** When a different family is required and no model of one sits at the kind's tier, take the highest tier that has one. */
-  readonly fallDown?: boolean;
 }
 
 export type Route =
@@ -135,15 +133,15 @@ const WHY = { trusted: 'the cheapest proven for this kind', explore: 'a cheaper 
 export function route(ask: RouteAsk): Route {
   const k = kind(ask.kind);
   const perf = ask.perf ?? [];
-  const failed = (ask.failed ?? []).map(model).filter((m): m is CrewModel => !!m);
-  const floor = Math.max(TIERS.indexOf(k.from), ...failed.map((m) => TIERS.indexOf(m.tier) + 1));
-  if (floor >= TIERS.length) return { to: 'person', why: `tried at every tier up to ${TIERS.at(-1)} and not accepted` };
   const r = routerOf(perf);
+  const failed = (ask.failed ?? []).map(model).filter((m): m is CrewModel => !!m);
+  const after = r.levelAfter(ask.failed ?? []);
+  if (!after) return { to: 'person', why: `tried at every tier up to ${TIERS.at(-1)} and not accepted` };
+  const floor = Math.max(TIERS.indexOf(k.from), TIERS.indexOf(after));
   const avoid = [...failed.map((m) => m.key), ...MODELS.filter((m) => standing(perf, m.key, k.key) === 'below the bar').map((m) => m.key)];
   const left = ask.dailyUSD === undefined ? Number.POSITIVE_INFINITY : ask.dailyUSD - (ask.spentToday ?? 0);
   const at = (level: Tier) => r.choose(k.key, estimateOf(k), left, { level, avoid, ...(ask.notFamilies ? { excludeFamilies: ask.notFamilies } : {}) });
-  let c = at(TIERS[floor]!);
-  for (let down = floor - 1; c.stop && c.reason === 'no-model' && ask.fallDown && !failed.length && down >= 0; down--) c = at(TIERS[down]!);
+  const c = at(TIERS[floor]!);
   if (!c.stop && avoid.includes(c.model.id)) return { to: 'person', why: `no model left at the ${TIERS[floor]} tier or above that has not failed it or fallen below the bar` };
   if (!c.stop) return { to: 'model', model: model(c.model.id)!, standing: c.standing === 'trusted' ? 'proven' : 'on trial', estimate: c.estCostUsd, why: WHY[c.why] };
   if (c.reason === 'budget') return { to: 'held', why: `the day's budget of $${(ask.dailyUSD ?? 0).toFixed(2)} cannot cover it; it waits for the next shift` };
@@ -153,5 +151,9 @@ export function route(ask: RouteAsk): Route {
 /** The independent check on a fix: a model of another family than the one that made it. */
 export const checker = (fixer: string, perf: readonly Perf[] = []): Route => route({ kind: 'check', perf, notFamilies: [model(fixer)?.family ?? ''] });
 
-/** The judge of an equivalence or a dismissal: the judgment tier when its family differs, otherwise the highest tier of another family. */
-export const judge = (claimant: string, perf: readonly Perf[] = []): Route => route({ kind: 'rule', perf, notFamilies: [model(claimant)?.family ?? ''], fallDown: true });
+/** The judge of an equivalence or a dismissal, as the router judges for the crew: the judgment tier when its family differs, otherwise the highest tier of another family. */
+export function judge(claimant: string, perf: readonly Perf[] = []): Route {
+  const c = routerOf(perf).chooseJudge(model(claimant)?.family ?? 'unknown', estimateOf(kind('rule')), Number.POSITIVE_INFINITY, 'rule');
+  if (c.stop) return { to: 'person', why: c.detail };
+  return { to: 'model', model: model(c.model.id)!, standing: c.standing === 'trusted' ? 'proven' : 'on trial', estimate: c.estCostUsd, why: 'the judgment tier, of another family' };
+}
