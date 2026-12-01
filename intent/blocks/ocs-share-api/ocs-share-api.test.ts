@@ -102,9 +102,9 @@ test('link passwords are hashed, never returned, and too-short ones are refused'
   const { call, grants } = world();
   const r = await call('ana', 'POST', '', { path: '/Docs', shareType: '3', password: 'correct horse battery' });
   const s = data(r);
-  assert.equal(s.password_protected, true);
+  assert.equal(s.password, '***redacted***');
   assert.equal(JSON.stringify(s).includes('correct horse'), false);
-  assert.equal(s.share_with, 'password');
+  assert.equal(s.share_with, '***redacted***');
   const opened = await grants.open(s.token, 'correct horse battery');
   assert.equal(opened.id, 1);
   await assert.rejects(grants.open(s.token, 'wrong'), /password is wrong/);
@@ -212,10 +212,10 @@ test('updating: permissions, expiry, note, label, password; clearing with empty 
   assert.equal(s.note, 'hello');
   assert.equal(s.label, 'for press', 'untouched');
   assert.equal(s.expiration, '2026-03-20 00:00:00');
-  assert.equal(s.password_protected, true);
+  assert.equal(s.password, '***redacted***');
   s = data(await call('ana', 'PUT', '/1', { expireDate: '', password: '' }));
   assert.equal(s.expiration, null);
-  assert.equal(s.password_protected, false);
+  assert.equal(s.password, null);
   s = data(await call('ana', 'PUT', '/1', { publicUpload: 'true' }));
   assert.equal(s.permissions, 15);
   s = data(await call('ana', 'PUT', '/1', { publicUpload: 'false' }));
@@ -236,7 +236,7 @@ test('lowering a share lowers the reshares made from it; deleting ends them', as
   await call('ana', 'PUT', '/1', { permissions: '1' });
   const cyDocs = await call('cy', 'POST', '', { path: '/Docs', shareType: '3' });
   assert.equal(cyDocs.status, 403, 'cy now holds only read through bo, who holds only read');
-  assert.equal((await call('bo', 'DELETE', '/1')).status, 404, 'bo did not make share 1');
+  assert.equal((await call('cy', 'DELETE', '/1')).status, 404, 'cy neither made share 1 nor was it made with her');
   const del = await call('ana', 'DELETE', '/1');
   assert.equal(del.status, 200);
   assert.deepEqual(data(del), []);
@@ -249,7 +249,7 @@ test('v1 answers HTTP 200 with status 100 in the meta; v2 uses the real status',
   const { call } = world();
   const ok = await call('ana', 'POST', '', { path: '/Docs', shareType: '3' }, { v: 1 });
   assert.equal(ok.status, 200);
-  assert.deepEqual(meta(ok), { status: 'ok', statuscode: 100, message: 'OK' });
+  assert.deepEqual(meta(ok), { status: 'ok', statuscode: 100, message: 'OK', totalitems: '', itemsperpage: '' });
   const missing = await call('ana', 'GET', '/77', {}, { v: 1 });
   assert.equal(missing.status, 200);
   assert.equal(meta(missing).statuscode, 404);
@@ -275,7 +275,8 @@ test('XML is the default answer, JSON when asked; XML is escaped and has no cont
   assert.match(r.body, /^<\?xml version="1\.0"\?>\n<ocs><meta><status>ok<\/status><statuscode>200<\/statuscode>/);
   assert.match(r.body, /<note>&lt;b&gt;&amp;&quot;hi&quot;&lt;\/b&gt;<\/note>/);
   assert.equal(r.body.includes('\u0001'), false);
-  assert.match(r.body, /<can_edit>0<\/can_edit>/);
+  assert.match(r.body, /<can_edit>1<\/can_edit>/);
+  assert.match(r.body, /<send_password_by_talk>0<\/send_password_by_talk>/);
   const list = await call('ana', 'GET', '', { format: 'json' }, { headers: { accept: '*/*' } });
   assert.match(list.headers['content-type']!, /json/);
   assert.equal(toXml({ ocs: { meta: { status: 'ok' }, data: [] } }), '<?xml version="1.0"?>\n<ocs><meta><status>ok</status></meta><data/></ocs>');
