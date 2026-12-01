@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checker, judge, PRICES, route, usd, type Perf } from '../src/console/crew.ts';
+import { Router } from '../blocks/router/index.ts';
+import { checker, judge, KINDS, MODELS, PRICES, results, route, usd, type Perf } from '../src/console/crew.ts';
 import { certificate, limits, westernElectric } from '../src/console/lab.ts';
 import { DEPARTMENTS, lineBar, nextDept } from '../src/console/line.ts';
 import { costPerAccepted, emptyNight, headline, nightBody, parseNight, performance, queue, report, scoreLight, status, tagToFix, type Night } from '../src/console/night.ts';
@@ -8,31 +9,34 @@ import { costPerAccepted, emptyNight, headline, nightBody, parseNight, performan
 const night = (over: Partial<Night> = {}): Night => ({ ...emptyNight(), ...over });
 const proven = (model: string, kind: Perf['kind'] = 'kill-mutant'): Perf => ({ model, kind, attempts: 10, accepted: 9, usd: 0.1 });
 
-test('the router gives a task the cheapest model allowed, on trial until one is proven', () => {
+test('the router gives a task the cheapest model allowed, explored until one is trusted', () => {
   const r = route({ kind: 'kill-mutant' });
   assert.equal(r.to, 'model');
-  assert.equal(r.to === 'model' && r.model.key, 'gpt-oss-120b');
-  assert.equal(r.to === 'model' && r.standing, 'on trial');
+  assert.equal(r.to === 'model' && r.model.id, 'gpt-oss-120b');
+  assert.equal(r.to === 'model' && r.standing, 'exploring');
   const p = route({ kind: 'kill-mutant', perf: [proven('deepseek-v4.1-flash')] });
-  assert.equal(p.to === 'model' && p.model.key, 'deepseek-v4.1-flash', 'a proven model beats a cheaper one on trial');
-  assert.equal(p.to === 'model' && p.standing, 'proven');
+  assert.equal(p.to === 'model' && p.model.id, 'deepseek-v4.1-flash', 'a trusted model beats a cheaper one still being explored');
+  assert.equal(p.to === 'model' && p.standing, 'trusted');
 });
 
 test('planted: a model below the bar for a kind is left out of that kind', () => {
-  const bad: Perf = { model: 'gpt-oss-120b', kind: 'kill-mutant', attempts: 10, accepted: 2, usd: 0.05 };
+  const bad: Perf = { model: 'gpt-oss-120b', kind: 'kill-mutant', attempts: 20, accepted: 2, usd: 0.05 };
   const r = route({ kind: 'kill-mutant', perf: [bad] });
-  assert.notEqual(r.to === 'model' && r.model.key, 'gpt-oss-120b');
+  assert.notEqual(r.to === 'model' && r.model.id, 'gpt-oss-120b');
   const other = route({ kind: 'fix-bug', perf: [bad] });
-  assert.equal(other.to === 'model' && other.model.key, 'gpt-oss-120b', 'only for the kind it failed at');
+  assert.equal(other.to === 'model' && other.model.id, 'gpt-oss-120b', 'only for the kind it failed at');
 });
 
-test('a failure moves the task a tier up; past the top it goes to a person', () => {
-  const up = route({ kind: 'fix-bug', failed: ['haiku-5.5'] });
-  assert.equal(up.to === 'model' && up.model.tier, 'escalation');
-  const top = route({ kind: 'fix-bug', failed: ['sonnet-5.5'] });
-  assert.equal(top.to === 'model' && top.model.key, 'opus-5.5');
-  assert.equal(route({ kind: 'fix-bug', failed: ['opus-5.5'] }).to, 'person');
-  assert.equal(route({ kind: 'renew' }).to === 'model' && (route({ kind: 'renew' }) as { model: { tier: string } }).model.tier, 'escalation', 'a kind starts at its own lowest tier');
+test('failures move the task a tier up, two to a tier, passing over the models that failed; past the top it goes to a person', () => {
+  const once = route({ kind: 'fix-bug', failed: ['gpt-oss-120b'] });
+  assert.equal(once.to === 'model' && once.model.id, 'claude-haiku-5-5', 'one failure: the same tier, another model');
+  const up = route({ kind: 'fix-bug', failed: ['gpt-oss-120b', 'claude-haiku-5-5'] });
+  assert.deepEqual(up.to === 'model' && up.model.levels, ['escalation']);
+  const top = route({ kind: 'fix-bug', failed: ['gpt-oss-120b', 'claude-haiku-5-5', 'gemini-3.8-flash', 'claude-sonnet-5-5'] });
+  assert.equal(top.to === 'model' && top.model.id, 'claude-opus-5-5');
+  assert.equal(route({ kind: 'fix-bug', failed: ['a', 'b', 'c', 'd', 'e', 'claude-opus-5-5'] }).to, 'person');
+  const renew = route({ kind: 'renew' });
+  assert.deepEqual(renew.to === 'model' && renew.model.levels, ['escalation'], 'a kind starts at its own lowest tier');
 });
 
 test('a task the day’s budget cannot cover is held, never skipped', () => {
@@ -42,20 +46,38 @@ test('a task the day’s budget cannot cover is held, never skipped', () => {
 });
 
 test('the check and the ruling always come from another family', () => {
-  for (const m of PRICES.models) {
-    const c = checker(m.key);
-    assert.ok(c.to === 'model' && c.model.family !== m.family, `check on ${m.key}`);
-    const j = judge(m.key);
-    assert.ok(j.to === 'model' && j.model.family !== m.family, `ruling on ${m.key}`);
+  for (const m of MODELS) {
+    const c = checker(m.id);
+    assert.ok(c.to === 'model' && c.model.family !== m.family, `check on ${m.id}`);
+    const j = judge(m.id);
+    assert.ok(j.to === 'model' && j.model.family !== m.family, `ruling on ${m.id}`);
   }
-  assert.equal(judge('gpt-oss-120b').to === 'model' && (judge('gpt-oss-120b') as { model: { key: string } }).model.key, 'opus-5.5', 'the judgment tier when its family differs');
+  assert.equal(judge('gpt-oss-120b').to === 'model' && (judge('gpt-oss-120b') as { model: { id: string } }).model.id, 'claude-haiku-5-5', 'the cheapest model of another family, at any tier, as the crew judges');
 });
 
 test('a long-context request is charged at the long rate on every token', () => {
-  const h = PRICES.models.find((m) => m.key === 'haiku-5.5')!.price;
+  const h = MODELS.find((m) => m.id === 'claude-haiku-5-5')!;
   assert.equal(usd(h, { in: 100_000, out: 1_000 }), (100_000 * 0.1 + 1_000 * 0.5) / 1e6);
   assert.equal(usd(h, { in: 200_000, out: 1_000 }), (200_000 * 0.5 + 1_000 * 2.5) / 1e6);
   assert.match(PRICES.checked, /^\d{4}-\d{2}-\d{2}$/, 'the table is dated');
+});
+
+test('the console routes by the router the crew runs: the same price table, and the same choice for every task the crew takes', async () => {
+  // Imported by its URL: tools/crew is typechecked with the tools it runs beside, not with this package.
+  const { loadPrices } = (await import(new URL('../../tools/crew/lib.ts', import.meta.url).href)) as { loadPrices: () => typeof PRICES };
+  assert.deepEqual(PRICES, loadPrices(), 'the console reads the file tools/crew routes by');
+  const perfs: Perf[][] = [[], [proven('deepseek-v4.1-flash')], [proven('claude-haiku-5-5', 'fix-bug'), { model: 'gpt-oss-120b', kind: 'fix-bug', attempts: 20, accepted: 2, usd: 0 }], [{ model: 'gemini-3.5-flash-lite', kind: 'simplify', attempts: 6, accepted: 6, usd: 0.01 }]];
+  for (const kind of ['kill-mutant', 'fix-bug', 'simplify'] as const) {
+    for (const perf of perfs) {
+      for (const failed of [[], ['gpt-oss-120b'], ['gpt-oss-120b', 'claude-haiku-5-5'], ['x', 'y', 'z', 'w']]) {
+        const crew = new Router(loadPrices(), results(perf), { now: new Date(), random: () => 1 });
+        const k = KINDS.find((x) => x.key === kind)!;
+        const c = crew.choose(kind, { inputTokens: k.tokens.in, outputTokens: k.tokens.out }, Number.POSITIVE_INFINITY, { failures: failed.length, avoid: failed });
+        const r = route({ kind, perf, failed });
+        assert.equal(r.to === 'model' ? r.model.id : r.to, c.stop ? 'person' : c.model.id, `${kind} after ${failed.length} failure(s) with ${JSON.stringify(perf)}`);
+      }
+    }
+  }
 });
 
 test('before any shift, the night shift says so and invents nothing', () => {
