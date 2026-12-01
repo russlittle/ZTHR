@@ -59,21 +59,27 @@ test('a long-context request is charged at the long rate on every token', () => 
   assert.match(PRICES.checked, /^\d{4}-\d{2}-\d{2}$/, 'the table is dated');
 });
 
-test('the console routes by the router the crew runs: the same price table, and the same choice wherever the console and the crew rule alike', async () => {
+test('the console routes by the router the crew runs: the same price table, and the same choice for every task the crew takes', async () => {
   // Imported by its URL: tools/crew is typechecked with the tools it runs beside, not with this package.
   const { loadPrices } = (await import(new URL('../../tools/crew/lib.ts', import.meta.url).href)) as { loadPrices: () => typeof PRICES };
   assert.deepEqual(PRICES, loadPrices(), 'the console reads the file tools/crew routes by');
   const perfs: Perf[][] = [[], [proven('deepseek-v4.1-flash')], [proven('claude-haiku-5-5', 'fix-bug'), { model: 'gpt-oss-120b', kind: 'fix-bug', attempts: 20, accepted: 2, usd: 0 }], [{ model: 'gemini-3.5-flash-lite', kind: 'simplify', attempts: 6, accepted: 6, usd: 0.01 }]];
   for (const kind of ['kill-mutant', 'fix-bug', 'simplify'] as const) {
     for (const perf of perfs) {
-      for (const failed of [[], ['gpt-oss-120b', 'claude-haiku-5-5'], ['gpt-oss-120b', 'claude-haiku-5-5', 'gemini-3.8-flash', 'claude-sonnet-5-5']]) {
+      for (const failed of [[], ['gpt-oss-120b'], ['claude-sonnet-5-5'], ['gpt-oss-120b', 'claude-haiku-5-5'], ['gpt-oss-120b', 'claude-haiku-5-5', 'gemini-3.8-flash', 'claude-sonnet-5-5'], ['claude-opus-5-5'], ['x', 'y', 'z', 'w']]) {
         const crew = new Router(loadPrices(), results(perf), { now: new Date(), random: () => 1 });
         const k = KINDS.find((x) => x.key === kind)!;
-        const c = crew.choose(kind, { inputTokens: k.tokens.in, outputTokens: k.tokens.out }, Number.POSITIVE_INFINITY, { failures: failed.length, avoid: failed });
+        const c = crew.choose(kind, { inputTokens: k.tokens.in, outputTokens: k.tokens.out }, Number.POSITIVE_INFINITY, { failed, avoid: failed });
         const r = route({ kind, perf, failed });
         assert.equal(r.to === 'model' ? r.model.key : r.to, c.stop ? 'person' : c.model.id, `${kind} after ${failed.length} failure(s) with ${JSON.stringify(perf)}`);
       }
     }
+  }
+  const crew = new Router(loadPrices(), [], { now: new Date(), random: () => 1 });
+  for (const m of MODELS) {
+    const j = judge(m.key);
+    const c = crew.chooseJudge(m.family, { inputTokens: KINDS.find((x) => x.key === 'rule')!.tokens.in, outputTokens: KINDS.find((x) => x.key === 'rule')!.tokens.out }, Number.POSITIVE_INFINITY, 'rule');
+    assert.equal(j.to === 'model' ? j.model.key : j.to, c.stop ? 'person' : c.model.id, `the ruling on ${m.key}`);
   }
 });
 

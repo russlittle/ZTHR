@@ -340,13 +340,13 @@ test('restoreOutside leaves a clean tree clean and puts back a deleted tracked f
   assert.deepEqual(restoreOutside(dir, snapshot(dir), [], () => false), []);
 });
 
-test('a task that keeps failing climbs worker, escalation, judgment within the run, then is parked', async () => {
+test('a task that fails moves up a tier at once: worker, escalation, judgment within the run, then is parked', async () => {
   const { dir, queue } = crewRepo([task('kill-mutant', '1')]);
   const seen: string[] = [];
   const d = deps(dir, queue, { worker: async (_t, _f, m) => (seen.push(m.id), blank), perTask: 7 });
   const s = await dispatch(d);
-  assert.deepEqual(seen, ['gpt-oss-120b', 'claude-haiku-5-5', 'gemini-3.8-flash', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-opus-5-5']);
-  assert.deepEqual(s.attempts.map((a) => a.level), ['worker', 'worker', 'escalation', 'escalation', 'judgment', 'judgment']);
+  assert.deepEqual(seen, ['gpt-oss-120b', 'gemini-3.8-flash', 'claude-opus-5-5']);
+  assert.deepEqual(s.attempts.map((a) => a.level), ['worker', 'escalation', 'judgment']);
   assert.deepEqual(s.parked, ['intent/factory/queue/mutation/geo-1.json']);
   const next = deps(dir, queue, { worker: async (_t, _f, m) => (seen.push(m.id), blank), prior: d.written });
   const again = await dispatch(next);
@@ -398,8 +398,8 @@ test('an equivalence claim goes to a judge of another family, and the ruling is 
   const complete: Complete = async (m) => (asked.push(m), { text: '```json\n{"verdict": "not-equivalent", "counterexample": "lat = -91"}\n```', provider: 'vertex-anthropic', responseId: 'msg_j', inputTokens: 2000, outputTokens: 100, cacheReadTokens: 0 });
   const d = deps(dir, queue, { worker: async () => ({ ...blank, equivalent: { argument: 'always true here' } }), complete, rule: (a) => (rulings.push(a), { ok: true, output: '' }), perTask: 1 });
   await dispatch(d);
-  assert.equal(asked[0]!.id, 'claude-haiku-5-5', 'the worker was gpt-oss (openai); the judge is the cheapest other family');
-  assert.deepEqual(rulings[0], ['geo', '1', '--argument', 'always true here', '--by', 'openai/gpt-oss-120b-maas', '--judge', 'claude-haiku-5-5', '--verdict', 'not-equivalent']);
+  assert.equal(asked[0]!.id, 'claude-opus-5-5', 'the worker was gpt-oss (openai); the judge sits at the judgment tier');
+  assert.deepEqual(rulings[0], ['geo', '1', '--argument', 'always true here', '--by', 'openai/gpt-oss-120b-maas', '--judge', 'claude-opus-5-5', '--verdict', 'not-equivalent']);
   assert.equal(d.written[0]!.outcome, 'equivalence-disputed');
   assert.equal(d.written[0]!.pass, false);
   assert.equal(d.written[1]!.kind, 'judge');
