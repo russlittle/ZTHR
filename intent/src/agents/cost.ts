@@ -8,7 +8,7 @@
  *   agents/spend.jsonl   every model call the driver made: seat, model, tokens, dollars
  *
  * A call is priced by the llm-provider block (costOf) and spending is metered by the costmeter block: the plan's
- * prices are its rate card (input, cached input and output tokens of each model), every spend line is a use
+ * prices, recorded with each charge, are its rate card (input, cached input and output tokens), every spend line is a use
  * attributed to the seat and the case, and the person's ceilings are its hard budgets. What is left here is the
  * factory's own rule: which ceiling holds (a person's signed act, lowered by anyone, never raised).
  */
@@ -55,32 +55,43 @@ export const modelInfo = (key: string, m: ModelSpec): ModelInfo => ({ id: key, i
 /** Dollars for one call: llm-provider's cost, with the cached part of the input at the cached rate. */
 export const dollars = (m: ModelSpec, u: Usage): number => costOf(modelInfo(m.model, m), { inputTokens: u.in - (u.cachedIn ?? 0), outputTokens: u.out, cacheReadTokens: u.cachedIn ?? 0 });
 
-/** The plan as the meter's rate card: per model, input, cached input and output tokens, priced in micro-cents. */
-export const rates = (p: Plan = PLAN): Rate[] => [
-  // A line for a model the plan no longer prices is metered at the dollars it recorded, never dropped.
+/** The meter for one part of a charge at the prices it was made at. */
+const meterOf = (r: Spend & { price: ModelSpec['price'] }, part: 'input' | 'cached' | 'output') => `${r.model}@${r.price.in}/${r.price.cachedIn}/${r.price.out}.${part}`;
+
+/**
+ * The meter's rate card for these spend lines: each line is priced at the prices recorded with it, never at today's,
+ * so a price change does not re-price spending already done. A line written before prices were recorded with it is
+ * metered at the dollars it recorded.
+ */
+export const rates = (rows: readonly Spend[]): Rate[] => [
   { meter: 'recorded', unit: 'USD', microCentsPerUnit: 1e8 },
-  ...Object.entries(p.models).flatMap(([key, m]) => [
-    { meter: `${key}.input`, unit: 'token', microCentsPerUnit: m.price.in * 100 },
-    { meter: `${key}.cached`, unit: 'token', microCentsPerUnit: m.price.cachedIn * 100 },
-    { meter: `${key}.output`, unit: 'token', microCentsPerUnit: m.price.out * 100 },
-  ]),
+  ...rows.flatMap((r) =>
+    r.price
+      ? [
+          { meter: meterOf({ ...r, price: r.price }, 'input'), unit: 'token', microCentsPerUnit: r.price.in * 100 },
+          { meter: meterOf({ ...r, price: r.price }, 'cached'), unit: 'token', microCentsPerUnit: r.price.cachedIn * 100 },
+          { meter: meterOf({ ...r, price: r.price }, 'output'), unit: 'token', microCentsPerUnit: r.price.out * 100 },
+        ]
+      : [],
+  ),
 ];
 
 /** A spend line as the meter's uses: attributed to the seat, and to the case when there is one. */
-const uses = (r: Spend, p: Plan): Use[] => {
+const uses = (r: Spend): Use[] => {
   const base = { feature: r.role, tenant: r.case ?? '', at: r.at };
-  if (!p.models[r.model]) return [{ ...base, meter: 'recorded', units: r.usd }];
+  if (!r.price) return [{ ...base, meter: 'recorded', units: r.usd }];
+  const priced = { ...r, price: r.price };
   return [
-    { ...base, meter: `${r.model}.input`, units: r.in - r.cachedIn },
-    { ...base, meter: `${r.model}.cached`, units: r.cachedIn },
-    { ...base, meter: `${r.model}.output`, units: r.out },
+    { ...base, meter: meterOf(priced, 'input'), units: r.in - r.cachedIn },
+    { ...base, meter: meterOf(priced, 'cached'), units: r.cachedIn },
+    { ...base, meter: meterOf(priced, 'output'), units: r.out },
   ];
 };
 
 /** A meter over spend lines, with the given budgets. */
-function meterOver(rows: readonly Spend[], budgets: readonly MeterBudget[], p: Plan): Meter {
-  const m = new Meter(rates(p), budgets);
-  for (const r of rows) for (const u of uses(r, p)) m.record(u);
+function meterOver(rows: readonly Spend[], budgets: readonly MeterBudget[]): Meter {
+  const m = new Meter(rates(rows), budgets);
+  for (const r of rows) for (const u of uses(r)) m.record(u);
   return m;
 }
 
@@ -95,12 +106,14 @@ export interface Spend {
   readonly cachedIn: number;
   readonly out: number;
   readonly usd: number;
+  /** The prices the call was charged at, per million tokens, as the plan gave them when it was made. */
+  readonly price?: ModelSpec['price'];
   readonly case?: string;
 }
 
 export function meter(l: Ledger, role: Role, key: string, u: Usage, kase?: string, p: Plan = PLAN): Spend {
   const m = p.models[key]!;
-  const row: Spend = { at: l.now(), role, model: key, in: u.in, cachedIn: u.cachedIn ?? 0, out: u.out, usd: Number(dollars(m, u).toFixed(6)), ...(kase ? { case: kase } : {}) };
+  const row: Spend = { at: l.now(), role, model: key, in: u.in, cachedIn: u.cachedIn ?? 0, out: u.out, usd: Number(dollars(m, u).toFixed(6)), price: { ...m.price }, ...(kase ? { case: kase } : {}) };
   append(l, 'spend.jsonl', row);
   return row;
 }
@@ -133,15 +146,15 @@ export function budget(l: Ledger): Budget {
  * the day is metered on its own, and a case, which can run past the end of a month, is compared with its ceiling
  * here. Paused once the day's budget stops spending; a case over its ceiling goes to a person.
  */
-export function budgetState(l: Ledger, kase?: string, p: Plan = PLAN) {
+export function budgetState(l: Ledger, kase?: string) {
   const b = budget(l);
   const today = l.now().slice(0, 10);
   const rows = readLines<Spend>(l, 'spend.jsonl');
   const todays = rows.filter((r) => r.at.startsWith(today));
-  const day = meterOver(todays, [{ name: 'daily', cents: b.dailyUSD * 100, hard: true }], p);
+  const day = meterOver(todays, [{ name: 'daily', cents: b.dailyUSD * 100, hard: true }]);
   const caseRows = kase ? rows.filter((r) => r.case === kase) : [];
   const spentToday = spentUsd(day, todays);
-  const spentCase = kase ? spentUsd(meterOver(caseRows, [], p), caseRows, { tenant: kase }) : 0;
+  const spentCase = kase ? spentUsd(meterOver(caseRows, []), caseRows, { tenant: kase }) : 0;
   return {
     ceiling: b,
     spentToday: Number(spentToday.toFixed(4)),
