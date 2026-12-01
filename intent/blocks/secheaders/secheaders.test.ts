@@ -182,3 +182,8 @@ test('without features asked for, none is on; an empty nonce is refused', () => 
   assert.doesNotMatch(headers({ features: [] })['permissions-policy']!, /\(self\)/);
   assert.throws(() => headers({ nonce: '' }), /nonce must be base64/);
 });
+
+test('in a policy that names everything, the nonce goes in the script directive only', () => {
+  const c = headers({ only: true, nonce: 'abc=', allow: { 'img-src': ["'self'"], 'style-src': ["'self'"] } })['content-security-policy']!;
+  assert.equal(c.split('; ').slice(1, 4).join('; '), "script-src 'nonce-abc='; style-src 'self'; img-src 'self'");
+});
