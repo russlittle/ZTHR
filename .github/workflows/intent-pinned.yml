@@ -5,7 +5,9 @@ name: Intent (pinned)
 # intent-ci.yml; it cannot change what runs here. The judge's governed path runs the base's planted-defect proofs
 # and tests against the change's code, so the job holds no secret, a read-only token, and no persisted credential.
 #
-# To make it bind, the owner adds "Intent (pinned)" to the required checks (control/live-rules.json and the ruleset).
+# To make it bind, the owner adds "Intent (pinned)" to the required checks of every branch that takes pull requests
+# (control/live-rules.json, branches.<branch>.required_checks, and the ruleset). The Review workflow runs this check
+# again once a pull request's review record is in, so the record counts with no person starting anything.
 on:
   pull_request_target:
 
@@ -41,6 +43,10 @@ jobs:
           git -C base fetch -q --no-tags origin "refs/pull/$PR/head"
           [ "$(git -C base rev-parse FETCH_HEAD)" = "$HEAD_SHA" ] || { echo "::error::NOT RUN: the pull request moved while it was fetched"; exit 1; }
           git -C base worktree add -q --detach "$GITHUB_WORKSPACE/change" "$HEAD_SHA"
+          # The review records, where the Review workflow writes them: only a record's signature makes it evidence.
+          if git -C base ls-remote --exit-code -q origin refs/heads/review-records > /dev/null; then
+            git -C base fetch -q --no-tags origin +refs/heads/review-records:refs/remotes/origin/review-records
+          fi
       - name: The base's dependencies
         working-directory: base/intent
         run: npm ci --no-audit --no-fund

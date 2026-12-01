@@ -1,22 +1,27 @@
 name: Review
 
-# Multi-family review (Pattern 21) of each push to intent-surface. Three reviewers from three model families, each on
-# the owner's Vertex project: Claude (context-aided), Gemini (unaided) and an open model on Vertex MaaS (independent).
-# Each verdict is recorded with provider, model id, the provider's response id and the tree hash of the exact code
-# reviewed, to intent/factory/reviews/<sha>.json. The job fails if fewer than three families returned a verdict or
-# any verdict blocks.
+# Multi-family review (Pattern 21) of every pull request, started by the pull request itself: no person starts it.
+# Three reviewers from three model families, each on the owner's Vertex project: Claude (context-aided), Gemini
+# (unaided) and an open model on Vertex MaaS (independent). Each verdict is recorded with provider, model id, the
+# provider's response id and the tree hash of the exact code reviewed. The job fails if fewer than three families
+# returned a verdict or any verdict blocks. The adversarial seat (DeepSeek on Cloud Build, review-seat) runs beside
+# it on its own trigger, outside this repository.
 #
-# A change never chooses its reviewer. The reviewer's code is always the default branch's, never the commit under
-# review, and never a commit an input names; with no reviewer on the default branch the review is NOT RUN. The base
-# a record names is the merge-base of the head with the default branch, worked out here, not taken from an input.
-# The record is signed with that base and the reviewer's commit inside it, and the judge (intent/tools/judge.ts)
-# counts it only for a change with that base, reviewed by code already on it. There is no push trigger: a pushed
-# commit's own copy of this file never runs with the signing key.
+# A change never chooses its reviewer. This workflow runs on pull_request_target, so its definition is the base
+# branch's; the reviewer's code is the pull request's base commit, never the commit under review, and never a commit
+# an input names; with no reviewer at the base the review is NOT RUN. The base a record names is the merge-base of
+# the head with the pull request's own base (any branch, not only the default), worked out here. The record is
+# signed with that base and the reviewer's commit inside it, committed to the review-records branch, and the judge
+# (intent/tools/judge.ts) reads it there and counts it only for a change with that base, reviewed by code already on
+# it. When the record is in, the pinned judge of the pull request is run again, so a pull request whose review
+# admits it turns green with no person in the loop.
 #
 # Outside this repository (genesis, intent/docs/genesis.md): ZTHR_REVIEW_SIGNING_KEY lives in the environment
-# review-signing, whose deployment branches are the default branch only, so a copy of this file on any other branch
-# gets no key.
+# review-signing, whose deployment branches are the protected branches that take pull requests, so a copy of this
+# file on any other branch gets no key.
 on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_call:
     inputs:
       head:
@@ -33,50 +38,64 @@ permissions:
   contents: read
 
 concurrency:
-  group: review-${{ inputs.head || github.sha }}
+  group: review-${{ github.event.pull_request.head.sha || inputs.head || github.sha }}
   cancel-in-progress: false
 
 jobs:
-  not-live:
-    if: vars.GCP_WIF_PROVIDER == ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      # A review that did not run approved nothing: it is NOT RUN, and NOT RUN is never a green check (Pattern 9).
-      - run: |
-          echo '### Review: NOT RUN' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Google Cloud is not set up for this repository (GCP_WIF_PROVIDER is unset), so no reviewer ran and no verdict was recorded. See tools/crew/README.md.' >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::NOT RUN: no reviewer ran (GCP_WIF_PROVIDER is unset), so this change has no review verdict."
-          exit 1
   review:
-    if: vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: review-signing
     permissions:
       contents: write # to commit the review record
       id-token: write # Workload Identity Federation
+      actions: write # to run the pull request's pinned judge again once the record is in
     env:
       GCP_PROJECT: ${{ vars.GCP_PROJECT }}
     steps:
+      # A review that did not run approved nothing: it is NOT RUN, and NOT RUN is never a green check (Pattern 9).
+      - name: Google Cloud is set up
+        shell: bash
+        env:
+          WIF: ${{ vars.GCP_WIF_PROVIDER }}
+        run: |
+          if [ -z "$WIF" ]; then
+            echo '### Review: NOT RUN' >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::NOT RUN: no reviewer ran (GCP_WIF_PROVIDER is unset), so this change has no review verdict. See tools/crew/README.md."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: intent-surface
+          ref: ${{ github.event.pull_request.base.sha || 'intent-surface' }}
           fetch-depth: 0
-      - name: Which commits, and the reviewer from the default branch
+          persist-credentials: false
+      - name: Which commits, and the reviewer from the base
         id: range
         shell: bash
         env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
           IN_HEAD: ${{ inputs.head }}
           DEFAULT: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          head="${IN_HEAD:-$(git rev-parse HEAD)}"
-          git fetch -q origin "$DEFAULT"
-          reviewer=$(git rev-parse "origin/$DEFAULT")
-          base=$(git merge-base "origin/$DEFAULT" "$head")
+          if [ -n "$PR_HEAD" ]; then
+            git fetch -q --no-tags origin "refs/pull/$PR/head"
+            [ "$(git rev-parse FETCH_HEAD)" = "$PR_HEAD" ] || { echo "::error::NOT RUN: the pull request moved while it was fetched"; exit 1; }
+            head="$PR_HEAD"
+            tip="$PR_BASE"
+          else
+            head="${IN_HEAD:-$(git rev-parse HEAD)}"
+            git fetch -q origin "$DEFAULT"
+            tip=$(git rev-parse "origin/$DEFAULT")
+          fi
+          # The reviewer is code already on the base the change goes into; the base a record names is the merge-base
+          # with it.
+          reviewer="$tip"
+          base=$(git merge-base "$tip" "$head")
           if ! git cat-file -e "$reviewer:tools/crew/review.ts" 2>/dev/null; then
-            echo "::error::NOT RUN: the default branch has no reviewer (tools/crew/review.ts); a change is never reviewed by its own code."
+            echo "::error::NOT RUN: the base has no reviewer (tools/crew/review.ts); a change is never reviewed by its own code."
             exit 1
           fi
           git worktree add --detach "$RUNNER_TEMP/reviewer" "$reviewer"
@@ -144,6 +163,7 @@ jobs:
         shell: bash
         env:
           HEAD_SHA: ${{ steps.range.outputs.head }}
+          TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           f="intent/factory/reviews/$HEAD_SHA.json"
@@ -152,14 +172,33 @@ jobs:
           if [ "$h" -ge 0630 ] && [ "$h" -lt 0830 ]; then echo "::warning::Inside the 06:30-08:30 UTC no-push window; the record is in the artefact."; exit 0; fi
           git config user.name 'zthr-crew'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git fetch -q origin intent-surface
-          git checkout -q -B record origin/intent-surface
-          git add "$f"
-          [ -f "$f.sig" ] && git add "$f.sig"
-          git diff --cached --quiet && { echo 'Record already committed.'; exit 0; }
-          git commit -q -m "Review record for ${HEAD_SHA:0:12}"
-          for _ in 1 2 3; do git pull --rebase -q origin intent-surface && git push -q origin HEAD:intent-surface && exit 0; sleep 5; done
+          # Records live on their own branch, which holds nothing else: the judge reads them there.
+          tmp="$RUNNER_TEMP/records"
+          if git ls-remote --exit-code -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/heads/review-records >/dev/null; then
+            git fetch -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" +refs/heads/review-records:refs/remotes/origin/review-records
+            git worktree add -q -B review-records "$tmp" origin/review-records
+          else
+            git worktree add -q --orphan -b review-records "$tmp"
+          fi
+          mkdir -p "$tmp/intent/factory/reviews"
+          cp "$f" "$tmp/$f"
+          [ -f "$f.sig" ] && cp "$f.sig" "$tmp/$f.sig"
+          git -C "$tmp" add intent/factory/reviews
+          git -C "$tmp" diff --cached --quiet && { echo 'Record already committed.'; exit 0; }
+          git -C "$tmp" commit -q -m "Review record for ${HEAD_SHA:0:12}"
+          for _ in 1 2 3; do git -C "$tmp" pull --rebase -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" review-records 2>/dev/null; git -C "$tmp" push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/review-records && exit 0; sleep 5; done
           exit 1
+      # The pull request's pinned judge reads the record: it runs again now, so no person has to start it.
+      - name: Judge the pull request again, with its record in
+        if: success() && github.event.pull_request.number
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
+        run: |
+          set -euo pipefail
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow intent-pinned.yml --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$id" ]; then gh run rerun "$id" --repo "$GITHUB_REPOSITORY"; else echo "::notice::No pinned judge run for ${HEAD_SHA:0:12} yet; it reads the record when it runs."; fi
       - name: Fail unless three families returned verdicts and none blocks
         if: always()
         env:
