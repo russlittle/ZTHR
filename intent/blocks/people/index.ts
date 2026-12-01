@@ -182,7 +182,7 @@ export class People {
       for (const x of ask.areas ?? []) if (!this.areas.includes(x)) throw new Refused(`${x} is not an area here`);
       if ((ask.name?.trim().length ?? 0) > MAX_TEXT || (ask.email?.trim().length ?? 0) > MAX_TEXT) throw new Refused(`a name or address is at most ${MAX_TEXT} characters`);
       this.a.inviteVerified(me, ORG, String(ask.email), role, ask.name ?? '');
-    } else if (ask.op === 'pause') this.a.pause(me, ORG, who);
+    } else if (ask.op === 'pause') await this.a.pause(me, ORG, who);
     else if (ask.op === 'resume') this.a.resume(me, ORG, who);
     else if (ask.op === 'close') await this.a.close(me, ORG, who);
     else if (ask.op === 'make-admin') {
