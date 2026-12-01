@@ -8,14 +8,31 @@
  * production when npm installs it with --omit=dev. Its licence is the lockfile's, or else the installed
  * package.json's. An SPDX expression passes when it can be satisfied from the allow list: an OR needs one allowed
  * branch, an AND needs every branch, and a WITH exception is judged by its licence.
+ *
+ * The repository's own packages are released under FSL-1.1-ALv2 (LICENSING.md) and may carry it. A package is own by
+ * where it sits: a project directory or lockfile workspace that resolves, through any symlink, inside this repository
+ * and outside every node_modules. Its name and its claimed licence never make it own.
  */
-import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_PROJECTS, REPO_ROOT, cmp, readProject, type Project } from './sbom.ts';
 
 /** Permissive licences compatible with shipping under Apache-2.0. */
 export const ALLOWED: readonly string[] = ['Apache-2.0', 'MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'BlueOak-1.0.0', 'CC0-1.0', 'Python-2.0'];
+
+/** The licence this repository releases its own packages under (LICENSING.md), accepted for own packages only. */
+export const OWN_LICENCES: readonly string[] = ['FSL-1.1-ALv2'];
+
+/** Whether a directory is one of this repository's own packages: inside the root, through any symlink, and in no node_modules. */
+export function ownLocation(dir: string, root: string = REPO_ROOT): boolean {
+  const inside = (base: string, path: string): boolean => {
+    const rel = relative(base, path);
+    return !rel.startsWith('..') && !isAbsolute(rel) && !rel.split(sep).includes('node_modules');
+  };
+  if (!existsSync(dir) || !existsSync(root)) return false;
+  return inside(resolve(root), resolve(dir)) && inside(realpathSync(root), realpathSync(dir));
+}
 
 type Expr = { kind: 'id'; id: string } | { kind: 'and' | 'or'; left: Expr; right: Expr } | { kind: 'with'; licence: Expr; exception: string };
 
@@ -84,24 +101,33 @@ export interface Row {
   readonly reason: string;
 }
 
-/** One row per distinct production name@version of a project, plus one for the project itself. */
-export function check(project: Project, label: string, allowed: readonly string[] = ALLOWED): Row[] {
-  const verdict = (licence: string | undefined): { ok: boolean; reason: string } => {
+/**
+ * One row per distinct production name@version of a project, plus one for the project itself. An own package and an
+ * installed one of the same name@version are separate rows, so a passing own package never hides a failing copy.
+ */
+export function check(project: Project, label: string, allowed: readonly string[] = ALLOWED, root: string = REPO_ROOT): Row[] {
+  const verdict = (licence: string | undefined, own: string | null): { ok: boolean; reason: string } => {
     if (!licence) return { ok: false, reason: 'no licence' };
     try {
-      return satisfies(parseSpdx(licence), allowed) ? { ok: true, reason: 'allowed' } : { ok: false, reason: 'not on the allow list' };
+      const e = parseSpdx(licence);
+      if (satisfies(e, allowed)) return { ok: true, reason: 'allowed' };
+      if (own !== null && satisfies(e, [...allowed, ...OWN_LICENCES])) return { ok: true, reason: `own package, at ${own}` };
+      return { ok: false, reason: 'not on the allow list' };
     } catch (err) {
       return { ok: false, reason: `not an SPDX expression (${(err as Error).message})` };
     }
   };
+  const at = (dir: string): string | null => (ownLocation(dir, root) ? relative(resolve(root), resolve(dir)) || '.' : null);
   const rows = new Map<string, Row>();
   for (const p of project.packages) {
     if (!p.production) continue;
-    const key = `${p.name}@${p.version}`;
+    // Only a lockfile workspace entry can be an own package: an installed one sits under node_modules.
+    const own = at(join(project.dir, p.path));
+    const key = `${p.name}@${p.version}${own === null ? '' : ' (own)'}`;
     if (rows.has(key)) continue;
-    rows.set(key, { project: label, name: p.name, version: p.version, licence: p.licence ?? '-', source: p.licenceSource, ...verdict(p.licence) });
+    rows.set(key, { project: label, name: p.name, version: p.version, licence: p.licence ?? '-', source: p.licenceSource, ...verdict(p.licence, own) });
   }
-  const self: Row = { project: label, name: `${project.name} (this project)`, version: project.version, licence: project.licence ?? '-', source: 'package.json', ...verdict(project.licence) };
+  const self: Row = { project: label, name: `${project.name} (this project)`, version: project.version, licence: project.licence ?? '-', source: 'package.json', ...verdict(project.licence, at(project.dir)) };
   return [self, ...[...rows.keys()].sort(cmp).map((k) => rows.get(k) as Row)];
 }
 
@@ -109,7 +135,7 @@ export function check(project: Project, label: string, allowed: readonly string[
 export function table(rows: readonly Row[]): string {
   const cols: [string, (r: Row) => string][] = [
     ['project', (r) => r.project], ['package', (r) => r.name], ['version', (r) => r.version], ['licence', (r) => r.licence],
-    ['from', (r) => r.source], ['verdict', (r) => (r.ok ? 'ok' : `FAIL: ${r.reason}`)],
+    ['from', (r) => r.source], ['verdict', (r) => (r.ok ? (r.reason.startsWith('own package') ? 'ok (own package)' : 'ok') : `FAIL: ${r.reason}`)],
   ];
   const widths = cols.map(([h, f]) => Math.max(h.length, ...rows.map((r) => f(r).length)));
   const line = (cells: string[]): string => cells.map((c, i) => c.padEnd(widths[i] as number)).join('  ').trimEnd();
@@ -129,7 +155,7 @@ function main(argv: string[]): number {
   console.log(table(rows));
   const bad = rows.filter((r) => !r.ok);
   const deps = rows.filter((r) => !r.name.endsWith('(this project)')).length;
-  console.log(`\n${deps} production dependencies checked against ${ALLOWED.join(', ')}; ${bad.length} failing.`);
+  console.log(`\n${deps} production dependencies checked against ${ALLOWED.join(', ')}, and own packages also against ${OWN_LICENCES.join(', ')}; ${bad.length} failing.`);
   for (const b of bad) console.error(`FAIL ${b.project}: ${b.name}@${b.version} licence ${b.licence}: ${b.reason}`);
   return bad.length ? 1 : 0;
 }

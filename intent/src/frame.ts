@@ -84,9 +84,14 @@ export interface Question {
 
 /** A recommended answer: the options it would pick, in one line why, and which reading said each option. */
 export interface Suggestion {
-  /** The options recommended; none where the readings split and only the person can choose. */
+  /** The options recommended. Where two readings split: the stricter tolerance, or the fuller wording. */
   readonly picks: readonly string[];
   readonly why: string;
+  /**
+   * The recommendation is the studio's assumption (intent Pattern 19): taking it puts it on the schematic as assumed,
+   * never as the person's word, and the holder confirms or rejects it when signing (Pattern 16).
+   */
+  readonly assumption?: true;
   /** For each option, the model families whose reading gave it, so a split is shown side by side, not hidden. */
   readonly from?: Readonly<Record<string, readonly string[]>>;
 }

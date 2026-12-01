@@ -63,6 +63,19 @@ erDiagram
 
 **Licence check.** Production means installed by `npm ci --omit=dev`; optional platform packages count, since they ship. The licence comes from the lockfile, or the installed `package.json` when the lockfile has none. The allow list is Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, BlueOak-1.0.0, CC0-1.0 and Python-2.0. SPDX expressions are parsed: `OR` passes on any allowed branch, `AND` needs every branch, `WITH` is judged by its licence. There is no exception list.
 
+The repository's own packages are released under FSL-1.1-ALv2 ([LICENSING.md](../../LICENSING.md)) and are accepted under it as well. A package is own by where it sits, never by its name or the licence it claims: a project directory, or a lockfile workspace entry, that resolves through any symlink to a place inside this repository and outside every `node_modules`. Anything installed is third-party and held to the allow list, so an installed package that claims FSL, or takes the name of one of ours, fails; an own package and an installed copy of the same name and version are reported as separate rows.
+
+```mermaid
+flowchart TD
+  pkg[package or project] --> spdx{licence on the allow list?}
+  spdx -- yes --> ok[ok]
+  spdx -- no --> loc{"resolves (realpath) inside the repository\nand outside every node_modules?"}
+  loc -- no --> fail[FAIL: not on the allow list]
+  loc -- yes --> own{licence satisfiable with\nthe allow list plus FSL-1.1-ALv2?}
+  own -- yes --> okown[ok, own package]
+  own -- no --> fail
+```
+
 **The Files artefact.** Files has no build step: Node runs its TypeScript directly, and the image is `node:22-slim` plus what `files/Dockerfile` copies into `/app`, minus the block tests its `RUN` deletes. `repro.ts` reads the Dockerfile to decide that file set, refusing any instruction whose effect on `/app` it does not know, and packs it as a tar.gz whose bytes depend only on each file's path, content and executable bit: entries sorted by path bytes, mtime 0, owner 0:0, mode 0644 or 0755, and a gzip header with no time, name or OS. It copies the sources into two clean temporary directories, the second in reverse order with different mtimes and permission bits, builds from each and compares SHA-256 digests. CI then builds the image from the same commit and checks its `/app` holds exactly those files, byte for byte.
 
 `files-app.digests.json` records two digests. The tar digest depends only on the source. The tar.gz digest also depends on the zlib build, which is recorded beside it with the Node version; rebuilding with a different zlib can change the tar.gz bytes but not the tar inside.

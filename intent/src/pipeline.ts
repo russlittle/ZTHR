@@ -89,7 +89,15 @@ export interface Given {
   readonly picks?: readonly string[];
   readonly yes?: boolean;
   readonly other?: string;
+  /** Taken from a recommendation labelled an assumption: on the schematic as assumed until the holder confirms it. */
+  readonly assumed?: true;
 }
+
+/** The rule an assumed answer's statements carry: what the studio recommended where the readings split. */
+export const SPLIT_ASSUMPTION = 'recommended where the readings split, for the holder to confirm or reject when signing';
+
+/** A statement from an answer taken as the studio's assumption: assumed, and never supplied by the person. */
+const asAssumed = (s: Statement, question: string): Statement => ({ ...s, state: 'assumed', supplied: { kind: 'derived', rule: `${SPLIT_ASSUMPTION} (${question})` } });
 
 const personSays = (slot: Statement['slot'], text: string, question: string): Statement => {
   // A measure picked as "what (how close)" keeps its tolerance apart, so it becomes a working range.
@@ -271,8 +279,10 @@ export function prepare(input: Input): Prepared {
     if (!v) return;
     const target = q.id.startsWith('pair:tolerance:') ? q.id.slice('pair:tolerance:'.length) : null;
     const i = target ? statements.findIndex((s) => s.id === target) : -1;
-    if (i >= 0) statements[i] = { ...statements[i]!, tolerance: v, state: 'confirmed' };
-    else statements.push({ ...personSays('measures', q.tolerates!, q.id), tolerance: v });
+    if (i >= 0) {
+      const set: Statement = { ...statements[i]!, tolerance: v, state: 'confirmed' };
+      statements[i] = answers[q.id]?.assumed ? asAssumed(set, q.id) : set;
+    } else statements.push({ ...personSays('measures', q.tolerates!, q.id), tolerance: v });
   };
   const byId = (id: string) => asked.find((q) => q.id === id);
   // A branch: each pick becomes what it means, and the questions it opens are settled the same way or asked.
@@ -290,24 +300,30 @@ export function prepare(input: Input): Prepared {
     const next = [...values.flatMap((v) => q.follow?.[v] ?? []), ...(q.follow?.['__any__'] ?? [])];
     for (const f of next) settle(f);
   };
-  for (const id of answered) {
-    const q = byId(id);
+  const apply = (id: string, q: Question): void => {
     const values = said(id);
     const yes = answers[id]?.yes === true;
-    if (!q) continue;
     if (q.tolerates !== undefined) {
       tolerate(q, values[0]);
-      continue;
+      return;
     }
     if (q.means || q.follow) {
       settle(q);
-      continue;
+      return;
     }
     if (q.answer?.kind === 'confirm' || (q.choices?.length === 1 && !q.answer)) {
       const v = yes ? (q.choices?.[0] ?? '') : values[0];
       if (v && q.slot) statements.push(personSays(q.slot, v, id));
     } else if (q.slot && values.length) for (const v of values) statements.push(personSays(q.slot, v, id));
     else if (values.length) statements.push(personSays('assumptions', `${q.text} ${values.join('; ')}`, id));
+  };
+  for (const id of answered) {
+    const q = byId(id);
+    if (!q) continue;
+    const from = statements.length;
+    apply(id, q);
+    // An answer taken as the studio's assumption puts assumptions on the schematic, never the person's word.
+    if (answers[id]?.assumed) for (let i = from; i < statements.length; i++) statements[i] = asAssumed(statements[i]!, id);
   }
   const end = answers['end'] ? (answers['end'].yes ? offered ?? null : said('end')[0] ?? null) : model.end;
 

@@ -29,7 +29,7 @@ import { complianceFiles } from './compliance.ts';
 import { opsFiles } from './delivery.ts';
 import type { Ballooned } from './frame.ts';
 import { same } from './diff.ts';
-import { balloonKey, modelContext, type Prepared } from './pipeline.ts';
+import { balloonKey, modelContext, SPLIT_ASSUMPTION, type Prepared } from './pipeline.ts';
 import { brief } from './agents/brief.ts';
 import { readBack } from './readback.ts';
 import { startingRatchets, workingRanges } from './tolerance.ts';
@@ -203,6 +203,10 @@ export function release(p: Prepared, r: ReleaseInput): Release {
   if (r.prior && !r.reason?.trim()) problems.push('a revision after the first must say why it was made');
   if (r.prior && r.revision <= r.prior.revision) problems.push(`revision ${r.revision} must come after ${r.prior.revision}`);
   const open = p.questions.length;
+  // A recommendation taken where the readings split is the studio's assumption: the holder decides it before release.
+  for (const s of p.statements)
+    if (s.supplied.kind === 'derived' && s.supplied.rule.startsWith(SPLIT_ASSUMPTION))
+      problems.push(`balloon ${s.balloon} ("${s.text}${s.tolerance ? `, ${s.tolerance}` : ''}") is the studio's assumption where the readings split: the holder confirms or rejects it when signing`);
   const g = gauges(p);
   problems.push(...gaugeProblems(g));
 

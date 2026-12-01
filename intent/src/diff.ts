@@ -61,6 +61,18 @@ export interface DiffResult {
   readonly questions: Question[];
 }
 
+/** The fuller of two wordings: more meaning-carrying words, the first when they are equal. It loses less of what was said. */
+export const fuller = (x: string, y: string): string => (words(y).size > words(x).size ? y : x);
+
+/** The stricter of two tolerances, the first when neither reads as stricter. A loose tolerance hides failure. */
+export function stricter(x: string, y: string): string {
+  const [p, q] = [rangeOf(x), rangeOf(y)];
+  if (p.kind === 'rate' && q.kind === 'rate') return q.min > p.min ? y : x;
+  if (p.kind === 'time' && q.kind === 'time') return q.maxMs < p.maxMs ? y : x;
+  if (p.kind === 'count' && q.kind === 'count') return q.max < p.max ? y : x;
+  return p.kind === 'unread' && q.kind !== 'unread' ? y : x;
+}
+
 /** Compare two readings from different families. Families must differ, or there is nothing independent to compare. */
 export function diffReadings(a: Reading, b: Reading): DiffResult {
   if (a.family === b.family) throw new Error(`both readings are from ${a.family}; two families are required`);
@@ -68,18 +80,11 @@ export function diffReadings(a: Reading, b: Reading): DiffResult {
   const agreed: Statement[] = [];
   const questions: Question[] = [];
   let n = 0;
-  // Where the readings split, nothing is recommended: each family's answer is shown beside the other.
-  const split = (x: string, y: string) => ({ picks: [], why: `The readings differ: ${a.family} says one thing, ${b.family} another. Only you know which you meant.`, from: { [x]: [a.family], [y]: [b.family] } });
-  // A tolerance the readings disagree on: the stricter is recommended. It can be loosened on evidence; a loose one hides failure.
-  const stricter = (x: string, y: string) => {
-    const r = (t: string) => rangeOf(t);
-    const [p, q] = [r(x), r(y)];
-    if (p.kind === 'rate' && q.kind === 'rate') return q.min > p.min ? y : x;
-    if (p.kind === 'time' && q.kind === 'time') return q.maxMs < p.maxMs ? y : x;
-    if (p.kind === 'count' && q.kind === 'count') return q.max < p.max ? y : x;
-    return p.kind === 'unread' && q.kind !== 'unread' ? y : x;
-  };
-  const strict = (x: string, y: string) => ({ picks: [stricter(x, y)], why: `The readings differ: ${a.family} says one thing, ${b.family} another. The stricter is recommended, since it can be loosened once there is evidence and a loose one hides failure.`, from: { [x]: [a.family], [y]: [b.family] } });
+  // Where the readings split, each family's answer is shown beside the other and the fuller wording is recommended,
+  // as the studio's assumption: the holder confirms or rejects it when signing.
+  const split = (x: string, y: string) => ({ picks: [fuller(x, y)], why: `The readings differ: ${a.family} says one thing, ${b.family} another. The fuller wording is recommended, as it keeps more of what you said. It is an assumption until you confirm or reject it when you sign`, from: { [x]: [a.family], [y]: [b.family] }, assumption: true as const });
+  // A tolerance the readings disagree on: the stricter is recommended, as an assumption the same way.
+  const strict = (x: string, y: string) => ({ picks: [stricter(x, y)], why: `The readings differ: ${a.family} says one thing, ${b.family} another. The stricter is recommended, since it can be loosened once there is evidence and a loose one hides failure. It is an assumption until you confirm or reject it when you sign`, from: { [x]: [a.family], [y]: [b.family] }, assumption: true as const });
   // Items only one reading found were still found in the person's words: keeping them is the expected answer.
   const keepAll = (xs: readonly string[], said: Record<string, string[]>) => ({ picks: [...xs], why: 'Each was found in your words by one of the two readings; which one is shown beside it. They are kept unless you untick one that is wrong.', from: said });
   const ask = (slot: Slot, text: string, choices: string[]) => questions.push({ id: `D${++n}`, origin: 'diff', slot, text, choices, protects: PROTECTS[slot], consequence: WEIGHT[slot], ...(choices.length === 2 ? { suggest: split(choices[0]!, choices[1]!) } : {}) });
