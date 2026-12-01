@@ -29,6 +29,7 @@ import { REQUIRED_CHECKS, REVIEW_FAMILIES, TIERS, tierOf, UNWRITABLE, type Role,
 import { caseOf, cases, classify, closeFixed, delegation, event, failure, type Cause, type DatumLike } from './correct.ts';
 import { budgetState } from './cost.ts';
 import { familyOfModel } from './families.ts';
+import { catalogue, certChange, closureHash, codeDir } from '../certify.ts';
 import {
   append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, openChange, propose, proposals, readLines, tickets,
   type CheckRun, type DeployRecord, type Ledger, type ReviewEvidence, type ReviewRecord, type Session, type TicketEvent,
@@ -604,6 +605,49 @@ export const TOOLS: readonly Tool[] = [
         balloons: p.statements.filter((x) => x.slot === 'outcome' || x.slot === 'constraints' || x.slot === 'measures').map((x) => `[${x.balloon}] ${x.text}${x.tolerance ? ` (${x.tolerance})` : ''}${x.mark ? ` ${x.mark}` : ''}`),
         diff: diff.length > cap ? `${diff.slice(0, cap)}\n… ${diff.length - cap} more bytes; review the paths above for what is cut` : diff,
       };
+    },
+  },
+  {
+    name: 'cert_review_submit',
+    kind: 'act',
+    roles: ['reviewer'],
+    phase: 'review',
+    description: 'Your verdict on one block for certification, over its record hash: the hash the API computes from the block and everything it rests on. A pass says what you checked against each criterion of certification/STANDARD.md; a block names at least one finding. You review a block once per agent, and the hash must be the block as it is now.',
+    next: 'The certifier names you in the record; intent certify check counts your review if you neither wrote nor certified the block.',
+    input: obj(
+      {
+        block: text('The catalogue name of the block.', 80),
+        home: text('Its home, as the catalogue gives it, such as intent/blocks/money.', 300),
+        hash: text('The record hash you reviewed, as intent certify exports gives it.', 64),
+        verdict: { type: 'string', enum: ['pass', 'block'] },
+        checked: texts('What you checked: each criterion, gauge, path or rule you verified, in a line.', 50),
+        findings: { type: 'array', maxItems: 50, items: obj({ what: text('What is wrong.', 1000), severity: { type: 'string', enum: ['blocking', 'major', 'minor'] }, path: text('Where.', 300), line: { type: 'integer', minimum: 1 } }, ['what', 'severity']) },
+      },
+      ['block', 'home', 'hash', 'verdict', 'checked', 'findings'],
+    ),
+    handle: (c, i) => {
+      if (!c.factory) return refuse('there is no factory checkout, so the block cannot be hashed', 'Start the server with --factory pointing at the repository.');
+      const roots = { intent: join(c.factory, 'intent'), control: join(c.factory, 'control') };
+      const block = String(i['block']);
+      const home = String(i['home']);
+      const entry = catalogue(roots).find((b) => b.name === block && b.home === home);
+      if (!entry) return refuse(`no catalogue entry ${block} at ${home}`, 'Use the name and home catalog/catalog.json gives.');
+      const dir = codeDir(roots, entry);
+      if (!dir) return refuse(`${block} at ${home} has no code to review`, 'Only a block with code can be certified.');
+      const hash = closureHash(roots, dir);
+      if (String(i['hash']) !== hash) return refuse(`${block} hashes ${hash.slice(0, 12)} now, not ${String(i['hash']).slice(0, 12)}`, 'Review the block as it is: run intent certify exports for its hash.');
+      if (!c.answer?.response) return refuse('a certification review counts only with the record of the model call that made it', 'Submit through a driver that records the provider, model and response id.');
+      const fam = familyOfModel(c.answer.model);
+      if (fam !== c.session.family) return refuse(`this session reviews for ${c.session.family}, but the call came from ${c.answer.model}${fam ? `, a ${fam} model` : ', whose family is not known'}`, 'Start the reviewer with the family of the model it runs.');
+      const change = certChange(block, home);
+      if (readLines<ReviewRecord>(c.ledger, 'reviews.jsonl').some((r) => r.change === change && r.evidence?.tree === hash && r.by.agent === c.session.agent)) return refuse(`${c.session.agent} has already reviewed ${block} at this hash`, 'If something new turned up, review it again after the block changes.');
+      const checked = i['checked'] as string[];
+      const findings = i['findings'] as ReviewRecord['findings'];
+      if (i['verdict'] === 'pass' && !checked.length) return refuse('a pass that says nothing about what was checked is not a review', 'List what you verified.');
+      if (i['verdict'] === 'block' && !findings.some((f) => f.severity === 'blocking')) return refuse('a block needs a blocking finding', 'Name it, or pass with the findings as major or minor.');
+      const evidence: ReviewEvidence = { provider: c.answer.provider, model: c.answer.model, response: c.answer.response, tree: hash, subject: 'block' };
+      append(c.ledger, 'reviews.jsonl', { change, verdict: i['verdict'] as 'pass' | 'block', checked, findings, by: c.session, at: c.ledger.now(), evidence } satisfies ReviewRecord);
+      return { change, hash, verdict: i['verdict'] };
     },
   },
   {

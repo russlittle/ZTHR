@@ -30,7 +30,7 @@ flowchart LR
 
 ## Duties kept apart
 
-<!-- fact:agents.roles -->7<!-- /fact --> roles, <!-- fact:agents.tools -->35<!-- /fact --> tools, and <!-- fact:agents.personOnly -->7<!-- /fact --> acts only a person takes, which have no tool at all. Each role and how many tools it sees:
+<!-- fact:agents.roles -->7<!-- /fact --> roles, <!-- fact:agents.tools -->36<!-- /fact --> tools, and <!-- fact:agents.personOnly -->7<!-- /fact --> acts only a person takes, which have no tool at all. Each role and how many tools it sees:
 
 <!-- gen:roles -->
 | Role | Does | Tools |
@@ -38,7 +38,7 @@ flowchart LR
 | reader | Reads the person's rough intent into the reading schema, independently of every other reader. | 8 |
 | steward | Keeps the intent moving: ranks the questions, drafts answers for the person to confirm, issues revisions, proposes journeys. | 13 |
 | builder | Builds to the released package: opens changes, runs the required checks, proposes journeys, takes defects. | 15 |
-| reviewer | Reviews changes from other families, and says what it checked as well as what it found. | 14 |
+| reviewer | Reviews changes from other families, and says what it checked as well as what it found. | 15 |
 | operator | Moves an admitted revision through delivery stage by stage, watches service levels, rolls back. | 12 |
 | triager | Sorts what people report: status, severity, duplicates, defects for builders and ideas for the person who holds the intent. | 11 |
 | pipeline | The build service's own identity: records what each delivery stage proved, with the build that proved it. | 8 |

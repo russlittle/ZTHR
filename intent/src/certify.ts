@@ -24,7 +24,7 @@ import { isValid as isExactVersion } from '../blocks/semver/index.ts';
 import { familyOfModel } from './agents/families.ts';
 import { ledgerKey, readLines, verifyLog, type Ledger, type LogEntry, type ReviewRecord } from './agents/ledger.ts';
 import { uncounted } from './agents/tools.ts';
-import { identityHash, mutantKey, remaining, runStryker, STRYKER, type BlockResult, type Ruling } from '../../tools/mutation/lib.ts';
+import { identityHash, LIBRARY_TESTS_CONFIG, mutantKey, mutationHome, mutationIdOf, remaining, runStryker, STRYKER, type BlockResult, type Ruling } from '../../tools/mutation/lib.ts';
 
 export const STATES = ['certified', 'single-family', 'failed', 'unknown', 'no-code'] as const;
 export type State = (typeof STATES)[number];
@@ -44,8 +44,8 @@ export const PART_FILES: readonly { file: string; keys: readonly string[] }[] = 
   { file: 'housekeeping.json', keys: ['parts'] },
 ];
 
-/** A re-run of the mutation runner over some lines of a block's entry module; null when no runner is available. */
-export type Rerun = (block: string, from: number, to: number) => BlockResult | null;
+/** A re-run of the mutation runner, for a block's mutation id, over some lines of one of its files (relative to intent/); null when no runner is available. */
+export type Rerun = (id: string, file: string, from: number, to: number) => BlockResult | null;
 
 /**
  * Where the gauge reads from, and what it is given rather than reaching for: the ledger's key, the mutation runner and
@@ -59,8 +59,8 @@ export interface Roots {
   readonly random?: () => number;
 }
 const HERE = dirname(fileURLToPath(import.meta.url));
-/** The mutation loop's own runner, on blocks under intent/blocks; none when Stryker is not installed. */
-export const strykerRerun: Rerun = (block, from, to) => (existsSync(STRYKER) ? runStryker(block, { mutate: `blocks/${block}/index.ts:${from}-${to}` }) : null);
+/** The mutation loop's own runner, on blocks under intent/blocks and library packages; none when Stryker is not installed. */
+export const strykerRerun: Rerun = (id, file, from, to) => (existsSync(STRYKER) ? runStryker(id, { mutate: `${file}:${from}-${to}` }) : null);
 export const defaultRoots = (): Roots => ({ intent: resolve(HERE, '..'), control: resolve(HERE, '..', '..', 'control'), ledgerKey: ledgerKey(), rerun: strykerRerun, random: Math.random });
 
 interface Run {
@@ -453,6 +453,9 @@ export function closure(roots: Roots, dir: string): Closure {
       }
     }
   }
+  // A library package's tests run under the vitest settings that resolve its @zthr/ imports: they are part of what it rests on.
+  const config = join(root, LIBRARY_TESTS_CONFIG);
+  if (inside(join(root, 'library', 'packages'), dir) && existsSync(config)) files.add(realpathSync(config));
   const lock = lockOf(roots);
   const pinnedAs = (p: string) => {
     const e = lock.packages?.[`node_modules/${p}`];
@@ -535,14 +538,13 @@ export function commitFindings(roots: Roots, commit: string, paths: readonly str
 // Mutation
 
 /** A person's floor for the block when control/mutation-floors.json names it; a floor file that cannot be read is a problem, never ignored. */
-export function mutationFloor(roots: Roots, block: string): { floor: number | null; problem?: string } {
+export function mutationFloor(roots: Roots, key: string): { floor: number | null; problem?: string } {
   const p = join(roots.control, 'mutation-floors.json');
   if (!existsSync(p)) return { floor: null };
   const r = readJson<unknown>(p);
   if ('error' in r) return { floor: null, problem: r.error };
   const floors = (r.value as { floors?: unknown } | null)?.floors;
   if (typeof floors !== 'object' || floors === null || Array.isArray(floors)) return { floor: null, problem: 'control/mutation-floors.json has no floors object' };
-  const key = `intent/blocks/${block}/index.ts`;
   if (!(key in floors)) return { floor: null };
   const v = (floors as Record<string, unknown>)[key];
   if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100) return { floor: null, problem: `the floor for ${key} is ${JSON.stringify(v)}, not a percentage` };
@@ -624,7 +626,7 @@ export function spotFindings(result: BlockResult, sample: BlockResult, where: st
  * spot re-run; every survivor has an accepted ruling; the ratchet holds over the result's history; and, where a person
  * has set one, the score is at or above the floor.
  */
-export function mutationFindings(roots: Roots, block: string, fingerprint: string, stated: CertRecord['mutation'] | null, fns: readonly PublicFunction[] = [], module = ''): Finding[] {
+export function mutationFindings(roots: Roots, block: string, fingerprint: string, stated: CertRecord['mutation'] | null, fns: readonly PublicFunction[] = [], mutated: readonly string[] = [], floorKey = `intent/blocks/${block}/index.ts`): Finding[] {
   const f: Finding[] = [];
   const fail = (why: string) => f.push({ criterion: 'mutation', result: 'fail', why });
   const unknown = (why: string) => f.push({ criterion: 'mutation', result: 'unknown', why });
@@ -671,14 +673,16 @@ export function mutationFindings(roots: Roots, block: string, fingerprint: strin
   f.push(...ratchetFindings(roots, rel, result));
 
   // A spot re-run: the runner, on a few public functions chosen at check time, must find what the result says.
-  const inModule = fns.filter((x) => x.file === module);
+  const root = realIntent(roots);
+  const inModule = fns.filter((x) => mutated.includes(x.file));
+  if (stated && fns.length && !inModule.length) unknown('no public function lies in the files the mutation runner mutates, so no sample can be re-run');
   if (stated && inModule.length) {
     const random = roots.random ?? Math.random;
     const pool = [...inModule];
     const picked: PublicFunction[] = [];
     while (pool.length && picked.length < SPOT_SAMPLE) picked.push(pool.splice(Math.floor(random() * pool.length), 1)[0]!);
     for (const p of picked) {
-      const sample = roots.rerun ? roots.rerun(block, p.from, p.to) : null;
+      const sample = roots.rerun ? roots.rerun(block, relative(root, p.file).split(sep).join('/'), p.from, p.to) : null;
       if (!sample) {
         unknown(`no mutation runner to re-run ${p.name} (lines ${p.from}-${p.to})`);
         break;
@@ -687,7 +691,7 @@ export function mutationFindings(roots: Roots, block: string, fingerprint: strin
     }
   }
 
-  const floor = mutationFloor(roots, block);
+  const floor = mutationFloor(roots, floorKey);
   if (floor.problem) unknown(floor.problem);
   else if (floor.floor !== null && result.score < floor.floor) fail(`mutation score ${result.score} is under the floor of ${floor.floor}`);
   return f;
@@ -729,9 +733,11 @@ function sandbox(roots: Roots, c: Closure): string {
   return box;
 }
 
-const runTests = (intent: string, tests: readonly string[]) => {
+/** Runs a block's tests the way the mutation runner does: node's runner for intent/blocks, vitest for a library package. */
+const runTests = (intent: string, relDir: string, tests: readonly string[]) => {
   const { NODE_TEST_CONTEXT: _parent, ...env } = process.env;
-  return spawnSync(process.execPath, ['--test', ...tests], { cwd: intent, encoding: 'utf8', env, timeout: 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });
+  const [cmd, ...args] = relDir.startsWith('library/packages/') ? [join(intent, 'node_modules', '.bin', 'vitest'), 'run', '--config', LIBRARY_TESTS_CONFIG, relDir] : [process.execPath, '--test', ...tests];
+  return spawnSync(cmd!, args, { cwd: intent, encoding: 'utf8', env, timeout: 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });
 };
 
 /**
@@ -755,7 +761,7 @@ export function plantFindings(roots: Roots, dir: string, c: Closure, rec: CertRe
     const box = sandbox(roots, c);
     const intent = join(box, 'intent');
     try {
-      const clean = runTests(intent, tests);
+      const clean = runTests(intent, relDir, tests);
       if (clean.status !== 0) unknown(`the block's tests do not pass on the real code: ${`${clean.stdout}${clean.stderr}`.trim().split('\n').slice(-2).join(' / ')}`);
       else {
         for (const p of rec.plants) {
@@ -792,7 +798,7 @@ export function plantFindings(roots: Roots, dir: string, c: Closure, rec: CertRe
               fail(`${label} does not parse once applied (${broken.join(', ')}): a broken file proves nothing`);
               continue;
             }
-            const run = runTests(intent, tests);
+            const run = runTests(intent, relDir, tests);
             const wasCaught = run.status !== 0;
             if (!wasCaught) fail(`${label} was not caught: the tests pass with it (${p.defect})`);
             else if (p.caught !== true) fail(`${label} was caught, but the record says ${String(p.caught)}`);
@@ -820,6 +826,11 @@ export function plantFindings(roots: Roots, dir: string, c: Closure, rec: CertRe
  * over this block's hash, its reviewer neither wrote nor certified the block, and its response is counted once. Each
  * family counts once, read from the model id. A dispatched reviewer with no review is unknown; a block always fails.
  */
+/** The change id a certification review of one block is recorded under. */
+export const certChange = (block: string, home: string) => `cert:${block}@${home}`;
+/** The API tool that records a certification review over a block's record hash. */
+export const CERT_REVIEW_TOOL = 'cert_review_submit';
+
 export function reviewFindings(roots: Roots, rec: CertRecord, hash: string, excluded: ReadonlySet<string>): { findings: Finding[]; families: string[]; paths: string[] } {
   const f: Finding[] = [];
   const fail = (why: string) => f.push({ criterion: 'reviewers', result: 'fail', why });
@@ -835,7 +846,9 @@ export function reviewFindings(roots: Roots, rec: CertRecord, hash: string, excl
   let reviews: ReviewRecord[];
   try {
     logLines = readLines<LogEntry>(l, 'log.jsonl');
-    reviews = readLines<ReviewRecord>(l, 'reviews.jsonl').filter((r) => r.change === rec.reviews.change);
+    // Only certification reviews count: made through cert_review_submit, over a block's record hash. A review of a
+    // change's git tree, recorded by review_submit, never stands in for one.
+    reviews = readLines<ReviewRecord>(l, 'reviews.jsonl').filter((r) => r.change === certChange(rec.block, rec.home) && r.evidence?.subject === 'block');
   } catch (e) {
     return { findings: [{ criterion: 'reviewers', result: 'unknown', why: `the ledger cannot be read: ${(e as Error).message}` }], families: [], paths };
   }
@@ -844,9 +857,10 @@ export function reviewFindings(roots: Roots, rec: CertRecord, hash: string, excl
     const v = verifyLog(l);
     if (!v.ok) fail(`the ledger does not verify at entry ${v.at}: ${v.why}`);
   }
-  const submitted = countBy(logLines.filter((e) => e.tool === 'review_submit' && e.outcome === 'ok').map((e) => sameRun(e.session.agent)));
-  const recorded = countBy(readLines<ReviewRecord>(l, 'reviews.jsonl').map((r) => sameRun(r.by.agent)));
-  for (const [agent, n] of recorded) if ((submitted.get(agent) ?? 0) < n) fail(`the ledger holds ${n} review(s) by ${agent} but the keyed log records ${submitted.get(agent) ?? 0} submitted`);
+  if (rec.reviews.change !== certChange(rec.block, rec.home)) fail(`the record cites reviews under ${JSON.stringify(rec.reviews.change)}; certification reviews of this block are recorded under ${JSON.stringify(certChange(rec.block, rec.home))}`);
+  const submitted = countBy(logLines.filter((e) => e.tool === CERT_REVIEW_TOOL && e.outcome === 'ok').map((e) => sameRun(e.session.agent)));
+  const recorded = countBy(readLines<ReviewRecord>(l, 'reviews.jsonl').filter((r) => r.evidence?.subject === 'block').map((r) => sameRun(r.by.agent)));
+  for (const [agent, n] of recorded) if ((submitted.get(agent) ?? 0) < n) fail(`the ledger holds ${n} certification review(s) by ${agent} but the keyed log records ${submitted.get(agent) ?? 0} ${CERT_REVIEW_TOOL} call(s)`);
   for (const r of reviews) if (r.verdict === 'block') fail(`${r.by.agent} (${r.evidence?.model ?? r.by.family}) blocked the block: ${r.findings.map((x) => x.what).join('; ')}`);
 
   const families = new Set<string>();
@@ -955,7 +969,16 @@ export function judge(roots: Roots, entry: CatalogueBlock, dir: string, rec: Cer
   const lic = disallowedLicences(dir);
   if (lic.length) fail('licence', `licences not on the allowed list: ${lic.join(', ')}`);
 
-  f.push(...mutationFindings(roots, rec.block, blockHash(dir), rec.mutation, s.functions, module));
+  let id: string | null = null;
+  try {
+    id = mutationIdOf(relative(realIntent(roots), dir).split(sep).join('/'));
+  } catch (e) {
+    unknown('mutation', `${(e as Error).message}, so it has no mutation result`);
+  }
+  if (id) {
+    const mutated = mutationHome(id, realIntent(roots)).mutate.map((r) => join(realIntent(roots), r));
+    f.push(...mutationFindings(roots, id, blockHash(dir), rec.mutation, s.functions, mutated, `intent/${relative(realIntent(roots), module).split(sep).join('/')}`));
+  }
   f.push(...plantFindings(roots, dir, c, rec, s.functions, authors));
   for (const p of rec.plants) if (!authors.has(sameRun(p.designedBy.runId)) && sameRun(p.designedBy.runId) !== sameRun(rec.certifier.runId)) unknown('plants', `the plant in ${p.function} was designed by ${p.designedBy.runId}, who is not the record's certifier`);
   const rv = reviewFindings(roots, rec, hash, excluded);
@@ -1152,8 +1175,9 @@ export function certifyCli(args: readonly string[], roots: Roots = defaultRoots(
           unresolved: s.unresolved,
           dependencies: dependencies(roots, dir, entry),
           closure: closure(roots, dir),
-          mutation: mutationFindings(roots, entry.name, blockHash(dir), null),
-          floor: mutationFloor(roots, entry.name),
+          mutationId: mutationIdOf(relative(realIntent(roots), dir).split(sep).join('/')),
+          mutation: mutationFindings(roots, mutationIdOf(relative(realIntent(roots), dir).split(sep).join('/')), blockHash(dir), null),
+          floor: mutationFloor(roots, `intent/${relative(realIntent(roots), module).split(sep).join('/')}`),
         },
         (k, v) => (k === 'dirs' || k === 'files' ? (v as string[]).map((p) => relative(realIntent(roots), p)) : v),
         2,
