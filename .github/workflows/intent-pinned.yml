@@ -50,5 +50,12 @@ jobs:
       - name: The base's dependencies
         working-directory: base/intent
         run: npm ci --no-audit --no-fund
+      # The change's code runs next. It runs without sudo: the runner's passwordless sudo is removed and shown gone,
+      # so nothing the change runs can read another process's memory or the runner's.
+      - name: No sudo for the change's code
+        shell: bash
+        run: |
+          sudo -n sh -c 'rm -f /etc/sudoers.d/*' || echo 'no passwordless sudo to remove'
+          if sudo -n true 2>/dev/null; then echo "::error::NOT RUN: sudo is still available, so the change's code would not be confined"; exit 1; fi
       - name: Judged by the base's judge
         run: node base/intent/tools/judge.ts --tree change

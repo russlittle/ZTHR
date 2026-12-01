@@ -168,11 +168,10 @@ jobs:
           set -euo pipefail
           f="intent/factory/reviews/$HEAD_SHA.json"
           [ -f "$f" ] || { echo 'No record was written.'; exit 0; }
-          h=$(date -u +%H%M)
-          if [ "$h" -ge 0630 ] && [ "$h" -lt 0830 ]; then echo "::warning::Inside the 06:30-08:30 UTC no-push window; the record is in the artefact."; exit 0; fi
           git config user.name 'zthr-crew'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          # Records live on their own branch, which holds nothing else: the judge reads them there.
+          # Records live on their own branch, which holds nothing else and no person pushes to, so the no-push window that
+          # keeps people off the working branches does not apply: the record is committed whenever the review ends.
           tmp="$RUNNER_TEMP/records"
           if git ls-remote --exit-code -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/heads/review-records >/dev/null; then
             git fetch -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" +refs/heads/review-records:refs/remotes/origin/review-records
