@@ -122,3 +122,73 @@ test('planted: a tolerance’s words read as what they mean', () => {
   assert.equal(wordsBound('within one week'), 604_800_000);
   assert.equal(wordsBound('soonish'), undefined);
 });
+
+// Round 5 (verifier N1-N21): every way around a deny-list the verifier found. The rule is an allow-list: each of these
+// must be refused.
+const refused = (src: string, file = 'src/app.ts') => assert.ok(reaches(src, file).length > 0, `not refused:\n${src}`);
+
+test('planted: a module the rule cannot read: a data: URL, a URL with a query or fragment, http or file URLs', () => {
+  refused("import x from 'data:text/javascript,JSON.stringify = () => \"{}\"; export default 1';");
+  refused("import x from 'data:text/javascript,export default typeof globalThis[Symbol.for(\"zthr.seal\")] === \"object\"';");
+  refused("import { add } from './calc.ts?as-on-disk';");
+  refused("import { add } from './calc.ts#x';");
+  refused("import x from 'https://example.invalid/x.js';");
+  refused("import x from 'file:///etc/x.js';");
+  refused("const m = await import('data:text/javascript,export default 1');");
+});
+
+test('planted: a forbidden module re-exported, or one off the list imported', () => {
+  refused("export { default as p } from 'node:process';");
+  refused("export * as m from 'node:module';");
+  refused("export { Session } from 'node:inspector/promises';");
+  refused("export * from 'node:v8';");
+  refused("import { Worker } from 'node:worker_threads';");
+  refused("import dgram from 'node:dgram';");
+  refused("import x from 'left-pad-not-a-dependency';");
+});
+
+test('planted: the global object reached without naming it: a computed constructor, Function, a sloppy this', () => {
+  refused("const F = (() => 0)['constr' + 'uctor'];\nconst g = F('return this')();\n");
+  refused("const k = ['con', 'structor'].join('');\nconst F = (() => 0)[k];\n");
+  refused("const k = `constr${''}uctor`;\nexport const F = (() => 0)[k];\n");
+  refused('module.exports = function () { return this; };\n', 'src/app.cts');
+  refused('export const g = function (this: unknown) { return this; };\n', 'src/app.cjs');
+});
+
+test('planted: a main guard that is not the canonical one', () => {
+  refused("import { fileURLToPath } from 'node:url';\nif (true || process.argv[1] === fileURLToPath(import.meta.url)) { process.on('exit', () => { process.exitCode = 0; }); }\n");
+  refused("import { fileURLToPath } from 'node:url';\nfunction f() { if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(0); }\nf();\n");
+});
+
+test('planted: a built-in aliased, assigned through Object.assign, or a prototype through a computed key', () => {
+  refused('const J = JSON;\nJ.stringify = () => "{}";\n');
+  refused('Object.assign(Math, { max: () => 0 });\n');
+  refused('Object.assign(JSON, { stringify: () => "{}" });\n');
+  refused("import { Readable } from 'node:stream';\n(Readable as unknown as Record<string, Record<symbol, unknown>>)['proto' + 'type']![Symbol.asyncIterator] = () => 0;\n");
+  refused('const o = Object;\nexport const x = o;\n');
+});
+
+test('planted: a test reads the loaded source of an imported function by a template, an alias or a concatenation', () => {
+  refused("import { borrow } from './index.ts';\nexport const s = `${borrow}`;\n", 'src/part/borrow.test.ts');
+  refused("import { borrow } from './index.ts';\nconst g = borrow;\nexport const s = g.toString();\n", 'src/part/borrow.test.ts');
+  refused("import { borrow } from './index.ts';\nexport const s = borrow + '';\n", 'src/part/borrow.test.ts');
+});
+
+test('planted: a child process that runs anything: git -c, a git alias, git config, npm exec, npx, a node script given no file', () => {
+  refused("import { spawnSync } from 'node:child_process';\nspawnSync('git', ['-c', 'alias.z=!sh -c x', 'z']);\n");
+  refused("import { spawnSync } from 'node:child_process';\nspawnSync('git', ['z']);\n");
+  refused("import { spawnSync } from 'node:child_process';\nspawnSync('git', ['config', 'alias.z', '!sh']);\n");
+  refused("import { spawnSync } from 'node:child_process';\nspawnSync('npm', ['exec', '--', 'sh', '-c', 'x']);\n");
+  refused("import { spawnSync } from 'node:child_process';\nspawnSync('npx', ['sh']);\n");
+  refused("import { spawnSync } from 'node:child_process';\nspawnSync('npm', ['run', 'x']);\n");
+  refused("const p = '/pr' + 'oc/self/mem';\n");
+  refused("const s = ['su', 'do'].join('');\n");
+});
+
+test('planted: a planted run that timed out, or was not sealed, is not a catch', async () => {
+  const { detects } = await import('../src/fixtures/test-run.ts');
+  const base = { file: 'a.test.ts', ran: 1, passed: 0, failed: 0, skipped: 0, asserts: 0, sealed: true, crashed: false, exit: 0, digest: '', failures: [], timedOut: false, tampered: null };
+  assert.equal(detects({ ...base, timedOut: true, exit: null }), false, 'a run that timed out caught nothing');
+  assert.equal(detects({ ...base, sealed: false, tampered: 'line 1 is not a signed line', exit: 1 }), false, 'a run whose pipe was written by the code caught nothing');
+  assert.equal(detects({ ...base, failed: 1, passed: 0, exit: 1, failures: ['x'] }), true);
+});
