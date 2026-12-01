@@ -94,7 +94,8 @@ test('planted: a key in the history is caught with no room on disk for it, and a
   r.commit('a key, in history only');
   r.write({ 'a.txt': 'three\n' });
   r.commit('the key taken out');
-  const noRoom = join(mkdtempSync(join(tmpdir(), 'zthr-noroom-')), 'gone');
+  const room = mkdtempSync(join(tmpdir(), 'zthr-noroom-'));
+  const noRoom = join(room, 'gone');
   const full = spawnSync(process.execPath, [tool], { cwd: r.dir, encoding: 'utf8', env: { ...process.env, TMPDIR: noRoom } });
   assert.notEqual(full.status, 0);
   assert.match(full.stderr, /history [0-9a-f]{12}: AWS access key/, 'the history is read without a temporary file');
@@ -104,4 +105,5 @@ test('planted: a key in the history is caught with no room on disk for it, and a
   assert.notEqual(s.status, 0, 'a shallow clone is not a pass');
   assert.match(`${s.stdout}${s.stderr}`, /NOT RUN/);
   rmSync(shallow, { recursive: true, force: true });
+  rmSync(room, { recursive: true, force: true });
 });

@@ -56,7 +56,13 @@ function* files(dir: string): Generator<string> {
 /** Removes history folders left by scans that were killed before they could clean up, once they are an hour old. */
 export function sweepStale(dir = tmpdir(), now = Date.now(), maxAgeMs = 3_600_000): string[] {
   const gone: string[] = [];
-  for (const name of readdirSync(dir)) {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return gone;
+  }
+  for (const name of names) {
     if (!name.startsWith('secret-scan-')) continue;
     const p = join(dir, name);
     try {
