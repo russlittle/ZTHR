@@ -1,13 +1,13 @@
 import { strict as assert } from 'node:assert';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { adopt } from './adopt.ts';
 import { fingerprint } from './lib.ts';
+import { tempDir } from '../../intent/test/tmp-dirs.ts';
 
 function plant() {
-  const root = mkdtempSync(join(tmpdir(), 'adopt-'));
+  const root = tempDir('adopt-');
   const blocks = join(root, 'blocks');
   const certs = join(root, 'certs');
   mkdirSync(certs);
