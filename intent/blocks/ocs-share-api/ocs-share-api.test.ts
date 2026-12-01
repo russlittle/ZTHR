@@ -415,7 +415,7 @@ test('the person a share was made with may leave it; a member leaves a group sha
   assert.ok(await grants.get(2), 'the group share stays for the rest of the group');
   assert.deepEqual(data(await call('cy', 'GET', '', { shared_with_me: 'true' })), [], 'cy no longer has it');
   assert.equal((await call('cy', 'GET', '/2')).status, 404, 'nor can she read it');
-  assert.deepEqual(data(await call('bo', 'GET', '', { shared_with_me: 'true' })).map((s: { id: string }) => s.id), ['2'], 'bo, also in the group, still has it');
+  assert.deepEqual(data(await call('bo', 'GET', '', { shared_with_me: 'true' })).map((s: { id: string }) => s.id), ['1', '2'], 'bo, also in the group, still has it, beside his own');
   assert.equal(data(await call('ana', 'GET', '/2'))[0].share_with, 'team', 'and its maker still sees it');
   assert.equal((await call('bo', 'DELETE', '/1')).status, 200);
   assert.equal(await grants.get(1), undefined, 'he left it');
