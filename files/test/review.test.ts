@@ -400,3 +400,28 @@ test('a folder share with delete lets the files in it be deleted, and shows D on
     await s.close();
   }
 });
+
+test('OCS refuses a request without the OCS-APIRequest header, as Nextcloud does against cross-site requests', async () => {
+  const s = await start();
+  const ana = s.as('ana', PASS);
+  const plain = { 'content-type': 'application/x-www-form-urlencoded' };
+  try {
+    await ana('/remote.php/dav/files/ana/p.txt', { method: 'PUT', body: 'x' });
+    const made = await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: plain, body: 'path=/p.txt&shareType=3' });
+    assert.equal(made.status, 412, 'no share is made without the header');
+    assert.equal((await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { headers: ocsForm })).json()).ocs.data.length, 0);
+    assert.equal((await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json')).status, 412);
+    assert.equal((await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { headers: { 'ocs-apirequest': 'false' } })).status, 412);
+    assert.equal((await ana('/ocs/v2.php/cloud/users?format=json', { method: 'POST', headers: plain, body: 'userid=cy&password=a%20long%20password' })).status, 412);
+    assert.equal(s.files.person('cy'), undefined, 'nobody is added without the header');
+    assert.equal((await ana('/ocs/v2.php/cloud/user?format=json')).status, 412);
+    assert.equal((await ana('/ocs/v2.php/core/getapppassword?format=json')).status, 412);
+    const v1 = await (await ana('/ocs/v1.php/cloud/user?format=json')).json();
+    assert.equal(v1.ocs.meta.statuscode, 412);
+    assert.equal(v1.ocs.meta.status, 'failure');
+    assert.equal((await s.anon('/ocs/v2.php/cloud/capabilities?format=json')).status, 200, 'what the server can do is public, as in Nextcloud');
+    assert.equal((await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { headers: ocsForm })).status, 200);
+  } finally {
+    await s.close();
+  }
+});
