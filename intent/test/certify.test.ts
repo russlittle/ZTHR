@@ -9,7 +9,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { blockHash, check, computeGaps, exportNames, publicFunctions, writeGaps, type CertRecord, type Roots } from '../src/certify.ts';
+import { blockHash, check, computeGaps, exportNames, exportSignatures, publicFunctions, writeGaps, type CertRecord, type Roots } from '../src/certify.ts';
 
 const INTENT = new URL('..', import.meta.url).pathname;
 const made: string[] = [];
@@ -110,6 +110,17 @@ test('exports and public functions are read from the code', () => {
   const f = join(roots.intent, 'blocks/demo/index.ts');
   assert.deepEqual(exportNames(f), EXPORTS);
   assert.deepEqual(publicFunctions(f), FNS);
+});
+
+test('exports are listed with their declared types, for drafting a contract', () => {
+  const { roots } = tree();
+  const sigs = exportSignatures(join(roots.intent, 'blocks/demo/index.ts'));
+  assert.deepEqual(sigs.map((s) => s.name), EXPORTS);
+  const by = Object.fromEntries(sigs.map((s) => [s.name, s]));
+  assert.equal(by.add!.signature, 'function add(a: number, b: number): number');
+  assert.equal(by.twice!.signature, 'twice: (n: number): number =>');
+  assert.equal(by.Counter!.signature, 'class Counter { bump(): number }');
+  assert.equal(by.Box!.kind, 'interface');
 });
 
 test('the block hash is the mutation fingerprint, and changes with any file', () => {

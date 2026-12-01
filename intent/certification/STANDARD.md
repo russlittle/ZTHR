@@ -12,9 +12,11 @@ Paths on this page are relative to `intent/`, except `control/`, which is at the
 
 ```mermaid
 flowchart LR
-  A["Author<br/>writes the block"] --> C["Catalogue entry<br/>contract, requires"]
+  A["Author<br/>writes the block"] --> C["Catalogue entry<br/>purpose, requires"]
   A --> T["Block tests"]
-  Cert["Certifier<br/>(not the author)"] --> P["Planted defects<br/>one or more per public function"]
+  Cert["Certifier<br/>(not the author)"] --> K["Contract<br/>exports, types, limits, errors"]
+  K --> C
+  Cert --> P["Planted defects<br/>one or more per public function"]
   Cert --> R1["Reviewer, family 1"]
   Cert --> R2["Reviewer, family 2"]
   C & T & P & R1 & R2 --> Rec["Certification record<br/>certification/records/&lt;block&gt;.json"]
@@ -28,8 +30,8 @@ flowchart LR
 
 | Role | Does | Is denied |
 | --- | --- | --- |
-| Author | Writes the block, its tests and its catalogue entry | Designing the planted defects, reviewing, writing the record |
-| Certifier | Designs and runs the planted defects, dispatches the reviewers, writes the record | Changing the block, its tests, its catalogue entry, this standard or the gauge |
+| Author | Writes the block, its tests and its catalogue entry's purpose and requires | Drafting the contract, designing the planted defects, reviewing, writing the record |
+| Certifier | Drafts the contract, designs and runs the planted defects, dispatches the reviewers, writes the record | Changing the block's code or tests, this standard or the gauge |
 | Reviewer | Judges the criteria a machine cannot, with evidence | Having authored or certified the block |
 | Gauge | Recomputes hashes, exports, imports, mutation evidence and families; derives the state | Accepting a state it cannot derive |
 | Person | Sets mutation floors in `control/mutation-floors.json` | Nothing here; floors are person-only |
@@ -106,7 +108,17 @@ flowchart TD
 The block's catalogue entry in `catalog/catalog.json` carries a `contract`: every public export with its inputs,
 outputs, errors and limits.
 
-- **Gauge.** The set of export names in the contract equals the set of exports of the block's `index.ts`. A missing
+The contract is drafted during certification by the certifier, who is not the block's author, in two parts:
+
+1. **Mechanically**, from the code: `intent certify exports <block>` lists every export, and each export's inputs and
+   outputs are taken from its declared types.
+2. **From the primary source**: the limits and errors each export must observe are taken from the standards the block
+   claims (criterion 2), and from the code where no standard applies, each cited by section or by file and line.
+
+The second-family reviewer reviews the drafted contract against the code and the primary source. Until a contract
+exists, this criterion is `unknown`.
+
+- **Gauge.** The set of export names in the contract equals the set of exports of the block's entry module. A missing
   contract is `unknown`; a mismatch is `fail`.
 - **Reviewer.** Each export's stated inputs, outputs, errors and limits match what the code does, cited by file and line.
 
@@ -250,7 +262,8 @@ sequenceDiagram
   participant R1 as Reviewer (family 1)
   participant R2 as Reviewer (family 2)
   C->>G: intent certify exports <block>
-  G-->>C: public functions, block hash
+  G-->>C: exports with their types, public functions, block hash
+  C->>C: draft the contract: types from the code, limits and errors from the primary source
   C->>M: node tools/mutation/run.ts <block>
   M-->>C: score, fingerprint
   loop each public function
@@ -261,7 +274,7 @@ sequenceDiagram
     R1-->>C: verdict and evidence per criterion
   and
     C->>R2: block, catalogue entry, this standard
-    R2-->>C: verdict and evidence per criterion
+    R2-->>C: verdict and evidence per criterion, and a review of the contract
   end
   C->>C: write certification/records/<block>.json
   C->>G: intent certify check

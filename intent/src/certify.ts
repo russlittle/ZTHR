@@ -140,6 +140,39 @@ export function exportNames(file: string): string[] {
   return [...out].sort();
 }
 
+/**
+ * Every export with its declared types, as written: the mechanical half of a contract draft. Function bodies and
+ * initialisers other than functions are left out; interfaces, type aliases and enums are given whole.
+ */
+export function exportSignatures(file: string): { name: string; kind: string; signature: string }[] {
+  const src = sourceOf(file);
+  const text = (n: ts.Node) => n.getText(src).replace(/\s+/g, ' ').trim();
+  const head = (n: ts.Node, body: ts.Node | undefined) => (body ? src.text.slice(n.getStart(src), body.getStart(src)) : n.getText(src)).replace(/\s+/g, ' ').replace(/^export\s+/, '').trim();
+  const out: { name: string; kind: string; signature: string }[] = [];
+  for (const s of src.statements) {
+    if (!exported(s)) continue;
+    if (ts.isFunctionDeclaration(s) && s.name) out.push({ name: s.name.text, kind: 'function', signature: head(s, s.body) });
+    else if (ts.isVariableStatement(s)) {
+      for (const d of s.declarationList.declarations) {
+        if (!ts.isIdentifier(d.name)) continue;
+        let init = d.initializer;
+        while (init && (ts.isParenthesizedExpression(init) || ts.isAsExpression(init) || ts.isSatisfiesExpression(init))) init = init.expression;
+        const fn = init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) ? init : null;
+        const sig = d.type ? text(d.type) : fn ? head(fn, fn.body) : '(type inferred from its value)';
+        out.push({ name: d.name.text, kind: fn ? 'function' : 'const', signature: `${d.name.text}: ${sig}` });
+      }
+    } else if (ts.isClassDeclaration(s) && s.name) {
+      const members = s.members
+        .filter((m) => !hidden(m) && !(m.name && ts.isPrivateIdentifier(m.name)))
+        .map((m) => (ts.isMethodDeclaration(m) || ts.isConstructorDeclaration(m) || ts.isGetAccessorDeclaration(m) || ts.isSetAccessorDeclaration(m) ? head(m, m.body) : text(m)));
+      out.push({ name: s.name.text, kind: 'class', signature: `class ${s.name.text}${s.heritageClauses ? ` ${s.heritageClauses.map(text).join(' ')}` : ''} { ${members.join('; ')} }` });
+    } else if ((ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s) || ts.isEnumDeclaration(s)) && s.name) {
+      out.push({ name: s.name.text, kind: ts.isInterfaceDeclaration(s) ? 'interface' : ts.isTypeAliasDeclaration(s) ? 'type' : 'enum', signature: text(s).replace(/^export\s+/, '') });
+    }
+  }
+  return out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 /** The public functions a planted defect must cover: exported functions, exported function constants, and the public methods of exported classes. */
 export function publicFunctions(file: string): string[] {
   const out = new Set<string>();
@@ -485,7 +518,7 @@ export function certifyCli(args: readonly string[], roots: Roots = defaultRoots(
       return 1;
     }
     const dir = codeDir(roots, entry)!;
-    console.log(JSON.stringify({ block: entry.name, hash: blockHash(dir), exports: exportNames(join(dir, 'index.ts')), publicFunctions: publicFunctions(join(dir, 'index.ts')), dependencies: dependencies(roots, dir, entry), floor: mutationFloor(roots, entry.name) }, null, 2));
+    console.log(JSON.stringify({ block: entry.name, hash: blockHash(dir), exports: exportSignatures(join(dir, 'index.ts')), publicFunctions: publicFunctions(join(dir, 'index.ts')), dependencies: dependencies(roots, dir, entry), floor: mutationFloor(roots, entry.name) }, null, 2));
     return 0;
   }
   if (sub !== 'check') {
