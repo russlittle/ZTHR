@@ -92,22 +92,34 @@ A record binds to everything the block's behaviour and tests rest on, as committ
 flowchart LR
   B["The block's folder<br/>code and tests"] --> Hh["Record hash<br/>sha256-closure/1"]
   D["Each block it imports,<br/>by that block's folder hash"] --> Hh
-  F["Shared files it or its tests import,<br/>such as test helpers"] --> Hh
-  P["Each third-party package it imports,<br/>at the version and integrity the lockfile resolves"] --> Hh
-  S["intent/package.json<br/>intent/tsconfig.json"] --> Hh
+  F["Shared files it or its tests import or read,<br/>such as test helpers and data"] --> Hh
+  P["Every package the lockfile resolves for its imports,<br/>transitively, with version and integrity"] --> Hh
+  S["intent/package.json, intent/tsconfig.json;<br/>for a library package, the vitest settings<br/>and every package.json they read"] --> Hh
 ```
 
-- The **folder fingerprint** is SHA-256 over every file in the block's folder, in sorted path order, each fed as its
-  relative path, a zero byte, its bytes and a zero byte. It is the fingerprint the mutation runner stores with each
-  result, so a mutation result is matched to the folder it was taken on.
+- The **folder fingerprint** is the mutation runner's own fingerprint of the block's folder (`tools/mutation/lib.ts`),
+  so a mutation result is matched to the folder it was taken on.
 - The **record hash** covers the folder fingerprint of the block and of every block it imports (directly or through
-  another), each shared file it or its tests import, the lockfile's resolution of each package it imports, and the
-  intent folder's `package.json` and `tsconfig.json`, and for a library package the vitest settings its tests run
-  under. A change to any of them makes the record stale, and a stale
-  record is `unknown`.
+  another); each shared file it or its tests import; each file it reads at a path the module fixes (a literal, or
+  built from its own place with `new URL(…, import.meta.url)` or `join(import.meta.dirname, …)`); every package the
+  lockfile resolves for its imports, following each package's own dependencies as npm resolves them; the intent
+  folder's `package.json` and `tsconfig.json`; and, for a library package, the vitest settings its tests run under and
+  every package's `package.json` those settings read. A change to any of them makes the record stale, and a stale record
+  is `unknown`.
+- What the hash cannot cover is `unknown`: an import or require whose specifier is not a plain string, a read relative
+  to the working directory or built from the module's place in a way that cannot be read statically, and a read outside
+  `intent/`.
 - Every file in the hash must be committed: an untracked or changed file is `unknown`.
 - The record's `commit` must exist, be in HEAD's history, and hold those files exactly as HEAD does. A commit that does
   not exist, or is not in HEAD's history, is `fail`; one that holds other files is `unknown`.
+
+## The trusted base
+
+The keys that make a review count are read from `control/people.json` at the trusted base: the merge-base of HEAD
+with the protected branch (`refs/remotes/origin/main`, fetched). A workflow that runs the base's own gauge may pass the
+base it checked out; the gauge still requires it to lie on the protected branch and in HEAD's history. HEAD, or
+anything a change adds, is never the trust root. Without the protected branch there is no trusted base, and no review
+counts. The `Certify` workflow runs the gauge as it stands at the base against the head, with the full history fetched.
 
 ## Criteria
 
@@ -187,10 +199,11 @@ where the standard publishes them.
   | `eval/mutation/<id>.json` exists, can be read, and equals its committed version | `unknown` |
   | Its fingerprint equals the folder fingerprint (the result is fresh for these files) | `unknown` |
   | Its score agrees with its own counts, it lists every undetected mutant as a survivor, and it lists a key for every detected one | `fail` |
-  | A spot re-run of the mutation runner over the lines of up to three public functions in the files it mutates, chosen at random when the gauge runs, finds no mutant the result does not list as it found it | `fail` |
-  | No runner is available for the spot re-run, or no public function lies in the files it mutates | `unknown` |
+  | A spot re-run of the mutation runner over every file it mutates (a file of up to 400 lines whole; a longer one in three windows of 40 lines chosen at random when the gauge runs) agrees with the result there: every mutant it detects is listed as detected, and the survivors in those lines are the same set, both ways. Private helpers and module-level code are sampled as well as public functions | `fail` |
+  | No runner is available for the spot re-run | `unknown` |
   | The score is 100%, or every survivor has an accepted ruling in `eval/mutation/equivalent/<id>.json` | `fail` |
   | Every ruling is keyed to its own mutant, and is marked equivalent only for an equivalent verdict where the claimant's and the judge's model ids each name a known family (`familyOfModel`), and the two differ. A judge such as `self` names none | `fail` |
+  | A ruling is a claim. It counts only with the evidence a review needs: a counted, signed certification review over this hash that lists the mutant (by identity hash) as equivalent, from a family other than the claimant's. A survivor ruled without that evidence | `unknown` |
   | The rulings file, where there is one, can be read and equals its committed version | `unknown` |
   | The ratchet holds over the result's whole history: no mutant any committed version detected survives now in greater number than it lost detections, and the score is not below the most recent committed version that differs in content. Deleting, re-adding or reformatting the file reads the same history | `fail` |
   | The history can be read: a shallow clone, a version that cannot be read, or no git is `unknown`, never "no history" | `unknown` |
@@ -199,21 +212,29 @@ where the standard publishes them.
   | The record's stated score and fingerprint equal the result file's | `fail` |
 
 - **Planted defects.** For every public function, at least one defect designed by the certifier, not an author, is
-  planted and caught. The gauge does not take the record's word for it: it copies the block and what it rests on to a
-  temporary folder, runs the block's tests on the real code the way the mutation loop runs them (they must pass), then
-  applies each plant's patch and runs them again.
+  planted and caught. The gauge does not take the record's word for it: it copies the block and what it rests on into
+  a temporary git repository, runs the block's tests on the real code the way the mutation loop runs them, then has git
+  apply each plant's patch and runs them again.
 
   | Check | Not met |
   | --- | --- |
-  | The patch is a unified diff, paths relative to `intent/`, that changes at least one line | `fail` |
-  | It changes only the block's own code, never its tests | `fail` |
-  | It changes the named function's own lines | `fail` |
-  | It applies, and the changed file still parses | `fail` |
-  | The tests fail with it: a plant the tests pass is not caught | `fail` |
+  | git reads the patch and it changes at least one line | `fail` |
+  | It renames, copies, creates or deletes no file and changes no mode (`git apply --summary` is empty) | `fail` |
+  | `git apply --check` accepts it | `fail` |
+  | After it is applied, git shows one changed file, the named function's, and never a test | `fail` |
+  | git's own diff of that file has one hunk, and every line it changes lies inside the function's body: context alone does not count | `fail` |
+  | The changed file still parses | `fail` |
+  | The tests ran to completion with it (an exit code, no timeout, no buffer overflow, no signal) | `unknown` |
+  | They fail with it: a plant the tests pass is not caught | `fail` |
   | The record's `caught` says what the run found | `fail` |
   | Its designer is not an author; a plant by anyone but the record's certifier is `unknown` | `fail` / `unknown` |
-  | The block's tests pass on the real code | `unknown` |
+  | The block's tests ran to completion and passed on the real code | `unknown` |
   | Every public function has a caught plant | `unknown` |
+
+- **Tests that check behaviour.** A capability rule over the block's test files refuses tests that sense the mutation
+  run (any name or string mentioning Stryker), read code (a read that resolves to a source file), or read the source of
+  a function they import (`String(f)`, `f.toString()`). Such a test is `fail`: it would catch every edit without
+  checking what the code does.
 
 Public functions are read by the TypeScript checker from the entry module (`index.ts`, or a package's `main`),
 following every re-export (`export *`, `export { f }`, `export default`) to its declaration. Every export whose value
@@ -263,16 +284,22 @@ it names, the way the factory's admission reads them.
 - Every certification review is signed by the API with the certifier-review key: an SSH signature (namespace
   `zthr-cert-review`) over every field of the review. The private key lives only where the API runs, as a Cloud KMS
   Ed25519 key. The gauge verifies the signature against the keys a person registered in `control/people.json` under
-  `reviewers["cert-review"]`, read at the trusted base (`ZTHR_BASE`), never from the tree under check. Verifying needs
-  no secret, so pull-request CI checks it like everything else.
+  `reviewers["cert-review"]`, read at the trusted base, never from the tree under check. Verifying needs no secret, so
+  pull-request CI checks it like everything else. Each signed review also carries its place in the signing key's chain
+  in that ledger (a sequence number and the hash of the key's previous review), the ledger's path inside `intent/`,
+  and the repository's root commit.
 
   | Check | Not met |
   | --- | --- |
   | The review carries a signature: an entry with only the ledger's HMAC never counts | `unknown` |
   | The signature is by a key registered under `cert-review` at the base: a key no one registered, one under another role, or one a change adds is refused | `fail` |
   | The signature matches every field of the review as the ledger holds it: an edited entry is refused | `fail` |
-  | No signature appears twice: a replayed entry is refused | `fail` |
-  | A trusted base is given, its `control/people.json` can be read, and it registers a `cert-review` key | `unknown` |
+  | No signature appears twice, compared by its decoded bytes, however it is wrapped: a replayed entry is refused | `fail` |
+  | Each key's reviews in the ledger form an unbroken chain: from the first gap or broken link on, nothing of that key counts | `unknown` |
+  | The review was issued into this ledger of this repository: a review copied into another ledger does not count | `unknown` |
+  | Every version of the ledger in git is read: a signed review of this block that was committed and later removed is refused | `fail` |
+  | One model response is the review of one block: a response recorded for two blocks counts for neither | `fail` |
+  | There is a trusted base, its `control/people.json` can be read, and it registers a `cert-review` key | `unknown` |
 
 - Where the ledger's HMAC key is at hand, the ledger is also checked against it: a log that does not verify, or a
   certification review with no `cert_review_submit` call in the keyed log, is `fail`. The HMAC is never enough on its
@@ -283,8 +310,13 @@ it names, the way the factory's admission reads them.
   that model. One response counts for one reviewer only.
 - No reviewer may be an author or the certifier: its run id, compared without regard to case or spaces, is none of the
   authors', the certifier's, or any run that checked a criterion or designed a plant.
+- Authors come from provenance as well as from the record: every commit that touched the block's files gives its
+  author, the model families its author and `Co-Authored-By` trailers name, and the session its `Claude-Session` trailer
+  names; every admission record (`agents/changes`) for those commits gives the session the API recorded as the author.
+  A reviewer whose id is one of them is refused; a review from a family that wrote the block does not count.
 - A dispatched reviewer with no review in the ledger has not returned. That is `unknown`, never a pass.
-- A review that blocks, by anyone, makes the block `failed` until a new record is made on new files.
+- A signed review that blocks, by anyone, over the current record hash makes the block `failed`, in any version of the
+  ledger; a block over earlier files stands only until the files change.
 - Families are counted from the model ids, each family once. Two passing reviewers from one family (for example Opus
   and Sonnet) give `single-family`, never `certified`.
 

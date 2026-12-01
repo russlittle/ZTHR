@@ -9,11 +9,11 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { generateKeyPairSync, sign as edSign, type KeyObject } from 'node:crypto';
-import { armor, parseKey, signedData, sshString } from '../src/governance/sshsig.ts';
-import { CERT_NAMESPACE, certReviewMessage, localCertSigner } from '../src/agents/cert-signer.ts';
+import { armor, parseKey, signedData, sshString, unarmor } from '../src/governance/sshsig.ts';
+import { CERT_NAMESPACE, certReviewMessage, localCertSigner, repoId, reviewHash } from '../src/agents/cert-signer.ts';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { mutantKey, occurrenceKeys, type BlockResult, type Mutant, type Ruling, type Verdict } from '../../tools/mutation/lib.ts';
+import { identityHash, mutantKey, occurrenceKeys, type BlockResult, type Mutant, type Ruling, type Verdict } from '../../tools/mutation/lib.ts';
 import { append, ledgerOf, log, type Ledger, type ReviewRecord, type Session } from '../src/agents/ledger.ts';
 import { call, type Context } from '../src/agents/tools.ts';
 import { blockHash, catalogue, certChange, check, closureHash, codeDir, computeGaps, dependencies, exportNames, exportSignatures, publicFunctions, surface, writeGaps, type CertRecord, type Roots } from '../src/certify.ts';
@@ -112,7 +112,9 @@ interface Reviewer {
   tree?: string;
   verdict?: 'pass' | 'block';
   /** Written straight into the ledger, as the API never would: with its log line (or none), and the tool and subject given. */
-  raw?: { logged?: boolean; tool?: string; subject?: 'block' | null; sign?: keyof typeof SIGNERS };
+  raw?: { logged?: boolean; tool?: string; subject?: 'block' | null; sign?: keyof typeof SIGNERS; chain?: Partial<NonNullable<ReviewRecord['chain']>> };
+  /** Identity hashes of the surviving mutants the reviewer judges equivalent. */
+  equivalent?: string[];
   /** The block and hash it reviews, when not the demo block as it is. */
   block?: string;
   home?: string;
@@ -160,6 +162,8 @@ function tree(first: { killed: Mutant[]; survivors: Mutant[]; rulings?: Ruling[]
     rerun: (id, file, from, to) => {
       reruns.push({ id, file, from, to });
       const tr = id === 'library.lib' ? libTruth : truth;
+      const only = id === 'library.lib' ? 'library/packages/lib/src/index.ts' : 'blocks/demo/index.ts';
+      if (file !== only) return resultOf('', [], []);
       return resultOf('', tr.killed.filter(lines(from, to)), tr.survivors.filter(lines(from, to)));
     },
   };
@@ -203,6 +207,12 @@ function tree(first: { killed: Mutant[]; survivors: Mutant[]; rulings?: Ruling[]
     mkdirSync(join(intent, 'eval/mutation/equivalent'), { recursive: true });
     writeFileSync(join(intent, 'eval/mutation/equivalent/demo.json'), JSON.stringify({ rulings: first.rulings }));
   }
+  mkdirSync(join(root, 'control'), { recursive: true });
+  writeFileSync(join(root, 'control/people.json'), JSON.stringify(PEOPLE));
+  git(root, 'init', '-q');
+  const sha = commit(root);
+  // The protected branch: the trust root is read at its merge-base with HEAD.
+  git(root, 'update-ref', 'refs/remotes/origin/main', sha);
   let tick = 0;
   const ledger = ledgerOf(join(intent, 'certification/ledger'), () => new Date(Date.UTC(2026, 11, 1, 0, 0, tick++)).toISOString(), KEY);
   writeFileSync(join(ledger.dir, 'reviews.jsonl'), '');
@@ -213,22 +223,23 @@ function tree(first: { killed: Mutant[]; survivors: Mutant[]; rulings?: Ruling[]
     const findings = r.verdict === 'block' ? [{ what: 'wrong', severity: 'blocking' as const }] : [];
     if (!r.raw) {
       const c: Context = { workspace: join(intent, 'certification/ledger'), factory: root, session, ledger, certSigner: localCertSigner(CERT_KEY.line, CERT_KEY.privateKey), answer: { provider: r.provider ?? 'vertex', model: r.model, response: r.response ?? `resp-${r.agent}` } };
-      const res = call(c, 'cert_review_submit', { block, home, hash: r.tree ?? closureHash(roots, join(intent, home.replace(/^intent\//, ''))), verdict: r.verdict ?? 'pass', checked: ['every criterion'], findings });
+      const res = call(c, 'cert_review_submit', { block, home, hash: r.tree ?? closureHash(roots, join(intent, home.replace(/^intent\//, ''))), verdict: r.verdict ?? 'pass', checked: ['every criterion'], findings, ...(r.equivalent ? { equivalent: r.equivalent } : {}) });
       assert.ok(res.ok, JSON.stringify(res));
       return;
     }
     if (r.raw.logged !== false) log(ledger, { session, tool: r.raw.tool ?? 'cert_review_submit', input: 'x', outcome: 'ok' });
     const subject = r.raw.subject === undefined ? { subject: 'block' as const } : r.raw.subject === null ? {} : { subject: r.raw.subject };
-    const row: ReviewRecord = { change: certChange(block, home), verdict: r.verdict ?? 'pass', checked: ['every criterion'], findings, by: session, at: ledger.now(), evidence: { provider: r.provider ?? 'vertex', model: r.model, response: r.response ?? `resp-${r.agent}`, tree: r.tree ?? hash, ...subject } };
+    // As the API would chain it: the next place in the signing key's chain in this ledger, unless the test says otherwise.
+    const signedBefore = readFileSync(join(ledger.dir, 'reviews.jsonl'), 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x) as ReviewRecord).filter((x) => x.signature && unarmor(x.signature).key?.fingerprint === parseKey(SIGNERS[r.raw!.sign ?? 'cert'].line)!.fingerprint);
+    const lastSigned = signedBefore.at(-1);
+    const chain = { seq: (lastSigned?.chain?.seq ?? 0) + 1, prev: lastSigned ? reviewHash(lastSigned) : 'genesis', ledger: 'certification/ledger', repo: repoId(root)!, ...r.raw.chain };
+    const row: ReviewRecord = { change: certChange(block, home), verdict: r.verdict ?? 'pass', checked: ['every criterion'], findings, by: session, at: ledger.now(), evidence: { provider: r.provider ?? 'vertex', model: r.model, response: r.response ?? `resp-${r.agent}`, tree: r.tree ?? hash, ...subject }, chain, ...(r.equivalent ? { equivalent: r.equivalent } : {}) };
     append(ledger, 'reviews.jsonl', r.raw.sign ? { ...row, signature: signRow(row, SIGNERS[r.raw.sign]) } : row);
   };
-  (o.reviewers ?? REVIEWERS).forEach(review);
-  mkdirSync(join(root, 'control'), { recursive: true });
-  writeFileSync(join(root, 'control/people.json'), JSON.stringify(PEOPLE));
-  git(root, 'init', '-q');
-  const sha = commit(root);
-  // The trusted base: the commit whose control/people.json the certifier-review keys are read from.
-  (roots as { base?: string }).base = sha;
+  // A survivor ruled equivalent needs a counted review of another family that judges it so: the second reviewer does.
+  const reviewers = o.reviewers ?? (first.rulings ? [REVIEWERS[0]!, { ...REVIEWERS[1]!, equivalent: first.rulings.map((x) => identityHash(x.mutant)) }] : REVIEWERS);
+  reviewers.forEach(review);
+  commit(root);
   const rec: CertRecord = {
     schema: 'zthr-block-cert/2',
     block: 'demo',
@@ -241,7 +252,7 @@ function tree(first: { killed: Mutant[]; survivors: Mutant[]; rulings?: Ruling[]
     mutation: { resultFile: 'eval/mutation/demo.json', score: initial.score, fingerprint: initial.fingerprint! },
     plants: FNS.map((fn) => plant(fn)),
     reviews: { ledger: 'certification/ledger', change: certChange('demo', 'intent/blocks/demo') },
-    reviewers: (o.reviewers ?? REVIEWERS).map((r) => run(r.model, r.agent)),
+    reviewers: reviewers.map((r) => run(r.model, r.agent)),
     state: 'certified',
   };
   const save = (r: CertRecord = rec) => writeFileSync(join(intent, 'certification/records/demo.json'), JSON.stringify(r));
@@ -502,14 +513,14 @@ test('planted: a key a change adds to people.json does not count until it is at 
 
 test('planted: with no trusted base, no review counts', () => {
   const { roots } = tree();
-  refused({ ...roots, base: null }, /evidence shows unknown.*no trusted base is given/);
+  refused({ ...roots, base: null, trustedRef: 'refs/remotes/origin/none' }, /evidence shows unknown.*the protected branch refs\/remotes\/origin\/none is not fetched, so there is no trusted base/);
 });
 
 test('planted: a base that registers no certifier-review key counts no review', () => {
   const t = tree();
   writeFileSync(join(t.root, 'control/people.json'), JSON.stringify({ ...PEOPLE, reviewers: { 'review-seat': [SEAT_KEY.line] } }));
-  const base = commit(t.root);
-  refused({ ...t.roots, base }, /evidence shows unknown.*no cert-review key is registered in control\/people\.json at the base/);
+  git(t.root, 'update-ref', 'refs/remotes/origin/main', commit(t.root));
+  refused(t.roots, /evidence shows unknown.*no cert-review key is registered in control\/people\.json at the base/);
 });
 
 test('a certification review signature is an SSH signature ssh-keygen accepts', () => {
@@ -821,7 +832,7 @@ test('planted: a shallow history is unknown, never no history', () => {
 test('planted: a hand-written result that a re-run contradicts is refused', () => {
   const t = tree();
   t.mutation(resultOf(t.rec.mutation.fingerprint, [ADD], []));
-  refused(t.roots, /a re-run of twice \(lines 5-5\) detects a mutant the result does not list as detected/);
+  refused(t.roots, /a re-run of blocks\/demo\/index\.ts \(lines 1-\d+\) detects a mutant the result does not list as detected/);
 });
 
 test('planted: with no mutation runner to re-run a sample, the result is unknown', () => {
@@ -1042,7 +1053,7 @@ function certifyLib(t: Tree, o: { plant?: string; result?: boolean } = {}): Cert
   const dir = join(t.intent, 'library/packages/lib');
   const fp = blockHash(dir);
   if (o.result !== false) writeFileSync(join(t.intent, 'eval/mutation/library.lib.json'), JSON.stringify({ ...resultOf(fp, [LIB_MUTANT], []), block: 'library.lib' }));
-  for (const r of REVIEWERS) t.review({ ...r, block: 'lib', home: LIB_HOME });
+  for (const r of REVIEWERS) t.review({ ...r, block: 'lib', home: LIB_HOME, response: `resp-lib-${r.agent}` });
   const sha = commit(t.root);
   const rec: CertRecord = {
     ...clone(t.rec),
@@ -1140,7 +1151,234 @@ test('planted: a library mutation result a re-run contradicts is refused', () =>
   certifyLib(t);
   writeFileSync(join(t.intent, 'eval/mutation/library.lib.json'), JSON.stringify({ ...resultOf(blockHash(join(t.intent, 'library/packages/lib')), [], []), block: 'library.lib' }));
   commit(t.root);
-  refused(t.roots, /lib: .*a re-run of lib \(lines 1-1\) detects a mutant the result does not list/);
+  refused(t.roots, /lib: .*a re-run of library\/packages\/lib\/src\/index\.ts \(lines 1-\d+\) detects a mutant the result does not list/);
+});
+
+// ------------------------------------------------------------------ round 2: forgeries that must each be refused
+
+const commitWith = (root: string, message: string) => {
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '--allow-empty', '-m', message);
+  return git(root, 'rev-parse', 'HEAD');
+};
+
+test('planted: a plant with a harmless edit inside the function and a second hunk elsewhere is refused', () => {
+  const { roots, rec, save } = tree();
+  const p = `--- a/blocks/demo/index.ts\n+++ b/blocks/demo/index.ts\n@@ -4,1 +4,1 @@\n-${LINES[3]}\n+${LINES[3]!.replace('return a + b;', 'return a + b; /* planted */')}\n@@ -6,1 +6,1 @@\n-${LINES[5]}\n+export const LIMIT = (() => { throw new Error('boom'); })();\n`;
+  save({ ...clone(rec), plants: [plant('add', p), ...rec.plants.filter((x) => x.function !== 'add')] });
+  refused(roots, /the plant in add does not change add alone: it has 2 hunks/);
+});
+
+test('planted: a plant whose only overlap with the function is context is refused', () => {
+  const { roots, rec, save } = tree();
+  const p = `--- a/blocks/demo/index.ts\n+++ b/blocks/demo/index.ts\n@@ -4,2 +4,2 @@\n ${LINES[3]}\n-${LINES[4]}\n+${LINES[4]!.replace('n * 2', 'n * 3')}\n`;
+  save({ ...clone(rec), plants: [plant('add', p), ...rec.plants.filter((x) => x.function !== 'add')] });
+  refused(roots, /the plant in add does not change add alone: it changes lines 5, and its body is blocks\/demo\/index\.ts:4-4/);
+});
+
+test('planted: a plant whose git header renames the tests away is refused', () => {
+  const { roots, rec, save } = tree();
+  const p = `diff --git a/blocks/demo/demo.test.ts b/blocks/demo/gone.txt\nsimilarity index 100%\nrename from blocks/demo/demo.test.ts\nrename to blocks/demo/gone.txt\ndiff --git a/blocks/demo/index.ts b/blocks/demo/index.ts\n--- a/blocks/demo/index.ts\n+++ b/blocks/demo/index.ts\n@@ -4,1 +4,1 @@\n-${LINES[3]}\n+${LINES[3]!.replace('a + b', 'a - b')}\n`;
+  save({ ...clone(rec), plants: [plant('add', p), ...rec.plants.filter((x) => x.function !== 'add')] });
+  refused(roots, /the plant in add renames, copies, creates, deletes or changes the mode of a file/);
+});
+
+test('planted: a plant whose run cannot complete is unknown, never caught', () => {
+  const { roots, rec, save } = tree();
+  const p = patch(4, LINES[3]!, LINES[3]!.replace('{ return a + b; }', "{ process.stdout.write('x'.repeat(80_000_000)); return a + b; }"));
+  save({ ...clone(rec), plants: [plant('add', p), ...rec.plants.filter((x) => x.function !== 'add')] });
+  refused(roots, /evidence shows unknown.*the plant in add: the run with it did not complete \(ENOBUFS\)/);
+});
+
+test('planted: tests that sense the mutation run or read the code are refused by the capability rule', () => {
+  const t = tree();
+  writeFileSync(join(t.intent, 'blocks/demo/sense.test.ts'), "import { test } from 'node:test';\nimport { readFileSync } from 'node:fs';\ntest('sees', () => { if (process.env.__STRYKER_ACTIVE_MUTANT__) throw new Error('mutant'); readFileSync(new URL('./index.ts', import.meta.url)); });\n");
+  writeFileSync(join(t.intent, 'eval/mutation/demo.json'), JSON.stringify(resultOf(blockHash(join(t.intent, 'blocks/demo')), [ADD, TWICE], [])));
+  t.rec.mutation = { ...t.rec.mutation, fingerprint: blockHash(join(t.intent, 'blocks/demo')) };
+  t.rerecord();
+  refused(t.roots, /a test does what the capability rule refuses: .*senses the mutation run/);
+  refused(t.roots, /a test does what the capability rule refuses: .*reads code \(index\.ts\)/);
+});
+
+test('planted: a ruling typed into the rulings file, with no signed review judging it, does not count', () => {
+  const { roots } = tree({ killed: [ADD], survivors: [TWICE], rulings: [ruling(TWICE, 'claude-opus-4-5', DEEPSEEK)] }, { reviewers: REVIEWERS });
+  refused(roots, /evidence shows unknown.*ruled equivalent, but no counted, signed certification review of another family judges them so/);
+});
+
+test('planted: a ruling judged equivalent only by the claimant\'s own family does not count', () => {
+  const { roots } = tree({ killed: [ADD], survivors: [TWICE], rulings: [ruling(TWICE, 'claude-opus-4-5', DEEPSEEK)] }, { reviewers: [{ ...REVIEWERS[0]!, equivalent: [identityHash(TWICE)] }, REVIEWERS[1]!] });
+  refused(roots, /no counted, signed certification review of another family judges them so/);
+});
+
+test('planted: a blocking review deleted from the ledger still fails the block', () => {
+  const t = tree();
+  t.review({ agent: 'rev-e', model: 'gemini-3-pro', family: 'google', verdict: 'block' });
+  const p = join(t.ledger.dir, 'reviews.jsonl');
+  writeFileSync(p, `${readFileSync(p, 'utf8').trim().split('\n').slice(0, -1).join('\n')}\n`);
+  commit(t.root);
+  refused(t.roots, /evidence shows failed.*rev-e .* blocked the block/);
+});
+
+test('planted: signed reviews copied into a fresh ledger do not count', () => {
+  const t = tree();
+  t.review({ agent: 'rev-e', model: 'gemini-3-pro', family: 'google', verdict: 'block' });
+  const fresh = join(t.intent, 'certification/ledger2/agents');
+  mkdirSync(fresh, { recursive: true });
+  writeFileSync(join(fresh, 'reviews.jsonl'), `${readFileSync(join(t.ledger.dir, 'reviews.jsonl'), 'utf8').trim().split('\n').slice(0, 2).join('\n')}\n`);
+  commit(t.root);
+  t.save({ ...clone(t.rec), reviews: { ...t.rec.reviews, ledger: 'certification/ledger2' } });
+  refused({ ...t.roots, ledgerKey: undefined }, /review was issued into certification\/ledger of [0-9a-f]{12}, not this ledger of this repository/);
+});
+
+test('planted: a review after a gap in its key\'s chain does not count', () => {
+  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: { sign: 'cert', chain: { seq: 7 } } }] });
+  refused(roots, /rev-b's review comes after a gap in its key's chain/);
+});
+
+test('planted: a review whose chain link is forged does not count', () => {
+  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: { sign: 'cert', chain: { prev: 'f'.repeat(64) } } }] });
+  refused(roots, /rev-b's review comes after a gap in its key's chain/);
+});
+
+test('planted: the same signature wrapped another way is a replay', () => {
+  const t = tree();
+  const p = join(t.ledger.dir, 'reviews.jsonl');
+  const lines = readFileSync(p, 'utf8').trim().split('\n');
+  const copy = JSON.parse(lines[1]!) as ReviewRecord;
+  const body = copy.signature!.split('\n').filter((l) => l && !l.startsWith('-----')).join('');
+  const rewrapped = `-----BEGIN SSH SIGNATURE-----\n${body.replace(/.{1,60}/g, '$&\n')}-----END SSH SIGNATURE-----\n`;
+  writeFileSync(p, `${[...lines, JSON.stringify({ ...copy, signature: rewrapped })].join('\n')}\n`);
+  commit(t.root);
+  refused({ ...t.roots, ledgerKey: undefined }, /rev-b's review is a replay: its signature is already in the ledger/);
+});
+
+test('planted: one model response recorded as the review of two blocks does not count', () => {
+  const t = tree();
+  t.review({ ...REVIEWERS[1]!, agent: 'rev-b2', block: 'lib', home: 'intent/library/packages/lib', response: 'resp-rev-b' });
+  refused(t.roots, /rev-b's model response resp-rev-b is recorded as the review of more than one block/);
+});
+
+test('planted: a base that is HEAD, not on the protected branch, is refused', () => {
+  const { roots } = tree();
+  refused({ ...roots, base: 'HEAD' }, /evidence shows unknown.*the base [0-9a-f]{12} given is not on refs\/remotes\/origin\/main/);
+});
+
+test('planted: without the protected branch there is no trusted base', () => {
+  const { roots } = tree();
+  refused({ ...roots, trustedRef: 'refs/remotes/origin/nowhere' }, /the protected branch refs\/remotes\/origin\/nowhere is not fetched/);
+});
+
+test('planted: a record commit outside HEAD\'s history is refused', () => {
+  const t = tree();
+  const side = git(t.root, 'commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'side');
+  t.save({ ...clone(t.rec), commit: side });
+  refused(t.roots, /the record's commit [0-9a-f]{12} is not in HEAD's history/);
+});
+
+test('planted: a ledger linked out of the intent folder is refused', () => {
+  const t = tree();
+  const away = mkdtempSync(join(tmpdir(), 'zthr-certify-ledger-'));
+  made.push(away);
+  mkdirSync(join(away, 'agents'), { recursive: true });
+  writeFileSync(join(away, 'agents/reviews.jsonl'), readFileSync(join(t.ledger.dir, 'reviews.jsonl')));
+  symlinkSync(away, join(t.intent, 'certification/outside'));
+  t.save({ ...clone(t.rec), reviews: { ...t.rec.reviews, ledger: 'certification/outside' } });
+  refused(t.roots, /the ledger certification\/outside is outside the intent folder/);
+});
+
+test('planted: a survivor the result lists as killed is found by the spot re-run of a module-level line', () => {
+  const MODULE = mutant(6, LINES[5]!, '11');
+  const t = tree({ killed: [ADD, TWICE, MODULE], survivors: [] });
+  t.truth.killed = [ADD, TWICE];
+  t.truth.survivors = [MODULE];
+  refused(t.roots, /a re-run of blocks\/demo\/index\.ts \(lines 1-\d+\) has a surviving mutant the result does not list as surviving/);
+});
+
+test('planted: a survivor the result lists that the runner kills is refused', () => {
+  const t = tree({ killed: [ADD], survivors: [TWICE], rulings: [ruling(TWICE, 'claude-opus-4-5', DEEPSEEK)] });
+  t.truth.killed = [ADD, TWICE];
+  t.truth.survivors = [];
+  refused(t.roots, /the result lists a survivor in blocks\/demo\/index\.ts \(lines 1-\d+\) that a re-run does not find surviving/);
+});
+
+test('planted: a computed import leaves the hash unknown', () => {
+  const t = tree();
+  writeFileSync(join(t.intent, 'blocks/demo/late.ts'), "export const late = async (name: string) => import('../' + name + '/index.ts');\n");
+  t.mutation(resultOf(blockHash(join(t.intent, 'blocks/demo')), [ADD, TWICE], []));
+  t.rerecord();
+  refused(t.roots, /the hash cannot cover a computed import/);
+});
+
+test('planted: a file the block reads at run time is in the hash', () => {
+  const t = tree();
+  mkdirSync(join(t.intent, 'data'), { recursive: true });
+  writeFileSync(join(t.intent, 'data/rates.json'), '{"rate":1}');
+  writeFileSync(join(t.intent, 'blocks/demo/rates.ts'), "import { readFileSync } from 'node:fs';\nexport const rates = () => readFileSync(new URL('../../data/rates.json', import.meta.url), 'utf8');\n");
+  t.mutation(resultOf(blockHash(join(t.intent, 'blocks/demo')), [ADD, TWICE], []));
+  t.rerecord();
+  writeFileSync(join(t.intent, 'data/rates.json'), '{"rate":2}');
+  commit(t.root);
+  refused(t.roots, /the record was made on files hashing/);
+});
+
+test('planted: a run-time read outside the intent folder leaves the hash unknown', () => {
+  const t = tree();
+  writeFileSync(join(t.intent, 'blocks/demo/rates.ts'), "import { readFileSync } from 'node:fs';\nexport const rates = () => readFileSync(new URL('../../../elsewhere.json', import.meta.url), 'utf8');\n");
+  t.mutation(resultOf(blockHash(join(t.intent, 'blocks/demo')), [ADD, TWICE], []));
+  t.rerecord();
+  refused(t.roots, /the hash cannot cover a run-time read outside the intent folder/);
+});
+
+test('planted: a change to a package the imported package depends on makes the record stale', () => {
+  const t = tree();
+  const lock = (v: string) => JSON.stringify({ packages: { 'node_modules/yaml': { version: '2.9.1', integrity: 'sha512-x', dependencies: { tiny: '^1.0.0' } }, 'node_modules/tiny': { version: v, integrity: `sha512-${v}` } } });
+  writeFileSync(join(t.intent, 'package-lock.json'), lock('1.0.0'));
+  t.rerecord();
+  writeFileSync(join(t.intent, 'package-lock.json'), lock('1.0.1'));
+  commit(t.root);
+  refused(t.roots, /the record was made on files hashing/);
+});
+
+test('planted: a package that claims a library block\'s name makes its record stale', () => {
+  const t = tree();
+  certifyLib(t);
+  mkdirSync(join(t.intent, 'library/packages/zzz/src'), { recursive: true });
+  writeFileSync(join(t.intent, 'library/packages/zzz/package.json'), JSON.stringify({ name: '@zthr/lib', main: 'src/index.ts' }));
+  writeFileSync(join(t.intent, 'library/packages/zzz/src/index.ts'), 'export const lib = (): number => 1;\n');
+  commit(t.root);
+  refused(t.roots, /lib: the record says certified; the evidence shows unknown.*the record was made on files hashing/);
+});
+
+test('planted: a reviewer of a family that wrote the block, by git provenance, does not count', () => {
+  const t = tree();
+  writeFileSync(join(t.intent, 'blocks/demo/notes.md'), 'more');
+  git(t.root, 'add', '-A');
+  git(t.root, 'commit', '-q', '-m', 'notes\n\nCo-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>');
+  t.mutation(resultOf(blockHash(join(t.intent, 'blocks/demo')), [ADD, TWICE], []));
+  t.rerecord();
+  t.review({ ...REVIEWERS[0]!, agent: 'rev-a2', response: 'resp-a2' });
+  t.review({ ...REVIEWERS[1]!, agent: 'rev-b2', response: 'resp-b2' });
+  t.save({ ...clone(t.rec), reviewers: [run('claude-sonnet-4-5', 'rev-a2'), run(DEEPSEEK, 'rev-b2')] });
+  refused(t.roots, /rev-a2: not counted: claude-sonnet-4-5 is of the anthropic family, which wrote the block/);
+});
+
+test('planted: the session that wrote the block, named in its commit, cannot review it', () => {
+  const t = tree();
+  writeFileSync(join(t.intent, 'blocks/demo/notes.md'), 'more');
+  git(t.root, 'add', '-A');
+  git(t.root, 'commit', '-q', '-m', 'notes\n\nClaude-Session: rev-b');
+  t.mutation(resultOf(blockHash(join(t.intent, 'blocks/demo')), [ADD, TWICE], []));
+  t.rerecord();
+  refused(t.roots, /"rev-b" reviewed the block and also wrote or certified it/);
+});
+
+test('planted: an author the admission records name, and the record does not, cannot review', () => {
+  const t = tree();
+  const sha = git(t.root, 'rev-parse', 'HEAD');
+  writeFileSync(join(t.ledger.dir, 'changes', 'c1.json'), JSON.stringify({ id: 'c1', commit: git(t.root, 'log', '--format=%H', '-1', '--', 'intent/blocks/demo'), author: { role: 'builder', family: 'deepseek', agent: 'builder-9' } }));
+  void sha;
+  commit(t.root);
+  refused(t.roots, /rev-b: not counted: deepseek-ai\/deepseek-v4\.1-flash-maas is of the deepseek family, which wrote the block/);
 });
 
 test('the gauge passes on this tree, and counts every catalogue entry once', () => {
