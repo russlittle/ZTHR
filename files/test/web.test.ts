@@ -124,8 +124,13 @@ test('pages carry the security headers block’s policy; API answers carry its p
     const { as } = await signIn(s);
     const page = await as('/apps/files');
     const csp = page.headers.get('content-security-policy')!;
-    assert.match(csp, /default-src 'self'/);
+    assert.match(csp, /^default-src 'none';/, 'nothing loads that is not named');
     assert.match(csp, /script-src 'self'(;|$)/, 'no inline script');
+    assert.match(csp, /style-src 'unsafe-inline'(;|$)/);
+    assert.match(csp, /img-src 'self' data:(;|$)/);
+    assert.match(csp, /connect-src 'self'(;|$)/);
+    for (const d of ['font-src', 'media-src', 'frame-src']) assert.doesNotMatch(csp, new RegExp(d), `${d} is left to default-src 'none'`);
+    assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
     assert.match(csp, /frame-ancestors 'none'/);
     assert.match(csp, /object-src 'none'/);
     assert.equal(page.headers.get('x-frame-options'), 'DENY');
@@ -133,14 +138,61 @@ test('pages carry the security headers block’s policy; API answers carry its p
     assert.match(page.headers.get('permissions-policy')!, /camera=\(\)/);
     for (const p of ['/login', '/s/abcdefghijkmnpq', '/index.php/login/v2/flow/nope']) {
       const r = await s.anon(p);
-      assert.match(r.headers.get('content-security-policy') ?? '', /default-src 'self'/, p);
+      const c = r.headers.get('content-security-policy') ?? '';
+      assert.match(c, /^default-src 'none';/, p);
       assert.equal(r.headers.get('x-frame-options'), 'DENY', p);
+      assert.equal(r.headers.get('referrer-policy'), 'no-referrer', p);
+      if (p !== '/login') assert.doesNotMatch(c, /script-src|img-src|connect-src/, `${p}: a page without script loads none`);
     }
     for (const r of [await s.as('ana', PASS)('/remote.php/dav/files/ana/', { method: 'PROPFIND', headers: { depth: '0' } }), await s.as('ana', PASS)('/ocs/v2.php/cloud/user?format=json', { headers: { 'ocs-apirequest': 'true' } }), await s.anon('/status.php')]) {
       assert.equal(r.headers.get('content-security-policy'), "default-src 'none'; frame-ancestors 'none'");
       assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
       assert.equal(r.headers.get('x-frame-options'), 'DENY');
+      assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
     }
+  } finally {
+    await s.close();
+  }
+});
+
+test('WebDAV reads with the browser cookie are held to the same origin check as changes', async () => {
+  const s = await start();
+  try {
+    const { as, token } = await signIn(s);
+    await s.as('ana', PASS)('/remote.php/dav/files/ana/r.txt', { method: 'PUT', body: 'read me' });
+    const get = (h: Record<string, string>) => as('/remote.php/dav/files/ana/r.txt', { headers: { requesttoken: token, ...h } });
+    assert.equal((await get({ origin: 'https://evil.example' })).status, 401, 'a read from another site');
+    assert.equal((await get({})).status, 401, 'a read with no origin');
+    assert.equal((await as('/remote.php/dav/files/ana/', { method: 'PROPFIND', headers: { depth: '0', requesttoken: token, origin: 'https://evil.example' } })).status, 401);
+    const ok = await get({ origin: s.base });
+    assert.equal(ok.status, 200);
+    assert.equal(await ok.text(), 'read me');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a public link opened with its password stays open in that browser for 12 hours, on that link’s path only', async () => {
+  let now = Date.UTC(2026, 10, 1);
+  const s = await start({ now: () => now });
+  const ana = s.as('ana', PASS);
+  try {
+    await ana('/remote.php/dav/files/ana/p.txt', { method: 'PUT', body: 'secret' });
+    const sh = await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'ocs-apirequest': 'true' }, body: 'path=/p.txt&shareType=3&password=long%20enough%20pw' })).json();
+    const t = sh.ocs.data.token as string;
+    const right = await s.anon(`/s/${t}`, form({ password: 'long enough pw' }));
+    const set = right.headers.get('set-cookie')!;
+    assert.match(set, new RegExp(`^__Secure-link_${t}=[^;]+; Expires=[^;]+; Max-Age=43200; Path=/s/${t}; Secure; HttpOnly; SameSite=Lax$`), 'scoped to the link, not sent to the rest of the site');
+    const cookie = set.split(';')[0]!;
+    now += 11 * 3600_000;
+    assert.equal(await (await s.anon(`/s/${t}/download`, { headers: { cookie } })).text(), 'secret', 'still open after 11 hours');
+    now += 2 * 3600_000;
+    const late = await s.anon(`/s/${t}/download`, { headers: { cookie } });
+    assert.doesNotMatch(await late.text(), /secret/, 'after 12 hours the server no longer honours it, whatever the browser keeps');
+    const other = await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'ocs-apirequest': 'true' }, body: 'path=/p.txt&shareType=3&password=long%20enough%20pw' })).json();
+    const t2 = other.ocs.data.token as string;
+    const reused = await s.anon(`/s/${t2}/download`, { headers: { cookie: `__Secure-link_${t2}=${cookie.split('=').slice(1).join('=')}` } });
+    assert.doesNotMatch(await reused.text(), /secret/, 'one link’s cookie does not open another with the same password');
   } finally {
     await s.close();
   }

@@ -496,3 +496,28 @@ test('people’s passwords are kept by the password-hash block, never in the lin
     await s.close();
   }
 });
+
+test('a member of a group leaves a group share for herself alone, over WebDAV or the sharing API', async () => {
+  const s = await start({ people: [{ id: 'ana' }, { id: 'ben', groups: ['team'] }, { id: 'cy', groups: ['team'] }] });
+  const ana = s.as('ana', PASS);
+  const ben = s.as('ben', PASS);
+  const cy = s.as('cy', PASS);
+  const names = async (who: typeof ana, user: string) => (await (await who(`/remote.php/dav/files/${user}/`, { method: 'PROPFIND', headers: { depth: '1' } })).text()).match(/Team/g)?.length ?? 0;
+  try {
+    await ana('/remote.php/dav/files/ana/Team', { method: 'MKCOL' });
+    await ana('/remote.php/dav/files/ana/Team/plan.txt', { method: 'PUT', body: 'plan' });
+    const sh = await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: 'path=/Team&shareType=1&shareWith=team&permissions=1' })).json();
+    assert.ok(await names(cy, 'cy'));
+    assert.equal((await cy('/remote.php/dav/files/cy/Team', { method: 'DELETE' })).status, 204, 'cy leaves it from her files');
+    assert.equal(await names(cy, 'cy'), 0, 'it is gone from her files');
+    assert.equal(await (await ben('/remote.php/dav/files/ben/Team/plan.txt')).text(), 'plan', 'ben, in the same group, keeps it');
+    const left = await ben(`/ocs/v2.php/apps/files_sharing/api/v1/shares/${sh.ocs.data.id}?format=json`, { method: 'DELETE', headers: ocsForm });
+    assert.equal(left.status, 200, 'ben leaves it through the sharing API');
+    assert.equal((await ben('/remote.php/dav/files/ben/Team/plan.txt')).status, 404);
+    assert.equal(await (await ana('/remote.php/dav/files/ana/Team/plan.txt')).text(), 'plan', 'her files stay');
+    const still = await (await ana(`/ocs/v2.php/apps/files_sharing/api/v1/shares/${sh.ocs.data.id}?format=json`, { headers: ocsForm })).json();
+    assert.equal(still.ocs.data[0].share_with, 'team', 'the share itself stays, for anyone who joins the group');
+  } finally {
+    await s.close();
+  }
+});
