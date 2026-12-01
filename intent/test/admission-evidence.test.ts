@@ -5,8 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { wake, type Fetch } from '../src/agents/driver.ts';
@@ -14,20 +13,21 @@ import { familyOfModel } from '../src/agents/families.ts';
 import { ledgerOf, readLines, type ReviewRecord, type Session } from '../src/agents/ledger.ts';
 import { admission, call, type Context, type ModelCall } from '../src/agents/tools.ts';
 import { init } from '../src/workspace.ts';
+import { tempDir } from './tmp-dirs.ts';
 
 const fixture = (n: string) => new URL(`fixtures/${n}`, import.meta.url).pathname;
 let tick = 0;
 const clock = () => new Date(Date.UTC(2026, 10, 27, 10, 0, tick++)).toISOString();
 
 function checked() {
-  const ws = mkdtempSync(join(tmpdir(), 'zthr-adm-'));
+  const ws = tempDir('zthr-adm-');
   init(ws, [fixture('rough.md')]);
   copyFileSync(fixture('reading-a.json'), join(ws, 'readings', 'gemini.json'));
   copyFileSync(fixture('reading-b.json'), join(ws, 'readings', 'claude.json'));
   const ledger = ledgerOf(ws, clock, Buffer.alloc(32, 3));
   const as = (role: Session['role'], family: string, agent: string, extra: Partial<Context> = {}): Context => ({ workspace: ws, ledger, session: { role, family, agent }, ...extra });
   assert.ok(call(as('steward', 'google', 's'), 'release_issue', {}).ok);
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-adm-factory-'));
+  const dir = tempDir('zthr-adm-factory-');
   const git = (...a: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8' }).stdout.trim();
   git('init', '-q');
   mkdirSync(join(dir, 'apps'));
