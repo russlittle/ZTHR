@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { anchor, check, citation, intentHash, LOG, pending, products, record, workspaceHash, type Action, type Product } from '../src/fixtures/intent-lock.ts';
 import { parseLog } from '../src/fixtures/record.ts';
-import { CPL_AGENT, HOLDER, OTHER_FAMILY, Repo, type Author } from './fixture-kit.ts';
+import { CPL_AGENT, HOLDER, OTHER_FAMILY, Repo, type Author, madeTemp } from './fixture-kit.ts';
 import { testKey, type TestKey } from './governance-kit.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -388,7 +388,7 @@ test('the agents’ review tool cites the intent hash it graded, and the citatio
   const { call } = await import('../src/agents/tools.ts');
   const { ledgerOf } = await import('../src/agents/ledger.ts');
   const { init } = await import('../src/workspace.ts');
-  const ws = join(mkdtempSync(join(tmpdir(), 'zthr-cite-')), 'ws');
+  const ws = join(madeTemp(join(tmpdir(), 'zthr-cite-')), 'ws');
   init(ws, [fileURLToPath(new URL('fixtures/rough.md', import.meta.url))]);
   const c = { workspace: ws, ledger: ledgerOf(ws, () => '2026-11-30T00:00:00.000Z'), session: { role: 'steward' as const, family: 'anthropic', agent: 'steward-anthropic' } };
   const res = call(c, 'review', {});
@@ -401,7 +401,7 @@ test('the agents’ review tool cites the intent hash it graded, and the citatio
 
 test('genesis: the holder signs the baseline with ssh-keygen; after it, the record at the base is trusted and every entry verifies', async () => {
   const { genesisMissing, signBaseline, sshSign } = await import('../tools/genesis.ts');
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-genesis-key-'));
+  const dir = madeTemp(join(tmpdir(), 'zthr-genesis-key-'));
   const key = join(dir, 'holder');
   assert.equal(spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'holder', '-f', key]).status, 0, 'ssh-keygen makes a key');
   const line = readFileSync(`${key}.pub`, 'utf8').trim();
@@ -487,7 +487,7 @@ test('planted: Class II releases that lower a statement’s state, or add a loos
     return check(d.r.dir);
   };
   for (const [from, to] of [['confirmed', 'open'], ['confirmed', 'assumed'], ['confirmed', 'default']]) {
-    const v = await issue({ [`${CPL}/ws/releases/rev-1/datum.json`]: st(from).replace('"revision":2', '"revision":1') }, { [`${CPL}/ws/releases/rev-2/datum.json`]: st(to) });
+    const v = await issue({ [`${CPL}/ws/releases/rev-1/datum.json`]: st(from!).replace('"revision":2', '"revision":1') }, { [`${CPL}/ws/releases/rev-2/datum.json`]: st(to!) });
     assert.ok(v.problems.some((x) => /Class I by its content/.test(x)), `${from} -> ${to}:\n${v.problems.join('\n')}`);
   }
   const dup = await issue({}, { [`${CPL}/ws/releases/rev-2/tolerances.json`]: `${JSON.stringify([...TOLERANCES, { ...TOLERANCES[0]!, tolerance: 'within 30 days', range: { kind: 'time', maxMs: 30 * DAY } }])}\n` });

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { madeTemp } from './fixture-kit.ts';
 import { SHAPES, scan, scanRepo, sweepStale } from '../tools/secret-scan.ts';
 
 // Fake keys are assembled at run time, so this file never contains one and the scanner never flags its own test.
@@ -48,7 +49,7 @@ test('the scanner never reports the value it found', () => {
 });
 
 test('a key committed and then removed is still caught in the history', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'scan-'));
+  const dir = madeTemp(join(tmpdir(), 'scan-'));
   const git = (...a: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'ignore' });
   git('init', '-q');
   writeFileSync(join(dir, 'config.ts'), `export const k = '${PLANTED['Google API key']}';\n`);
@@ -62,7 +63,7 @@ test('a key committed and then removed is still caught in the history', () => {
 });
 
 test('a scan killed mid-history leaves a temporary folder; the next scan removes it once it is an hour old, and leaves fresh ones and other folders alone', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'sweep-'));
+  const dir = madeTemp(join(tmpdir(), 'sweep-'));
   const now = Date.now();
   const make = (name: string, ageMs: number) => {
     const p = join(dir, name);
@@ -94,12 +95,12 @@ test('planted: a key in the history is caught with no room on disk for it, and a
   r.commit('a key, in history only');
   r.write({ 'a.txt': 'three\n' });
   r.commit('the key taken out');
-  const room = mkdtempSync(join(tmpdir(), 'zthr-noroom-'));
+  const room = madeTemp(join(tmpdir(), 'zthr-noroom-'));
   const noRoom = join(room, 'gone');
   const full = spawnSync(process.execPath, [tool], { cwd: r.dir, encoding: 'utf8', env: { ...process.env, TMPDIR: noRoom } });
   assert.notEqual(full.status, 0);
   assert.match(full.stderr, /history [0-9a-f]{12}: AWS access key/, 'the history is read without a temporary file');
-  const shallow = mkdtempSync(join(tmpdir(), 'zthr-shallow-'));
+  const shallow = madeTemp(join(tmpdir(), 'zthr-shallow-'));
   assert.equal(spawnSync('git', ['clone', '-q', '--depth', '1', `file://${r.dir}`, shallow]).status, 0);
   const s = spawnSync(process.execPath, [tool], { cwd: shallow, encoding: 'utf8' });
   assert.notEqual(s.status, 0, 'a shallow clone is not a pass');

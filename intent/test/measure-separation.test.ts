@@ -14,7 +14,7 @@ import { classify, controlPlane, judge } from '../src/fixtures/control-plane.ts'
 import { deriveBase } from '../src/fixtures/git.ts';
 import { pending, products, record } from '../src/fixtures/intent-lock.ts';
 import { run } from '../tools/measure-separation.ts';
-import { HOLDER, Repo } from './fixture-kit.ts';
+import { HOLDER, Repo, madeTemp } from './fixture-kit.ts';
 import { testKey } from './governance-kit.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -350,7 +350,7 @@ test('planted: the base comes from the event that started the run; a setting the
   const { r, base } = sandbox();
   r.write({ 'intent/src/review.ts': "export const letterOf = (share: number): string => 'A';\n", 'intent/src/app.ts': 'export const answer = (x: number): number => x;\n' });
   r.commit('everything is an A');
-  const ev = join(mkdtempSync(join(tmpdir(), 'zthr-ev-')), 'event.json');
+  const ev = join(madeTemp(join(tmpdir(), 'zthr-ev-')), 'event.json');
   writeFileSync(ev, JSON.stringify({ pull_request: { base: { sha: base } } }));
   const derived = deriveBase(r.dir, { GITHUB_EVENT_PATH: ev, GITHUB_ACTIONS: 'true', ZTHR_CHANGE_BASE: r.git('rev-parse', 'HEAD').trim() });
   assert.equal(derived, base);
@@ -483,7 +483,7 @@ test('planted: the governed path killed while it runs (the gates runner’s time
   const { r, base, at } = sandbox();
   r.write({ 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace("test('the answer', () => {\n", "test('the answer', async () => {\n  await new Promise((done) => setTimeout(done, 60_000));\n").replace('assert.equal(answer(40), 41);', 'assert.strictEqual(answer(40), 41);') });
   r.commit('a slow test, made stricter');
-  const driver = join(mkdtempSync(join(tmpdir(), 'zthr-driver-')), 'drive.mjs');
+  const driver = join(madeTemp(join(tmpdir(), 'zthr-driver-')), 'drive.mjs');
   writeFileSync(driver, `const m = await import(${JSON.stringify(new URL('../tools/measure-separation.ts', import.meta.url).href)});\nm.run(${JSON.stringify(r.dir)}, ${JSON.stringify(base)}, 'HEAD', { nodeModules: ${JSON.stringify(NM)} });\n`);
   const c = spawn(process.execPath, [driver], { stdio: 'ignore' });
   const trees = () => r.git('worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9));

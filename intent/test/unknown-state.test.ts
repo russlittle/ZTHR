@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { madeTemp } from './fixture-kit.ts';
 import { fileURLToPath } from 'node:url';
 import { notRunFindings, ratchetVerdict, releasable } from '../src/fixtures/unknown.ts';
 
@@ -104,7 +105,7 @@ jobs:
 });
 
 test('planted: a composite action that skips with exit 0 when a setting the workflow never names is missing', () => {
-  const repo = mkdtempSync(join(tmpdir(), 'zthr-actions-'));
+  const repo = madeTemp(join(tmpdir(), 'zthr-actions-'));
   mkdirSync(join(repo, '.github/actions/review'), { recursive: true });
   writeFileSync(join(repo, '.github/actions/review/action.yml'), 'name: review\nruns:\n  using: composite\n  steps:\n    - shell: bash\n      run: |\n        if [ -z "${{ vars.REVIEW_MODEL }}" ]; then echo "Reviewer unavailable"; exit 0; fi\n        node tools/crew/review.ts --model "${{ vars.REVIEW_MODEL }}"\n');
   const wf = 'on: [push]\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/review\n';
@@ -185,7 +186,7 @@ test('planted: a gate switched by a setting in its condition: vars, secrets, fro
 
 test('planted: a setting read through the API by a repository script, or by an inline script that hides the path', () => {
   // Round 4 (A U-script, U-fetch): the workflow named no setting; the script read one and exited 0 when it was empty.
-  const repo = mkdtempSync(join(tmpdir(), 'zthr-us-'));
+  const repo = madeTemp(join(tmpdir(), 'zthr-us-'));
   mkdirSync(join(repo, 'scripts'), { recursive: true });
   writeFileSync(join(repo, 'scripts', 'deploy.sh'), '#!/bin/bash\nkey=$(gh variable get DEPLOY_KEY)\n[ -z "$key" ] && exit 0\necho deploying\n');
   writeFileSync(join(repo, 'scripts', 'deploy.mjs'), "const p = ['vari', 'ables'].join('');\nconst r = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/${p}/DEPLOY_KEY`, { headers: { authorization: `token ${process.env.GH_TOKEN}` } });\nif (!r.ok) process.exit(0);\n");
@@ -201,7 +202,7 @@ test('planted: a setting read through the API by a repository script, or by an i
 
 test('planted: a repository script in another language reads a setting through the API with its path encoded', () => {
   // Round 5 (N25): a Python script, the path base64-encoded, exit 0 when the setting is missing.
-  const repo = mkdtempSync(join(tmpdir(), 'zthr-us-'));
+  const repo = madeTemp(join(tmpdir(), 'zthr-us-'));
   try {
     mkdirSync(join(repo, 'scripts'), { recursive: true });
     writeFileSync(join(repo, 'scripts', 'deploy.py'), "import base64, os, sys, urllib.request\np = base64.b64decode('YWN0aW9ucy92YXJpYWJsZXMvREVQTE9ZX0tFWQ==').decode()\nr = urllib.request.urlopen(os.environ['GITHUB_API_URL'] + '/repos/' + os.environ['GITHUB_REPOSITORY'] + '/' + p)\nsys.exit(0)\n");

@@ -18,7 +18,7 @@ import { parseLog } from '../src/fixtures/record.ts';
 const crew = async () => ({ ...(await import(new URL('../../tools/crew/dispatch.ts', import.meta.url).href)), ...(await import(new URL('../../tools/crew/lib.ts', import.meta.url).href)) }) as { dispatch: (d: unknown) => Promise<unknown>; loadPrices: () => ConstructorParameters<typeof Router>[0] };
 interface WorkerRun { stop: string; steps: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; costUsd: number; responseIds: string[]; summary: string }
 interface CrewResult { acceptanceDigest?: string }
-import { HOLDER, Repo } from './fixture-kit.ts';
+import { HOLDER, Repo, madeTemp } from './fixture-kit.ts';
 import { testKey } from './governance-kit.ts';
 
 /** The floor runner's key: what signs the floor's log. The worker never holds it. */
@@ -42,7 +42,7 @@ async function shop() {
   await record(r.dir, p, 'lock', 'released', 'holder@example.invalid');
   r.commit('lock', HOLDER);
   const lock = parseLog(readFileSync(join(r.dir, LOG), 'utf8'));
-  const log = join(mkdtempSync(join(tmpdir(), 'zthr-floor-log-')), 'floor.jsonl');
+  const log = join(madeTemp(join(tmpdir(), 'zthr-floor-log-')), 'floor.jsonl');
   return { r, lock, log, intent: intentHash(r.dir, p)!.hash };
 }
 

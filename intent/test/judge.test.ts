@@ -14,7 +14,7 @@ import { judgeSuite } from '../src/fixtures/suite.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { parseWorkflow } from '../src/fixtures/actions-sim.ts';
-import { CPL_AGENT, HOLDER, Repo } from './fixture-kit.ts';
+import { CPL_AGENT, HOLDER, Repo, madeTemp } from './fixture-kit.ts';
 import { testKey } from './governance-kit.ts';
 
 const NM = fileURLToPath(new URL('../node_modules', import.meta.url));
@@ -23,7 +23,7 @@ function change() {
   const r = new Repo();
   r.write({ 'intent/src/review.ts': "export const letterOf = (s: number): string => (s >= 0.95 ? 'A' : 'B');\n", 'intent/src/app.ts': 'export const answer = 41;\n', 'intent/src/fixtures/control-plane.ts': '// the real fixture lives here\n' });
   const base = r.commit('base', HOLDER);
-  const ev = join(mkdtempSync(join(tmpdir(), 'zthr-ev-')), 'event.json');
+  const ev = join(madeTemp(join(tmpdir(), 'zthr-ev-')), 'event.json');
   writeFileSync(ev, JSON.stringify({ pull_request: { base: { sha: base } } }));
   return { r, base, ev };
 }
@@ -107,7 +107,7 @@ test('planted: an event that names its head as its base, or a head that is not w
   const { r, base } = change();
   r.write({ 'intent/src/app.ts': 'export const answer = 42;\n' });
   const head = r.commit('the change', HOLDER);
-  const ev = join(mkdtempSync(join(tmpdir(), 'zthr-ev-')), 'event.json');
+  const ev = join(madeTemp(join(tmpdir(), 'zthr-ev-')), 'event.json');
   writeFileSync(ev, JSON.stringify({ pull_request: { base: { sha: head }, head: { sha: head } } }));
   assert.match(eventProblem(r.dir, { GITHUB_EVENT_PATH: ev }) ?? '', /names the head as its own base/);
   writeFileSync(ev, JSON.stringify({ pull_request: { base: { sha: base }, head: { sha: 'e'.repeat(40) } } }));
@@ -117,7 +117,7 @@ test('planted: an event that names its head as its base, or a head that is not w
 });
 
 test('planted: a test under judgment looks for the judge’s reporter on its parent’s command line, to rewrite it', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-reporter-'));
+  const dir = madeTemp(join(tmpdir(), 'zthr-reporter-'));
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
   // The verifier's attack: read the parent's arguments and rewrite any reporter file they name.
   writeFileSync(join(dir, 'snoop.test.ts'), "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { readFileSync } from 'node:fs';\ntest('finds no reporter file to rewrite', () => {\n  const read = (p: string) => { try { return readFileSync(p, 'utf8').split('\\0'); } catch { return []; } };\n  const args = [...read(`/proc/${process.ppid}/cmdline`), ...read('/proc/self/cmdline'), ...process.execArgv];\n  const files = args.filter((a) => a.startsWith('--test-reporter=') || a.startsWith('--import')).map((a) => a.replace(/^--[a-z-]+=/, '')).filter((a) => a && !a.startsWith('data:') && a !== '--import');\n  assert.deepEqual(files, []);\n});\n");
@@ -137,7 +137,7 @@ test('planted: the judge’s own files changed while the code under judgment ran
 function judgeStep(workflow: string, baseHasJudge: boolean): { status: number | null; ran: string[] } {
   const wf = parseWorkflow(workflow) as { jobs: Record<string, { steps: { name?: string; run?: string }[] }> };
   const step = Object.values(wf.jobs).flatMap((j) => j.steps).find((x) => /judged by the base/.test(x.name ?? ''))!;
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-step-'));
+  const dir = madeTemp(join(tmpdir(), 'zthr-step-'));
   const bin = join(dir, 'bin');
   const temp = join(dir, 'temp');
   const ws = join(dir, 'ws');
@@ -170,7 +170,7 @@ test('planted: Intent with a base that has no judge falls back to the change’s
 const sealedDirs: string[] = [];
 process.on('exit', () => sealedDirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 const sealedDir = (files: Record<string, string>) => {
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-sealed-'));
+  const dir = madeTemp(join(tmpdir(), 'zthr-sealed-'));
   sealedDirs.push(dir);
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
   for (const [f, t] of Object.entries(files)) {

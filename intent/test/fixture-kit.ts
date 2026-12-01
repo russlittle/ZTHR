@@ -20,6 +20,13 @@ export const OTHER_FAMILY: Author = { model: 'Gemini 3 Pro', session: 'https://e
 export const HOLDER: Author = { email: 'holder@example.invalid' };
 
 const made: string[] = [];
+
+/** A temporary folder that is removed when the test file's tests are done. */
+export function madeTemp(prefix: string): string {
+  const d = mkdtempSync(prefix);
+  made.push(d);
+  return d;
+}
 after(() => {
   for (const d of made) rmSync(d, { recursive: true, force: true });
 });
