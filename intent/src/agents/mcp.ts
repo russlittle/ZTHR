@@ -11,6 +11,14 @@ import { DUTIES, type Role } from './duties.ts';
 import { guide, reference } from './guide.ts';
 import { ledgerOf, type Session } from './ledger.ts';
 import { call, toolsFor, type Context, type ModelCall } from './tools.ts';
+import { certSignerFromEnv, type Run } from './cert-signer.ts';
+import { spawnSync } from 'node:child_process';
+
+/** gcloud, where the API runs: the transport the certifier-review key signs through. */
+const gcloud: Run = (args) => {
+  const r = spawnSync('gcloud', [...args], { encoding: 'utf8' });
+  return { status: r.status, stderr: r.stderr ?? '' };
+};
 
 export const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'] as const;
 
@@ -78,7 +86,7 @@ export function handle(c: Context, m: Rpc): object | null {
 export function serve(opts: { workspace: string; factory?: string; session: Session; answer?: ModelCall }): void {
   // A server started for a model records which model it serves; it has no provider response id, so its reviews are
   // recorded but do not count toward admission. Counted reviews come from a driver that made the call itself.
-  const c: Context = { workspace: opts.workspace, session: opts.session, ledger: ledgerOf(opts.workspace), ...(opts.factory ? { factory: opts.factory } : {}), ...(opts.answer ? { answer: { provider: opts.answer.provider, model: opts.answer.model } } : {}) };
+  const c: Context = { workspace: opts.workspace, session: opts.session, ledger: ledgerOf(opts.workspace), ...certSignerFromEnv(process.env, gcloud), ...(opts.factory ? { factory: opts.factory } : {}), ...(opts.answer ? { answer: { provider: opts.answer.provider, model: opts.answer.model } } : {}) };
   const rl = createInterface({ input: process.stdin });
   rl.on('line', (line) => {
     if (!line.trim()) return;

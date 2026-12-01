@@ -401,6 +401,8 @@ export interface ReviewRecord {
   readonly by: Session;
   readonly at: string;
   readonly evidence?: ReviewEvidence;
+  /** A certification review only: the certifier-review key's SSH signature over certReviewMessage of this review. */
+  readonly signature?: string;
 }
 
 // ------------------------------------------------------------------ delivery

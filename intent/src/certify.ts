@@ -24,6 +24,8 @@ import { isValid as isExactVersion } from '../blocks/semver/index.ts';
 import { familyOfModel } from './agents/families.ts';
 import { ledgerKey, readLines, verifyLog, type Ledger, type LogEntry, type ReviewRecord } from './agents/ledger.ts';
 import { uncounted } from './agents/tools.ts';
+import { CERT_NAMESPACE, CERT_ROLE, certReviewMessage } from './agents/cert-signer.ts';
+import { parseKey, verify as verifySsh, type PublicKey } from './governance/sshsig.ts';
 import { identityHash, LIBRARY_TESTS_CONFIG, mutantKey, mutationHome, mutationIdOf, remaining, runStryker, STRYKER, type BlockResult, type Ruling } from '../../tools/mutation/lib.ts';
 
 export const STATES = ['certified', 'single-family', 'failed', 'unknown', 'no-code'] as const;
@@ -57,11 +59,13 @@ export interface Roots {
   readonly ledgerKey?: Buffer | undefined;
   readonly rerun?: Rerun;
   readonly random?: () => number;
+  /** The trusted base, a git revision, whose control/people.json holds the certifier-review keys. */
+  readonly base?: string | null;
 }
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** The mutation loop's own runner, on blocks under intent/blocks and library packages; none when Stryker is not installed. */
 export const strykerRerun: Rerun = (id, file, from, to) => (existsSync(STRYKER) ? runStryker(id, { mutate: `${file}:${from}-${to}` }) : null);
-export const defaultRoots = (): Roots => ({ intent: resolve(HERE, '..'), control: resolve(HERE, '..', '..', 'control'), ledgerKey: ledgerKey(), rerun: strykerRerun, random: Math.random });
+export const defaultRoots = (): Roots => ({ intent: resolve(HERE, '..'), control: resolve(HERE, '..', '..', 'control'), ledgerKey: ledgerKey(), rerun: strykerRerun, random: Math.random, base: process.env['ZTHR_BASE']?.trim() || null });
 
 interface Run {
   model: string;
@@ -826,6 +830,24 @@ export function plantFindings(roots: Roots, dir: string, c: Closure, rec: CertRe
  * over this block's hash, its reviewer neither wrote nor certified the block, and its response is counted once. Each
  * family counts once, read from the model id. A dispatched reviewer with no review is unknown; a block always fails.
  */
+/**
+ * The certifier-review keys: control/people.json "reviewers" under the role "cert-review", read at the trusted base
+ * (never from the tree under check, which a pull request could change). A key under any other role does not count.
+ */
+export function certReviewKeys(roots: Roots): { keys: PublicKey[] } | { why: string } {
+  if (!roots.base) return { why: 'no trusted base is given (ZTHR_BASE), so no certifier-review key can be read' };
+  const r = git(roots, 'show', `${roots.base}:control/people.json`);
+  if (r.status !== 0) return { why: `control/people.json cannot be read at the base ${roots.base}: ${r.stderr.trim().split('\n')[0]}` };
+  let lines: unknown;
+  try {
+    lines = (JSON.parse(r.stdout) as { reviewers?: Record<string, unknown> }).reviewers?.[CERT_ROLE];
+  } catch (e) {
+    return { why: `control/people.json at the base is not JSON: ${(e as Error).message}` };
+  }
+  const keys = (Array.isArray(lines) ? lines : []).filter((x): x is string => typeof x === 'string').map(parseKey).filter((k): k is PublicKey => k !== null);
+  return keys.length ? { keys } : { why: `no ${CERT_ROLE} key is registered in control/people.json at the base` };
+}
+
 /** The change id a certification review of one block is recorded under. */
 export const certChange = (block: string, home: string) => `cert:${block}@${home}`;
 /** The API tool that records a certification review over a block's record hash. */
@@ -852,15 +874,43 @@ export function reviewFindings(roots: Roots, rec: CertRecord, hash: string, excl
   } catch (e) {
     return { findings: [{ criterion: 'reviewers', result: 'unknown', why: `the ledger cannot be read: ${(e as Error).message}` }], families: [], paths };
   }
-  if (!roots.ledgerKey) unknown('the ledger cannot be verified without its key, so no review in it counts');
-  else {
+  // The ledger's HMAC chain, where its key is at hand, is checked as well; it never makes a review count on its own.
+  if (roots.ledgerKey) {
     const v = verifyLog(l);
     if (!v.ok) fail(`the ledger does not verify at entry ${v.at}: ${v.why}`);
   }
   if (rec.reviews.change !== certChange(rec.block, rec.home)) fail(`the record cites reviews under ${JSON.stringify(rec.reviews.change)}; certification reviews of this block are recorded under ${JSON.stringify(certChange(rec.block, rec.home))}`);
+  if (roots.ledgerKey) {
   const submitted = countBy(logLines.filter((e) => e.tool === CERT_REVIEW_TOOL && e.outcome === 'ok').map((e) => sameRun(e.session.agent)));
   const recorded = countBy(readLines<ReviewRecord>(l, 'reviews.jsonl').filter((r) => r.evidence?.subject === 'block').map((r) => sameRun(r.by.agent)));
   for (const [agent, n] of recorded) if ((submitted.get(agent) ?? 0) < n) fail(`the ledger holds ${n} certification review(s) by ${agent} but the keyed log records ${submitted.get(agent) ?? 0} ${CERT_REVIEW_TOOL} call(s)`);
+  }
+
+  // A review counts only with the certifier-review key's signature, by a key a person registered at the trusted base.
+  const keys = certReviewKeys(roots);
+  if ('why' in keys) unknown(keys.why);
+  const signatures = new Set<string>();
+  const signed: ReviewRecord[] = [];
+  for (const r of reviews) {
+    if (!r.signature) {
+      unknown(`${r.by.agent}'s review carries no certifier-review signature: an entry with only the ledger's HMAC never counts`);
+      continue;
+    }
+    if (signatures.has(r.signature)) {
+      fail(`${r.by.agent}'s review is a replay: its signature is already in the ledger`);
+      continue;
+    }
+    signatures.add(r.signature);
+    if ('why' in keys) continue;
+    const { signature, ...body } = r;
+    const v = verifySsh(certReviewMessage(body), signature, CERT_NAMESPACE, keys.keys);
+    if (!v.ok) {
+      fail(`${r.by.agent}'s review does not verify against the certifier-review keys at the base: ${v.why}`);
+      continue;
+    }
+    signed.push(r);
+  }
+  reviews = signed;
   for (const r of reviews) if (r.verdict === 'block') fail(`${r.by.agent} (${r.evidence?.model ?? r.by.family}) blocked the block: ${r.findings.map((x) => x.what).join('; ')}`);
 
   const families = new Set<string>();

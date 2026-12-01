@@ -23,6 +23,13 @@ import { guide } from './guide.ts';
 import { budgetState, meter, PLAN, seatModels, type ModelSpec } from './cost.ts';
 import { ledgerOf, type Ledger } from './ledger.ts';
 import { call, toolDefinitions, type Context } from './tools.ts';
+import { certSignerFromEnv, type Run } from './cert-signer.ts';
+
+/** gcloud, where the API runs: the transport the certifier-review key signs through. */
+const gcloudRun: Run = (args) => {
+  const r = spawnSync('gcloud', [...args], { encoding: 'utf8' });
+  return { status: r.status, stderr: r.stderr ?? '' };
+};
 
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown>; text: () => Promise<string> }>;
 
@@ -103,7 +110,7 @@ export async function wake(c: Context, key: string, f: Fetch, env: Env): Promise
 const ORDER: readonly Role[] = ['reader', 'steward', 'reviewer', 'operator', 'triager'];
 
 /** Rounds of wakes until no seat has work, the budget is reached, or the rounds run out. */
-export async function supervise(opts: { workspace: string; factory?: string; rounds?: number; fetch?: Fetch; env?: Env; log?: (s: string) => void }): Promise<{ rounds: number; usd: number; why: string }> {
+export async function supervise(opts: { workspace: string; factory?: string; rounds?: number; fetch?: Fetch; env?: Env; log?: (s: string) => void; gcloud?: Run }): Promise<{ rounds: number; usd: number; why: string }> {
   const l: Ledger = ledgerOf(opts.workspace);
   const f = opts.fetch ?? (globalThis.fetch as unknown as Fetch);
   const env = opts.env ?? { ...(process.env['GOOGLE_CLOUD_PROJECT'] ? { project: process.env['GOOGLE_CLOUD_PROJECT'] } : {}), ...(process.env['OLLAMA_HOST'] ? { ollama: process.env['OLLAMA_HOST'] } : {}) };
@@ -114,7 +121,7 @@ export async function supervise(opts: { workspace: string; factory?: string; rou
     for (const role of ORDER) {
       for (const { key, spec } of seatModels(role)) {
         if (budgetState(l).paused) return { rounds: round, usd, why: 'budget reached' };
-        const c: Context = { workspace: opts.workspace, ledger: l, session: { role, family: spec.family, agent: `${role}-${key}` }, ...(opts.factory ? { factory: opts.factory } : {}) };
+        const c: Context = { workspace: opts.workspace, ledger: l, session: { role, family: spec.family, agent: `${role}-${key}` }, ...(opts.factory ? { factory: opts.factory } : {}), ...certSignerFromEnv(process.env, opts.gcloud ?? gcloudRun) };
         const r = await wake(c, key, f, env);
         usd += r.usd;
         if (r.turns) worked = true;

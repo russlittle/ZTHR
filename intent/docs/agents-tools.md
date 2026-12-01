@@ -221,7 +221,7 @@ Everything one review needs and nothing else: the diff of the change (capped), i
 
 ## `cert_review_submit`
 
-Your verdict on one block for certification, over its record hash: the hash the API computes from the block and everything it rests on. A pass says what you checked against each criterion of certification/STANDARD.md; a block names at least one finding. You review a block once per agent, and the hash must be the block as it is now.
+Your verdict on one block for certification, over its record hash: the hash the API computes from the block and everything it rests on. The API signs it with the certifier-review key. A pass says what you checked against each criterion of certification/STANDARD.md; a block names at least one finding. You review a block once per agent, and the hash must be the block as it is now.
 
 **Then:** The certifier names you in the record; intent certify check counts your review if you neither wrote nor certified the block.
 
