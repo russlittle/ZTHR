@@ -11,17 +11,18 @@ const fails = async (env: Record<string, string>, production: boolean, ...why: R
 };
 
 test('the defaults: a local folder, zthr.ai, one proxy, port 8080', async () => {
-  assert.deepEqual(await settings({}, false), { store: 'disk', bucket: undefined, dir: '/tmp/intake', origins: ['https://zthr.ai'], proxyHops: 1, port: 8080 });
+  assert.deepEqual(await settings({}, false), { store: 'disk', bucket: undefined, dir: '/tmp/intake', origins: ['https://zthr.ai'], proxyHops: 1, port: 8080, revision: 'local' });
 });
 
 test('Cloud Storage with its bucket, origins listed with commas, hops and port as numbers', async () => {
-  assert.deepEqual(await settings({ ...gcs, INTAKE_ORIGINS: ' https://zthr.ai , https://www.zthr.ai ', INTAKE_PROXY_HOPS: '2', PORT: '9000' }, true), {
+  assert.deepEqual(await settings({ ...gcs, INTAKE_ORIGINS: ' https://zthr.ai , https://www.zthr.ai ', INTAKE_PROXY_HOPS: '2', PORT: '9000', K_REVISION: 'intake-00042-abc' }, true), {
     store: 'gcs',
     bucket: 'zthr-ai-intake',
     dir: '/tmp/intake',
     origins: ['https://zthr.ai', 'https://www.zthr.ai'],
     proxyHops: 2,
     port: 9000,
+    revision: 'intake-00042-abc',
   });
   assert.equal((await settings({ ...gcs, INTAKE_PROXY_HOPS: '0' }, true)).proxyHops, 0, 'no proxy in front');
 });
@@ -47,7 +48,7 @@ test('in production: only https pages, and never a local folder', async () => {
 });
 
 test('every setting is declared once, with what it is for', () => {
-  assert.deepEqual(SETTINGS.map((s) => s.name), ['PORT', 'INTAKE_STORE', 'INTAKE_BUCKET', 'INTAKE_DIR', 'INTAKE_ORIGINS', 'INTAKE_PROXY_HOPS']);
+  assert.deepEqual(SETTINGS.map((s) => s.name), ['PORT', 'INTAKE_STORE', 'INTAKE_BUCKET', 'INTAKE_DIR', 'INTAKE_ORIGINS', 'INTAKE_PROXY_HOPS', 'K_REVISION']);
   for (const s of SETTINGS) assert.ok(s.description.length > 10, s.name);
   assert.equal(SETTINGS.some((s) => s.secret), false, 'none is a secret');
 });

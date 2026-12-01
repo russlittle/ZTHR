@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 import { resolve } from 'node:path';
 import type { IntakeDef } from '../../intent/blocks/factory-intake/index.ts';
 import { memoryObjects } from '../../intent/blocks/objects/index.ts';
+import { Drain } from '../../intent/blocks/health/index.ts';
 import { Logger } from '../../intent/blocks/observe/index.ts';
 import { handler } from '../src/server.ts';
 
@@ -17,7 +18,7 @@ let server: Server;
 let base = '';
 
 before(async () => {
-  server = createServer(handler({ forms: new Map([[def.id, { def, files, replies }]]), origins: [ORIGIN], formBytes: 10_000, rate: { burst: 40, perSecond: 1 }, now: () => Date.parse('2026-12-01T10:00:00Z') }));
+  server = createServer(handler({ forms: new Map([[def.id, { def, files, replies }]]), origins: [ORIGIN], formBytes: 10_000, rate: { burst: 40, perSecond: 1 }, revision: 'test-rev', now: () => Date.parse('2026-12-01T10:00:00Z') }));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -29,7 +30,10 @@ const up = (item: string, name: string, bytes: Uint8Array | string, headers: Rec
 test('it answers its health check, and nothing else without a form', async () => {
   const h = await fetch(`${base}/health`);
   assert.equal(h.status, 200);
-  assert.deepEqual(await h.json(), { ok: true });
+  const body = (await h.json()) as { status: string; checks: { name: string; ok: boolean }[]; revision: string };
+  assert.equal(body.status, 'ok', 'ready: every store it keeps things in answers');
+  assert.deepEqual(body.checks.map((c) => [c.name, c.ok]), [['cpl files', true], ['cpl replies', true]]);
+  assert.equal(body.revision, 'test-rev', 'it says which revision is serving');
   assert.equal((await fetch(`${base}/healthz`)).status, 404, 'not at /healthz, a path Cloud Run keeps for itself and never passes on');
   assert.equal((await fetch(`${base}/v1/cpl/replies`, { headers: { origin: ORIGIN } })).status, 404, 'nothing kept is ever served');
   assert.equal((await fetch(`${base}/v1/nope/submit`, { method: 'POST', headers: { origin: ORIGIN }, body: '{}' })).status, 404);
@@ -48,6 +52,7 @@ test('only the allowed page may send, and its preflight is answered', async () =
   assert.equal((await preflight({ 'access-control-request-headers': 'authorization' })).status, 403, 'only the headers the page sends');
   const bare = await fetch(`${base}/v1/cpl/files`, { method: 'OPTIONS', headers: { origin: ORIGIN } });
   assert.equal(bare.headers.get('access-control-allow-methods'), null, 'an OPTIONS without Access-Control-Request-Method is not a preflight and is not answered as one');
+  assert.equal(bare.status, 403, 'and it is refused, as cors-cookies decides');
   assert.equal((await up('syllabi', 'a.txt', 'hello', { origin: 'https://ZTHR.ai' })).status, 201, 'the origin is compared as a browser writes it');
   assert.equal((await up('syllabi', 'a.txt', 'hello', { origin: 'https://zthr.ai.evil.example' })).status, 403);
   assert.equal((await fetch(`${base}/v1/cpl/files?item=syllabi&name=a.txt`, { method: 'POST', body: 'hello' })).status, 403, 'a request with no origin is no page of ours');
@@ -138,4 +143,51 @@ test('an unexpected failure is logged once, redacted and with the request\'s tra
   } finally {
     s.close();
   }
+});
+
+const serve = async (o: Partial<Parameters<typeof handler>[0]>, run: (at: string) => Promise<void>) => {
+  const s = createServer(handler({ forms: new Map([[def.id, { def, files, replies }]]), origins: [ORIGIN], ...o }));
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+  try {
+    await run(`http://127.0.0.1:${(s.address() as AddressInfo).port}`);
+  } finally {
+    s.close();
+  }
+};
+
+test('health is readiness: a store that does not answer makes it 503, naming the store', async () => {
+  const down = { ...replies, size: async () => { throw new Error('bucket unreachable'); } };
+  await serve({ forms: new Map([[def.id, { def, files, replies: down }]]), log: new Logger({ write: () => undefined }) }, async (at) => {
+    const r = await fetch(`${at}/health`);
+    assert.equal(r.status, 503);
+    const body = (await r.json()) as { status: string; checks: { name: string; ok: boolean; error?: string }[] };
+    assert.equal(body.status, 'down');
+    assert.deepEqual(body.checks.map((c) => [c.name, c.ok, c.error]), [['cpl files', true, undefined], ['cpl replies', false, 'bucket unreachable']]);
+  });
+});
+
+test('once shutting down it takes no new work, health included, and says when to come back', async () => {
+  const drain = new Drain();
+  await serve({ drain }, async (at) => {
+    assert.equal((await fetch(`${at}/health`)).status, 200);
+    await drain.stop(0);
+    const h = await fetch(`${at}/health`);
+    assert.equal(h.status, 503);
+    assert.equal(h.headers.get('retry-after'), '5');
+    assert.deepEqual(await h.json(), { error: 'the service is shutting down; try again in a moment' });
+    const p = await fetch(`${at}/v1/cpl/files?item=syllabi&name=a.txt`, { method: 'POST', headers: { origin: ORIGIN }, body: 'hello' });
+    assert.equal(p.status, 503);
+    assert.equal(p.headers.get('content-security-policy'), "default-src 'none'; frame-ancestors 'none'", 'with the same headers as any answer');
+  });
+});
+
+test('the SHA-256 it answers is the one the store computed as the bytes went in', async () => {
+  const asked: unknown[] = [];
+  const hashed = { ...files, put: async (bytes: Uint8Array, o?: { algos?: readonly string[]; maxBytes?: number }) => { asked.push(o); const w = await files.put(bytes, o as never); return { ...w, checksums: ['SHA256:' + 'ab'.repeat(32)] }; } };
+  await serve({ forms: new Map([[def.id, { def, files: hashed, replies }]]) }, async (at) => {
+    const r = await fetch(`${at}/v1/cpl/files?item=syllabi&name=a.txt`, { method: 'POST', headers: { origin: ORIGIN }, body: 'hello' });
+    assert.equal(r.status, 201);
+    assert.equal(((await r.json()) as { sha256: string }).sha256, 'ab'.repeat(32));
+    assert.deepEqual(asked, [{ algos: ['SHA256'], maxBytes: def.limits.fileBytes }]);
+  });
 });
