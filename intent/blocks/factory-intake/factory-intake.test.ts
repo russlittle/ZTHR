@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_LIMITS, checkIntake, checkSubmission, delegations, items, loadDraft, progress, saveDraft, settle, toSource, type FileRef, type IntakeDef, type Item, type Submission } from './index.ts';
+import { DEFAULT_LIMITS, checkIntake, checkSubmission, delegations, items, loadDraft, pageReply, progress, saveDraft, settle, toSource, toSources, type FileRef, type IntakeDef, type Item, type Merged, type Submission } from './index.ts';
 
 const def: IntakeDef = {
   id: 'cpl',
@@ -377,4 +377,216 @@ test('a recommendation the sender chose explicitly is written as confirmed by th
   const md = toSource(def, sub({ replies: { fee: { state: 'given', value: 'In Banner' } } }), 't');
   assert.ok(md.includes('- Where is the fee charged?: In Banner (the factory’s recommendation, confirmed by Cheryl).'), md);
   assert.ok(md.includes('- Office name: Office of Prior Learning (the factory’s recommendation; not confirmed by Cheryl: an assumption).'), md);
+});
+
+test('what the page sends for an item: an untouched recommendation stays the default, a choice or a note is the person’s, a name or email passes it on', () => {
+  const [posts, fee, fields] = def.sections[0]!.items as [Item, Item, Item];
+  assert.deepEqual(pageReply(fee, {}), { state: 'default' });
+  assert.deepEqual(pageReply(fee, { value: 'In Banner' }), { state: 'default' }, 'the recommendation, untouched');
+  assert.deepEqual(pageReply(fee, { value: 'In Banner', note: '   ' }), { state: 'default' }, 'a blank note is no note');
+  assert.deepEqual(pageReply(fee, { chosen: true }), { state: 'default' }, 'nothing on screen sends nothing of the person’s');
+  assert.deepEqual(pageReply(fee, { value: 'In the tool' }), { state: 'given', value: 'In the tool' });
+  assert.deepEqual(pageReply(fee, { value: 'In Banner', chosen: true }), { state: 'given', value: 'In Banner' }, 'chosen: confirmed as theirs');
+  assert.deepEqual(pageReply(fee, { value: 'In Banner', note: '  via the bursar ' }), { state: 'given', value: 'In Banner', note: 'via the bursar' });
+  assert.deepEqual(pageReply(posts, { value: false }), { state: 'given', value: false });
+  assert.deepEqual(pageReply(posts, { value: true }), { state: 'default' });
+  assert.deepEqual(pageReply(fields, { value: 'x' as never, chosen: true, note: 'n' }), { state: 'default' }, 'files are sent as files, never as an answer');
+  assert.deepEqual(pageReply(fee, { value: 'In the tool', ask: { name: ' Pat ', email: ' pat@example.edu ', note: ' knows ' } }), { state: 'ask', name: 'Pat', email: 'pat@example.edu', note: 'knows' });
+  assert.deepEqual(pageReply(fields, { ask: { name: 'Pat', email: '' } }), { state: 'ask', name: 'Pat', email: '' });
+  assert.deepEqual(pageReply(fee, { ask: { name: '  ', email: 'pat@example.edu', note: '  ' } }), { state: 'ask', name: '', email: 'pat@example.edu' });
+  assert.deepEqual(pageReply(fee, { value: 'In the tool', ask: { name: '  ', email: ' ' } }), { state: 'given', value: 'In the tool' }, 'a blank name and email pass nothing on');
+});
+
+test('settling: a person asked, or a correction, is something the sender did', () => {
+  const s = settle(def, { office: { state: 'ask', name: 'Pat', email: 'p@e.edu' }, fee: { state: 'given', value: 'In the tool' } });
+  assert.equal(s[5]!.touched, true);
+  assert.equal(s[1]!.touched, true);
+  assert.equal(s[0]!.touched, false);
+});
+
+test('a reply that cannot be read is named exactly, and nothing more is read from it', () => {
+  assert.deepEqual(checkSubmission(def, sub({ from: { name: 'Pat\nx', email: 'pat@example.edu' } })), [{ path: 'from.name', message: 'a name is one line, without control characters' }]);
+  assert.deepEqual(checkSubmission(def, sub({ replies: null as never })), [{ path: 'replies', message: 'the answers could not be read; reload the page and send again' }]);
+  assert.deepEqual(checkSubmission(def, sub({ files: undefined as never })), [{ path: 'files', message: 'the list of files could not be read; reload the page and send again' }]);
+  const unreadable = [{ path: 'files[0]', message: 'this file could not be read; add it again' }];
+  assert.deepEqual(checkSubmission(def, sub({ files: [null as never] })), unreadable);
+  assert.deepEqual(checkSubmission(def, sub({ files: [file({ name: 5 as never })] })), unreadable);
+  assert.deepEqual(checkSubmission(def, sub({ files: [file({ type: 5 as never })] })), unreadable);
+  assert.deepEqual(checkSubmission(def, sub({ files: [file({ key: 5 as never })] })), unreadable);
+  const oneLine = [{ path: 'files[0]', message: 'a file’s name and type are one line, without control characters' }];
+  assert.deepEqual(checkSubmission(def, sub({ files: [file({ name: 'a\nb.csv' })] })), oneLine);
+  assert.deepEqual(checkSubmission(def, sub({ files: [file({ type: 'text/csv\u0000' })] })), oneLine);
+});
+
+test('text written into a source is one line: breaks become a slash, other control characters a space, angle brackets look-alikes', () => {
+  const src = toSource(def, sub({ replies: { rubric: { state: 'given', value: 'a\vb\u0000c <d> Vote' } } }), 't');
+  assert.ok(src.includes('- Anything about the rubric: a / b c ‹d› Vote (corrected;'), src);
+});
+
+/** The CPL page as the factory draws it: proposals from the walk, two files items, and a reply merged from several senders. */
+const drawn: IntakeDef = {
+  ...def,
+  sections: [
+    { ...def.sections[0]!, items: [{ ...def.sections[0]!.items[0]!, from: 'walk' }, { ...def.sections[0]!.items[1]!, from: 'walk' }, def.sections[0]!.items[2]!] },
+    { ...def.sections[1]!, items: [def.sections[1]!.items[1]!, def.sections[1]!.items[2]!, { id: 'samples', kind: 'files', label: 'Samples', why: 'w', accept: ['pdf'] } as Item] },
+  ],
+};
+const PAT = { name: 'Pat', email: 'pat@example.edu' };
+const CHERYL = { name: 'Cheryl', email: 'cheryl@example.edu' };
+const reply = sub({
+  note: 'From the registrar',
+  replies: { posts: { state: 'given', value: true }, fee: { state: 'given', value: 'In Banner' }, rubric: { state: 'given', value: 'Ours' }, samples: { state: 'ask', name: 'Reg', email: 'reg@example.edu' } },
+  files: [file({ type: 'text/csv', name: 'f.csv' })],
+});
+const several: Merged = {
+  who: { posts: PAT, rubric: CHERYL, samples: PAT },
+  files: { [key(1)]: PAT },
+  senders: [{ from: CHERYL, receivedAt: 'r1', note: 'From the registrar' }, { from: PAT, receivedAt: 'r2' }, { from: CHERYL, receivedAt: 'r3' }],
+  asks: { fee: [{ name: 'Dean', email: 'dean@example.edu', note: 'signs off', by: PAT }], rubric: [{ name: 'Fac', email: 'fac@example.edu', by: CHERYL }] },
+};
+const IDENTITY = 'A sender is only the name and email they typed on the page, not authenticated: every “from”, “by” and “sent by” below names who a reply said it came from, and is marked unverified.';
+const FILE_LINE = `  - f.csv (text/csv, 2 KB, sha256 aaaaaaaaaaaaaaaa, key ${key(1)})`;
+
+test('one reply as the factory reads it: what the sender chose, and apart from it what the factory still assumes', () => {
+  const { said, assumed } = toSources(drawn, reply, 't');
+  assert.equal(
+    said,
+    `# What Example University told the factory
+
+Reply to "Help us build the CPL tool" (form cpl, version 2) from Cheryl <cheryl@example.edu>, received t.
+
+${IDENTITY}
+
+Note from Cheryl: From the registrar
+
+## Registrar and Banner
+
+- Confirmed as the factory proposed: posts (by Cheryl), fee (by Cheryl).
+- Banner field list: 1 file sent.
+${FILE_LINE}
+
+## Faculty
+
+- Anything about the rubric: Ours (corrected; the factory had recommended “Use the published rubric.”).
+- Samples: none sent. To be sent by Reg <reg@example.edu>.
+`,
+  );
+  assert.equal(
+    assumed,
+    `# What the factory assumes for Example University
+
+These were not chosen by Cheryl in reply to "Help us build the CPL tool" (form cpl, version 2): each is the factory's recommendation or request, standing as its assumption until a person answers it.
+
+${IDENTITY}
+
+## Faculty
+
+- Office name: Office of Prior Learning (the factory’s recommendation; not confirmed by Cheryl: an assumption).
+`,
+  );
+});
+
+test('an untouched reply: the sender said nothing but who they are, and everything stands as the factory’s assumption', () => {
+  const { said, assumed } = toSources(drawn, sub(), 't');
+  assert.equal(said, `# What Example University told the factory\n\nReply to "Help us build the CPL tool" (form cpl, version 2) from Cheryl <cheryl@example.edu>, received t.\n\n${IDENTITY}\n`);
+  assert.equal(
+    assumed,
+    `# What the factory assumes for Example University
+
+These were not chosen by Cheryl in reply to "Help us build the CPL tool" (form cpl, version 2): each is the factory's recommendation or request, standing as its assumption until a person answers it.
+
+${IDENTITY}
+
+## Registrar and Banner
+
+- Not confirmed by Cheryl; the factory's proposals stand as assumptions: posts, fee.
+- Banner field list: none sent.
+
+## Faculty
+
+- Anything about the rubric: Use the published rubric. (the factory’s recommendation; not confirmed by Cheryl: an assumption).
+- Office name: Office of Prior Learning (the factory’s recommendation; not confirmed by Cheryl: an assumption).
+- Samples: none sent.
+`,
+  );
+});
+
+test('a reply that answers everything leaves the factory nothing to assume, and a reply with no note has no note line', () => {
+  const all = sub({
+    replies: { posts: { state: 'given', value: false }, fee: { state: 'given', value: 'In the tool' }, rubric: { state: 'given', value: 'Ours' }, office: { state: 'given', value: 'PLA' }, samples: { state: 'ask', name: 'Reg', email: 'reg@example.edu' } },
+    files: [file({ type: 'text/csv', name: 'f.csv' })],
+  });
+  const { said, assumed } = toSources(drawn, all, 't');
+  assert.equal(assumed, '');
+  assert.equal(
+    said,
+    `# What Example University told the factory
+
+Reply to "Help us build the CPL tool" (form cpl, version 2) from Cheryl <cheryl@example.edu>, received t.
+
+${IDENTITY}
+
+## Registrar and Banner
+
+- Approved credit is posted to Banner by the registrar: no (corrected; the factory had recommended “yes”).
+- Where is the fee charged?: In the tool (corrected; the factory had recommended “In Banner”).
+- Banner field list: 1 file sent.
+${FILE_LINE}
+
+## Faculty
+
+- Anything about the rubric: Ours (corrected; the factory had recommended “Use the published rubric.”).
+- Office name: PLA (corrected; the factory had recommended “Office of Prior Learning”).
+- Samples: none sent. To be sent by Reg <reg@example.edu>.
+`,
+  );
+});
+
+test('replies merged from several senders: every line names who it came from, unverified, and the later asks stand beside the answer', () => {
+  const head = `# What Example University told the factory
+
+Replies to "Help us build the CPL tool" (form cpl, version 2): Cheryl <cheryl@example.edu>, received r1; Pat <pat@example.edu>, received r2; Cheryl <cheryl@example.edu>, received r3.
+
+${IDENTITY}
+
+Note from Cheryl: From the registrar
+
+## Registrar and Banner
+
+- Confirmed as the factory proposed: posts (by Pat <pat@example.edu>, unverified), fee (by Cheryl).
+- Where is the fee charged?: answered above; also to be asked of Dean <dean@example.edu> (signs off). (from Pat <pat@example.edu>, unverified)
+- Banner field list: 1 file sent.
+${FILE_LINE}, sent by Pat <pat@example.edu>, unverified
+
+## Faculty
+
+- Anything about the rubric: Ours (corrected; the factory had recommended “Use the published rubric.”). (from Cheryl <cheryl@example.edu>, unverified)
+- Anything about the rubric: answered above; also to be asked of Fac <fac@example.edu>. (from Cheryl <cheryl@example.edu>, unverified)
+`;
+  const office = '- Office name: Office of Prior Learning (the factory’s recommendation; not confirmed by Cheryl or Pat: an assumption).\n';
+  const samples = '- Samples: none sent. To be sent by Reg <reg@example.edu>. (from Pat <pat@example.edu>, unverified)\n';
+  assert.equal(toSource(drawn, reply, 't', several), `${head}${office}${samples}`);
+  const { said, assumed } = toSources(drawn, reply, 't', several);
+  assert.equal(said, `${head}${samples}`);
+  assert.equal(
+    assumed,
+    `# What the factory assumes for Example University
+
+These were not chosen by Cheryl or Pat in reply to "Help us build the CPL tool" (form cpl, version 2): each is the factory's recommendation or request, standing as its assumption until a person answers it.
+
+${IDENTITY}
+
+## Faculty
+
+${office}`,
+  );
+  const plain: Merged = { who: {}, files: {}, senders: [{ from: CHERYL, receivedAt: 'r1' }] };
+  const p = toSources(drawn, sub({ replies: { posts: { state: 'given', value: true }, fee: { state: 'given', value: 'In Banner' } } }), 't', plain);
+  assert.ok(p.said.startsWith(`# What Example University told the factory\n\nReplies to "Help us build the CPL tool" (form cpl, version 2): Cheryl <cheryl@example.edu>, received r1.\n\n${IDENTITY}\n\n## Registrar and Banner\n\n- Confirmed as the factory proposed: posts (by Cheryl), fee (by Cheryl).\n`), p.said);
+});
+
+test('a question passed to someone else is something the sender did: it is in what they said, never in what the factory assumes', () => {
+  const { said, assumed } = toSources(drawn, sub({ replies: { office: { state: 'ask', name: 'Pat', email: 'p@e.edu' } } }), 't');
+  assert.ok(said.includes('\n## Faculty\n\n- Office name: not answered yet; to be asked of Pat <p@e.edu>.\n'), said);
+  assert.ok(!assumed.includes('Office name'), assumed);
 });
