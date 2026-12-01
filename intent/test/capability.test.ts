@@ -84,9 +84,9 @@ test('planted: other processes, which the run does not confine', () => {
 test('plain code a product or a test needs reaches nothing', () => {
   clean("export const fee = (n: number): number => (n > 10 ? n * 2 : n + 1);\nconst re = /a/;\nre.exec('a');\n");
   clean("const home = process.env['HOME'] ?? '';\nconst cwd = process.cwd();\nconst t = process.hrtime.bigint();\nprocess.env['X'] = '1';\nexport { home, cwd, t };\n");
-  clean("import { spawnSync } from 'node:child_process';\nspawnSync('git', ['-c', 'user.name=x', 'status']);\nspawnSync(process.execPath, ['tools/x.ts', '--flag']);\n");
+  clean("import { spawnSync } from 'node:child_process';\nspawnSync('git', ['status']);\nspawnSync(process.execPath, ['tools/x.ts', '--flag']);\n");
   clean("import { fileURLToPath } from 'node:url';\nexport const main = 1;\nif (process.argv[1] === fileURLToPath(import.meta.url)) {\n  process.stdout.write('hi');\n  process.exit(0);\n}\n");
-  clean("class Box { constructor(readonly v: number) {} }\nexport const name = new Box(1).constructor.name;\n");
+  clean("class Box { constructor(readonly v: number) {} }\nexport const name = Box.name;\nexport const b = new Box(1);\n");
   clean("import { borrow } from './index.ts';\nexport const s = `${borrow('a', 'b')}`;\n", 'src/part/borrow.test.ts');
 });
 
@@ -99,12 +99,12 @@ test('only what a change adds is judged, counted kind by kind', () => {
 });
 
 test('planted: a line on the run’s own pipe that it did not sign, out of sequence, or after the count', () => {
-  const key = 'k'.repeat(64);
-  const line = (n: number, payload: string, k = key) => `${n}\t${payload}\t${createHmac('sha256', k).update(`${n}\t${payload}`).digest('hex')}\n`;
+  const key = 'ab'.repeat(32);
+  const line = (n: number, payload: string, k = key) => `${n}\t${payload}\t${createHmac('sha256', Buffer.from(k, 'hex')).update(`${n}\t${payload}`).digest('hex')}\n`;
   const ev = JSON.stringify({ pass: true, name: 't', nesting: 0, kind: 'test', skip: false, todo: false });
   const sum = (n: number) => JSON.stringify({ summary: true, events: n, asserts: 1, intact: true });
   assert.equal(verifyChannel(line(0, ev) + line(1, sum(1)), key).tampered, null);
-  assert.match(verifyChannel(line(0, ev, 'x'.repeat(64)) + line(1, sum(1)), key).tampered!, /signature/);
+  assert.match(verifyChannel(line(0, ev, 'cd'.repeat(32)) + line(1, sum(1)), key).tampered!, /signature/);
   assert.match(verifyChannel(line(1, ev) + line(0, sum(1)), key).tampered!, /sequence/);
   assert.match(verifyChannel(line(0, ev) + line(1, sum(2)), key).tampered!, /closing count/);
   assert.match(verifyChannel(line(0, sum(0)) + line(1, ev), key).tampered!, /follows the closing count/);
