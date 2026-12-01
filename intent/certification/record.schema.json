@@ -12,15 +12,17 @@
     "commit",
     "hash",
     "authors",
+    "certifier",
     "criteria",
     "mutation",
     "plants",
+    "reviews",
     "reviewers",
     "state"
   ],
   "properties": {
     "schema": {
-      "const": "zthr-block-cert/1"
+      "const": "zthr-block-cert/2"
     },
     "block": {
       "type": "string",
@@ -35,7 +37,8 @@
     },
     "commit": {
       "type": "string",
-      "pattern": "^[0-9a-f]{40}$"
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "A commit in HEAD's history that holds the block's files exactly as HEAD does."
     },
     "hash": {
       "type": "object",
@@ -46,13 +49,14 @@
       ],
       "properties": {
         "algorithm": {
-          "const": "sha256-tree/1"
+          "const": "sha256-closure/1"
         },
         "value": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
         }
-      }
+      },
+      "description": "SHA-256 over the block's folder, the folders of the blocks it imports, shared files it or its tests import, the lockfile's resolution of each package it imports, and intent/package.json and tsconfig.json."
     },
     "authors": {
       "description": "Every run that wrote any file in the block. Reviewers and plant designers must not be among them.",
@@ -61,6 +65,10 @@
       "items": {
         "$ref": "#/$defs/run"
       }
+    },
+    "certifier": {
+      "description": "The run that drafted the contract, designed the plants and wrote this record. It may not review.",
+      "$ref": "#/$defs/run"
     },
     "criteria": {
       "type": "object",
@@ -151,8 +159,7 @@
           "defect",
           "patch",
           "designedBy",
-          "caught",
-          "evidence"
+          "caught"
         ],
         "properties": {
           "function": {
@@ -166,6 +173,7 @@
             "maxLength": 2000
           },
           "patch": {
+            "description": "A unified diff, with paths relative to intent/, that changes only the named function's lines in the block's code.",
             "type": "string",
             "minLength": 1,
             "maxLength": 20000
@@ -185,82 +193,35 @@
               "$ref": "#/$defs/evidence"
             }
           }
+        }
+      }
+    },
+    "reviews": {
+      "description": "Where the reviews are recorded: a ledger workspace inside intent/ (its agents/ folder) and the change id the reviews were made under.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ledger",
+        "change"
+      ],
+      "properties": {
+        "ledger": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._/-]+$",
+          "maxLength": 300
         },
-        "if": {
-          "properties": {
-            "caught": {
-              "type": "boolean"
-            }
-          }
-        },
-        "then": {
-          "properties": {
-            "evidence": {
-              "minItems": 1
-            }
-          }
+        "change": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         }
       }
     },
     "reviewers": {
+      "description": "The reviewers dispatched: each run id is the reviewing agent's name in the ledger, and its model the model it was dispatched as.",
       "type": "array",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "model",
-          "family",
-          "runId",
-          "verdict",
-          "evidence"
-        ],
-        "properties": {
-          "model": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "family": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 60
-          },
-          "runId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "verdict": {
-            "enum": [
-              "pass",
-              "fail",
-              null
-            ]
-          },
-          "evidence": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/evidence"
-            }
-          }
-        },
-        "if": {
-          "properties": {
-            "verdict": {
-              "enum": [
-                "pass",
-                "fail"
-              ]
-            }
-          }
-        },
-        "then": {
-          "properties": {
-            "evidence": {
-              "minItems": 1
-            }
-          }
-        }
+        "$ref": "#/$defs/run"
       }
     },
     "state": {
