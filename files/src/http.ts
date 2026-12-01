@@ -135,12 +135,12 @@ export function statusOf(e: unknown): { status: number; message: string; retryAf
 }
 
 /**
- * The security headers block's headers: for a page, its policy (no inline script, no framing, HTTPS only, no
- * powerful features), with the inline styles the pages carry allowed; for anything else, its policy for answers that
- * are not pages, which loads nothing.
+ * The security headers block's headers, no referrer sent: for a page, a policy that loads nothing it does not name
+ * (only the inline styles the pages carry; no script, no framing, HTTPS only, no powerful features); for anything
+ * else, its policy for answers that are not pages, which loads nothing. The web interface's pages name more.
  */
-const PAGE = security({ allow: { 'style-src': ["'unsafe-inline'"] } });
-const API = security({ api: true });
+const PAGE = security({ only: true, allow: { 'style-src': ["'unsafe-inline'"] }, referrer: 'no-referrer' });
+const API = security({ api: true, referrer: 'no-referrer' });
 
 export async function send(res: ServerResponse, method: string, out: Reply): Promise<void> {
   const page = (out.headers?.['content-type'] ?? '').startsWith('text/html') && out.body !== undefined && out.body !== '';

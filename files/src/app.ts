@@ -7,7 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 import { Devices, NotSignedIn } from '../../intent/blocks/devices/index.ts';
-import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, SHARE, UPDATE, checkPassword, type Grant } from '../../intent/blocks/grants/index.ts';
+import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, SHARE, UPDATE, checkPassword, reaches, type Grant } from '../../intent/blocks/grants/index.ts';
 import { Leases, memoryLeases } from '../../intent/blocks/leases/index.ts';
 import type { ObjectStore } from '../../intent/blocks/objects/index.ts';
 import { PasswordHasher } from '../../intent/blocks/password-hash/index.ts';
@@ -403,7 +403,7 @@ export class Files {
     const taken = new Set((await this.tree.list(own)).map((n) => n.name));
     const out: { name: string; grant: Grant; node: Node }[] = [];
     const seen = new Set<number>();
-    for (const g of await this.grants.live((g) => g.by !== user && ((g.kind === 'person' && g.to === user) || (g.kind === 'group' && !!g.to && p.groups.includes(g.to))))) {
+    for (const g of await this.grants.live((g) => g.by !== user && reaches(g, user, p.groups))) {
       if (seen.has(g.resource)) continue;
       const node = await this.tree.get(g.resource);
       if (!node || !this.person(node.owner) || node.owner === user) continue;
@@ -571,10 +571,11 @@ export class Files {
     const s = steps(path);
     const { w, node } = await this.resolve(user, path);
     if (!node) throw new NotFound(path);
-    // Deleting a shared item at your own root leaves the share; the owner keeps it.
+    // Deleting a shared item at your own root leaves it: every grant that brings it to you, for you alone, as
+    // Nextcloud's delete-from-self does; the owner and the rest of a group keep it.
     if (w.via && s.length === 1) {
-      if (w.via.grant.kind === 'person') await this.state.grants.delete(w.via.grant.id);
-      else throw new Denied('a group share cannot be left by one member', 403);
+      const groups = this.person(user)?.groups ?? [];
+      for (const g of await this.grants.live((g) => g.resource === node.id && g.by !== user && reaches(g, user, groups))) await this.grants.leave(g.id, user, groups);
       return;
     }
     this.need(w, DELETE, 'delete this');

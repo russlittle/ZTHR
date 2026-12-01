@@ -12,7 +12,7 @@
 import { randomBytes } from 'node:crypto';
 import { parseCookieHeader } from '../../intent/blocks/cors-cookies/index.ts';
 import { encodePath } from '../../intent/blocks/dav/index.ts';
-import { csrf, csrfToken, sessionCookie } from '../../intent/blocks/secheaders/index.ts';
+import { csrf, csrfToken, headers as security, sessionCookie } from '../../intent/blocks/secheaders/index.ts';
 import { Expired } from '../../intent/blocks/sessions/index.ts';
 import { NotFound } from '../../intent/blocks/tree/index.ts';
 import type { Files } from './app.ts';
@@ -99,9 +99,12 @@ label{display:block;font-size:.85rem;font-weight:600;margin-bottom:.2rem}input[t
 <header><strong>Files</strong>${who ? `<form method="post" action="/logout"><input type="hidden" name="requesttoken" value="${esc(who.csrf)}"><span class="muted">${esc(who.person.display)}</span> <button type="submit">Sign out</button></form>` : ''}</header>
 <main>${body}</main>${who ? `<script src="/apps/files/files.js" defer></script>` : ''}</body></html>`;
 
+/** What the web interface's pages load: their own script, its WebDAV uploads, their inline styles and images. */
+const POLICY = security({ only: true, allow: { 'script-src': ["'self'"], 'style-src': ["'unsafe-inline'"], 'img-src': ["'self'", 'data:'], 'connect-src': ["'self'"] }, referrer: 'no-referrer' });
+
 const page = (status: number, title: string, body: string, who?: { person: Person; csrf: string }, headers: Record<string, string> = {}): Reply => ({
   status,
-  headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...headers },
+  headers: { ...POLICY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...headers },
   body: shell(title, body, who),
 });
 
