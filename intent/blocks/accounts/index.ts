@@ -9,41 +9,66 @@
  * and are recorded and announced.
  *
  * Where a verified identity provider (Google sign-in, say) proves the address, there are no passwords or links: an
- * owner or admin adds a person with a role, their first verified sign-in makes the invitation active, and pausing,
- * resuming, changing a role and closing are each refused unless an active owner or admin of the organisation asks,
- * and refused when anyone asks about their own access. rows() and restore() carry an organisation's people to and
- * from a store.
+ * owner or admin offers a person a membership with a role, and pausing, resuming, changing a role and closing are
+ * each refused unless an active owner or admin of the organisation asks, and refused when anyone asks about their
+ * own access. rows() and restore() carry an organisation's people to and from a store, offers, pauses and platform
+ * deactivations included.
  *
- * Authority stays in its organisation. An admin of one organisation pauses, resumes and closes the membership
- * there and nothing else. Only the platform (deactivate, reactivate, offboard) changes the account itself: closing
- * a person's last membership closes that membership, never the account. An organisation adds a new address
- * outright, but an account that already exists (one with no memberships, such as a support or break-glass account,
- * or one that belongs elsewhere) is only offered the membership, which grants nothing until the person accepts it
- * (join) or answers an emailed invitation. A paused membership grants nothing until its own organisation resumes
- * it. Pausing or closing a membership ends the elevations taken in that organisation (an elevation names the
- * organisation it was taken in, or none for the platform's own) and revokes what the person holds there
- * (revokeIn); the change waits for that revocation, and one that fails is reported and kept for
- * retryRevocations(). A closed membership is kept as a record in that organisation alone, so each organisation
- * lists its own people, closed ones included, and never anyone else's. rows() marks an account the platform
- * deactivated, and restore() keeps it deactivated, so no organisation lifts it.
+ * Every membership is the person's own choice. An organisation only offers one (inviteVerified, for a new address
+ * as for an account that exists); it grants nothing until the person accepts it (join, or an emailed invitation),
+ * and it is good only while whoever offered it may still invite there. Until the address has signed in the
+ * organisation may pause or re-role its offer; after that it may only withdraw it (close). An offer the person never
+ * accepted never shuts them out of anything.
+ *
+ * An organisation's admin pauses, resumes and closes the membership there and nothing else. The account itself is
+ * the platform's: deactivate, reactivate, offboard, grantPlatform and revokePlatform (standing for support and
+ * break-glass staff, which no organisation's pause or close touches), and restoreAccess (letting in someone every
+ * organisation has shut out, to nothing until one has them again). When a person's last accepted membership
+ * closes, what they were given outside memberships goes too (revokeAll), unless they have platform standing.
+ *
+ * An elevation is taken in an organisation, by someone live there (acting as someone there needs an owner or admin
+ * acting as a live member), or outside any organisation by someone with platform standing. Pausing or closing a
+ * person in an organisation ends the elevations taken there; the rest end when the person is shut out everywhere,
+ * deactivated or offboarded. A paused membership grants nothing until its own organisation resumes it, and a
+ * deactivated account holds no roles anywhere. Pausing or closing waits for revokeIn to end what the person holds
+ * there; one that fails is reported and kept as a job on the jobs block, retried until it is done, and dropped if
+ * the person is resumed first. A closed membership is kept as a record in its organisation alone, so each
+ * organisation lists its own people, closed ones included, and never anyone else's.
  *
  * One check decides whether a person gets in (admit), and every way in uses it: a password, a verified address, a
  * reset or invitation link, a session the product resumes, and acting as someone. Nobody gets in whose account is
- * not active, or whom every organisation they belong or belonged to has paused or closed; nobody is sent a reset
- * link who could not use it.
+ * not active, or who has accepted memberships and is paused or closed in every one, unless they have platform
+ * standing, the platform restored their access, or an organisation has an offer open for them to accept. Nobody is
+ * sent a reset link who could not use it, and nobody is acted as who could not get in.
  *
  * ```mermaid
  * flowchart TD
  *   W[password, verified address, reset or invitation link, resumed session, act-as] --> S{account active?}
  *   S -- no --> R[refused]
- *   S -- yes --> M{belongs or belonged to any organisation?}
- *   M -- no --> A[admitted: nothing granted until a membership is live]
- *   M -- yes --> L{a live membership: accepted and not paused?}
- *   L -- yes --> A2[admitted]
- *   L -- no --> R
+ *   S -- yes --> P{platform standing, or access restored by the platform?}
+ *   P -- yes --> A[admitted]
+ *   P -- no --> L{a live accepted membership, or an open offer?}
+ *   L -- yes --> A
+ *   L -- no --> H{ever accepted a membership?}
+ *   H -- no --> A
+ *   H -- yes --> R
+ * ```
+ *
+ * ```mermaid
+ * erDiagram
+ *   ACCOUNT ||--o{ MEMBERSHIP : "offered or accepted"
+ *   ACCOUNT ||--o{ CLOSED : "records of accepted memberships"
+ *   ACCOUNT ||--o{ ELEVATION : "takes, or is acted as"
+ *   ORG ||--o{ MEMBERSHIP : has
+ *   ORG ||--o{ CLOSED : keeps
+ *   ACCOUNT { string id string state bool platform bool reopened }
+ *   MEMBERSHIP { string org string account strings roles bool paused bool offered string invitedBy }
+ *   CLOSED { string org string account number since }
+ *   ELEVATION { string kind string by string as string org number until }
  * ```
  */
 import { createHash, randomBytes } from 'node:crypto';
+import { Queue } from '../jobs/index.ts';
 
 export type State = 'invited' | 'active' | 'deactivated' | 'offboarded';
 
@@ -57,6 +82,10 @@ export interface Account {
   readonly created: number;
   /** The organisation and role in use now, chosen among their memberships. */
   current?: { org: string; role: string };
+  /** Platform standing (support, break-glass staff): set only by the platform; no organisation shuts it out. */
+  platform?: true;
+  /** The platform let them in after every organisation shut them out; cleared when a membership is accepted. */
+  reopened?: true;
 }
 
 export interface Membership {
@@ -68,7 +97,7 @@ export interface Membership {
   readonly invitedBy?: string;
   /** Paused in this organisation alone: the membership grants nothing until resumed. */
   paused?: true;
-  /** Offered to an account that already existed: grants nothing until the person accepts it. */
+  /** Offered and not yet accepted: grants nothing, and never shuts the person out. */
   offered?: true;
 }
 
@@ -102,7 +131,7 @@ export interface Elevation {
   readonly by: string;
   readonly as?: string;
   readonly reason: string;
-  /** The organisation it was taken in: pausing or closing the person there ends it. None: the platform's own. */
+  /** The organisation it was taken in: pausing or closing the person there ends it. None: taken with platform standing. */
   readonly org?: string;
   readonly from: number;
   readonly until: number;
@@ -118,10 +147,12 @@ export interface Row {
   readonly since: number;
   /** The address of whoever added them. */
   readonly invitedBy?: string;
-  /** The platform deactivated the account itself: only the platform reactivates it. */
-  readonly account?: 'deactivated';
-  /** With `account`, whether this organisation has also paused them. */
+  /** The account's own state, where `state` does not tell it (a platform deactivation, an offer to an active account). */
+  readonly account?: State;
+  /** With `account`, whether this organisation has paused them. */
   readonly paused?: true;
+  /** An offer the person has not accepted, to an account that has signed in. */
+  readonly offered?: true;
 }
 
 export class Refused extends Error {
@@ -146,13 +177,29 @@ export interface Hooks {
   readonly record?: (actor: string, action: string, target: string, detail?: Record<string, unknown>) => Promise<void>;
   /** Announce an elevation to the people who must know (security, the person acted as). */
   readonly announce?: (e: Elevation) => Promise<void>;
-  /** Remove everything a person was given outside memberships (shares, keys, devices) when they are offboarded. */
+  /**
+   * Remove everything a person was given outside memberships (shares, keys, devices) when they are offboarded, or
+   * when their last accepted membership closes and they have no platform standing.
+   */
   readonly revokeAll?: (account: string) => Promise<void>;
   /** End what a person holds in one organisation (its sessions, grants) when that organisation pauses or closes them. */
   readonly revokeIn?: (account: string, org: string) => Promise<void>;
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+/** The job kind a revocation that failed is kept as. */
+export const REVOKE = 'accounts.revoke';
+/** A revocation still owed: what one organisation gave (org), or everything outside memberships (no org). */
+interface Revocation {
+  readonly account: string;
+  readonly email: string;
+  readonly org?: string;
+}
+/** Marks a promise handled, so a caller that does not wait leaves no unhandled rejection; returns it unchanged. */
+const handled = <T>(p: Promise<T>): Promise<T> => {
+  p.catch(() => undefined);
+  return p;
+};
 const norm = (e: string) => e.trim().toLowerCase();
 
 export class Accounts {
@@ -162,8 +209,9 @@ export class Accounts {
   /** Closed memberships: each organisation keeps the record of the people it closed. */
   readonly closed: Closed[] = [];
   readonly elevations: Elevation[] = [];
-  /** Revocations that failed when a membership was paused or closed, waiting for retryRevocations(). */
-  readonly unrevoked: { readonly account: string; readonly org: string }[] = [];
+  /** The jobs this block keeps its owed revocations on. */
+  readonly jobs: Queue;
+  private retrying: Promise<unknown> = Promise.resolve();
   private readonly pending = new Map<string, Pending>();
   private readonly h: Hooks;
   private readonly now: () => number;
@@ -173,10 +221,20 @@ export class Accounts {
   /** A hash of a random password, checked against when an email has no password, so sign-in always costs one check. */
   private readonly dummy: Promise<string>;
 
-  constructor(h: Hooks, o: { now?: () => number; baseUrl: string }) {
+  /**
+   * `jobs` is the queue owed revocations are kept on, the block's own: keep its jobs durable (save them with the
+   * accounts, load them into the queue at start) and tick it from a worker.
+   */
+  constructor(h: Hooks, o: { now?: () => number; baseUrl: string; jobs?: Queue }) {
     this.h = h;
     this.now = o.now ?? Date.now;
     this.base = o.baseUrl.replace(/\/$/, '');
+    this.jobs = o.jobs ?? new Queue({ now: this.now });
+    this.jobs.handle(REVOKE, async (payload) => {
+      const x = payload as Revocation;
+      const a = this.accounts.get(x.account) ?? this.byEmail(x.email);
+      if (a && this.owed(a.id, x.org)) await (x.org === undefined ? this.h.revokeAll?.(a.id) : this.h.revokeIn?.(a.id, x.org));
+    });
     this.dummy = h.hash(randomBytes(18).toString('base64url'));
     // Awaited at sign-in, where a failure surfaces; never an unhandled rejection meanwhile.
     this.dummy.catch(() => undefined);
@@ -262,16 +320,21 @@ export class Accounts {
     return this.admit(a.id);
   }
 
-  /** Whether every organisation the person belongs or belonged to has paused or closed them. */
+  /**
+   * Whether the person accepted memberships and every one has been paused or closed, with no platform standing, no
+   * access restored by the platform, and no open offer to accept.
+   */
   private shutOut(account: string): boolean {
-    const mine = this.memberships.filter((m) => m.account === account && !m.offered);
+    const a = this.accounts.get(account);
+    if (a?.platform || a?.reopened) return false;
+    const mine = this.memberships.filter((m) => m.account === account);
     if (mine.some((m) => !m.paused)) return false;
-    return mine.length > 0 || this.closed.some((c) => c.account === account);
+    return mine.some((m) => !m.offered) || this.closed.some((c) => c.account === account);
   }
 
   /**
-   * The one check every way in uses, and the one a product calls when it resumes a session: the account is active,
-   * and it has a live membership or has never belonged to an organisation. Returns the account, or refuses.
+   * The one check every way in uses, and the one a product calls when it resumes a session: the account is active
+   * and not shut out. Returns the account, or refuses.
    */
   admit(account: string): Account {
     const a = this.accounts.get(account);
@@ -308,7 +371,7 @@ export class Accounts {
 
   /** Invites someone into an organisation with a role (only an owner grants "owner"); they set a password when they accept. */
   async invite(by: string, org: string, email: string, role: string): Promise<Account> {
-    this.mayInvite(by, org, role);
+    this.mayInvite(by, org, [role]);
     let a = this.byEmail(email);
     if (!a) {
       a = { id: this.id('acct'), email: norm(email), name: '', state: 'invited', emailConfirmed: false, created: this.now() };
@@ -319,12 +382,21 @@ export class Accounts {
     return a;
   }
 
-  /** Refuses unless the person is an active owner or admin there, and an owner when the role is owner. */
-  private mayInvite(by: string, org: string, role: string): void {
+  /** Refuses unless the person is an active owner or admin there, and an owner when the roles include owner. */
+  private mayInvite(by: string, org: string, roles: readonly string[]): void {
     if (this.accounts.get(by)?.state !== 'active') throw new Refused('only an active account invites people');
     const mine = this.rolesIn(by, org);
     if (!mine.some((r) => r === 'owner' || r === 'admin')) throw new Refused('only an owner or admin invites people');
-    if (role === 'owner' && !mine.includes('owner')) throw new Refused('only an owner makes someone an owner');
+    if (roles.includes('owner') && !mine.includes('owner')) throw new Refused('only an owner makes someone an owner');
+  }
+
+  /** Refuses an invitation or offer whose sender may no longer invite there. */
+  private stillInvited(by: string, org: string, roles: readonly string[]): void {
+    try {
+      this.mayInvite(by, org, roles);
+    } catch {
+      throw new Refused('whoever invited you can no longer do so; ask for a new invitation');
+    }
   }
 
   /**
@@ -337,13 +409,8 @@ export class Accounts {
     if (a.state === 'offboarded' || this.closedIn(a.id, p.org!)) throw new Refused('this account was closed');
     const m = this.memberships.find((x) => x.org === p.org && x.account === a.id);
     if (m?.paused) throw new Refused('you are paused there');
-    try {
-      this.mayInvite(p.by!, p.org!, p.role!);
-    } catch {
-      throw new Refused('whoever invited you can no longer do so; ask for a new invitation');
-    }
+    this.stillInvited(p.by!, p.org!, [p.role!]);
     if (a.state !== 'invited') this.admit(a.id);
-    else if (this.shutOut(a.id)) throw new Refused('this account is not active');
     if (a.state === 'invited') {
       if (!o.password) throw new Refused('choose a password to accept');
       a.passwordHash = await this.h.hash(o.password);
@@ -351,6 +418,7 @@ export class Accounts {
       a.state = 'active';
     }
     a.emailConfirmed = true;
+    delete a.reopened;
     if (m) {
       m.roles = [...new Set([...m.roles, p.role!])];
       delete m.offered;
@@ -359,10 +427,15 @@ export class Accounts {
     return a;
   }
 
-  /** The roles a person holds in an organisation now: none where they are paused or have not accepted yet. */
+  /** Whether a membership grants its roles now: accepted, not paused, and the account not deactivated. */
+  private live(m: Membership | undefined): m is Membership {
+    return m !== undefined && !m.paused && !m.offered && this.accounts.get(m.account)?.state !== 'deactivated';
+  }
+
+  /** The roles a person holds in an organisation now: none where they are paused, have not accepted, or are deactivated. */
   rolesIn(account: string, org: string): string[] {
     const m = this.memberships.find((x) => x.org === org && x.account === account);
-    return m && !m.paused && !m.offered ? m.roles : [];
+    return this.live(m) ? m.roles : [];
   }
 
   private closedIn(account: string, org: string): boolean {
@@ -371,7 +444,7 @@ export class Accounts {
 
   /** The organisations and roles a person can switch between, for the top bar. */
   choices(account: string): { org: string; name: string; role: string }[] {
-    return this.memberships.filter((m) => m.account === account && !m.paused && !m.offered).flatMap((m) => m.roles.map((role) => ({ org: m.org, name: this.orgs.get(m.org)?.name ?? m.org, role })));
+    return this.memberships.filter((m) => m.account === account && this.live(m)).flatMap((m) => m.roles.map((role) => ({ org: m.org, name: this.orgs.get(m.org)?.name ?? m.org, role })));
   }
 
   switchTo(account: string, org: string, role: string): void {
@@ -394,6 +467,34 @@ export class Accounts {
     void this.h.record?.(by, 'reactivate', account);
   }
 
+  /** Gives an account platform standing (support, break-glass staff). Only the platform calls this. */
+  grantPlatform(by: string, account: string): void {
+    const a = this.accounts.get(account);
+    if (a?.state !== 'active') throw new Refused('only an active account is given platform standing');
+    a.platform = true;
+    void this.h.record?.(by, 'grant-platform', account);
+  }
+
+  /** Takes platform standing away, ending the elevations taken with it. Only the platform calls this. */
+  revokePlatform(by: string, account: string): void {
+    const a = this.accounts.get(account);
+    if (!a?.platform) throw new Refused('they have no platform standing');
+    delete a.platform;
+    this.endElevationsOf(account, (e) => e.org === undefined);
+    void this.h.record?.(by, 'revoke-platform', account);
+  }
+
+  /**
+   * Lets in someone every organisation they accepted has paused or closed, to nothing until an organisation has them
+   * again; the organisations' pauses and closes stand. Only the platform calls this.
+   */
+  restoreAccess(by: string, account: string): void {
+    const a = this.accounts.get(account);
+    if (a?.state !== 'active' || !this.shutOut(account)) throw new Refused('they are not shut out');
+    a.reopened = true;
+    void this.h.record?.(by, 'restore-access', account);
+  }
+
   /** Closes an account for good: every membership and every grant goes, and it cannot sign in again. */
   async offboard(by: string, account: string): Promise<void> {
     const a = this.accounts.get(account);
@@ -412,19 +513,24 @@ export class Accounts {
    * Starts acting as someone (support) or emergency access (break-glass): time-boxed, reasoned, recorded, announced.
    * The person asking must get in (admit), and nobody acts as someone who could not. Taken in an organisation
    * (`org`), it needs a live membership there, and acting as someone there needs an owner or admin acting as a
-   * live member.
+   * live member. Taken outside any organisation, it needs platform standing.
    */
   async elevate(kind: Elevation['kind'], by: string, o: { as?: string; reason: string; minutes: number; org?: string }): Promise<Elevation> {
     if (o.reason.trim().length < 15) throw new Refused('write the reason in a sentence: it is recorded and reviewed');
     if (!Number.isFinite(o.minutes) || o.minutes < 1 || o.minutes > (kind === 'break-glass' ? 240 : 60)) throw new Refused(`${kind} lasts at most ${kind === 'break-glass' ? 4 : 1} hour${kind === 'break-glass' ? 's' : ''}`);
     if (kind === 'act-as' && (!o.as || !this.accounts.has(o.as))) throw new Refused('name the person to act as');
     if (o.as === by) throw new Refused('you cannot act as yourself');
-    this.admit(by);
+    const actor = this.admit(by);
     if (kind === 'act-as') {
-      const as = this.accounts.get(o.as!)!;
-      if ((as.state !== 'active' && as.state !== 'invited') || this.shutOut(as.id)) throw new Refused('they cannot get in, so nobody acts as them');
+      try {
+        this.admit(o.as!);
+      } catch {
+        throw new Refused('they cannot get in, so nobody acts as them');
+      }
     }
-    if (o.org !== undefined) {
+    if (o.org === undefined) {
+      if (!actor.platform) throw new Refused('outside an organisation, only someone with platform standing elevates');
+    } else {
       const mine = this.rolesIn(by, o.org);
       if (!mine.length) throw new Refused('you hold nothing there');
       if (kind === 'act-as' && !mine.some((r) => r === 'owner' || r === 'admin')) throw new Refused('only an owner or admin acts as someone there');
@@ -443,10 +549,10 @@ export class Accounts {
     return this.elevations.find((e) => e.by === by && e.ended === undefined && e.until > t);
   }
 
-  /** Ends every elevation held by, or acting as, an account that can no longer act: those taken in `org`, or all. */
-  private endElevationsOf(account: string, org?: string): void {
+  /** Ends the elevations held by, or acting as, an account that can no longer act: those `which` picks, or all. */
+  private endElevationsOf(account: string, which: (e: Elevation) => boolean = () => true): void {
     const t = this.now();
-    for (const e of this.elevations) if (e.ended === undefined && e.until > t && (e.by === account || e.as === account) && (org === undefined || e.org === org)) e.ended = t;
+    for (const e of this.elevations) if (e.ended === undefined && e.until > t && (e.by === account || e.as === account) && which(e)) e.ended = t;
   }
 
   end(id: string): void {
@@ -472,11 +578,11 @@ export class Accounts {
     return mine;
   }
 
-  /** The membership here, accepted by the person; or refused. */
+  /** The membership here: accepted, or an offer to an address that has not signed in yet; or refused. */
   private member(org: string, account: string): Membership {
     const m = this.memberships.find((x) => x.org === org && x.account === account);
     if (!m) throw new Refused('not a member here');
-    if (m.offered) throw new Refused('they have not accepted yet');
+    if (m.offered && this.accounts.get(account)!.state !== 'invited') throw new Refused('they have not accepted yet');
     return m;
   }
 
@@ -496,10 +602,9 @@ export class Accounts {
   }
 
   /**
-   * Adds a person to an organisation with a role (only an owner grants "owner"). A new address is ready for its
-   * first verified sign-in; an account that already exists is offered the membership, which grants nothing until
-   * the person accepts it (join). Nobody adds themselves, a closed account stays closed, and a member is given a new
-   * role, not invited.
+   * Offers a person a membership with a role (only an owner offers "owner"), for a new address or an account that
+   * exists; it grants nothing until the person accepts it (join). Nobody offers themselves one, a closed account
+   * stays closed, and a member is given a new role, not invited.
    */
   inviteVerified(by: string, org: string, email: string, role: string, name: string): Account {
     const mine = this.manager(by, org);
@@ -510,31 +615,40 @@ export class Accounts {
     if (a?.id === by) throw new Refused('nobody changes their own access');
     if (a?.state === 'offboarded' || (a && this.closedIn(a.id, org))) throw new Refused('this account was closed');
     if (a && this.memberships.some((m) => m.org === org && m.account === a!.id)) throw new Refused('already a member: change their role instead');
-    const offered = a !== undefined;
     if (!a) {
       a = { id: this.id('acct'), email: address, name: name.trim() || address, state: 'invited', emailConfirmed: false, created: this.now() };
       this.accounts.set(a.id, a);
     }
-    this.memberships.push({ org, account: a.id, roles: [role], since: this.now(), invitedBy: by, ...(offered ? { offered: true as const } : {}) });
+    this.memberships.push({ org, account: a.id, roles: [role], since: this.now(), invitedBy: by, offered: true });
     void this.h.record?.(by, 'invite', a.id, { org, role });
     return a;
   }
 
-  /** The person accepts a membership an organisation offered them: their consent, given while they can get in. */
+  /**
+   * The person accepts a membership an organisation offered them: their consent, given once they are in, while the
+   * offer is not paused and whoever made it may still invite there.
+   */
   join(account: string, org: string): void {
-    this.admit(account);
+    const a = this.admit(account);
     const m = this.memberships.find((x) => x.org === org && x.account === account);
     if (!m?.offered) throw new Refused('nothing to accept there');
+    if (m.paused) throw new Refused('you are paused there');
+    const by = m.invitedBy === undefined || this.accounts.has(m.invitedBy) ? m.invitedBy : this.byEmail(m.invitedBy)?.id;
+    this.stillInvited(by ?? '', org, m.roles);
     delete m.offered;
+    delete a.reopened;
+    a.current ??= { org, role: m.roles[0]! };
     void this.h.record?.(account, 'join', account, { org });
   }
 
-  /** A sign-in whose address the identity provider verified. The first one makes an invitation active. */
+  /**
+   * A sign-in whose address the identity provider verified. The first one makes an invited address active; it
+   * accepts no offer, which the person does with join().
+   */
   signInVerified(email: string, verified: boolean): Account {
     if (!verified) throw new Refused('that address is not verified');
     const a = this.byEmail(email);
     if (!a) throw new Refused('that address is not invited');
-    if (this.shutOut(a.id)) throw new Refused('this account is not active');
     if (a.state === 'invited') {
       a.state = 'active';
       a.emailConfirmed = true;
@@ -553,27 +667,57 @@ export class Accounts {
 
   /**
    * What a person loses when an organisation pauses or closes them: the elevations taken there (all of them, once
-   * no organisation has them), and what they hold there. Settles when the revocation does; a failed one is kept in
-   * `unrevoked` and the change reports it.
+   * they are shut out), what they hold there (revokeIn), and, with `everything`, what they were given outside
+   * memberships (revokeAll). Settles when the revocations do; one that fails is kept as a job and reported.
    */
-  private async shut(by: string, action: string, account: string, org: string): Promise<void> {
+  private async shut(by: string, action: string, account: string, org: string, everything: boolean): Promise<void> {
     this.leave(account, org);
-    this.endElevationsOf(account, org);
+    this.endElevationsOf(account, (e) => e.org === org);
     if (this.shutOut(account)) this.endElevationsOf(account);
-    const [revoked, recorded] = await Promise.allSettled([this.h.revokeIn?.(account, org), this.h.record?.(by, action, account, { org })]);
-    if (revoked.status === 'rejected') {
-      this.unrevoked.push({ account, org });
-      throw new Error(`the ${action} is made, but ending what they hold there failed; retryRevocations() tries again`, { cause: revoked.reason });
-    }
+    const [revoked, all, recorded] = await Promise.allSettled([this.h.revokeIn?.(account, org), everything ? this.h.revokeAll?.(account) : undefined, this.h.record?.(by, action, account, { org })]);
+    if (revoked.status === 'rejected') this.owe(account, org);
+    if (all.status === 'rejected') this.owe(account);
+    const failed = [revoked, all].find((x): x is PromiseRejectedResult => x.status === 'rejected');
+    if (failed) throw new Error(`the ${action} is made, but ending what they hold there failed; retryRevocations() tries again`, { cause: failed.reason });
     if (recorded.status === 'rejected') throw recorded.reason;
   }
 
-  /** Tries the failed revocations again; returns how many still fail. */
-  async retryRevocations(): Promise<number> {
-    const due = this.unrevoked.splice(0);
-    const tried = await Promise.allSettled(due.map((x) => this.h.revokeIn?.(x.account, x.org)));
-    tried.forEach((t, i) => t.status === 'rejected' && this.unrevoked.push(due[i]!));
-    return this.unrevoked.length;
+  /** Keeps a revocation that failed as a job, once per person and organisation. */
+  private owe(account: string, org?: string): void {
+    const x: Revocation = { account, email: this.accounts.get(account)!.email, ...(org === undefined ? {} : { org }) };
+    this.jobs.enqueue(REVOKE, x, { key: `${account}@${org ?? '*'}` });
+  }
+
+  /** Whether a revocation is still owed: the membership is still paused or closed, or nothing accepted is left. */
+  private owed(account: string, org: string | undefined): boolean {
+    if (org === undefined) return !this.accounts.get(account)!.platform && !this.memberships.some((m) => m.account === account && !m.offered);
+    const m = this.memberships.find((x) => x.org === org && x.account === account);
+    return m === undefined || m.paused === true;
+  }
+
+  /** The revocations still owed: failed, and not yet done or found no longer needed. */
+  get unrevoked(): { account: string; org?: string }[] {
+    return [...this.jobs.jobs.values()]
+      .filter((j) => j.kind === REVOKE && j.state !== 'done' && j.state !== 'cancelled')
+      .map((j) => {
+        const x = j.payload as Revocation;
+        return { account: x.account, ...(x.org === undefined ? {} : { org: x.org }) };
+      });
+  }
+
+  /**
+   * Runs every owed revocation now, the dead ones included, one retry at a time; returns how many are still owed. A
+   * person resumed since is skipped, so their new sessions are never revoked.
+   */
+  retryRevocations(): Promise<number> {
+    const run = this.retrying.then(async () => {
+      for (const j of this.jobs.jobs.values()) if (j.kind === REVOKE && j.state === 'waiting') j.runAt = 0;
+      this.jobs.replay((j) => j.kind === REVOKE);
+      await this.jobs.tick();
+      return this.unrevoked.length;
+    });
+    this.retrying = handled(run);
+    return run;
   }
 
   /**
@@ -585,10 +729,8 @@ export class Accounts {
     const m = this.member(org, account);
     if (m.paused) throw new Refused('already paused here');
     m.paused = true;
-    const done = this.shut(by, 'pause', account, org);
-    // A caller that does not wait still leaves no unhandled rejection: a failure stays in `unrevoked`.
-    done.catch(() => undefined);
-    return done;
+    // A caller that does not wait still leaves no unhandled rejection: a failed revocation stays owed as a job.
+    return handled(this.shut(by, 'pause', account, org, false));
   }
 
   /** Opens the door here again: only the organisation that paused a membership resumes it. */
@@ -602,9 +744,15 @@ export class Accounts {
 
   /**
    * Closes a member for good here: the record is kept and the door stays closed. The account itself is the
-   * platform's to close (offboard), even when this was its last organisation. An offer not yet accepted is withdrawn.
+   * platform's to close (offboard), even when this was its last organisation; then what they were given outside
+   * memberships goes (revokeAll), unless they have platform standing. An offer not yet accepted is withdrawn. Like
+   * pause, a caller that does not wait leaves no unhandled rejection.
    */
-  async close(by: string, org: string, account: string): Promise<void> {
+  close(by: string, org: string, account: string): Promise<void> {
+    return handled(this.closing(by, org, account));
+  }
+
+  private async closing(by: string, org: string, account: string): Promise<void> {
     this.manager(by, org, account);
     const i = this.memberships.findIndex((x) => x.org === org && x.account === account && x.offered);
     if (i >= 0) {
@@ -612,7 +760,8 @@ export class Accounts {
       return this.h.record?.(by, 'withdraw', account, { org });
     }
     this.closeMembership(this.memberships.indexOf(this.member(org, account)));
-    await this.shut(by, 'close', account, org);
+    const last = !this.accounts.get(account)!.platform && !this.memberships.some((m) => m.account === account && !m.offered);
+    await this.shut(by, 'close', account, org, last);
   }
 
   /** The organisation's people as a store keeps them, and the people it closed, whose records it keeps. Nobody else. */
@@ -624,8 +773,12 @@ export class Accounts {
         return c ? [{ email: a.email, name: a.name, state: 'offboarded', roles: [], since: c.since }] : [];
       }
       const by = m.invitedBy;
-      const platform = a.state === 'deactivated' ? { account: 'deactivated' as const, ...(m.paused ? { paused: true as const } : {}) } : {};
-      return [{ email: a.email, name: a.name, state: m.paused ? 'deactivated' : m.offered ? 'invited' : a.state, roles: [...m.roles], since: m.since, ...(by ? { invitedBy: this.accounts.get(by)?.email ?? by } : {}), ...platform }];
+      const state: State = m.paused ? 'deactivated' : m.offered ? 'invited' : a.state;
+      // What `state` says of the account when nothing more is written; anything else is written out.
+      const told = state === 'deactivated' ? 'active' : state;
+      const own = a.state === told ? {} : { account: a.state, ...(m.paused ? { paused: true as const } : {}) };
+      const offer = m.offered && a.state !== 'invited' ? { offered: true as const } : {};
+      return [{ email: a.email, name: a.name, state, roles: [...m.roles], since: m.since, ...(by ? { invitedBy: this.accounts.get(by)?.email ?? by } : {}), ...own, ...offer }];
     });
   }
 
@@ -634,14 +787,16 @@ export class Accounts {
     for (const r of rows) {
       const email = norm(r.email);
       if (this.byEmail(email)) throw new Refused(`${email} is listed twice`);
-      // A person kept as paused is a paused membership: the organisation paused them, not the account. An account the
-      // platform deactivated stays deactivated, whatever the organisation did.
-      const platform = r.account === 'deactivated';
-      const paused = platform ? r.paused === true : r.state === 'deactivated';
-      const a: Account = { id: this.id('acct'), email, name: r.name, state: platform ? 'deactivated' : paused ? 'active' : r.state, emailConfirmed: r.state !== 'invited', created: r.since };
+      // A person kept as paused is a paused membership: the organisation paused them, not the account. The account's
+      // own state, where the row writes it, is kept, so a platform deactivation stays one. An invited address, or a
+      // row marked offered, is an offer the person has not accepted.
+      const state: State = r.account ?? (r.state === 'deactivated' ? 'active' : r.state);
+      const paused = r.account === undefined ? r.state === 'deactivated' : r.paused === true;
+      const offered = r.offered === true || state === 'invited';
+      const a: Account = { id: this.id('acct'), email, name: r.name, state, emailConfirmed: state !== 'invited', created: r.since };
       this.accounts.set(a.id, a);
       if (r.state === 'offboarded') this.closed.push({ org, account: a.id, since: r.since });
-      else this.memberships.push({ org, account: a.id, roles: [...r.roles], since: r.since, ...(r.invitedBy ? { invitedBy: r.invitedBy } : {}), ...(paused ? { paused: true as const } : {}) });
+      else this.memberships.push({ org, account: a.id, roles: [...r.roles], since: r.since, ...(r.invitedBy ? { invitedBy: r.invitedBy } : {}), ...(paused ? { paused: true as const } : {}), ...(offered ? { offered: true as const } : {}) });
     }
   }
 }
