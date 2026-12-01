@@ -31,7 +31,7 @@ import { caseOf, cases, classify, closeFixed, delegation, event, failure, type C
 import { budgetState } from './cost.ts';
 import { familyOfModel } from './families.ts';
 import {
-  append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, openChange, propose, proposals, readLines, tickets,
+  append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, logEntries, openChange, propose, proposals, readLines, tickets,
   type CheckRun, type DeployRecord, type Ledger, type ReviewEvidence, type ReviewRecord, type Session, type TicketEvent,
 } from './ledger.ts';
 
@@ -298,7 +298,7 @@ export const TOOLS: readonly Tool[] = [
     description: 'The most recent calls to this API, by every agent, allowed and refused, and whether the hash chain holds.',
     next: 'Use it to see what others did before you act on the same work.',
     input: obj({ last: { type: 'integer', minimum: 1, description: 'How many entries, newest last (default 20).' } }),
-    handle: (c, i) => ({ entries: readLines(c.ledger, 'log.jsonl').slice(-Number(i['last'] ?? 20)) }),
+    handle: (c, i) => ({ entries: logEntries(c.ledger).slice(-Number(i['last'] ?? 20)) }),
   },
 
   // ---------------------------------------------------------------- intent: readers

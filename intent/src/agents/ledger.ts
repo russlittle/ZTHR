@@ -1,16 +1,16 @@
 /**
  * The record of a factory run by agents, kept beside the intent's workspace. Everything is appended, never
- * rewritten: every call to the API, allowed or refused, goes into a log where each line carries the hash of the
- * one before it, so a removed or edited line breaks the chain.
+ * rewritten: every call to the API, allowed or refused, goes into a log kept by the audit block (blocks/audit),
+ * where each line carries the hash of the one before it, so a removed or edited line breaks the chain.
  *
  * A plain hash chain proves nothing against someone who can write the file: they can edit a line and recompute every
- * hash after it, or cut the last lines off and leave a shorter chain that still holds. So the chain is also keyed:
- * each line carries an HMAC made with a key only the ledger writer holds (ZTHR_LEDGER_KEY, or the file named by
+ * hash after it, or cut the last lines off and leave a shorter chain that still holds. So the chain is also keyed
+ * (the audit block's MAC): each line carries an HMAC made with a key only the ledger writer holds (ZTHR_LEDGER_KEY, or the file named by
  * ZTHR_LEDGER_KEY_FILE), and the head is published where the log's writer cannot take it back: in every release
  * record (history.jsonl) and as a git tag in the factory (zthr-ledger/<seq>), which the repository's rules keep
  * from being moved or deleted. Verifying needs the key, and checks the log against every anchor.
  *
- *   agents/log.jsonl          every call: who, which tool, the outcome, chained by hash and keyed by HMAC
+ *   agents/log.jsonl          every call: who, which tool, the outcome, as audit entries chained by hash and keyed by HMAC
  *   agents/proposals/<id>     what an agent asks a person to decide
  *   agents/signatures.jsonl   a person's decisions, each with that person's SSH signature over what they decided
  *   agents/acts.jsonl         a person's standing acts (delegation, budget), each signed and chained to the last
@@ -22,9 +22,9 @@
  *   agents/tickets.jsonl      what people reported, and every triage event after it
  */
 import { spawnSync } from 'node:child_process';
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { check, FORGED, seal, UNKEYED, type Entry } from '../../blocks/audit/index.ts';
 import { sha256 } from '../hash.ts';
 import { parseKey, verify as verifySsh, type PublicKey } from '../governance/sshsig.ts';
 import type { Role } from './duties.ts';
@@ -71,6 +71,11 @@ export function append(l: Ledger, file: string, row: object): void {
 
 // ------------------------------------------------------------------ the chained log
 
+/**
+ * One call to the API, as the log shows it. The file holds audit-block entries (blocks/audit): the agent is the
+ * actor, the tool the action, the hash of the input the target, the refusal the reason, and the role, family and
+ * outcome the detail. The chain, the HMAC and the check are the audit block's; this file only stores the entries.
+ */
 export interface LogEntry {
   readonly seq: number;
   readonly at: string;
@@ -86,16 +91,54 @@ export interface LogEntry {
   readonly mac?: string;
 }
 
-const macOf = (key: Buffer, hash: string) => createHmac('sha256', key).update(`zthr-ledger:${hash}`).digest('hex');
+const LOG = 'log.jsonl';
+
+/** The entries as stored. A line from before the log was kept by the audit block has no entry number. */
+const stored = (l: Ledger): Entry[] => readLines<Entry>(l, LOG);
+
+const view = (e: Entry): LogEntry => {
+  const d = (e.detail ?? {}) as { role?: Role; family?: string; outcome?: LogEntry['outcome'] };
+  return { seq: e.n, at: e.at, session: { role: d.role!, family: d.family!, agent: e.actor }, tool: e.action, input: e.target, outcome: d.outcome!, ...(e.reason ? { why: e.reason } : {}), prev: e.prev, hash: e.hash, ...(e.mac ? { mac: e.mac } : {}) };
+};
+
+/** The log, oldest first, as the API shows it. */
+export const logEntries = (l: Ledger): LogEntry[] => stored(l).filter((e) => Number.isInteger(e.n)).map(view);
+
+const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * Appends under a lock, so the head an entry is chained to is still the head when it is written: two processes
+ * writing the same ledger (the supervisor and an MCP server, say) take turns instead of forking the chain. A lock
+ * left by a process that died is taken over once it is older than any append could take.
+ */
+function appendChained(l: Ledger, e: Omit<LogEntry, 'seq' | 'at' | 'prev' | 'hash' | 'mac'>): Entry {
+  const file = join(l.dir, LOG);
+  const lock = `${file}.lock`;
+  for (let tries = 0; ; tries++) {
+    try {
+      closeSync(openSync(lock, 'wx'));
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      if (Date.now() - statSync(lock, { throwIfNoEntry: false })!.mtimeMs > 10_000 || tries > 2000) rmSync(lock, { force: true });
+      else sleep(5);
+    }
+  }
+  try {
+    const all = stored(l);
+    // A log written before the ledger kept its chain with the audit block is set aside, never mixed into the new one.
+    if (all.length && !Number.isInteger(all[0]!.n)) renameSync(file, join(l.dir, 'log.v1.jsonl'));
+    const last = Number.isInteger(all[0]?.n) ? all.at(-1) : undefined;
+    const entry = seal(last, { actor: e.session.agent, action: e.tool, target: e.input, ...(e.why ? { reason: e.why } : {}), detail: { role: e.session.role, family: e.session.family, outcome: e.outcome } }, new Date(l.now()), l.key);
+    append(l, LOG, entry);
+    return entry;
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
 
 export function log(l: Ledger, e: Omit<LogEntry, 'seq' | 'at' | 'prev' | 'hash' | 'mac'>): LogEntry {
-  const all = readLines<LogEntry>(l, 'log.jsonl');
-  const prev = all.at(-1)?.hash ?? 'genesis';
-  const body = { seq: all.length + 1, at: l.now(), ...e, prev };
-  const hash = sha256(prev + JSON.stringify(body));
-  const row: LogEntry = { ...body, hash, ...(l.key ? { mac: macOf(l.key, hash) } : {}) };
-  append(l, 'log.jsonl', row);
-  return row;
+  return view(appendChained(l, e));
 }
 
 /** A published head: line `seq` of the log had `hash`. `from` says where it was published. */
@@ -105,38 +148,34 @@ export interface Anchor {
   readonly from: string;
 }
 
-/** The log's head now: the anchor to publish. Seq 0 and 'genesis' for an empty log. */
+/** The log's head now: the anchor to publish. Seq 0 and the audit block's genesis hash for an empty log. */
 export function head(l: Ledger): { seq: number; hash: string } {
-  const last = readLines<LogEntry>(l, 'log.jsonl').at(-1);
-  return last ? { seq: last.seq, hash: last.hash } : { seq: 0, hash: 'genesis' };
+  const last = logEntries(l).at(-1);
+  return last ? { seq: last.seq, hash: last.hash } : { seq: 0, hash: '0'.repeat(64) };
 }
 
 export type LogVerdict = { ok: true; lines: number; head: string; anchored: number } | { ok: false; at: number; why: string };
 
 /**
- * Whether the log holds: each line's hash is right and points at the line before, each line's HMAC is the writer's,
- * and every published anchor is still in it. Fails closed: without the key there is no verdict, because a chain
- * anyone can recompute proves nothing; and a log shorter than an anchor has lost lines.
+ * Whether the log holds: the audit block's check with the writer's key (each line's HMAC is the writer's, its hash
+ * is right and it follows the line before), and every published anchor still in it. Fails closed: without the key
+ * there is no verdict, because a chain anyone can recompute proves nothing; and a log shorter than an anchor has
+ * lost lines.
  */
 export function verifyLog(l: Ledger, anchors: readonly Anchor[] = []): LogVerdict {
   if (!l.key) return { ok: false, at: 0, why: 'no ledger key: an unkeyed chain can be recomputed by anyone who can write the file, so it is not verified' };
-  const all = readLines<LogEntry>(l, 'log.jsonl');
-  let prev = 'genesis';
-  for (const [i, e] of all.entries()) {
-    const { hash, mac, ...body } = e;
-    if (body.seq !== i + 1) return { ok: false, at: i + 1, why: `line ${i + 1} says it is entry ${body.seq}` };
-    if (body.prev !== prev || sha256(prev + JSON.stringify(body)) !== hash) return { ok: false, at: e.seq, why: 'the hash chain is broken' };
-    const want = Buffer.from(macOf(l.key, hash), 'hex');
-    if (!mac || !/^[0-9a-f]{64}$/.test(mac) || !timingSafeEqual(Buffer.from(mac, 'hex'), want)) return { ok: false, at: e.seq, why: mac ? 'the HMAC is not the ledger writer’s: the chain was recomputed without the key' : 'the line carries no HMAC' };
-    prev = hash;
-  }
+  const all = stored(l);
+  const legacy = all.findIndex((e) => !Number.isInteger(e.n));
+  if (legacy >= 0) return { ok: false, at: legacy + 1, why: `line ${legacy + 1} is not an audit entry: the log was written before the ledger kept its chain with the audit block` };
+  const bad = check(all, { key: l.key });
+  if (bad) return { ok: false, at: bad.at, why: bad.why === UNKEYED ? 'the line carries no HMAC' : bad.why === FORGED ? 'the HMAC is not the ledger writer’s: the chain was recomputed without the key' : `the hash chain is broken: ${bad.why}` };
   for (const a of anchors) {
     if (a.seq === 0) continue;
     const line = all[a.seq - 1];
     if (!line) return { ok: false, at: a.seq, why: `${a.from} anchored entry ${a.seq}, but the log has ${all.length}: lines were removed` };
     if (line.hash !== a.hash) return { ok: false, at: a.seq, why: `entry ${a.seq} is not the one ${a.from} anchored` };
   }
-  return { ok: true, lines: all.length, head: prev, anchored: Math.max(0, ...anchors.map((a) => a.seq)) };
+  return { ok: true, lines: all.length, head: all.at(-1)?.hash ?? '0'.repeat(64), anchored: Math.max(0, ...anchors.map((a) => a.seq)) };
 }
 
 /** The anchors in the workspace's release records: each revision carries the ledger head at its issue. */
