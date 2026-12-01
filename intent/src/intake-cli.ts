@@ -13,7 +13,8 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkSubmission, toSources, type Ask, type IntakeDef, type Merged, type Person, type Submission } from '../blocks/factory-intake/index.ts';
+import { checkSubmission, IDENTITY, toSources, type Ask, type IntakeDef, type Merged, type Person, type Submission } from '../blocks/factory-intake/index.ts';
+import { makeRecord, readRecord, type Attributed } from '../blocks/factory-intake/record.ts';
 import { nextNextNext, type Walked } from './defaults.ts';
 import { askFromWalk, type Overlay } from './intake-ask.ts';
 
@@ -26,21 +27,53 @@ export function walkWorkspace(dir: string, o: { withoutIntake?: boolean } = {}):
   const options = optional<object>(join(dir, 'options.json'));
   const people = optional<object>(join(dir, 'people.json'));
   const journeys = optional<object>(join(dir, 'journeys.json'));
-  // Who said each line of what the intake wrote: the only place the walk takes a sender from.
-  const provenance = o.withoutIntake
-    ? {}
-    : Object.assign({}, ...list(join(dir, 'intake')).map((f) => optional<object>(join(dir, 'intake', f, 'provenance.json')) ?? {}));
+  const files = list(join(dir, 'sources'))
+    .filter((f) => !(o.withoutIntake && /^(assumed-)?intake-.*\.md$/.test(f)))
+    .map((f) => ({ path: f, text: readFileSync(join(dir, 'sources', f), 'utf8') }));
+  const { provenance, unrecorded } = records(dir, files);
   return nextNextNext({
-    files: list(join(dir, 'sources'))
-      .filter((f) => !(o.withoutIntake && /^(assumed-)?intake-.*\.md$/.test(f)))
-      .map((f) => ({ path: f, text: readFileSync(join(dir, 'sources', f), 'utf8') })),
+    files,
     readings: list(join(dir, 'readings')).map((f) => json(join(dir, 'readings', f))),
     answers: optional(join(dir, 'answers.json')) ?? {},
     ...(options ? { options } : {}),
     ...(people ? { people } : {}),
     ...(journeys ? { journeys } : {}),
     ...(Object.keys(provenance).length ? { provenance } : {}),
+    ...(Object.keys(unrecorded).length ? { unrecorded } : {}),
   } as never);
+}
+
+const SHA = (text: string) => createHash('sha256').update(text).digest('hex');
+const INTAKE_SOURCE = /^intake-([a-z0-9][a-z0-9-]{0,63})\.md$/;
+
+/**
+ * Who said each line of what the intake wrote, from the one place each source's record can be: sources/intake-<form>.md
+ * is read with intake/<form>/provenance.json and nothing else, checked against the source and the kept replies
+ * (blocks/factory-intake/record.ts). A source with no usable record, and a copy of what the intake wrote under another
+ * name, are named in `unrecorded` with why: the walk reads every line of them as an assumption.
+ */
+function records(dir: string, files: readonly { path: string; text: string }[]) {
+  const provenance: Record<string, Readonly<Record<string, readonly Attributed[]>>> = {};
+  const unrecorded: Record<string, string> = {};
+  const text = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : undefined);
+  for (const f of files) {
+    const id = INTAKE_SOURCE.exec(f.path)?.[1];
+    if (!id) {
+      if (!/^assumed-/.test(f.path) && f.text.includes(IDENTITY)) unrecorded[f.path] = 'it is what the intake wrote, under another name; only intake-<form>.md is read with its record';
+      continue;
+    }
+    let raw: unknown;
+    const kept = text(join(dir, 'intake', id, 'provenance.json'));
+    try {
+      raw = kept === undefined ? undefined : JSON.parse(kept);
+    } catch {
+      raw = {};
+    }
+    const r = readRecord(raw, f.path, f.text, text(join(dir, 'intake', id, 'submissions.json')), SHA);
+    if ('lines' in r) provenance[f.path] = r.lines;
+    else unrecorded[f.path] = r.refused;
+  }
+  return { provenance, unrecorded };
 }
 
 /** The intake page for a workspace. The intake's own reply is left out of the walk, so the page does not ask about itself. */
@@ -174,9 +207,11 @@ export function applyReply(dir: string, from: string, def: IntakeDef): { source:
     copyFileSync(bytes, join(out, 'files', `${f.key}-${f.name.replace(/[^\w.-]+/g, '_').slice(0, 120)}`));
     files++;
   }
-  // Who said each line of the source, by line number: the walk takes attribution from this, never from the text.
-  writeFileSync(join(out, 'provenance.json'), `${JSON.stringify({ [`intake-${def.id}.md`]: provenance }, null, 1)}\n`);
-  writeFileSync(join(out, 'submissions.json'), `${JSON.stringify(all, null, 1)}\n`);
+  // Who said each line of the source, bound to the source and the kept replies: the walk takes attribution from this
+  // record alone, never from the text, and only while it still matches both.
+  const keptText = `${JSON.stringify(all, null, 1)}\n`;
+  writeFileSync(join(out, 'submissions.json'), keptText);
+  writeFileSync(join(out, 'provenance.json'), `${JSON.stringify(makeRecord(`intake-${def.id}.md`, said, keptText, provenance, SHA), null, 1)}\n`);
   writeFileSync(join(out, 'submission.json'), `${JSON.stringify(kept, null, 1)}\n`);
   return { source, assumed: assumed ? assumedPath : null, files, kept, all, refused };
 }

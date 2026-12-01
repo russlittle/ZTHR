@@ -11,6 +11,7 @@
  * Who sent a reply is the name and email they typed on the page, checked for form only. Nothing here authenticates it:
  * an answer "from Cheryl" means a reply that said it was from Cheryl.
  */
+import { isMixedScript, lookalikes, scriptsOf, textProblems } from '../unicode-text/index.ts';
 import { email as emailSchema, text as textSchema } from '../validate/index.ts';
 
 export type Kind = 'confirm' | 'choice' | 'choices' | 'text' | 'longtext' | 'files';
@@ -166,7 +167,7 @@ function fits(i: Item, v: unknown, limits: Limits): boolean {
 }
 
 const same = (a: Value, b: Value | undefined): boolean =>
-  Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x) => b.includes(x)) : typeof a === 'string' && typeof b === 'string' ? a.trim() === b.trim() : a === b;
+  Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x) => b.includes(x)) : typeof a === 'string' && typeof b === 'string' ? a.trim().normalize('NFC') === b.trim().normalize('NFC') : a === b;
 
 /** What the page shows for one item: the answer on screen, the note, the person it is passed to, and whether the person chose it. */
 export interface Shown {
@@ -190,6 +191,8 @@ export function pageReply(i: Item, shown: Shown): Reply {
   }
   if (i.kind === 'files' || shown.value === undefined) return { state: 'default' };
   const note = shown.note?.trim();
+  // An item with no recommendation that the person never touched is unanswered, whatever the page shows for it.
+  if (i.default === undefined && !shown.chosen && !note) return { state: 'default' };
   if (note || shown.chosen || !same(shown.value, i.default)) return { state: 'given', value: shown.value, ...(note ? { note } : {}) };
   return { state: 'default' };
 }
@@ -229,22 +232,24 @@ export function progress(def: IntakeDef, replies: Readonly<Record<string, Reply>
 /** Line breaks and other control characters: never part of a name, a file's name or its type. */
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
-const hex = (c: string) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+/**
+ * Why text a sender typed cannot be kept as it is, or null when it can: the first of unicode-text's textProblems
+ * (invisible, unassigned, private-use, broken or look-alike characters), with where it is. Refused, never quietly
+ * removed; every script passes, with the joiners it needs.
+ */
+const typed = (s: string): string | null => textProblems(s)[0]?.message ?? null;
 
 /**
- * Why text a sender typed cannot be kept as it is, or null when it can: an invisible formatting character (Unicode
- * general category Cf: direction controls, zero-width characters, joiners, the byte-order mark, soft hyphens) can make
- * text read other than it is; a look-alike character (one NFKC normalisation would change, such as fullwidth or small
- * forms and ligatures) can pass for another. Either is refused with where it is, never quietly removed.
+ * Why a sender's or a person asked's name needs a person to confirm who it is, or null: a name that mixes scripts
+ * (UTS #39 mixed-script detection, as "Сheryl" with a Cyrillic С does), or one that looks like another name in the
+ * same replies without being it (the UTS #39 skeleton). Such a name is kept and flagged, never refused: a name in one
+ * script, any script, is a name.
  */
-function typed(s: string): string | null {
-  const invisible = /\p{Cf}/u.exec(s);
-  if (invisible) return `this has an invisible formatting character (${hex(invisible[0])}) at position ${[...s.slice(0, invisible.index)].length + 1}; please type it again without it`;
-  if (s.normalize('NFKC') !== s) {
-    const c = [...s].find((ch) => ch.normalize('NFKC') !== ch) ?? '';
-    return `this has a look-alike character “${c}” (${c ? hex(c) : 'a combination'}) that stands for “${c.normalize('NFKC')}”; please type it plainly`;
-  }
-  return null;
+export function nameCheck(name: string, others: readonly string[] = []): string | null {
+  if (typed(name)) return null;
+  if (isMixedScript(name)) return `the name mixes scripts (${scriptsOf(name).join(', ')}), as look-alike names do: a person must confirm who it is`;
+  const like = lookalikes(name, others.filter((o) => !typed(o)));
+  return like.length ? `the name looks like “${oneLine(like[0]!)}” without being it: a person must confirm who it is` : null;
 }
 
 const personProblems = (path: string, p: unknown): Problem[] => {
@@ -356,10 +361,12 @@ const kb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024)
 /**
  * Any text written into a source, made one line and safe: every kind of line break becomes " / ", other control
  * characters a space, and angle brackets look-alikes, so no one's text can start a line of its own or spell a
- * "Name <email>" attribution; only the factory writes those.
+ * "Name <email>" attribution; only the factory writes those. Stored in NFC (never NFKC, which can change what was meant);
+ * the bytes as typed stay in the kept replies.
  */
-const oneLine = (s: string) =>
+export const oneLine = (s: string): string =>
   String(s)
+    .normalize('NFC')
     .replace(/\s*(?:\r\n|[\r\n\v\f\u2028\u2029\u0085])\s*/g, ' / ')
     .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
     .replace(/</g, '‹')
@@ -367,7 +374,7 @@ const oneLine = (s: string) =>
     .trim();
 
 /** Who a sender or a person asked said they are: the name and email typed on the page, never authenticated. */
-const IDENTITY = 'A sender is only the name and email they typed on the page, not authenticated: every “from”, “by” and “sent by” below names who a reply said it came from, and is marked unverified. The factory reads who said each line from its own record of the replies, never from these words. A later answer to an item replaces an earlier one, whoever sent it; every reply is kept as received.';
+export const IDENTITY = 'A sender is only the name and email they typed on the page, not authenticated: every “from”, “by” and “sent by” below names who a reply said it came from, and is marked unverified. The factory reads who said each line from its own record of the replies, never from these words. A later answer to an item replaces an earlier one, whoever sent it; every reply is kept as received.';
 
 export interface Ask {
   readonly name: string;
@@ -412,7 +419,12 @@ function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merg
   const who = merged?.who;
   const all = merged?.senders ?? [{ from: sub.from, receivedAt, ...(sub.note ? { note: sub.note } : {}) }];
   const nobody = all.map((x) => oneLine(x.from.name)).filter((n, i, a) => a.indexOf(n) === i).join(' or ');
-  const from = (p: Person | undefined) => (p ? ` (from ${person(p)}, unverified)` : '');
+  const names = all.map((x) => x.from.name);
+  const unverified = (p: Person) => {
+    const check = nameCheck(p.name, names);
+    return `unverified${check ? `; ${oneLine(check)}` : ''}`;
+  };
+  const from = (p: Person | undefined) => (p ? ` (from ${person(p)}, ${unverified(p)})` : '');
   const by = (id: string) => from(who?.[id]);
   const name = (id: string) => oneLine(who?.[id]?.name ?? sub.from.name);
   const asked = (a: Ask) => `${oneLine(a.name)} <${oneLine(a.email)}>${a.note ? ` (${oneLine(a.note)})` : ''}`;
@@ -431,10 +443,11 @@ function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merg
     const proposed = here.filter((x) => x.item.from !== undefined && x.state === 'taken' && !x.note);
     const confirmed = proposed.filter((x) => x.touched);
     const assumed = proposed.filter((x) => !x.touched);
-    // One line per sender, so each line has exactly one supplier on record.
+    // Confirmations are grouped by sender, so each such line has one supplier on record (a files line names every
+    // sender of its files).
     const groups = new Map<string, Settled[]>();
     for (const x of confirmed) groups.set(sender(x.item.id).email.trim().toLowerCase(), [...(groups.get(sender(x.item.id).email.trim().toLowerCase()) ?? []), x]);
-    for (const g of groups.values()) lines.push({ text: `- Confirmed as the factory proposed: ${g.map((x) => `${x.item.id} (by ${who?.[x.item.id] ? `${person(who[x.item.id]!)}, unverified` : name(x.item.id)})`).join(', ')}.`, said: true, by: [sender(g[0]!.item.id)] });
+    for (const g of groups.values()) lines.push({ text: `- Confirmed as the factory proposed: ${g.map((x) => `${x.item.id} (by ${who?.[x.item.id] ? `${person(who[x.item.id]!)}, ${unverified(who[x.item.id]!)}` : name(x.item.id)})`).join(', ')}.`, said: true, by: [sender(g[0]!.item.id)] });
     if (assumed.length) lines.push({ text: `- Not confirmed by ${nobody}; the factory's proposals stand as assumptions: ${assumed.map((x) => x.item.id).join(', ')}.`, said: false, by: [] });
     for (const x of proposed) lines.push(...later(x));
     for (const x of here.filter((x) => !proposed.includes(x))) {
@@ -447,7 +460,7 @@ function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merg
         lines.push({ text: `- ${label}: ${fs.length ? `${fs.length} file${fs.length === 1 ? '' : 's'} sent.` : 'none sent.'}${ask}`, said: fs.length > 0 || x.state === 'ask', by: unique });
         for (const f of fs) {
           const sentBy = merged?.files[f.key];
-          lines.push({ text: `  - ${oneLine(f.name)} (${oneLine(f.type)}, ${kb(f.size)}, sha256 ${oneLine(String(f.sha256).slice(0, 16))}, key ${oneLine(f.key)})${f.confirmed ? ', checked by the sender for student details' : ''}${sentBy ? `, sent by ${person(sentBy)}, unverified` : ''}`, said: true, by: [sentBy ?? sub.from] });
+          lines.push({ text: `  - ${oneLine(f.name)} (${oneLine(f.type)}, ${kb(f.size)}, sha256 ${oneLine(String(f.sha256).slice(0, 16))}, key ${oneLine(f.key)})${f.confirmed ? ', checked by the sender for student details' : ''}${sentBy ? `, sent by ${person(sentBy)}, ${unverified(sentBy)}` : ''}`, said: true, by: [sentBy ?? sub.from] });
         }
       } else if (x.state === 'ask') lines.push({ text: `- ${label}: not answered yet; to be asked of ${asked(x.ask!)}.${by(x.item.id)}`, said: true, by: [sender(x.item.id)] });
       else {

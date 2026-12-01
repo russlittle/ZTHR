@@ -13,6 +13,8 @@ export type State = 'confirmed' | 'open' | 'assumed' | 'default';
 export interface Sender {
   readonly name: string;
   readonly email: string;
+  /** Why a person must confirm who this is (a name that mixes scripts, or looks like another sender's), if so. */
+  readonly check?: string;
 }
 
 export type Supplier =
