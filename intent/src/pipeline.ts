@@ -9,7 +9,7 @@ import type { OwnJourney } from './journeys.ts';
 import { sha256 } from './hash.ts';
 import { derive } from './derive.ts';
 import { diffReadings, same, words } from './diff.ts';
-import { checkReading, SLOTS, type Ballooned, type Question, type Reading, type Statement, type TitleBlock } from './frame.ts';
+import { checkReading, SLOTS, type Ballooned, type Question, type Reading, type Sender, type Statement, type TitleBlock } from './frame.ts';
 import { checkPairings } from './gaps.ts';
 import { intake } from './intake/index.ts';
 import { shaped } from './questions.ts';
@@ -142,6 +142,12 @@ export interface Input {
   readonly people?: People;
   /** The factory spec sheet: which interfaces are switched on. */
   readonly options?: Options;
+  /**
+   * Who supplied each line of a source, by the source's path and the line's number, as the step that wrote the source
+   * recorded it. A person's statement from a recorded source names who from here alone, never from its words; a line
+   * of a recorded source that no one is recorded as supplying is not anyone's word.
+   */
+  readonly provenance?: Readonly<Record<string, Readonly<Record<string, readonly Sender[]>>>>;
 }
 
 /** How one person who will use the software is tuned: what they need for a journey to count as walked by them. */
@@ -172,6 +178,18 @@ const fromFactory = (s: Statement): Statement => {
   if (isAssumedSource(path)) return { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `assumed by the factory (${path}, line ${line})` } };
   return s;
 };
+
+const attribute =
+  (record: Input['provenance']) =>
+  (s: Statement): Statement => {
+    if (!record || s.supplied.kind !== 'person' || !s.supplied.origin) return s;
+    const { path, line } = s.supplied.origin;
+    const lines = record[path];
+    if (!lines) return s;
+    const by = lines[String(line)];
+    if (!by?.length) return { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `no one is recorded as supplying it (${path}, line ${line})` } };
+    return { ...s, supplied: { ...s.supplied, by: by.map((p) => ({ name: p.name, email: p.email })) } };
+  };
 
 export function prepare(input: Input): Prepared {
   const model = intake(input.files);
@@ -364,7 +382,7 @@ export function prepare(input: Input): Prepared {
 
   const untied = model.context.filter((t) => !hits.some((h) => t.includes(h.words)));
   const finalModel = end === model.end ? model : { ...model, end };
-  return { model: finalModel, title: resolveClashes(titleBlock(hits.map((h) => ({ term: h.term.term, choices: h.term.choices }))), asks, clashChoice), statements: assignBalloons(statements.map(fromFactory), input.prior), questions: shaped(remaining), unread, untied, instruments: { design: lexicon.version, roles: roles.version ?? 'unversioned' }, journeys: { accepted: [...(input.journeys?.accepted ?? [])].sort(), own: input.journeys?.own ?? [] }, people: input.people ?? {}, options: settleSheet(input.options) };
+  return { model: finalModel, title: resolveClashes(titleBlock(hits.map((h) => ({ term: h.term.term, choices: h.term.choices }))), asks, clashChoice), statements: assignBalloons(statements.map(fromFactory).map(attribute(input.provenance)), input.prior), questions: shaped(remaining), unread, untied, instruments: { design: lexicon.version, roles: roles.version ?? 'unversioned' }, journeys: { accepted: [...(input.journeys?.accepted ?? [])].sort(), own: input.journeys?.own ?? [] }, people: input.people ?? {}, options: settleSheet(input.options) };
 }
 
 /**

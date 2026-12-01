@@ -357,9 +357,13 @@ form.addEventListener('change', (ev) => {
   save();
 });
 form.addEventListener('click', (ev) => {
-  // Clicking the answer already chosen fires no change, but it is still the person choosing it.
-  mark(ev.target);
-  if ((ev.target as HTMLInputElement | null)?.type === 'radio') save();
+  // Clicking the answer already chosen fires no change, but it is still the person choosing it. Clicking into a text
+  // box only puts the cursor there: that is not a choice until something is typed.
+  const t = ev.target as HTMLInputElement | null;
+  if (t?.type === 'radio' || t?.type === 'checkbox') {
+    mark(t);
+    save();
+  }
   const rm = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-remove]');
   if (!rm) return forward(ev);
   const f = files.find((x) => x.key === rm.dataset['remove']);

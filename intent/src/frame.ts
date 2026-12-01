@@ -9,8 +9,22 @@ export type Slot = (typeof SLOTS)[number];
 
 export type State = 'confirmed' | 'open' | 'assumed' | 'default';
 
+/** A person as they named themselves: the name and email they typed. */
+export interface Sender {
+  readonly name: string;
+  readonly email: string;
+}
+
 export type Supplier =
-  | { readonly kind: 'person'; readonly origin?: Origin }
+  | {
+      readonly kind: 'person';
+      readonly origin?: Origin;
+      /**
+       * Who supplied it, when a record says so (the intake's apply step writes one for every line it writes): taken only
+       * from that record, never from the statement's words. Each is the name and email they typed, not authenticated.
+       */
+      readonly by?: readonly Sender[];
+    }
   | { readonly kind: 'parse'; readonly families: readonly string[] }
   | { readonly kind: 'lexicon'; readonly term: string }
   | { readonly kind: 'derived'; readonly rule: string }

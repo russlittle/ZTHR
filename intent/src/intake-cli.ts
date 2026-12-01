@@ -26,6 +26,10 @@ export function walkWorkspace(dir: string, o: { withoutIntake?: boolean } = {}):
   const options = optional<object>(join(dir, 'options.json'));
   const people = optional<object>(join(dir, 'people.json'));
   const journeys = optional<object>(join(dir, 'journeys.json'));
+  // Who said each line of what the intake wrote: the only place the walk takes a sender from.
+  const provenance = o.withoutIntake
+    ? {}
+    : Object.assign({}, ...list(join(dir, 'intake')).map((f) => optional<object>(join(dir, 'intake', f, 'provenance.json')) ?? {}));
   return nextNextNext({
     files: list(join(dir, 'sources'))
       .filter((f) => !(o.withoutIntake && /^(assumed-)?intake-.*\.md$/.test(f)))
@@ -35,6 +39,7 @@ export function walkWorkspace(dir: string, o: { withoutIntake?: boolean } = {}):
     ...(options ? { options } : {}),
     ...(people ? { people } : {}),
     ...(journeys ? { journeys } : {}),
+    ...(Object.keys(provenance).length ? { provenance } : {}),
   } as never);
 }
 
@@ -100,7 +105,12 @@ function readReplies(from: string, def: IntakeDef): { kept: (Kept & { readonly f
  *
  * Writes what the senders said to sources/intake-<form>.md, which the walk reads as theirs, and every recommendation
  * nobody chose to sources/assumed-intake-<form>.md, which the walk reads as the factory's assumptions; the files of
- * every kept reply under intake/<form>/files/, and every kept reply to intake/<form>/submissions.json.
+ * every kept reply under intake/<form>/files/, every kept reply to intake/<form>/submissions.json, and who said each
+ * line of the source to intake/<form>/provenance.json, which is where the walk takes attribution from.
+ *
+ * By design: a sender is only the name and email they typed; a later answer replaces an earlier one whoever sends it
+ * (every reply stays in submissions.json); and a listed file with no bytes in the copy stops the apply, since the
+ * receiver keeps a reply only once its files have arrived, so the copy is incomplete (see intake/README.md).
  */
 export function applyReply(dir: string, from: string, def: IntakeDef): { source: string; assumed: string | null; files: number; kept: Kept; all: Kept[]; refused: Refused[] } {
   const { kept: read, refused } = readReplies(from, def);
@@ -149,7 +159,7 @@ export function applyReply(dir: string, from: string, def: IntakeDef): { source:
   }
   const merged: Merged = { who, files: fileFrom, asks, senders: all.map((k) => ({ from: k.submission.from, receivedAt: k.receivedAt, ...(k.submission.note?.trim() ? { note: k.submission.note } : {}) })) };
   const sub: Submission = { ...kept.submission, replies, files: [...fileRefs.values()] };
-  const { said, assumed } = toSources(def, sub, kept.receivedAt, merged);
+  const { said, assumed, provenance } = toSources(def, sub, kept.receivedAt, merged);
   const source = join(dir, 'sources', `intake-${def.id}.md`);
   const assumedPath = join(dir, 'sources', `assumed-intake-${def.id}.md`);
   writeFileSync(source, said);
@@ -164,6 +174,8 @@ export function applyReply(dir: string, from: string, def: IntakeDef): { source:
     copyFileSync(bytes, join(out, 'files', `${f.key}-${f.name.replace(/[^\w.-]+/g, '_').slice(0, 120)}`));
     files++;
   }
+  // Who said each line of the source, by line number: the walk takes attribution from this, never from the text.
+  writeFileSync(join(out, 'provenance.json'), `${JSON.stringify({ [`intake-${def.id}.md`]: provenance }, null, 1)}\n`);
   writeFileSync(join(out, 'submissions.json'), `${JSON.stringify(all, null, 1)}\n`);
   writeFileSync(join(out, 'submission.json'), `${JSON.stringify(kept, null, 1)}\n`);
   return { source, assumed: assumed ? assumedPath : null, files, kept, all, refused };

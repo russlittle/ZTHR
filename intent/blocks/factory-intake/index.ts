@@ -229,12 +229,32 @@ export function progress(def: IntakeDef, replies: Readonly<Record<string, Reply>
 /** Line breaks and other control characters: never part of a name, a file's name or its type. */
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
+const hex = (c: string) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+
+/**
+ * Why text a sender typed cannot be kept as it is, or null when it can: an invisible formatting character (Unicode
+ * general category Cf: direction controls, zero-width characters, joiners, the byte-order mark, soft hyphens) can make
+ * text read other than it is; a look-alike character (one NFKC normalisation would change, such as fullwidth or small
+ * forms and ligatures) can pass for another. Either is refused with where it is, never quietly removed.
+ */
+function typed(s: string): string | null {
+  const invisible = /\p{Cf}/u.exec(s);
+  if (invisible) return `this has an invisible formatting character (${hex(invisible[0])}) at position ${[...s.slice(0, invisible.index)].length + 1}; please type it again without it`;
+  if (s.normalize('NFKC') !== s) {
+    const c = [...s].find((ch) => ch.normalize('NFKC') !== ch) ?? '';
+    return `this has a look-alike character “${c}” (${c ? hex(c) : 'a combination'}) that stands for “${c.normalize('NFKC')}”; please type it plainly`;
+  }
+  return null;
+}
+
 const personProblems = (path: string, p: unknown): Problem[] => {
   const o = (p ?? {}) as Record<string, unknown>;
   const out: Problem[] = [];
   if (!textSchema({ max: 200 }).check(o['name'], path).ok) out.push({ path: `${path}.name`, message: 'a name is needed' });
   else if (CONTROL.test(o['name'] as string)) out.push({ path: `${path}.name`, message: 'a name is one line, without control characters' });
+  else if (typed(o['name'] as string)) out.push({ path: `${path}.name`, message: typed(o['name'] as string)! });
   if (!emailSchema().check(o['email'], path).ok) out.push({ path: `${path}.email`, message: 'that does not look like an email address' });
+  else if (typed(o['email'] as string)) out.push({ path: `${path}.email`, message: typed(o['email'] as string)! });
   return out;
 };
 
@@ -245,6 +265,7 @@ export function checkSubmission(def: IntakeDef, sub: Submission): Problem[] {
   if (sub.version !== def.version) out.push({ path: 'version', message: 'the page has changed since this reply was started; reload it to carry on' });
   out.push(...personProblems('from', sub.from));
   if (sub.note !== undefined && (typeof sub.note !== 'string' || [...sub.note].length > def.limits.text)) out.push({ path: 'note', message: `a note can have at most ${def.limits.text} characters` });
+  else if (typeof sub.note === 'string' && typed(sub.note)) out.push({ path: 'note', message: typed(sub.note)! });
   const byId = new Map(items(def).map((x) => [x.item.id, x.item]));
   const record = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
   if (!record(sub.replies)) out.push({ path: 'replies', message: 'the answers could not be read; reload the page and send again' });
@@ -256,9 +277,11 @@ export function checkSubmission(def: IntakeDef, sub: Submission): Problem[] {
     else if (r?.state === 'given') {
       if (item.kind === 'files') out.push({ path, message: 'files are sent as files, not as an answer' });
       else if (!fits(item, r.value, def.limits)) out.push({ path, message: item.kind === 'text' || item.kind === 'longtext' ? 'that answer is too long' : 'that is not one of the answers offered' });
+      else if (typeof r.value === 'string' && (item.kind === 'text' || item.kind === 'longtext') && typed(r.value)) out.push({ path, message: typed(r.value)! });
     } else if (r?.state !== 'default') out.push({ path, message: 'the reply is not one the page makes' });
     const note = (r as { note?: unknown } | null)?.note;
     if (note !== undefined && (typeof note !== 'string' || [...note].length > 2000)) out.push({ path: `${path}.note`, message: 'a note can have at most 2000 characters' });
+    else if (typeof note === 'string' && typed(note)) out.push({ path: `${path}.note`, message: typed(note)! });
   }
   if (!Array.isArray(sub.files)) out.push({ path: 'files', message: 'the list of files could not be read; reload the page and send again' });
   const files: readonly FileRef[] = Array.isArray(sub.files) ? sub.files : [];
@@ -268,6 +291,8 @@ export function checkSubmission(def: IntakeDef, sub: Submission): Problem[] {
     const path = `files[${n}]`;
     if (!record(f) || typeof f.name !== 'string' || typeof f.type !== 'string' || typeof f.key !== 'string') return void out.push({ path, message: 'this file could not be read; add it again' });
     if (CONTROL.test(f.name) || CONTROL.test(f.type)) out.push({ path, message: 'a file’s name and type are one line, without control characters' });
+    if (typed(f.name)) out.push({ path: `${path}.name`, message: typed(f.name)! });
+    if (typed(f.type)) out.push({ path: `${path}.type`, message: typed(f.type)! });
     const item = byId.get(f.item);
     if (!item || item.kind !== 'files') out.push({ path, message: 'this file does not answer a request for files' });
     else {
@@ -342,7 +367,7 @@ const oneLine = (s: string) =>
     .trim();
 
 /** Who a sender or a person asked said they are: the name and email typed on the page, never authenticated. */
-const IDENTITY = 'A sender is only the name and email they typed on the page, not authenticated: every “from”, “by” and “sent by” below names who a reply said it came from, and is marked unverified.';
+const IDENTITY = 'A sender is only the name and email they typed on the page, not authenticated: every “from”, “by” and “sent by” below names who a reply said it came from, and is marked unverified. The factory reads who said each line from its own record of the replies, never from these words. A later answer to an item replaces an earlier one, whoever sent it; every reply is kept as received.';
 
 export interface Ask {
   readonly name: string;
@@ -361,11 +386,18 @@ export interface Merged {
   readonly asks?: Readonly<Record<string, readonly (Ask & { readonly by: Person })[]>>;
 }
 
+/** One line of a source: its text, whether a sender said it, and who (empty for what nobody said). */
+interface Line {
+  readonly text: string;
+  readonly said: boolean;
+  readonly by: readonly Person[];
+}
+
 interface Drawn {
   readonly head: readonly string[];
   /** Everyone who replied, for the lines nobody confirmed. */
   readonly nobody: string;
-  readonly sections: readonly { readonly title: string; readonly lines: readonly { readonly text: string; readonly said: boolean }[] }[];
+  readonly sections: readonly { readonly title: string; readonly lines: readonly Line[] }[];
 }
 
 /**
@@ -389,29 +421,35 @@ function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merg
   else head.push(`Reply to "${oneLine(def.title)}" (form ${def.id}, version ${def.version}) from ${person(sub.from)}, received ${oneLine(receivedAt)}.`, '');
   const notes = all.filter((x) => x.note?.trim()).map((x) => `Note from ${oneLine(x.from.name)}: ${oneLine(x.note!)}`);
   if (notes.length) head.push(...notes, '');
-  const later = (x: Settled) => (merged?.asks?.[x.item.id] ?? []).map((a) => ({ text: `- ${oneLine(x.item.label)}: answered above; also to be asked of ${asked(a)}.${from(a.by)}`, said: true }));
+  const sender = (id: string): Person => who?.[id] ?? sub.from;
+  const later = (x: Settled): Line[] => (merged?.asks?.[x.item.id] ?? []).map((a) => ({ text: `- ${oneLine(x.item.label)}: answered above; also to be asked of ${asked(a)}.${from(a.by)}`, said: true, by: [a.by] }));
   const sections = def.sections.map((sec) => {
-    const lines: { text: string; said: boolean }[] = [];
+    const lines: Line[] = [];
     const here = s.filter((x) => x.section.id === sec.id);
     // What the factory itself proposed is listed by id, so the walk does not read its own words back as the
     // institution's. Only what a sender chose is confirmed; what nobody touched stays an assumption.
     const proposed = here.filter((x) => x.item.from !== undefined && x.state === 'taken' && !x.note);
     const confirmed = proposed.filter((x) => x.touched);
     const assumed = proposed.filter((x) => !x.touched);
-    if (confirmed.length) lines.push({ text: `- Confirmed as the factory proposed: ${confirmed.map((x) => `${x.item.id} (by ${who?.[x.item.id] ? `${person(who[x.item.id]!)}, unverified` : name(x.item.id)})`).join(', ')}.`, said: true });
-    if (assumed.length) lines.push({ text: `- Not confirmed by ${nobody}; the factory's proposals stand as assumptions: ${assumed.map((x) => x.item.id).join(', ')}.`, said: false });
+    // One line per sender, so each line has exactly one supplier on record.
+    const groups = new Map<string, Settled[]>();
+    for (const x of confirmed) groups.set(sender(x.item.id).email.trim().toLowerCase(), [...(groups.get(sender(x.item.id).email.trim().toLowerCase()) ?? []), x]);
+    for (const g of groups.values()) lines.push({ text: `- Confirmed as the factory proposed: ${g.map((x) => `${x.item.id} (by ${who?.[x.item.id] ? `${person(who[x.item.id]!)}, unverified` : name(x.item.id)})`).join(', ')}.`, said: true, by: [sender(g[0]!.item.id)] });
+    if (assumed.length) lines.push({ text: `- Not confirmed by ${nobody}; the factory's proposals stand as assumptions: ${assumed.map((x) => x.item.id).join(', ')}.`, said: false, by: [] });
     for (const x of proposed) lines.push(...later(x));
     for (const x of here.filter((x) => !proposed.includes(x))) {
       const label = oneLine(x.item.label);
       if (x.item.kind === 'files') {
         const fs = sub.files.filter((f) => f.item === x.item.id);
         const ask = x.state === 'ask' ? ` To be sent by ${asked(x.ask!)}.${by(x.item.id)}` : '';
-        lines.push({ text: `- ${label}: ${fs.length ? `${fs.length} file${fs.length === 1 ? '' : 's'} sent.` : 'none sent.'}${ask}`, said: fs.length > 0 || x.state === 'ask' });
+        const senders = [...fs.map((f) => merged?.files[f.key] ?? sub.from), ...(x.state === 'ask' ? [sender(x.item.id)] : [])];
+        const unique = senders.filter((p, i) => senders.findIndex((q) => q.email.trim().toLowerCase() === p.email.trim().toLowerCase()) === i);
+        lines.push({ text: `- ${label}: ${fs.length ? `${fs.length} file${fs.length === 1 ? '' : 's'} sent.` : 'none sent.'}${ask}`, said: fs.length > 0 || x.state === 'ask', by: unique });
         for (const f of fs) {
-          const sender = merged?.files[f.key];
-          lines.push({ text: `  - ${oneLine(f.name)} (${oneLine(f.type)}, ${kb(f.size)}, sha256 ${oneLine(String(f.sha256).slice(0, 16))}, key ${oneLine(f.key)})${f.confirmed ? ', checked by the sender for student details' : ''}${sender ? `, sent by ${person(sender)}, unverified` : ''}`, said: true });
+          const sentBy = merged?.files[f.key];
+          lines.push({ text: `  - ${oneLine(f.name)} (${oneLine(f.type)}, ${kb(f.size)}, sha256 ${oneLine(String(f.sha256).slice(0, 16))}, key ${oneLine(f.key)})${f.confirmed ? ', checked by the sender for student details' : ''}${sentBy ? `, sent by ${person(sentBy)}, unverified` : ''}`, said: true, by: [sentBy ?? sub.from] });
         }
-      } else if (x.state === 'ask') lines.push({ text: `- ${label}: not answered yet; to be asked of ${asked(x.ask!)}.${by(x.item.id)}`, said: true });
+      } else if (x.state === 'ask') lines.push({ text: `- ${label}: not answered yet; to be asked of ${asked(x.ask!)}.${by(x.item.id)}`, said: true, by: [sender(x.item.id)] });
       else {
         const how =
           x.state === 'changed'
@@ -419,7 +457,7 @@ function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merg
             : x.touched
               ? `the factory’s recommendation, confirmed by ${name(x.item.id)}`
               : `the factory’s recommendation; not confirmed by ${nobody}: an assumption`;
-        lines.push({ text: `- ${label}: ${oneLine(show(x.value)) || '(left blank)'} (${how}).${x.note ? ` Note: ${oneLine(x.note)}` : ''}${by(x.item.id)}`, said: x.touched });
+        lines.push({ text: `- ${label}: ${oneLine(show(x.value)) || '(left blank)'} (${how}).${x.note ? ` Note: ${oneLine(x.note)}` : ''}${by(x.item.id)}`, said: x.touched, by: x.touched ? [sender(x.item.id)] : [] });
       }
       lines.push(...later(x));
     }
@@ -428,11 +466,13 @@ function draw(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merg
   return { head, nobody, sections };
 }
 
-const body = (sections: Drawn['sections'], keep: (said: boolean) => boolean): string[] =>
+const plain = (text: string): Line => ({ text, said: false, by: [] });
+const body = (sections: Drawn['sections'], keep: (said: boolean) => boolean): Line[] =>
   sections.flatMap((sec) => {
     const ls = sec.lines.filter((l) => keep(l.said));
-    return ls.length ? [`## ${sec.title}`, '', ...ls.map((l) => l.text), ''] : [];
+    return ls.length ? [plain(`## ${sec.title}`), plain(''), ...ls, plain('')] : [];
   });
+const text = (lines: readonly Line[]) => `${lines.map((l) => l.text).join('\n').trimEnd()}\n`;
 
 /**
  * The reply as one source file, for the person to keep: what the institution said, section by section, each line
@@ -441,24 +481,30 @@ const body = (sections: Drawn['sections'], keep: (said: boolean) => boolean): st
  */
 export function toSource(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged): string {
   const d = draw(def, sub, receivedAt, merged);
-  return `${[...d.head, ...body(d.sections, () => true)].join('\n').trimEnd()}\n`;
+  return text([...d.head.map(plain), ...body(d.sections, () => true)]);
 }
 
 /**
  * The reply as the factory reads it, in two sources: `said`, only what a sender chose, corrected, passed on or sent,
  * which the walk reads as theirs; and `assumed`, every recommendation nobody touched and every request nobody
- * answered, which the walk reads as the factory's own assumptions (empty when there are none). Both say that a
- * sender is who they said they are: the name and email they typed, not authenticated.
+ * answered, which the walk reads as the factory's own assumptions (empty when there are none); and `provenance`, who
+ * said each line of `said`, by line number, which the walk takes attribution from (never from the words). Both
+ * sources say that a sender is who they said they are: the name and email they typed, not authenticated.
  */
-export function toSources(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged): { readonly said: string; readonly assumed: string } {
+export function toSources(def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged): { readonly said: string; readonly assumed: string; readonly provenance: Readonly<Record<string, readonly Person[]>> } {
   const d = draw(def, sub, receivedAt, merged);
   const head = merged ? d.head : [...d.head.slice(0, 4), IDENTITY, '', ...d.head.slice(4)];
-  const said = `${[...head, ...body(d.sections, (x) => x)].join('\n').trimEnd()}\n`;
+  const lines = [...head.map(plain), ...body(d.sections, (x) => x)];
+  // Who said each line, by its number in `said`: the record the walk reads who supplied a statement from.
+  const provenance: Record<string, readonly Person[]> = {};
+  lines.forEach((l, i) => {
+    if (l.said) provenance[String(i + 1)] = l.by.map((p) => ({ name: p.name, email: p.email }));
+  });
   const rest = body(d.sections, (x) => !x);
   const assumed = rest.length
-    ? `${[`# What the factory assumes for ${oneLine(def.for)}`, '', `These were not chosen by ${d.nobody} in reply to "${oneLine(def.title)}" (form ${def.id}, version ${def.version}): each is the factory's recommendation or request, standing as its assumption until a person answers it.`, '', IDENTITY, '', ...rest].join('\n').trimEnd()}\n`
+    ? text([plain(`# What the factory assumes for ${oneLine(def.for)}`), plain(''), plain(`These were not chosen by ${d.nobody} in reply to "${oneLine(def.title)}" (form ${def.id}, version ${def.version}): each is the factory's recommendation or request, standing as its assumption until a person answers it.`), plain(''), plain(IDENTITY), plain(''), ...rest])
     : '';
-  return { said, assumed };
+  return { said: text(lines), assumed, provenance };
 }
 
 /** Everyone the reply hands questions to, with the items each was given, for the follow-up. */
