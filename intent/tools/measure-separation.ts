@@ -10,6 +10,7 @@
  * fails. There is no switch to skip the prior policy.
  */
 import { spawnSync } from 'node:child_process';
+import ts from 'typescript';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { weakenedWorkflow } from '../src/fixtures/actions-sim.ts';
@@ -180,8 +181,15 @@ function suiteOf(script: string, files: readonly string[]): Set<string> {
   return new Set(files.filter((f) => re.some((r) => r.test(f))));
 }
 
-/** Comments that tell the type checker to look away. */
-const SUPPRESS = /\/[/*][^\n]*@ts-(nocheck|ignore|expect-error)\b/;
+/**
+ * Comments that tell the type checker to look away, found as the type checker finds them (its own scanner's comment
+ * directives, and @ts-nocheck where it is honoured): a block comment counts, words in a string or a sentence do not.
+ */
+export function suppressions(text: string | null | undefined, fileName: string): number {
+  if (!text) return 0;
+  const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, /\.[cm]?jsx?$/.test(fileName) ? ts.ScriptKind.JS : ts.ScriptKind.TS) as ts.SourceFile & { commentDirectives?: unknown[]; checkJsDirective?: { enabled: boolean } };
+  return (sf.commentDirectives?.length ?? 0) + (sf.checkJsDirective && !sf.checkJsDirective.enabled ? 1 : 0);
+}
 
 /** The arguments of a `node --test` command other than the file patterns: flags that change what runs. */
 function flagsOf(cmd: string): string[] {
@@ -189,12 +197,12 @@ function flagsOf(cmd: string): string[] {
 }
 
 /** A configuration that runs fewer tests or checks less than it did: a script, the type checker, the package manager. */
-function weakerConfig(repo: string, head: string, changes: readonly FileChange[]): string[] {
+function weakerConfig(repo: string, head: string, changes: readonly FileChange[], base: string): string[] {
   const problems: string[] = [];
   for (const c of changes) {
     // A comment that switches the type checker off, anywhere: the checker is a measure of every file.
     if (/\.(ts|mts|cts|tsx|js|mjs)$/.test(c.path)) {
-      const n = c.added.filter((l) => SUPPRESS.test(l)).length - c.removed.filter((l) => SUPPRESS.test(l)).length;
+      const n = c.status === 'D' ? 0 : suppressions(c.after !== undefined ? c.after : showAt(repo, head, c.path), c.path) - suppressions(c.status === 'A' ? null : c.before !== undefined ? c.before : showAt(repo, base, c.path), c.path);
       if (n > 0) problems.push(`weakens a measure: ${c.path} adds ${n} comment(s) that turn the type checker off (@ts-nocheck, @ts-ignore, @ts-expect-error)`);
     }
     if (/(^|\/)(\.npmrc|\.yarnrc(\.yml)?|\.pnpmfile\.c?js|\.node-options)$/.test(c.path)) {
@@ -269,7 +277,7 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
   const graph = importGraph(repo, mb);
   const helpers = testSupport(graph);
   const j = judge(changes, o.cp ?? controlPlane(repo), helpers);
-  const problems = [...j.problems, ...weakerConfig(repo, h, changes)];
+  const problems = [...j.problems, ...weakerConfig(repo, h, changes, mb)];
   // Code under test that reaches the process it is tested in can forge or dodge its own tests: the product, its
   // tests and their support may add no such reach (src/fixtures/capability.ts). The control plane travels alone.
   for (const c of changes) {
