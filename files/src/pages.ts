@@ -11,7 +11,7 @@ import { Refused, Throttled, type Grant } from '../../intent/blocks/grants/index
 import { parseRange } from '../../intent/blocks/objects/index.ts';
 import type { Node } from '../../intent/blocks/tree/index.ts';
 import type { Files } from './app.ts';
-import { esc, fields, header, html, json, signInAs, statusOf, type Reply, type Req } from './http.ts';
+import { basicCredentials, esc, fields, header, html, json, signInAs, statusOf, type Reply, type Req } from './http.ts';
 import { mimeOf } from './mime.ts';
 import { VERSION } from './ocs.ts';
 
@@ -119,11 +119,12 @@ async function openLink(files: Files, r: Req, token: string): Promise<{ g: Grant
   const g = await files.grants.byToken(token);
   if (!g) return html(404, page('Link not found', '<h1>This link does not work</h1><p>It may have expired, or the person who shared it may have taken it back.</p>'));
   const node = await files.tree.get(g.resource);
-  // A link stops working when what it points to is gone, or its owner is removed or disabled.
-  if (!node || !files.person(node.owner)) return html(404, page('Link not found', '<h1>This link does not work</h1><p>What it pointed to is gone.</p>'));
+  // A link stops working when what it points to is gone, its owner is removed or disabled, or whoever made it may no
+  // longer read it (a share they reshared was taken back or left).
+  if (!node || !(await files.linkLive(g, node))) return html(404, page('Link not found', '<h1>This link does not work</h1><p>What it pointed to is gone.</p>'));
   if (g.passwordHash) {
     const cookie = parseCookieHeader(header(r, 'cookie') ?? '').find((c) => c.name === cookieName(token))?.value;
-    const basic = header(r, 'authorization')?.startsWith('Basic ') ? Buffer.from(header(r, 'authorization')!.slice(6), 'base64').toString().split(':').slice(1).join(':') : undefined;
+    const basic = basicCredentials(r)?.password;
     if (!linkOpen(files, g, cookie)) {
       // Opening the page without a password is not a wrong password: it shows the form and counts nothing.
       if (basic === undefined) return passwordPage(token, '');
@@ -146,7 +147,7 @@ export async function link(files: Files, r: Req, token: string, rest: string): P
     try {
       const g = await files.grants.open(token, pw);
       const n = await files.tree.get(g.resource);
-      if (!n || !files.person(n.owner)) return html(404, page('Link not found', '<h1>This link does not work</h1><p>What it pointed to is gone.</p>'));
+      if (!n || !(await files.linkLive(g, n))) return html(404, page('Link not found', '<h1>This link does not work</h1><p>What it pointed to is gone.</p>'));
       return { status: 303, headers: { location: `/s/${token}`, 'set-cookie': serializeSetCookie({ name: cookieName(token), value: linkCookie(files, g), path: `/s/${token}`, expires: files.now() + LINK_HOURS * 3600_000, secure: true, httpOnly: true, sameSite: 'Lax', partitioned: false }, files.now()) } };
     } catch (e) {
       if (e instanceof Throttled) return passwordPage(token, 'Too many wrong passwords. Wait a minute and try again.');

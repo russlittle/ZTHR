@@ -11,6 +11,7 @@ import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, SHARE, UPDATE, checkPasswo
 import { Leases, memoryLeases } from '../../intent/blocks/leases/index.ts';
 import type { ObjectStore } from '../../intent/blocks/objects/index.ts';
 import { PasswordHasher } from '../../intent/blocks/password-hash/index.ts';
+import { evaluate, type Policy as PasswordPolicy } from '../../intent/blocks/password-policy/index.ts';
 import { sweep as plan, type Item, type Policy } from '../../intent/blocks/retention/index.ts';
 import { Sessions } from '../../intent/blocks/sessions/index.ts';
 import { Exists, MissingParent, NotFound, Tree, steps, type Node } from '../../intent/blocks/tree/index.ts';
@@ -73,6 +74,13 @@ export interface Options {
  */
 export const LOGIN_PASSWORDS = { algorithm: 'scrypt', scrypt: { ln: 14, r: 8, p: 1 } } as const;
 
+/**
+ * What a login password must be, by the password-policy block: at least 10 characters (Files' rule before the block),
+ * at most 256, and plain text. Strength scoring and the breach check are off: Files has no breach service to ask, and
+ * passwords it accepted before stay acceptable.
+ */
+export const LOGIN_PASSWORD_POLICY: PasswordPolicy = { minLength: 10, maxLength: 256, minScore: 0, blockContext: false, blockBreached: false, historySize: 0 };
+
 /** A password kept by the grants block's link-password hash, the form people's passwords had before. */
 const EARLIER = /^scrypt\$/;
 
@@ -132,7 +140,7 @@ export class Files {
   async addPerson(id: string, password: string, o: { display?: string; quota?: number | null; admin?: boolean; groups?: string[]; email?: string } = {}): Promise<Person> {
     if (!/^[a-zA-Z0-9_.@-]{1,64}$/.test(id)) throw new Denied('a login name is 1 to 64 letters, digits, dots, dashes, underscores or @', 400);
     if (this.state.doc.people[id]) throw new Exists(id);
-    if (password.length < 10) throw new Denied('a password needs at least 10 characters', 400);
+    this.checkPassword(password);
     const p: Person = { id, display: o.display ?? id, passwordHash: await this.passwords.hash(password), quota: o.quota === undefined ? (this.o.defaultQuota ?? null) : o.quota, admin: !!o.admin, groups: o.groups ?? [], ...(o.email ? { email: o.email } : {}), created: this.now() };
     this.state.doc.people[id] = p;
     this.state.mark('people', id);
@@ -162,7 +170,7 @@ export class Files {
   async setPassword(id: string, password: string): Promise<void> {
     const p = this.state.doc.people[id];
     if (!p) throw new NotFound(id);
-    if (password.length < 10) throw new Denied('a password needs at least 10 characters', 400);
+    this.checkPassword(password);
     const hash = await this.passwords.hash(password);
     const now = this.state.doc.people[id]!;
     this.state.doc.people[id] = { ...now, passwordHash: hash };
@@ -814,10 +822,26 @@ export class Files {
     return this.grants.create({ resource: node.id, resourceKind: node.kind, by: user, giverHas: w.perms, kind: i.kind, ...(i.to ? { to: i.to } : {}), ...(i.permissions !== undefined ? { permissions: i.permissions } : {}), ...(i.password ? { password: i.password } : {}), ...(i.expires !== undefined ? { expires: i.expires } : {}), ...(i.note ? { note: i.note } : {}), ...(i.label ? { label: i.label } : {}) });
   }
 
+  /** Refuses a login password the policy does not accept, saying why in the block's words. */
+  private checkPassword(password: string): void {
+    const v = evaluate(password, { policy: LOGIN_PASSWORD_POLICY });
+    if (!v.ok) throw new Denied(v.problems.join(' '), 400);
+  }
+
+  /**
+   * Whether a public link still works: what it points to and its owner are there, and whoever made it may still read
+   * it. A link a person made of something shared with them stops when that share is taken back or left, as a reshare
+   * to a person or group does through permsOn. (Nextcloud instead hands such links to the owner.)
+   */
+  async linkLive(g: Grant, node: Node): Promise<boolean> {
+    return !!this.person(node.owner) && ((await this.permsOn(g.by, node)) & READ) !== 0;
+  }
+
   /**
    * What a person may do on a node, wherever it sits: everything on their own; otherwise what the grants block
    * works out from the grants that reach them on it or above it, each limited to what its giver may still do there.
-   * So a reshare loses what its giver loses: lowering or revoking a share lowers or ends every share made from it.
+   * So a reshare to a person or group loses what its giver loses: lowering or revoking a share lowers or ends every
+   * such share made from it. Public links made from it are held to the same rule when they are opened (linkLive).
    */
   async permsOn(user: string, node: Node): Promise<number> {
     if (node.owner === user) return ALL;

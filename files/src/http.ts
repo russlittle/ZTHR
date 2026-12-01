@@ -95,20 +95,33 @@ export async function signInAs(files: Files, r: Req, user: string, password: str
   }
 }
 
-/** Signs the request in from its Basic credentials; returns false when it carries none. */
-export async function authenticate(files: Files, r: Req): Promise<boolean> {
+/**
+ * The login name and password of HTTP Basic (RFC 7617), the one reader of that header in Files: undefined without
+ * one, null when it is malformed. The password is taken as sent; the login name is percent-decoded when it can be, as
+ * Nextcloud's apps send names with an @ or a space that way. No block reads Basic this way: client-registry's reader
+ * form-decodes both parts for OAuth clients (RFC 6749), which would change a password holding + or %.
+ */
+export function basicCredentials(r: Req): { user: string; password: string } | null | undefined {
   const h = header(r, 'authorization');
-  if (!h?.startsWith('Basic ')) return false;
+  if (!h?.startsWith('Basic ')) return undefined;
   const raw = Buffer.from(h.slice(6), 'base64').toString('utf8');
   const i = raw.indexOf(':');
-  if (i < 0) throw new NotSignedIn();
+  if (i < 0) return null;
   let user: string;
   try {
     user = decodeURIComponent(raw.slice(0, i));
   } catch {
     user = raw.slice(0, i);
   }
-  const s = await signInAs(files, r, user, raw.slice(i + 1));
+  return { user, password: raw.slice(i + 1) };
+}
+
+/** Signs the request in from its Basic credentials; returns false when it carries none. */
+export async function authenticate(files: Files, r: Req): Promise<boolean> {
+  const c = basicCredentials(r);
+  if (c === undefined) return false;
+  if (c === null) throw new NotSignedIn();
+  const s = await signInAs(files, r, c.user, c.password);
   r.person = s.person;
   if (s.device !== undefined) r.device = s.device;
   return true;

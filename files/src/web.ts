@@ -9,8 +9,8 @@
  * the cookie: the cookie and the token are the security headers block's, the Cookie header is read by the
  * cors-cookies block.
  */
-import { randomBytes } from 'node:crypto';
 import { parseCookieHeader } from '../../intent/blocks/cors-cookies/index.ts';
+import { randomId } from '../../intent/blocks/crypto/index.ts';
 import { encodePath } from '../../intent/blocks/dav/index.ts';
 import { csrf, csrfToken, headers as security, sessionCookie } from '../../intent/blocks/secheaders/index.ts';
 import { Expired } from '../../intent/blocks/sessions/index.ts';
@@ -28,7 +28,7 @@ const HOURS = 12;
 const secrets = new WeakMap<Files, string>();
 const secretOf = (files: Files) => {
   let k = secrets.get(files);
-  if (!k) secrets.set(files, (k = randomBytes(32).toString('base64url')));
+  if (!k) secrets.set(files, (k = randomId(32)));
   return k;
 };
 
