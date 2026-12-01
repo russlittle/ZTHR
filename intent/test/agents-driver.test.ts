@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { wake, type Fetch } from '../src/agents/driver.ts';
 import { ledgerOf, logEntries } from '../src/agents/ledger.ts';
-import type { Context } from '../src/agents/tools.ts';
+import { call, type Context } from '../src/agents/tools.ts';
 import { init } from '../src/workspace.ts';
 
 const fixture = (n: string) => new URL(`fixtures/${n}`, import.meta.url).pathname;
@@ -80,4 +80,24 @@ test('arguments that are not JSON go back to the model to fix; tool results reac
   assert.match(seen[0]!, /could not be read/);
   assert.ok(seen[1]!.length <= 8000 + 200, 'a tool result is cut to the cap');
   assert.deepEqual(logEntries(c.ledger).map((e) => e.tool), ['agenda', 'reading_context']);
+});
+
+test('a tool result longer than 8000 characters reaches the model cut to 8000, with a notice', async () => {
+  const c = reader();
+  for (let i = 0; i < 60; i++) call(c, 'status', {});
+  const full = JSON.stringify((call(c, 'log', { last: 60 }) as { value: unknown }).value);
+  assert.ok(full.length > 9000, `the log is long enough to be cut: ${full.length}`);
+  const seen: string[] = [];
+  let calls = 0;
+  const f: Fetch = async (_u, init) => {
+    calls++;
+    const last = (JSON.parse(init.body) as { messages: { role: string; content: string | null }[] }).messages.at(-1)!;
+    if (last.role === 'tool') seen.push(last.content ?? '');
+    return calls === 1 ? reply({ role: 'assistant', content: null, tool_calls: [{ id: 'a', type: 'function', function: { name: 'log', arguments: '{"last":60}' } }] }) : reply({ role: 'assistant', content: 'seen' });
+  };
+  assert.equal((await wake(c, 'deepseek-flash', f, env)).stopped, 'done');
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0]!.startsWith('{"entries":[{'), 'the start of the result');
+  const cut = seen[0]!.indexOf('\n[output cut:');
+  assert.equal(cut, 8000, 'the first 8000 characters, then the notice');
 });
