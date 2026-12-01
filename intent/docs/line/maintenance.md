@@ -113,7 +113,7 @@ flowchart LR
   r -.->|next round, until no survivors but recorded equivalents| m
 ```
 
-Scores per block, from metrology's certificates (306 blocks scored, 14 with no survivors but recorded equivalents):
+Scores per block, from metrology's certificates (306 blocks scored, 15 with no survivors but recorded equivalents):
 
 | Block | Score | Floor | Survived | Recorded equivalent |
 | --- | --- | --- | --- | --- |
@@ -157,7 +157,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 | `cohorts` | 85.2% | none | 76 | 0 |
 | `columnar-agg` | 81.5% | none | 162 | 0 |
 | `comments` | 74.5% | none | 53 | 0 |
-| `config` | 97.0% | none | 5 | 0 |
+| `config` | 100.0% | none | 0 | 0 |
 | `conflicts` | 90.7% | none | 4 | 0 |
 | `consent` | 86.1% | none | 16 | 0 |
 | `console` | 98.3% | none | 12 | 0 |

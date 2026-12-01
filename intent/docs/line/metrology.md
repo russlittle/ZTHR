@@ -6,7 +6,7 @@
 
 ## TL;DR
 
-QA judges builds; metrology judges QA's instruments. Every measure is defined once, here, and traced to a reference: published test vectors, a recording of the system a product replaces, sealed held-out phrasing sets. Every gauge gets a dated certificate: its capability (the mutation score of its block: does each test reject a planted defect), its repeatability (the flake rate) and its reproducibility (the same verdicts in a fresh clone and on CI), re-checked nightly and whenever its code changes. QA may use only gauges metrology has certified. Where it stands: 306 of 317 blocks calibrated; 0 certified, 292 with survivors still to close, 14 capable but not yet checked for repeatability and reproducibility.
+QA judges builds; metrology judges QA's instruments. Every measure is defined once, here, and traced to a reference: published test vectors, a recording of the system a product replaces, sealed held-out phrasing sets. Every gauge gets a dated certificate: its capability (the mutation score of its block: does each test reject a planted defect), its repeatability (the flake rate) and its reproducibility (the same verdicts in a fresh clone and on CI), re-checked nightly and whenever its code changes. QA may use only gauges metrology has certified. Where it stands: 306 of 317 blocks calibrated; 0 certified, 291 with survivors still to close, 15 capable but not yet checked for repeatability and reproducibility.
 
 ```mermaid
 flowchart LR
@@ -95,7 +95,7 @@ The 306 blocks calibrated so far, of 317:
 | `ratelimit` | not certified: 2 planted defects not rejected, and not ruled equivalent | 97.8% | 2 | 0 | 2026-11-29 |
 | `uploadsafe` | not certified: 3 planted defects not rejected, and not ruled equivalent | 99.0% | 3 | 0 | 2026-11-30 |
 | `validate` | not certified: 8 planted defects not rejected, and not ruled equivalent | 97.9% | 8 | 0 | 2026-11-29 |
-| `config` | not certified: 5 planted defects not rejected, and not ruled equivalent | 97.0% | 5 | 0 | 2026-11-29 |
+| `config` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-12-01 |
 | `observe` | not certified: 17 planted defects not rejected, and not ruled equivalent | 95.5% | 17 | 0 | 2026-11-29 |
 | `health` | not certified: 37 planted defects not rejected, and not ruled equivalent | 75.8% | 37 | 0 | 2026-11-29 |
 | `jobs` | not certified: 2 planted defects not rejected, and not ruled equivalent | 99.4% | 2 | 0 | 2026-11-29 |
@@ -104,7 +104,7 @@ The 306 blocks calibrated so far, of 317:
 | `rbac` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.5% | 3 | 0 | 2026-11-29 |
 | `secheaders` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.0% | 3 | 0 | 2026-11-29 |
 | `apikeys` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-29 |
-| `accounts` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
+| `accounts` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-12-01 |
 | `sessions` | not certified: 5 planted defects not rejected, and not ruled equivalent | 98.3% | 5 | 0 | 2026-11-29 |
 | `oidc` | not certified: 4 planted defects not rejected, and not ruled equivalent | 98.3% | 4 | 0 | 2026-11-29 |
 | `webhooks` | not certified: 7 planted defects not rejected, and not ruled equivalent | 97.4% | 7 | 0 | 2026-11-29 |
@@ -381,7 +381,7 @@ The 306 blocks calibrated so far, of 317:
 | `textfile` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
 | `docx-write` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
 | `factory-intake` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
-| `people` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
+| `people` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-12-01 |
 
 ### Control charts
 
