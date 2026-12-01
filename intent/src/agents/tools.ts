@@ -30,6 +30,8 @@ import { caseOf, cases, classify, closeFixed, delegation, event, failure, type C
 import { budgetState } from './cost.ts';
 import { familyOfModel } from './families.ts';
 import { catalogue, certChange, closureHash, codeDir } from '../certify.ts';
+import { CERT_NAMESPACE, certReviewMessage, type CertSigner } from './cert-signer.ts';
+import { armor, parseKey, signedData } from '../governance/sshsig.ts';
 import {
   append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, openChange, propose, proposals, readLines, tickets,
   type CheckRun, type DeployRecord, type Ledger, type ReviewEvidence, type ReviewRecord, type Session, type TicketEvent,
@@ -50,6 +52,8 @@ export interface Context {
    * review counts toward admission only with all of it.
    */
   readonly answer?: ModelCall;
+  /** The certifier-review key this API signs certification reviews with; without it they are refused. */
+  readonly certSigner?: CertSigner;
 }
 
 /** Who served a model call, the model id it answered as, and the provider's id for the response. */
@@ -612,7 +616,7 @@ export const TOOLS: readonly Tool[] = [
     kind: 'act',
     roles: ['reviewer'],
     phase: 'review',
-    description: 'Your verdict on one block for certification, over its record hash: the hash the API computes from the block and everything it rests on. A pass says what you checked against each criterion of certification/STANDARD.md; a block names at least one finding. You review a block once per agent, and the hash must be the block as it is now.',
+    description: 'Your verdict on one block for certification, over its record hash: the hash the API computes from the block and everything it rests on. The API signs it with the certifier-review key. A pass says what you checked against each criterion of certification/STANDARD.md; a block names at least one finding. You review a block once per agent, and the hash must be the block as it is now.',
     next: 'The certifier names you in the record; intent certify check counts your review if you neither wrote nor certified the block.',
     input: obj(
       {
@@ -645,8 +649,12 @@ export const TOOLS: readonly Tool[] = [
       const findings = i['findings'] as ReviewRecord['findings'];
       if (i['verdict'] === 'pass' && !checked.length) return refuse('a pass that says nothing about what was checked is not a review', 'List what you verified.');
       if (i['verdict'] === 'block' && !findings.some((f) => f.severity === 'blocking')) return refuse('a block needs a blocking finding', 'Name it, or pass with the findings as major or minor.');
+      const signer = c.certSigner ?? refuse('this API holds no certifier-review key, so the review could not be signed and would not count', 'Run the API where the certifier-review key is (ZTHR_CERT_KMS_KEY and ZTHR_CERT_KEY).');
+      const key = parseKey(signer.key) ?? refuse('the certifier-review key is not an ssh-ed25519 key', 'Set ZTHR_CERT_KEY to the key printed when it was made.');
       const evidence: ReviewEvidence = { provider: c.answer.provider, model: c.answer.model, response: c.answer.response, tree: hash, subject: 'block' };
-      append(c.ledger, 'reviews.jsonl', { change, verdict: i['verdict'] as 'pass' | 'block', checked, findings, by: c.session, at: c.ledger.now(), evidence } satisfies ReviewRecord);
+      const row: ReviewRecord = { change, verdict: i['verdict'] as 'pass' | 'block', checked, findings, by: c.session, at: c.ledger.now(), evidence };
+      const signature = armor(key, signer.sign(signedData(CERT_NAMESPACE, 'sha512', certReviewMessage(row))), CERT_NAMESPACE);
+      append(c.ledger, 'reviews.jsonl', { ...row, signature } satisfies ReviewRecord);
       return { change, hash, verdict: i['verdict'] };
     },
   },
