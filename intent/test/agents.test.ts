@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { agentsCli } from '../src/agents/cli.ts';
@@ -20,7 +19,7 @@ let tick = 0;
 const clock = () => new Date(Date.UTC(2026, 10, 26, 12, 0, tick++)).toISOString();
 
 function world() {
-  const ws = mkdtempSync(join(tmpdir(), 'zthr-agents-'));
+  const ws = tempDir('zthr-agents-');
   init(ws, [fixture('rough.md')]);
   const ledger = ledgerOf(ws, clock);
   const as = (role: Session['role'], family: string, agent = `${role}-${family}`, extra: Partial<Context> = {}): Context => ({ workspace: ws, ledger, session: { role, family, agent }, ...extra });
@@ -48,7 +47,7 @@ const reviewerOf = (w: { as: (role: Session['role'], family: string, agent?: str
 function person(ws: string, email = 'russ@example.com', key: TestKey = testKey()) {
   writeFileSync(join(ws, 'agents', 'people.json'), JSON.stringify({ signers: [email], keys: { [email]: [key.line] } }));
   const sigFile = (text: string, signer = key) => {
-    const f = join(mkdtempSync(join(tmpdir(), 'zthr-act-')), 'act.txt.sig');
+    const f = join(tempDir('zthr-act-'), 'act.txt.sig');
     writeFileSync(f, signer.sign(text, 'zthr-intent'));
     return f;
   };
@@ -72,7 +71,7 @@ function person(ws: string, email = 'russ@example.com', key: TestKey = testKey()
 
 /** A git checkout of a stand-in factory, on one clean commit. */
 function factory() {
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-factory-'));
+  const dir = tempDir('zthr-factory-');
   const git = (...a: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, encoding: 'utf8' }).stdout.trim();
   git('init', '-q');
   writeFileSync(join(dir, 'README.md'), 'factory\n');
@@ -567,6 +566,7 @@ test('the supervisor wakes only seats with work, on the plan’s models, and met
 });
 
 import { prepushGaps } from '../src/agents/tools.ts';
+import { tempDir } from './tmp-dirs.ts';
 
 test('the builder runs the existing tests on the base, then on its commit, before anything is pushed', () => {
   const x = loop();
