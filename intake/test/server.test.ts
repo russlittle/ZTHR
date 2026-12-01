@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 import { resolve } from 'node:path';
 import type { IntakeDef } from '../../intent/blocks/factory-intake/index.ts';
 import { memoryObjects } from '../../intent/blocks/objects/index.ts';
+import { Logger } from '../../intent/blocks/observe/index.ts';
 import { handler } from '../src/server.ts';
 
 const def = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../intent/factory/walks/cpl/intake/form.json'), 'utf8')) as IntakeDef;
@@ -26,15 +27,30 @@ const up = (item: string, name: string, bytes: Uint8Array | string, headers: Rec
   fetch(`${base}/v1/cpl/files?item=${item}&name=${encodeURIComponent(name)}`, { method: 'POST', headers: { origin: ORIGIN, ...headers }, body: typeof bytes === 'string' ? bytes : Buffer.from(bytes) });
 
 test('it answers its health check, and nothing else without a form', async () => {
-  assert.equal((await fetch(`${base}/healthz`)).status, 200);
+  const h = await fetch(`${base}/health`);
+  assert.equal(h.status, 200);
+  assert.deepEqual(await h.json(), { ok: true });
+  assert.equal((await fetch(`${base}/healthz`)).status, 404, 'not at /healthz, a path Cloud Run keeps for itself and never passes on');
   assert.equal((await fetch(`${base}/v1/cpl/replies`, { headers: { origin: ORIGIN } })).status, 404, 'nothing kept is ever served');
   assert.equal((await fetch(`${base}/v1/nope/submit`, { method: 'POST', headers: { origin: ORIGIN }, body: '{}' })).status, 404);
 });
 
 test('only the allowed page may send, and its preflight is answered', async () => {
-  const pre = await fetch(`${base}/v1/cpl/files`, { method: 'OPTIONS', headers: { origin: ORIGIN } });
+  const pre = await fetch(`${base}/v1/cpl/files`, { method: 'OPTIONS', headers: { origin: ORIGIN, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type, x-confirm-no-student-details' } });
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get('access-control-allow-origin'), ORIGIN);
+  assert.match(String(pre.headers.get('access-control-allow-methods')), /\bPOST\b/);
+  assert.equal(pre.headers.get('access-control-allow-headers'), 'content-type, x-confirm-no-student-details');
+  assert.equal(pre.headers.get('access-control-max-age'), '600');
+  assert.match(String(pre.headers.get('vary')), /\bOrigin\b/);
+  const preflight = (headers: Record<string, string>) => fetch(`${base}/v1/cpl/files`, { method: 'OPTIONS', headers: { origin: ORIGIN, 'access-control-request-method': 'POST', ...headers } });
+  assert.equal((await preflight({ 'access-control-request-method': 'PUT' })).status, 403, 'only the methods it takes');
+  assert.equal((await preflight({ 'access-control-request-headers': 'authorization' })).status, 403, 'only the headers the page sends');
+  const bare = await fetch(`${base}/v1/cpl/files`, { method: 'OPTIONS', headers: { origin: ORIGIN } });
+  assert.equal(bare.headers.get('access-control-allow-methods'), null, 'an OPTIONS without Access-Control-Request-Method is not a preflight and is not answered as one');
+  assert.equal((await up('syllabi', 'a.txt', 'hello', { origin: 'https://ZTHR.ai' })).status, 201, 'the origin is compared as a browser writes it');
+  assert.equal((await up('syllabi', 'a.txt', 'hello', { origin: 'https://zthr.ai.evil.example' })).status, 403);
+  assert.equal((await fetch(`${base}/v1/cpl/files?item=syllabi&name=a.txt`, { method: 'POST', body: 'hello' })).status, 403, 'a request with no origin is no page of ours');
   assert.equal((await fetch(`${base}/v1/cpl/files`, { method: 'OPTIONS', headers: { origin: 'https://evil.example' } })).status, 403);
   assert.equal((await up('syllabi', 'a.txt', 'hello', { origin: 'https://evil.example' })).status, 403);
 });
@@ -85,4 +101,41 @@ test('a reply from the untouched page is kept, and files it lists must have been
   assert.equal(((await bad.json()) as { problems: unknown[] }).problems.length, 2);
   assert.equal((await fetch(`${base}/v1/cpl/submit`, { method: 'POST', headers: { origin: ORIGIN }, body: 'not json' })).status, 400);
   assert.equal((await fetch(`${base}/v1/cpl/submit`, { method: 'POST', headers: { origin: ORIGIN }, body: 'null' })).status, 400);
+});
+
+test('every answer carries the security headers for an API, and is never cached', async () => {
+  for (const r of [await fetch(`${base}/health`), await up('syllabi', 'run.exe', 'x'), await fetch(`${base}/nowhere`), await fetch(`${base}/v1/cpl/files`, { method: 'OPTIONS', headers: { origin: ORIGIN, 'access-control-request-method': 'POST' } })]) {
+    assert.equal(r.headers.get('content-security-policy'), "default-src 'none'; frame-ancestors 'none'", r.url);
+    assert.match(String(r.headers.get('strict-transport-security')), /^max-age=\d+; includeSubDomains$/);
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(r.headers.get('x-frame-options'), 'DENY');
+    assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(String(r.headers.get('permissions-policy')), /camera=\(\)/);
+    assert.equal(r.headers.get('cross-origin-resource-policy'), 'cross-origin', 'the page on zthr.ai reads the answer');
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+  }
+});
+
+test('an unexpected failure is logged once, redacted and with the request\'s trace, and the sender sees no detail', async () => {
+  const lines: Record<string, unknown>[] = [];
+  const broken = { ...files, put: async () => { throw new Error('the bucket refused: token=abc123 Bearer eyJhbGciOiJIUzI1NiJ9.eyJ4IjoxfQ.c2ln'); } };
+  const s = createServer(handler({ forms: new Map([[def.id, { def, files: broken, replies }]]), origins: [ORIGIN], log: new Logger({ write: (l) => lines.push(JSON.parse(l)) }) }));
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+  try {
+    const at = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    const trace = '4bf92f3577b34da6a3ce929d0e0e4736';
+    const r = await fetch(`${at}/v1/cpl/files?item=syllabi&name=a.txt`, { method: 'POST', headers: { origin: ORIGIN, traceparent: `00-${trace}-00f067aa0ba902b7-01` }, body: 'hello' });
+    assert.equal(r.status, 500);
+    assert.deepEqual(await r.json(), { error: 'something went wrong on our side; please try again' });
+    assert.equal(lines.length, 1);
+    const line = lines[0]!;
+    assert.equal(line['severity'], 'ERROR');
+    assert.equal(line['logging.googleapis.com/trace'], trace, 'the line names the request it came from');
+    assert.doesNotMatch(JSON.stringify(line), /eyJhbGciOiJIUzI1NiJ9/, 'a token in the error is not written');
+    assert.match(JSON.stringify(line), /the bucket refused/);
+    assert.equal((await fetch(`${at}/health`)).status, 200);
+    assert.equal(lines.length, 1, 'answers that went as planned are not logged as errors');
+  } finally {
+    s.close();
+  }
 });
