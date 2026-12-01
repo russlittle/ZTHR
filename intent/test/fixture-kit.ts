@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { after } from 'node:test';
 
 export interface Author {
   readonly model?: string;
@@ -19,7 +20,7 @@ export const OTHER_FAMILY: Author = { model: 'Gemini 3 Pro', session: 'https://e
 export const HOLDER: Author = { email: 'holder@example.invalid' };
 
 const made: string[] = [];
-process.on('exit', () => {
+after(() => {
   for (const d of made) rmSync(d, { recursive: true, force: true });
 });
 

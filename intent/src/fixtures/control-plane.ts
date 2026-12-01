@@ -65,6 +65,7 @@ const INSTRUMENTS: readonly [string, string][] = [
   ['intent/src/fixtures/', 'these fixtures'],
   ['intent/tools/gates.ts', 'the proven-gates registry (Pattern 8)'],
   ['intent/tools/judge.ts', 'the judge that runs every fixture from the base'],
+  ['intent/tools/genesis.ts', 'genesis: the holder’s one-time install of the judge’s roots of trust'],
   ['intent/tsconfig.json', 'type strictness'],
   ['tools/', 'the factory’s tools: mutation gauges and ratchet, crew acceptance, supply chain, walks'],
   ['control/', 'the control folder'],
