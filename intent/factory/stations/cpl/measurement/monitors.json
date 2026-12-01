@@ -1,0 +1,77 @@
+{
+ "schema": "zthr-monitors/1",
+ "monitors": [
+  {
+   "balloon": 92,
+   "outcome": "financial details are shown to anyone the person has not allowed",
+   "metric": "zthr/forbidden/balloon-92",
+   "filter": "jsonPayload.forbidden=\"balloon-92\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: financial details are shown to anyone the person has not allowed",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 93,
+   "outcome": "staff see anything the person has not chosen to share",
+   "metric": "zthr/forbidden/balloon-93",
+   "filter": "jsonPayload.forbidden=\"balloon-93\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: staff see anything the person has not chosen to share",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 94,
+   "outcome": "something that cannot be undone happens without the person confirming it",
+   "metric": "zthr/forbidden/balloon-94",
+   "filter": "jsonPayload.forbidden=\"balloon-94\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: something that cannot be undone happens without the person confirming it",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 126,
+   "outcome": "this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
+   "metric": "zthr/forbidden/balloon-126",
+   "filter": "jsonPayload.forbidden=\"balloon-126\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 127,
+   "outcome": "this is broken: the student can withdraw permission at any time, and staff stop seeing it at once",
+   "metric": "zthr/forbidden/balloon-127",
+   "filter": "jsonPayload.forbidden=\"balloon-127\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: this is broken: the student can withdraw permission at any time, and staff stop seeing it at once",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 189,
+   "outcome": "this is broken: financial details are sensitive: stored and shown only to the person and whoever they allow",
+   "metric": "zthr/forbidden/balloon-189",
+   "filter": "jsonPayload.forbidden=\"balloon-189\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: this is broken: financial details are sensitive: stored and shown only to the person and whoever they allow",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 190,
+   "outcome": "this is broken: a second kind of user sees information about the first; every view is recorded",
+   "metric": "zthr/forbidden/balloon-190",
+   "filter": "jsonPayload.forbidden=\"balloon-190\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: this is broken: a second kind of user sees information about the first; every view is recorded",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 191,
+   "outcome": "this is broken: an action that cannot be undone: the person confirms it first, and it is recorded",
+   "metric": "zthr/forbidden/balloon-191",
+   "filter": "jsonPayload.forbidden=\"balloon-191\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: this is broken: an action that cannot be undone: the person confirms it first, and it is recorded",
+   "runbook": "ops/runbook.md"
+  }
+ ]
+}
