@@ -136,7 +136,7 @@
       "properties": {
         "resultFile": {
           "type": "string",
-          "pattern": "^eval/mutation/[a-z0-9-]+\\.json$"
+          "pattern": "^eval/mutation/(?:library\\.)?[a-z0-9-]+\\.json$"
         },
         "score": {
           "type": "number",

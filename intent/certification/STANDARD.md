@@ -22,8 +22,8 @@ flowchart LR
   R1 & R2 --> L["Keyed ledger<br/>each review with its model call"]
   C & T & P --> Rec["Certification record<br/>certification/records/&lt;block&gt;.json"]
   L --> G
-  M["Mutation result<br/>eval/mutation/&lt;block&gt;.json"] --> G
-  Q["Rulings<br/>eval/mutation/equivalent/&lt;block&gt;.json"] --> G
+  M["Mutation result<br/>eval/mutation/&lt;id&gt;.json"] --> G
+  Q["Rulings<br/>eval/mutation/equivalent/&lt;id&gt;.json"] --> G
   H["Git history of the result<br/>(the ratchet)"] --> G
   Rec --> G{"Gauge<br/>intent certify check"}
   G --> S["Derived state:<br/>certified, single-family,<br/>failed, unknown, no-code"]
@@ -102,7 +102,8 @@ flowchart LR
   result, so a mutation result is matched to the folder it was taken on.
 - The **record hash** covers the folder fingerprint of the block and of every block it imports (directly or through
   another), each shared file it or its tests import, the lockfile's resolution of each package it imports, and the
-  intent folder's `package.json` and `tsconfig.json`. A change to any of them makes the record stale, and a stale
+  intent folder's `package.json` and `tsconfig.json`, and for a library package the vitest settings its tests run
+  under. A change to any of them makes the record stale, and a stale
   record is `unknown`.
 - Every file in the hash must be committed: an untracked or changed file is `unknown`.
 - The record's `commit` must exist, be in HEAD's history, and hold those files exactly as HEAD does. A commit that does
@@ -170,28 +171,37 @@ where the standard publishes them.
 ### 3. Tests are proven
 
 - **Mutation.** Every mutant is detected, or every survivor is ruled equivalent, on the current files; the result is
-  one the runner reproduces; and nothing the tests caught before escapes now. The gauge checks each part:
+  one the runner reproduces; and nothing the tests caught before escapes now. The mutation loop (`tools/mutation`)
+  runs on a block by its mutation id:
+
+  | Home | Mutation id | Files mutated | Tests run with |
+  | --- | --- | --- | --- |
+  | `intent/blocks/<name>` | `<name>` | `index.ts` | `node --test blocks/<name>/<name>.test.ts` |
+  | `intent/library/packages/<name>` | `library.<name>` | every source file under `src/` | vitest, with `tools/library-tests.config.ts` resolving each `@zthr/<name>` to its package |
+
+  The result is `eval/mutation/<id>.json` and the rulings `eval/mutation/equivalent/<id>.json`. The gauge checks each
+  part:
 
   | Check | Not met |
   | --- | --- |
-  | `eval/mutation/<block>.json` exists, can be read, and equals its committed version | `unknown` |
+  | `eval/mutation/<id>.json` exists, can be read, and equals its committed version | `unknown` |
   | Its fingerprint equals the folder fingerprint (the result is fresh for these files) | `unknown` |
   | Its score agrees with its own counts, it lists every undetected mutant as a survivor, and it lists a key for every detected one | `fail` |
-  | A spot re-run of the mutation runner over the lines of up to three public functions, chosen at random when the gauge runs, finds no mutant the result does not list as it found it | `fail` |
-  | No runner is available for the spot re-run | `unknown` |
-  | The score is 100%, or every survivor has an accepted ruling in `eval/mutation/equivalent/<block>.json` | `fail` |
+  | A spot re-run of the mutation runner over the lines of up to three public functions in the files it mutates, chosen at random when the gauge runs, finds no mutant the result does not list as it found it | `fail` |
+  | No runner is available for the spot re-run, or no public function lies in the files it mutates | `unknown` |
+  | The score is 100%, or every survivor has an accepted ruling in `eval/mutation/equivalent/<id>.json` | `fail` |
   | Every ruling is keyed to its own mutant, and is marked equivalent only for an equivalent verdict where the claimant's and the judge's model ids each name a known family (`familyOfModel`), and the two differ. A judge such as `self` names none | `fail` |
   | The rulings file, where there is one, can be read and equals its committed version | `unknown` |
   | The ratchet holds over the result's whole history: no mutant any committed version detected survives now in greater number than it lost detections, and the score is not below the most recent committed version that differs in content. Deleting, re-adding or reformatting the file reads the same history | `fail` |
   | The history can be read: a shallow clone, a version that cannot be read, or no git is `unknown`, never "no history" | `unknown` |
-  | Where `control/mutation-floors.json` exists and names `intent/blocks/<block>/index.ts`, the score is at or above it | `fail` |
+  | Where `control/mutation-floors.json` exists and names the block's entry module (such as `intent/blocks/<name>/index.ts`), the score is at or above it | `fail` |
   | A floors file that cannot be read, has no `floors` object, or gives the block a floor that is not a percentage | `unknown` |
   | The record's stated score and fingerprint equal the result file's | `fail` |
 
 - **Planted defects.** For every public function, at least one defect designed by the certifier, not an author, is
   planted and caught. The gauge does not take the record's word for it: it copies the block and what it rests on to a
-  temporary folder, runs the block's tests on the real code (they must pass), then applies each plant's patch and runs
-  them again.
+  temporary folder, runs the block's tests on the real code the way the mutation loop runs them (they must pass), then
+  applies each plant's patch and runs them again.
 
   | Check | Not met |
   | --- | --- |
@@ -246,10 +256,15 @@ At least two reviewers, each from a different model family, review the block aga
 Reviews are read from the ledger the record names (`reviews.ledger`, a workspace inside `intent/`), under the change id
 it names, the way the factory's admission reads them.
 
+- A review counts only if the API recorded it with `cert_review_submit`: a review of one block, over the record hash
+  the API itself computed from the tree (it refuses any other hash), under the change id `cert:<block>@<home>`, with
+  the model call that made it. A review of a change's git tree, recorded by `review_submit`, never stands in for one,
+  and a record that cites reviews under any other change id is `fail`.
 - The ledger must verify with its key: every line of its log chained and carrying the writer's HMAC. Without the key no
   review counts, and the block is `unknown`; a log that does not verify is `fail`.
-- Every review must have been submitted through the API: the keyed log holds a `review_submit` call by that agent for
-  each review the ledger holds from it. A review written into the ledger by hand is `fail`.
+- Every certification review must have been submitted through the API: the keyed log holds a `cert_review_submit` call
+  by that agent for each certification review the ledger holds from it. A review written into the ledger by hand is
+  `fail`.
 - A review counts only with the record of its model call (provider, model id, the provider's response id) made over
   this block's record hash, from a model whose id names a known family (`familyOfModel`); otherwise it is `unknown`.
 - Each dispatched reviewer is listed once in the record, with the model it was dispatched as. The review must come from
@@ -351,14 +366,14 @@ sequenceDiagram
   C->>G: intent certify exports <block>
   G-->>C: exports with their types, public functions, record hash, fingerprint
   C->>C: draft the contract: types from the code, limits and errors from the primary source
-  C->>M: node tools/mutation/run.ts <block>
-  M-->>C: score, fingerprint, committed with the block
+  C->>M: node tools/mutation/run.ts <id>
+  M-->>C: eval/mutation/<id>.json: score, fingerprint, committed with the block
   loop each public function
     C->>C: design a defect as a patch to that function
   end
   par independent reviews, through the API
     C->>R1: block, catalogue entry, record hash, this standard
-    R1-->>C: verdict per criterion, recorded in the keyed ledger with its model call
+    R1-->>C: verdict per criterion, through cert_review_submit: in the keyed ledger with its model call
   and
     C->>R2: block, catalogue entry, record hash, this standard
     R2-->>C: verdict per criterion and a review of the contract, recorded the same way
