@@ -4,20 +4,20 @@
  * rule must not pass by default when the base (the deployed commit) predates it.
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { gather, judge, RULE_FILE } from '../src/governance/goalposts.ts';
 import { main } from '../tools/goalposts.ts';
 import { testKey, testRepo, type TestKey } from './governance-kit.ts';
+import { tempDir } from './tmp-dirs.ts';
 
 const card = (budget: number, forbidden: string[]) => `id: p2-bus-to-class\npersona: a student who rides the bus\ngoal: get to class on time\nbudget:\n  actions: ${budget}\nforbidden:\n${forbidden.map((f) => `  - ${f}`).join('\n')}\n`;
 const lockOf = (text: string) => `${JSON.stringify({ cards: { 'p2-bus-to-class': createHash('sha256').update(text).digest('hex') } }, null, 2)}\n`;
 
 function plant(opts: { rule?: boolean } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-goalposts-'));
+  const dir = tempDir('zthr-goalposts-');
   const r = testRepo(dir);
   const russ = testKey();
   const write = (p: string, body: string) => {
