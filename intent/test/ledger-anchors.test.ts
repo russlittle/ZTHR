@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { agentsCli } from '../src/agents/cli.ts';
-import { head, ledgerOf, releaseAnchors, tagAnchor, tagAnchors, verifyLog, type LogEntry } from '../src/agents/ledger.ts';
+import { head, ledgerOf, logEntries, releaseAnchors, tagAnchor, tagAnchors, verifyLog, type LogEntry } from '../src/agents/ledger.ts';
 import { call, type Context } from '../src/agents/tools.ts';
 import { sha256 } from '../src/hash.ts';
 import { init } from '../src/workspace.ts';
@@ -157,4 +157,30 @@ test('a lock left by a writer that died is taken over; a log from before the aud
   const now = verifyLog(w.ledger);
   assert.ok(now.ok && now.lines === 1, JSON.stringify(now));
   assert.deepEqual(head(w.ledger).seq, 1);
+});
+
+test('a writer waits for the lock another holds, and chains after what that writer appended: without the lock it forks', async () => {
+  const w = world();
+  call(w.c, 'status');
+  const { spawn } = await import('node:child_process');
+  // The other writer takes the lock, reads the head, holds it for 400 ms, then appends the entry after that head.
+  const script = `import { closeSync, openSync, appendFileSync, readFileSync, rmSync } from 'node:fs';
+import { seal } from ${JSON.stringify(new URL('../blocks/audit/index.ts', import.meta.url).pathname)};
+const file = ${JSON.stringify(w.file)};
+closeSync(openSync(file + '.lock', 'wx'));
+const last = JSON.parse(readFileSync(file, 'utf8').trim().split('\\n').at(-1));
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
+appendFileSync(file, JSON.stringify(seal(last, { actor: 'other', action: 'status', target: 'x', detail: { role: 'steward', family: 'google', outcome: 'ok' } }, new Date(), Buffer.alloc(32, 0x5a))) + '\\n');
+rmSync(file + '.lock');`;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: 'inherit' });
+  const done = new Promise<number | null>((r) => child.on('exit', r));
+  while (!existsSync(`${w.file}.lock`)) await new Promise((r) => setTimeout(r, 5));
+  const t0 = Date.now();
+  call(w.c, 'status');
+  const waited = Date.now() - t0;
+  assert.equal(await done, 0);
+  assert.ok(waited >= 200, `the append waited for the lock (${waited} ms)`);
+  const v = verifyLog(w.ledger);
+  assert.ok(v.ok && v.lines === 3, `chained after the other writer, not beside it: ${JSON.stringify(v)}`);
+  assert.deepEqual(logEntries(w.ledger).map((e) => e.session.agent), ['steward-1', 'other', 'steward-1']);
 });
