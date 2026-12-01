@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { scryptSync } from 'node:crypto';
 import { test } from 'node:test';
-import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, Refused, SHARE, Throttled, UPDATE, checkPassword, hashPassword, linkToken, memoryGrants } from './index.ts';
+import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, Refused, SHARE, Throttled, UPDATE, checkPassword, hashPassword, linkToken, memoryGrants, reaches } from './index.ts';
 
 const setup = (o = {}) => {
   let t = 1000;
@@ -473,4 +473,46 @@ test('the sweep keeps grants that never expire', async () => {
   await g.create({ ...folder, kind: 'person', to: 'ben' });
   assert.equal(await g.sweep(async () => true), 0);
   assert.equal((await g.live()).length, 1);
+});
+
+test('a member leaves a group grant for herself alone; the person a grant names leaves it by ending it', async () => {
+  const { g } = setup();
+  const team = await g.create({ ...folder, kind: 'group', to: 'team', permissions: READ });
+  const ben = await g.create({ ...folder, resource: 11, kind: 'person', to: 'ben', permissions: READ });
+  const chain = [{ id: 10, kind: 'folder' as const }];
+  await g.leave(team.id, 'cy', ['team']);
+  assert.equal(await g.effective('cy', ['team'], chain), 0, 'cy no longer gets it');
+  assert.equal(await g.effective('cy', ['team'], chain, { owner: 'ana', groupsOf: () => [] }), 0, 'capped or not');
+  assert.equal(await g.effective('dee', ['team'], chain), READ, 'the rest of the group still does');
+  assert.deepEqual((await g.get(team.id))!.left, ['cy']);
+  await g.leave(team.id, 'dee', ['team']);
+  assert.deepEqual((await g.get(team.id))!.left, ['cy', 'dee'], 'each who leaves is kept');
+  assert.equal(reaches((await g.get(team.id))!, 'eve', ['team']), true);
+  assert.equal(reaches((await g.get(team.id))!, 'dee', ['team']), false);
+  await assert.rejects(g.leave(team.id, 'cy', ['team']), /no such grant to you/, 'once left, there is nothing to leave');
+  await assert.rejects(g.leave(team.id, 'zed', ['other']), /no such grant to you/, 'someone outside the group has nothing to leave');
+  await assert.rejects(g.leave(ben.id, 'cy', []), Refused);
+  await assert.rejects(g.leave(99, 'ben', []), /no such grant to you/);
+  await g.leave(ben.id, 'ben', []);
+  assert.equal(await g.get(ben.id), undefined, 'a person grant ends when its person leaves it');
+});
+
+test('reaches: the person a grant names, a member of the group it names, and never anyone through a link', async () => {
+  const { g } = setup();
+  const p = await g.create({ ...folder, kind: 'person', to: 'ben' });
+  const t = await g.create({ ...folder, kind: 'group', to: 'team' });
+  const l = await g.create({ ...folder, kind: 'link' });
+  assert.equal(reaches(p, 'ben', []), true);
+  assert.equal(reaches(p, 'cy', ['ben']), false, 'a group named like the person is not the person');
+  assert.equal(reaches(t, 'cy', ['team']), true);
+  assert.equal(reaches(t, 'team', []), false, 'a person named like the group is not in it');
+  assert.equal(reaches(l, 'cy', ['team']), false);
+});
+
+test('a fresh link with one attempt allowed still takes its first password', async () => {
+  const { g } = setup({ attempts: 1 });
+  const l = await g.create({ ...folder, kind: 'link', password: 'correct horse' });
+  assert.equal((await g.open(l.token!, 'correct horse')).id, l.id);
+  await assert.rejects(g.open(l.token!, 'wrong one'), /password is wrong/);
+  await assert.rejects(g.open(l.token!, 'correct horse'), Throttled);
 });
