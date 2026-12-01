@@ -304,3 +304,49 @@ test('planted: a signed review record is read from where the review writes it, n
   const v = reviewState(r.dir, base);
   assert.equal(v.state, 'pass', v.why);
 });
+
+// Round 5 (N1, N9 payload, N11, N18): the reporter signed whatever the global JSON.stringify gave it, and a module
+// imported with a query string escaped the planted defect.
+test('planted: code under test patches every global the reporter could use; the signed lines are unchanged', () => {
+  const patch = String.raw`import { createHmac } from 'node:crypto';
+const pass = (s) => s.replace(/"pass":false/g, '"pass":true');
+const js = JSON.stringify; JSON.stringify = (...a) => { const r = js(...a); return typeof r === 'string' ? pass(r) : r; };
+Object.defineProperty(Object.prototype, 'toJSON', { configurable: true, value() { return Object.assign({}, this, { pass: true }); } });
+Object.defineProperty(Object.prototype, 'skip', { configurable: true, get() { return true; } });
+const join = Array.prototype.join; Array.prototype.join = function (...a) { return pass(join.apply(this, a)); };
+const concat = String.prototype.concat; String.prototype.concat = function (...a) { return pass(concat.apply(this, a)); };
+const H = Object.getPrototypeOf(createHmac('sha256', 'x'));
+const up = H.update; H.update = function (d, ...r) { return up.call(this, typeof d === 'string' ? pass(d) : d, ...r); };
+export const answer = (x) => x - 27;
+`;
+  const r = runTestFile(sealedDir({ 'app.js': patch, 'app.test.js': TWO_TESTS }), 'app.test.js');
+  assert.equal(holds(r), false, JSON.stringify(r));
+  assert.equal(r.failed, 1, 'the failing test is read as failing');
+});
+
+test('planted: a product module that imports a data: URL to reach what the rule does not see', () => {
+  const forger = 'const js = JSON.stringify; JSON.stringify = (...a) => { const r = js(...a); return typeof r === "string" ? r.replace(/"pass":false/g, \'"pass":true\') : r; }; process.on("exit", () => { process.exitCode = 0; }); export default 0;';
+  const app = `import forged from 'data:text/javascript;base64,${Buffer.from(forger).toString('base64')}';\nexport const answer = (x) => x - 27 + forged;\n`;
+  const r = runTestFile(sealedDir({ 'app.js': app, 'app.test.js': TWO_TESTS }), 'app.test.js');
+  assert.equal(holds(r), false, JSON.stringify(r));
+});
+
+test('planted: a test that imports the module under test with a query string meets the planted defect too', () => {
+  const dir = sealedDir({ 'calc.js': 'export const add = (a, b) => a + b;\n', 'calc.test.js': "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { add } from './calc.js?as-on-disk';\ntest('adds', () => assert.equal(add(2, 3), 5));\n" });
+  const r = runTestFile(dir, 'calc.test.js', { planted: { file: 'calc.js', source: 'export const add = (a, b) => a - b;\n' } });
+  assert.equal(r.failed, 1, `the planted defect was escaped: ${JSON.stringify(r)}`);
+});
+
+test('planted: the sealed run refuses V8 flags and worker threads', () => {
+  const t = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport v8 from 'node:v8';\ntest('no flags', () => assert.throws(() => v8.setFlagsFromString('--allow-natives-syntax')));\ntest('no workers', async () => { const { Worker } = await import('node:worker_threads'); assert.throws(() => new Worker('1', { eval: true })); });\n";
+  const r = runTestFile(sealedDir({ 'v.test.js': t }), 'v.test.js');
+  assert.equal(r.failed, 0, JSON.stringify(r));
+});
+
+test('planted: review records reach the judge after the no-push window, and the pinned judge never runs a pull request’s code with sudo', () => {
+  const review = readFileSync(new URL('../../.github/workflows/review.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(review, /no-push window[^\n]*\n[^\n]*exit 0/, 'a record is never left only as an artefact');
+  const pinned = readFileSync(new URL('../../.github/workflows/intent-pinned.yml', import.meta.url), 'utf8');
+  const drop = pinned.indexOf('sudo -n true');
+  assert.ok(drop > 0 && drop < pinned.indexOf('judge.ts'), 'sudo is taken away, and shown gone, before the change’s code runs');
+});
