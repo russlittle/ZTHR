@@ -67,7 +67,9 @@
  *   ELEVATION { string kind string by string as string org number until }
  * ```
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { randomId } from '../crypto/index.ts';
+import { parseAddress } from '../email-address/index.ts';
 import { Queue } from '../jobs/index.ts';
 
 export type State = 'invited' | 'active' | 'deactivated' | 'offboarded';
@@ -181,17 +183,23 @@ export interface Hooks {
    * Remove everything a person was given outside memberships (shares, keys, devices) when they are offboarded, or
    * when their last accepted membership closes and they have no platform standing.
    */
-  readonly revokeAll?: (account: string) => Promise<void>;
-  /** End what a person holds in one organisation (its sessions, grants) when that organisation pauses or closes them. */
-  readonly revokeIn?: (account: string, org: string) => Promise<void>;
+  readonly revokeAll?: (account: string, signal: AbortSignal) => Promise<void>;
+  /**
+   * End what a person holds in one organisation (its sessions, grants) when that organisation pauses or closes them.
+   * `signal` is aborted when the attempt runs out of time, or when the person is resumed there first: check it at the
+   * moment the sessions are ended, and end nothing once it is aborted.
+   */
+  readonly revokeIn?: (account: string, org: string, signal: AbortSignal) => Promise<void>;
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 /** The job kind a revocation that failed is kept as. */
 export const REVOKE = 'accounts.revoke';
-/** A revocation still owed: what one organisation gave (org), or everything outside memberships (no org). */
+/**
+ * A revocation still owed: what one organisation gave (org), or everything outside memberships (no org). The person
+ * is named by address, the key that survives a restart; account ids are this process's own.
+ */
 interface Revocation {
-  readonly account: string;
   readonly email: string;
   readonly org?: string;
 }
@@ -201,6 +209,14 @@ const handled = <T>(p: Promise<T>): Promise<T> => {
   return p;
 };
 const norm = (e: string) => e.trim().toLowerCase();
+/** A bare address the email-address block reads as itself: no name, comment, quoting or international domain. */
+const plainAddress = (s: string): boolean => {
+  try {
+    return parseAddress(s).address === s;
+  } catch {
+    return false;
+  }
+};
 
 export class Accounts {
   readonly accounts = new Map<string, Account>();
@@ -211,7 +227,11 @@ export class Accounts {
   readonly elevations: Elevation[] = [];
   /** The jobs this block keeps its owed revocations on. */
   readonly jobs: Queue;
-  private retrying: Promise<unknown> = Promise.resolve();
+  /** The addresses whose owed revocations a retry is running now: one at a time per person. */
+  private readonly busy = new Set<string>();
+  /** The revocation attempts in flight, by address and organisation, so a resume can call them off. */
+  private readonly inflight = new Map<string, AbortController>();
+  private readonly timeoutMs: number;
   private readonly pending = new Map<string, Pending>();
   private readonly h: Hooks;
   private readonly now: () => number;
@@ -223,19 +243,25 @@ export class Accounts {
 
   /**
    * `jobs` is the queue owed revocations are kept on, the block's own: keep its jobs durable (save them with the
-   * accounts, load them into the queue at start) and tick it from a worker.
+   * accounts, load them into the queue at start) and tick it from a worker. Each revocation attempt is given up after
+   * `revokeTimeoutMs` (default 30 seconds) and stays owed.
    */
-  constructor(h: Hooks, o: { now?: () => number; baseUrl: string; jobs?: Queue }) {
+  constructor(h: Hooks, o: { now?: () => number; baseUrl: string; jobs?: Queue; revokeTimeoutMs?: number }) {
     this.h = h;
     this.now = o.now ?? Date.now;
     this.base = o.baseUrl.replace(/\/$/, '');
+    this.timeoutMs = o.revokeTimeoutMs ?? 30_000;
     this.jobs = o.jobs ?? new Queue({ now: this.now });
+    // Found by address. One not loaded here yet, or a process with no hook for it, leaves the revocation owed.
     this.jobs.handle(REVOKE, async (payload) => {
       const x = payload as Revocation;
-      const a = this.accounts.get(x.account) ?? this.byEmail(x.email);
-      if (a && this.owed(a.id, x.org)) await (x.org === undefined ? this.h.revokeAll?.(a.id) : this.h.revokeIn?.(a.id, x.org));
+      const a = this.byEmail(x.email);
+      if (!a) throw new Error(`${x.email} is not loaded here; the revocation stays owed`);
+      if (!this.owed(a.id, x.org)) return;
+      if (!(x.org === undefined ? this.h.revokeAll : this.h.revokeIn)) throw new Error('there is no revocation hook here; the revocation stays owed');
+      await this.attempt(a, x.org);
     });
-    this.dummy = h.hash(randomBytes(18).toString('base64url'));
+    this.dummy = h.hash(randomId(18));
     // Awaited at sign-in, where a failure surfaces; never an unhandled rejection meanwhile.
     this.dummy.catch(() => undefined);
   }
@@ -263,7 +289,7 @@ export class Accounts {
 
   private async link(purpose: Pending['purpose'], account: Account, ttlMs: number, extra: Partial<Pending> = {}): Promise<string> {
     if (this.now() - this.lastSweep >= 60_000) this.sweep();
-    const token = randomBytes(24).toString('base64url');
+    const token = randomId(24);
     this.pending.set(sha(token), { purpose, account: account.id, expires: this.now() + ttlMs, ...extra });
     const link = `${this.base}/${purpose}/${token}`;
     await this.h.send(account.email, purpose, link);
@@ -322,12 +348,12 @@ export class Accounts {
 
   /**
    * Whether the person accepted memberships and every one has been paused or closed, with no platform standing, no
-   * access restored by the platform, and no open offer to accept.
+   * access restored by the platform, and no open offer whose sender may still invite there.
    */
   private shutOut(a: Account): boolean {
     if (a.platform || a.reopened) return false;
     const mine = this.memberships.filter((m) => m.account === a.id);
-    if (mine.some((m) => !m.paused)) return false;
+    if (mine.some((m) => !m.paused && (!m.offered || this.honoured(m)))) return false;
     return mine.some((m) => !m.offered) || this.closed.some((c) => c.account === a.id);
   }
 
@@ -387,6 +413,21 @@ export class Accounts {
     const mine = this.rolesIn(by.id, org);
     if (!mine.some((r) => r === 'owner' || r === 'admin')) throw new Refused('only an owner or admin invites people');
     if (roles.includes('owner') && !mine.includes('owner')) throw new Refused('only an owner makes someone an owner');
+  }
+
+  /** An offer's sender, found by the address it keeps. */
+  private sender(m: Membership): Account | undefined {
+    return m.invitedBy === undefined ? undefined : this.byEmail(m.invitedBy);
+  }
+
+  /** Whether an offer's sender may still invite there, so the offer can still be accepted. */
+  private honoured(m: Membership): boolean {
+    try {
+      this.mayInvite(this.sender(m), m.org, m.roles);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** Refuses an invitation or offer whose sender may no longer invite there. */
@@ -474,13 +515,18 @@ export class Accounts {
     void this.h.record?.(by, 'grant-platform', account);
   }
 
-  /** Takes platform standing away, ending the elevations taken with it. Only the platform calls this. */
-  revokePlatform(by: string, account: string): void {
+  /**
+   * Takes platform standing away, ending the elevations taken with it; with no accepted membership left, what they
+   * were given outside memberships goes too (revokeAll), owed if that fails. Only the platform calls this. Refusals
+   * are thrown at once; the promise settles when the revocation does.
+   */
+  revokePlatform(by: string, account: string): Promise<void> {
     const a = this.accounts.get(account);
     if (!a?.platform) throw new Refused('they have no platform standing');
     delete a.platform;
     this.endElevationsOf(account, (e) => e.org === undefined);
     void this.h.record?.(by, 'revoke-platform', account);
+    return handled(this.owed(account, undefined) ? this.settle('revoke-platform', [this.revoking(a, undefined)]) : Promise.resolve());
   }
 
   /**
@@ -499,7 +545,7 @@ export class Accounts {
     const a = this.accounts.get(account);
     if (!a) throw new Refused('no such account');
     for (let i = this.memberships.length - 1; i >= 0; i--) if (this.memberships[i]!.account === account) this.closeMembership(i);
-    await this.h.revokeAll?.(account);
+    await this.attempt(a, undefined);
     a.state = 'offboarded';
     delete a.passwordHash;
     delete a.current;
@@ -609,7 +655,7 @@ export class Accounts {
     const mine = this.manager(by, org);
     if (role === 'owner' && !mine.includes('owner')) throw new Refused('only an owner makes someone an owner');
     const address = norm(email);
-    if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(address)) throw new Refused('give an email address');
+    if (!plainAddress(address)) throw new Refused('give an email address');
     let a = this.byEmail(address);
     if (a?.id === by) throw new Refused('nobody changes their own access');
     if (a?.state === 'offboarded' || (a && this.closedIn(a.id, org))) throw new Refused('this account was closed');
@@ -618,7 +664,7 @@ export class Accounts {
       a = { id: this.id('acct'), email: address, name: name.trim() || address, state: 'invited', emailConfirmed: false, created: this.now() };
       this.accounts.set(a.id, a);
     }
-    this.memberships.push({ org, account: a.id, roles: [role], since: this.now(), invitedBy: by, offered: true });
+    this.memberships.push({ org, account: a.id, roles: [role], since: this.now(), invitedBy: this.accounts.get(by)!.email, offered: true });
     void this.h.record?.(by, 'invite', a.id, { org, role });
     return a;
   }
@@ -632,8 +678,7 @@ export class Accounts {
     const m = this.memberships.find((x) => x.org === org && x.account === account);
     if (!m?.offered) throw new Refused('nothing to accept there');
     if (m.paused) throw new Refused('you are paused there');
-    // A store keeps the sender's address; this process may know them by id.
-    this.stillInvited(m.invitedBy === undefined ? undefined : (this.accounts.get(m.invitedBy) ?? this.byEmail(m.invitedBy)), org, m.roles);
+    this.stillInvited(this.sender(m), org, m.roles);
     delete m.offered;
     delete a.reopened;
     a.current ??= { org, role: m.roles[0]! };
@@ -672,19 +717,51 @@ export class Accounts {
   private async shut(by: string, action: string, account: string, org: string, everything: boolean): Promise<void> {
     this.leave(account, org);
     this.endElevationsOf(account, (e) => e.org === org);
-    if (this.shutOut(this.accounts.get(account)!)) this.endElevationsOf(account);
-    const [revoked, all, recorded] = await Promise.allSettled([this.h.revokeIn?.(account, org), everything ? this.h.revokeAll?.(account) : undefined, this.h.record?.(by, action, account, { org })]);
-    if (revoked.status === 'rejected') this.owe(account, org);
-    if (all.status === 'rejected') this.owe(account);
-    const failed = [revoked, all].find((x): x is PromiseRejectedResult => x.status === 'rejected');
-    if (failed) throw new Error(`the ${action} is made, but ending what they hold there failed; retryRevocations() tries again`, { cause: failed.reason });
-    if (recorded.status === 'rejected') throw recorded.reason;
+    const a = this.accounts.get(account)!;
+    if (this.shutOut(a)) this.endElevationsOf(account);
+    const recorded = this.h.record?.(by, action, account, { org });
+    await this.settle(action, [this.revoking(a, org), ...(everything ? [this.revoking(a, undefined)] : [])], recorded);
   }
 
-  /** Keeps a revocation that failed as a job, once per person and organisation. */
-  private owe(account: string, org?: string): void {
-    const x: Revocation = { account, email: this.accounts.get(account)!.email, ...(org === undefined ? {} : { org }) };
-    this.jobs.enqueue(REVOKE, x, { key: `${account}@${org ?? '*'}` });
+  /** Waits for revocations (and an audit entry); reports the first that failed, after every one has settled. */
+  private async settle(action: string, revocations: readonly Promise<void>[], recorded?: Promise<void>): Promise<void> {
+    const [audit, ...tried] = await Promise.allSettled([recorded, ...revocations]);
+    const failed = tried.find((x): x is PromiseRejectedResult => x.status === 'rejected');
+    if (failed) throw new Error(`the ${action} is made, but ending what they hold there failed; retryRevocations() tries again`, { cause: failed.reason });
+    if (audit!.status === 'rejected') throw audit!.reason;
+  }
+
+  /** One revocation now; if it fails, it is kept as a job, and the failure reported. */
+  private async revoking(a: Account, org: string | undefined): Promise<void> {
+    try {
+      await this.attempt(a, org);
+    } catch (e) {
+      this.jobs.enqueue(REVOKE, { email: a.email, ...(org === undefined ? {} : { org }) } satisfies Revocation, { key: `${a.email}@${org ?? '*'}` });
+      throw e;
+    }
+  }
+
+  /**
+   * One attempt at a revocation through its hook (none: nothing to do), given up after the timeout. Its signal is
+   * aborted on timeout and when the person is resumed there first.
+   */
+  private async attempt(a: Account, org: string | undefined): Promise<void> {
+    const key = `${a.email}@${org ?? '*'}`;
+    const ac = new AbortController();
+    this.inflight.set(key, ac);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, no) => {
+      timer = setTimeout(() => {
+        ac.abort();
+        no(new Error(`no answer within ${this.timeoutMs} ms`));
+      }, this.timeoutMs);
+    });
+    try {
+      await Promise.race([org === undefined ? this.h.revokeAll?.(a.id, ac.signal) : this.h.revokeIn?.(a.id, org, ac.signal), late]);
+    } finally {
+      clearTimeout(timer);
+      if (this.inflight.get(key) === ac) this.inflight.delete(key);
+    }
   }
 
   /** Whether a revocation is still owed: the membership is still paused or closed, or nothing accepted is left. */
@@ -694,29 +771,36 @@ export class Accounts {
     return m === undefined || m.paused === true;
   }
 
-  /** The revocations still owed: failed, and not yet done or found no longer needed. */
-  get unrevoked(): { account: string; org?: string }[] {
-    return [...this.jobs.jobs.values()]
-      .filter((j) => j.kind === REVOKE && j.state !== 'done' && j.state !== 'cancelled')
-      .map((j) => {
-        const x = j.payload as Revocation;
-        return { account: x.account, ...(x.org === undefined ? {} : { org: x.org }) };
-      });
+  /** The revocations still owed, by address and organisation: failed, and not yet done or found no longer needed. */
+  get unrevoked(): { email: string; org?: string }[] {
+    return [...this.jobs.jobs.values()].filter((j) => j.kind === REVOKE && j.state !== 'done' && j.state !== 'cancelled').map((j) => ({ ...(j.payload as Revocation) }));
   }
 
   /**
-   * Runs every owed revocation now, the dead ones included, one retry at a time; returns how many are still owed. A
-   * person resumed since is skipped, so their new sessions are never revoked.
+   * Runs every owed revocation now, the dead ones included; returns how many are still owed. Each person's run one
+   * at a time, different people's side by side; a person whose revocations a retry is already running is left to it.
+   * A person resumed since is skipped, so their new sessions are not revoked.
    */
-  retryRevocations(): Promise<number> {
-    const run = this.retrying.then(async () => {
-      for (const j of this.jobs.jobs.values()) if (j.kind === REVOKE) j.runAt = 0;
-      this.jobs.replay((j) => j.kind === REVOKE);
-      await this.jobs.tick();
-      return this.unrevoked.length;
-    });
-    this.retrying = handled(run);
-    return run;
+  async retryRevocations(): Promise<number> {
+    const owed = [...this.jobs.jobs.values()].filter((j) => j.kind === REVOKE);
+    for (const j of owed) j.runAt = 0;
+    this.jobs.replay((j) => j.kind === REVOKE);
+    const byPerson = new Map<string, string[]>();
+    for (const j of owed) {
+      const email = (j.payload as Revocation).email;
+      byPerson.set(email, [...(byPerson.get(email) ?? []), j.id]);
+    }
+    await Promise.all(
+      [...byPerson].filter(([email]) => !this.busy.has(email)).map(async ([email, ids]) => {
+        this.busy.add(email);
+        try {
+          for (const id of ids) await this.jobs.runOne(id);
+        } finally {
+          this.busy.delete(email);
+        }
+      }),
+    );
+    return this.unrevoked.length;
   }
 
   /**
@@ -738,6 +822,8 @@ export class Accounts {
     const m = this.member(org, account);
     if (!m.paused) throw new Refused('not paused here');
     delete m.paused;
+    // A revocation still running for this door is called off: their new sessions are theirs.
+    this.inflight.get(`${this.accounts.get(account)!.email}@${org}`)?.abort();
     void this.h.record?.(by, 'resume', account, { org });
   }
 
@@ -777,7 +863,7 @@ export class Accounts {
       const told = state === 'deactivated' ? 'active' : state;
       const own = a.state === told ? {} : { account: a.state, ...(m.paused ? { paused: true as const } : {}) };
       const offer = m.offered && a.state !== 'invited' ? { offered: true as const } : {};
-      return [{ email: a.email, name: a.name, state, roles: [...m.roles], since: m.since, ...(by ? { invitedBy: this.accounts.get(by)?.email ?? by } : {}), ...own, ...offer }];
+      return [{ email: a.email, name: a.name, state, roles: [...m.roles], since: m.since, ...(by ? { invitedBy: by } : {}), ...own, ...offer }];
     });
   }
 

@@ -103,6 +103,12 @@ export class Queue {
     return n;
   }
 
+  /** Runs one job now, if it is waiting and due, as tick would; returns whether it ran. */
+  runOne(id: string): Promise<boolean> {
+    const j = this.jobs.get(id);
+    return j ? this.run(j) : Promise.resolve(false);
+  }
+
   private async run(j: Job): Promise<boolean> {
     if (j.state !== 'waiting' || j.runAt > this.o.now()) return false;
     const h = this.handlers.get(j.kind);
