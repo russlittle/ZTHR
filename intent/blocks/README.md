@@ -4,8 +4,8 @@ Known-good code for the parts almost every app needs and most apps get wrong, so
 the AI designs only what is different. Each block is plain TypeScript with no dependencies, takes its clock and its
 randomness as arguments so every behaviour is testable, and ships with its tests.
 
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8637<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8637<!-- /fact --> tests between them:
 
 <!-- gen:blocks-here -->
 | Block | What it holds | Tests |
@@ -33,7 +33,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [observe](observe/index.ts) | Structured logs redacted where written, errors grouped by kind and place, metrics with percentiles, and traces carried through async work | 32 |
 | [health](health/index.ts) | Readiness with deadlines, the running version, graceful drain on shutdown, maintenance windows, the environment badge and the status model | 5 |
 | [jobs](jobs/index.ts) | A queue with jittered retries, dead letters and replay, keyed jobs, long tasks with progress and cancel, checkpointed backfills with a dry run, and cron | 24 |
-| [audit](audit/index.ts) | A hash-chained audit log of changes and sensitive reads, verifiable end to end and against a published head, with a conditional append so instances sharing a store cannot fork the chain | 16 |
+| [audit](audit/index.ts) | A hash-chained audit log of changes and sensitive reads, verifiable end to end and against a published head, keyed with a MAC so a writer without the key cannot rebuild it, with a conditional append so instances sharing a store cannot fork the chain, and the same chaining and checking in step for a store written under a lock | 21 |
 | [crypto](crypto/index.ts) | Envelope encryption bound to its record with a rotating key ring, purpose-bound expiring signed tokens, constant-time comparison and random ids | 10 |
 | [rbac](rbac/index.ts) | Roles and grants declared once, narrowed by record rules, refusals that win, and the same evaluator explaining every decision and filtering lists | 15 |
 | [secheaders](secheaders/index.ts) | Strict browser headers with script nonces and features off by default, session cookie attributes, and cross-site request checks | 12 |
@@ -84,7 +84,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [pwa](pwa/index.ts) | A checked web app manifest, a service worker built from a caching plan with an offline page, and an offline queue that replays in order and sets aside what the server refuses | 6 |
 | [ux](ux/index.ts) | Snooze to times people mean, previewed bulk edits, signed shared views, learned defaults, magic paste, honest progress, reading comfort CSS, why am I seeing this, and is it me or is it down | 23 |
 | [migrations](migrations/index.ts) | Ordered, checksummed data migrations applied once each under a lock, with verify steps, dry runs, and refusal when an applied migration was edited, removed or arrives out of order | 7 |
-| [mcp](mcp/index.ts) | Agent tools over the Model Context Protocol: a JSON-RPC 2.0 handler with initialize, tools/list and tools/call, schema-checked arguments, per-person permissions, read-only hints and a call log | 22 |
+| [mcp](mcp/index.ts) | Agent tools over the Model Context Protocol: a JSON-RPC 2.0 handler with initialize, tools/list and tools/call, schema-checked arguments with nested objects, per-person permissions, read-only, destructive, idempotent and open-world hints, structured refusals, resources, instructions, the client's protocol version when spoken, and a call log | 30 |
 | [query](query/index.ts) | A read-only query console: a small query language parsed and checked against declared collections, capped results, masked sensitive fields, no filtering on hidden values, and a log of every query | 22 |
 | [uat](uat/index.ts) | Test-environment overrides of flags, clock and role for one tester, time-limited with a reason, shown on a banner, recorded, and refused in production | 5 |
 | [importer](importer/index.ts) | One way in for data from anywhere: uploaded bytes or pasted text recognised as CSV/TSV, .xlsx, .docx, JSON, JSON lines, vCard, iCalendar or a pasted table or address list, decoded from UTF-8 or UTF-16, held to size and row limits, matched to fields, with every bad row quarantined by where it was and why | 35 |

@@ -546,15 +546,16 @@
     },
     {
       "name": "audit",
-      "purpose": "A hash-chained audit log of changes and sensitive reads, verifiable end to end and against a published head, with a conditional append so instances sharing a store cannot fork the chain",
+      "purpose": "A hash-chained audit log of changes and sensitive reads, verifiable end to end and against a published head, keyed with a MAC so a writer without the key cannot rebuild it, with a conditional append so instances sharing a store cannot fork the chain, and the same chaining and checking in step for a store written under a lock",
       "requires": [],
-      "tests": 16,
+      "tests": 21,
       "home": "intent/blocks/audit",
       "answers": [
         "a hash-chained audit log of changes and sensitive reads",
         "verifiable end to end and against a published head",
         "a conditional append so instances sharing a store cannot fork the chain",
-        "the audit log: an append-only record of who did what to which record, and who read sensitive data, each entry chained to the one before by a hash, so removing or changing any entry breaks every hash after it"
+        "the audit log: an append-only record of who did what to which record, and who read sensitive data, each entry chained to the one before by a hash, so removing or changing any entry breaks every hash after it",
+        "a keyed chain only the holder of the key can rebuild"
       ]
     },
     {
@@ -1192,14 +1193,15 @@
     },
     {
       "name": "mcp",
-      "purpose": "Agent tools over the Model Context Protocol: a JSON-RPC 2.0 handler with initialize, tools/list and tools/call, schema-checked arguments, per-person permissions, read-only hints and a call log",
+      "purpose": "Agent tools over the Model Context Protocol: a JSON-RPC 2.0 handler with initialize, tools/list and tools/call, schema-checked arguments with nested objects, per-person permissions, read-only, destructive, idempotent and open-world hints, structured refusals, resources, instructions, the client's protocol version when spoken, and a call log",
       "requires": [],
-      "tests": 22,
+      "tests": 30,
       "home": "intent/blocks/mcp",
       "answers": [
         "agent tools over the Model Context Protocol",
         "a JSON-RPC 2.0 handler with initialize",
-        "read-only hints and a call log"
+        "read-only hints and a call log",
+        "read-only resources an agent reads before it calls anything"
       ]
     },
     {

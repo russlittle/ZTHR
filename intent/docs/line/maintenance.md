@@ -113,7 +113,7 @@ flowchart LR
   r -.->|next round, until no survivors but recorded equivalents| m
 ```
 
-Scores per block, from metrology's certificates (306 blocks scored, 14 with no survivors but recorded equivalents):
+Scores per block, from metrology's certificates (306 blocks scored, 15 with no survivors but recorded equivalents):
 
 | Block | Score | Floor | Survived | Recorded equivalent |
 | --- | --- | --- | --- | --- |
@@ -262,7 +262,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 | `mail-tracking` | 77.5% | none | 122 | 0 |
 | `markdown` | 69.8% | none | 758 | 0 |
 | `matroska-probe` | 95.8% | none | 68 | 0 |
-| `mcp` | 97.8% | none | 8 | 0 |
+| `mcp` | 100.0% | none | 0 | 0 |
 | `mdns-ssdp` | 95.4% | none | 70 | 0 |
 | `media-assets` | 74.1% | none | 367 | 0 |
 | `media-name-parse` | 85.9% | none | 248 | 0 |
@@ -426,14 +426,14 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 
 ### The crew
 
-A router staffs every task with the cheapest model proven good enough for its kind. A model is proven for a kind by its measured pass rate there; a model not yet measured is tried on trial; a model below the bar is left out for that kind. A task that fails moves a tier up; past the top tier it goes to a person, in the morning report. A task the day's budget cannot cover waits for the next shift: nothing is skipped.
+The crew's router (the router block, the same one this page reads) staffs every task with the cheapest model proven good enough for its kind. A model is trusted for a kind once five or more attempts give a Wilson lower bound of 50% on its pass rate there, and ruled out for that kind once the upper bound falls below it; until then it is explored, least tried first. A task that fails twice at a tier moves a tier up; past the top tier it goes to a person, in the morning report. A task the day's budget cannot cover waits for the next shift: nothing is skipped.
 
 ```mermaid
 flowchart LR
   t["Task<br><small>a kind, an estimate</small>"]
-  w["Workers<br><small>gpt-oss-120b, Claude Haiku 5.5, Qwen3-Coder-480B, DeepSeek-V4.1-Flash</small>"]
-  e["Escalation<br><small>Claude Sonnet 5.5</small>"]
-  j["Judgment<br><small>Claude Opus 5.5</small>"]
+  w["Workers<br><small>gpt-oss-120b, claude-haiku-5-5, deepseek-v4.1-flash, gemini-3.5-flash-lite</small>"]
+  e["Escalation<br><small>gemini-3.8-flash, claude-sonnet-5-5</small>"]
+  j["Judgment<br><small>claude-opus-5-5</small>"]
   p["A person<br><small>in the morning report</small>"]
   t --> w
   w -->|failed| e
@@ -442,30 +442,31 @@ flowchart LR
   w -.->|over the day’s budget: held for the next shift| t
 ```
 
-The router reads a dated price table: Google Cloud Vertex AI partner models, global endpoint, list prices, USD per 1M tokens, as listed on 2026-11-27. It is re-read and re-dated when the list changes, never assumed current.
+The router reads a dated price table: Google Cloud Vertex AI, global endpoint, list prices, USD per 1M tokens, as listed on 2026-11-27. It is re-read and re-dated when the list changes, never assumed current.
 
 | Model | Tier | Family | Input | Output | A typical `fix-bug` task |
 | --- | --- | --- | --- | --- | --- |
 | gpt-oss-120b | worker | openai | 0.09 | 0.36 | $0.0058 |
-| Claude Haiku 5.5 | worker | anthropic | 0.10 | 0.50 (0.50 in, 2.50 out, from 200K input) | $0.0070 |
-| Qwen3-Coder-480B | worker | qwen | 0.22 | 1.80 | $0.0196 |
-| DeepSeek-V4.1-Flash | worker | deepseek | 0.30 | 1.20 | $0.0192 |
-| Claude Sonnet 5.5 | escalation | anthropic | 2.00 | 10.00 | $0.1400 |
-| Claude Opus 5.5 | judgment | anthropic | 4.00 | 20.00 | $0.2800 |
+| claude-haiku-5-5 | worker | anthropic | 0.10 | 0.50 (0.50 in, 2.50 out, above 100K input) | $0.0070 |
+| deepseek-v4.1-flash | worker | deepseek | 0.30 | 1.20 | $0.0192 |
+| gemini-3.5-flash-lite | worker | google | 0.30 | 2.50 | $0.0270 |
+| gemini-3.8-flash | escalation | google | 0.75 | 3.75 | $0.0525 |
+| claude-sonnet-5-5 | escalation | anthropic | 2.00 | 10.00 | $0.1400 |
+| claude-opus-5-5 | judgment | anthropic | 4.00 | 20.00 | $0.2800 |
 
 ```mermaid
 xychart-beta
   title "What a typical fix-bug task costs on each model, in US cents, at the list prices read on 2026-11-27."
-  x-axis ["gpt-oss-120b", "Claude Haiku 5.5", "Qwen3-Coder-480B", "DeepSeek-V4.1-Flash", "Claude Sonnet 5.5", "Claude Opus 5.5"]
+  x-axis ["gpt-oss-120b", "claude-haiku-5-5", "deepseek-v4.1-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "claude-sonnet-5-5", "claude-opus-5-5"]
   y-axis "cents" 0 --> 50
-  bar [0.58, 0.7, 1.96, 1.92, 14, 28]
+  bar [0.58, 0.7, 1.92, 2.7, 5.25, 14, 28]
 ```
 
 Pass rates per model per kind, from every settled task:
 
 | Model | Pass rate |
 | --- | --- |
-| No shift has run yet: every model starts on trial | not measured |
+| No shift has run yet: every model starts out being explored | not measured |
 
 ### Where the crew runs
 
