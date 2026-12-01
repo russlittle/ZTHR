@@ -2,7 +2,7 @@
   "name": "zthr-intent",
   "version": "0.1.0",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "FSL-1.1-ALv2",
   "description": "Capture what people mean, read it back, and release it as the datum a factory builds to.",
   "type": "module",
   "engines": {
