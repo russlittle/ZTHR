@@ -24,3 +24,5 @@ jobs:
       - run: npm ci
       - name: Types, tests, secrets, and a build of all three surfaces
         run: npm run verify
+      - name: The crew and mutation tools' own tests, leaving nothing in a private TMPDIR
+        run: node tools/tmp-hygiene.ts --cwd . 'tools/crew/*.test.ts' 'tools/mutation/*.test.ts'

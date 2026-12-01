@@ -23,7 +23,7 @@ jobs:
         run: npm ci && npx tsc --noEmit -p ../files
       - name: The protocol, the blocks under it, and Cloud Storage against a stand-in
         working-directory: files
-        run: node --test "test/**/*.test.ts"
+        run: node ../intent/tools/tmp-hygiene.ts --cwd files "test/**/*.test.ts"
       - name: The small-files journey, measured
         working-directory: files
         run: node tools/load.ts 25000 disk | tee -a "$GITHUB_STEP_SUMMARY"
