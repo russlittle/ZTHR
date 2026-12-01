@@ -69,6 +69,19 @@ stateDiagram-v2
 Order of derivation: `no-code` if there is no code; otherwise `failed` if any evidence fails; otherwise `unknown` if any
 evidence is missing; otherwise `certified` or `single-family` by the count of reviewer families.
 
+## Where a block's code is
+
+A catalogue entry's `home` is the folder that holds its code. The gauge counts it as code only when:
+
+- the folder exists inside `intent/`;
+- it has an entry module: `index.ts`, or the `main` of its `package.json`, inside the folder;
+- where it has a `package.json`, that names the entry (`@zthr/<name>`) and, if it carries a description, describes it
+  as the catalogue's purpose does.
+
+Anything else is `no-code`, with the reason. Blocks under `intent/blocks/` have an `index.ts`; the reference-library
+parts under `intent/library/packages/` are packages with a `main`. A packaged block that imports another by package name
+(`@zthr/<name>`) depends on that block, and must declare it like any other.
+
 ## What is hashed
 
 A record binds to the exact files it judged. The block hash is SHA-256 over every file in the block's folder, in sorted
@@ -201,8 +214,9 @@ At least two reviewers, each from a different model family, review the block aga
 
 ## The record
 
-One record per block at `certification/records/<block>.json`, valid against
-[record.schema.json](record.schema.json).
+One record per catalogue entry in `certification/records/`, valid against [record.schema.json](record.schema.json).
+A record names its entry by `block` and `home` together, so two entries of one name stay apart. Two records for one
+entry, or a record for an entry with no code, are refused.
 
 ```mermaid
 erDiagram
@@ -217,6 +231,7 @@ erDiagram
   RECORD {
     string schema "zthr-block-cert/1"
     string block
+    string home
     string commit "40 hex"
     string state "certified|single-family|failed|unknown|no-code"
   }
@@ -247,21 +262,22 @@ flowchart TD
   eq -- yes --> count["Counted"]
   nc & unk & count --> gaps{"catalogue-gaps.json = computed?"}
   gaps -- no --> ref
-  gaps -- yes --> out["Counts: certified, single-family,<br/>failed, unknown, no-code"]
+  gaps -- yes --> out["Counts: certified, single-family,<br/>failed, unknown, no-code;<br/>parts with no block, listed apart"]
   ref --> exit1["Exit 1"]
 ```
 
-- `intent certify check` prints the counts and every refusal, and exits 1 on any refusal.
-- `intent certify check --json` prints the same as JSON.
+- `intent certify check` prints the counts, the number of parts-catalogue entries with no block, and every refusal,
+  and exits 1 on any refusal. `--parts` lists those parts; `--json` prints everything as JSON.
 - `intent certify check --write-gaps` writes `catalogue-gaps.json` from the catalogue and the tree.
-- `intent certify exports <block>` lists the public functions the planted defects must cover.
+- `intent certify exports <block> [--home <home>]` lists the exports with their declared types, the public functions
+  the planted defects must cover, the block's dependencies and its mutation findings.
 
 ### Catalogue gaps
 
 `catalogue-gaps.json` is computed by the gauge and checked on every run, so it cannot be edited by hand. It lists:
 
-- **blocks**: entries in `catalog/catalog.json` with no code at the home they declare;
-- **parts**: entries in the parts catalogue (`top50.json`, `delight.json`, `admin.json`, `intent.json`,
+- **blocks**: entries in `catalog/catalog.json` with no code at the home they declare, each with the reason;
+- **parts**: a list of its own, apart from the block counts: entries in the parts catalogue (`top50.json`, `delight.json`, `admin.json`, `intent.json`,
   `housekeeping.json`) whose coverage note names no catalogued block that has code.
 
 ## Certifying a block

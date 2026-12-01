@@ -2,114 +2,11 @@
   "schema": "zthr-catalogue-gaps/1",
   "computedBy": "intent certify check --write-gaps",
   "counts": {
-    "blocks": 15,
-    "parts": 54
+    "blocks": 0,
+    "parts": 30
   },
-  "blocks": [
-    {
-      "name": "egress",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "evidence",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "explore",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "gates",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "intent",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "models",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "operator",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "plain-language",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "privacy",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "review",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "runtime",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "store",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "twin-service",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "twins",
-      "home": null,
-      "why": "the entry declares no home"
-    },
-    {
-      "name": "ui",
-      "home": null,
-      "why": "the entry declares no home"
-    }
-  ],
+  "blocks": [],
   "parts": [
-    {
-      "name": "UI kit and accessibility",
-      "catalogue": "catalog/top50.json#blocks",
-      "coverage": "yes",
-      "names": [
-        "ui"
-      ],
-      "why": "names only blocks with no code: ui"
-    },
-    {
-      "name": "Outbound HTTP",
-      "catalogue": "catalog/top50.json#blocks",
-      "coverage": "yes",
-      "names": [
-        "egress"
-      ],
-      "why": "names only blocks with no code: egress"
-    },
-    {
-      "name": "AI model gateway",
-      "catalogue": "catalog/top50.json#blocks",
-      "coverage": "yes",
-      "names": [
-        "models"
-      ],
-      "why": "names only blocks with no code: models"
-    },
     {
       "name": "Light and dark modes",
       "catalogue": "catalog/delight.json#visual",
@@ -174,126 +71,6 @@
       "why": "names no catalogued block"
     },
     {
-      "name": "Record inspector",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "store"
-      ],
-      "why": "names only blocks with no code: store"
-    },
-    {
-      "name": "Object viewer",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "store"
-      ],
-      "why": "names only blocks with no code: store"
-    },
-    {
-      "name": "ERD tool",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "store"
-      ],
-      "why": "names only blocks with no code: store"
-    },
-    {
-      "name": "Feature registry console",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "intent"
-      ],
-      "why": "names only blocks with no code: intent"
-    },
-    {
-      "name": "Jobs and queues console",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "operator"
-      ],
-      "why": "names only blocks with no code: operator"
-    },
-    {
-      "name": "What-if editing",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "twin-service",
-        "twins"
-      ],
-      "why": "names only blocks with no code: twin-service, twins"
-    },
-    {
-      "name": "Runs",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "evidence",
-        "explore"
-      ],
-      "why": "names only blocks with no code: evidence, explore"
-    },
-    {
-      "name": "Content registry",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "plain-language"
-      ],
-      "why": "names only blocks with no code: plain-language"
-    },
-    {
-      "name": "Generated documentation",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "store"
-      ],
-      "why": "names only blocks with no code: store"
-    },
-    {
-      "name": "Data dictionary",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "store"
-      ],
-      "why": "names only blocks with no code: store"
-    },
-    {
-      "name": "Prisma schema and ERD",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "store"
-      ],
-      "why": "names only blocks with no code: store"
-    },
-    {
-      "name": "Accessibility conformance",
-      "catalogue": "catalog/admin.json#blocks",
-      "coverage": "partial",
-      "names": [
-        "intent",
-        "ui"
-      ],
-      "why": "names only blocks with no code: intent, ui"
-    },
-    {
-      "name": "Spec intake",
-      "catalogue": "catalog/intent.json#parts",
-      "coverage": "partial",
-      "names": [
-        "intent"
-      ],
-      "why": "names only blocks with no code: intent"
-    },
-    {
       "name": "Two-family parse and diff",
       "catalogue": "catalog/intent.json#parts",
       "coverage": "none",
@@ -336,15 +113,6 @@
       "why": "names no catalogued block"
     },
     {
-      "name": "Locked datum",
-      "catalogue": "catalog/intent.json#parts",
-      "coverage": "yes",
-      "names": [
-        "intent"
-      ],
-      "why": "names only blocks with no code: intent"
-    },
-    {
       "name": "Held-out sets",
       "catalogue": "catalog/intent.json#parts",
       "coverage": "none",
@@ -373,56 +141,11 @@
       "why": "names no catalogued block"
     },
     {
-      "name": "Intent completion from the state graph",
-      "catalogue": "catalog/intent.json#parts",
-      "coverage": "partial",
-      "names": [
-        "explore"
-      ],
-      "why": "names only blocks with no code: explore"
-    },
-    {
       "name": "Incremental certification",
       "catalogue": "catalog/intent.json#parts",
       "coverage": "none",
       "names": [],
       "why": "names no catalogued block"
-    },
-    {
-      "name": "Evidence, intents first",
-      "catalogue": "catalog/intent.json#parts",
-      "coverage": "partial",
-      "names": [
-        "evidence"
-      ],
-      "why": "names only blocks with no code: evidence"
-    },
-    {
-      "name": "Chat",
-      "catalogue": "catalog/intent.json#parts",
-      "coverage": "partial",
-      "names": [
-        "runtime"
-      ],
-      "why": "names only blocks with no code: runtime"
-    },
-    {
-      "name": "Model guard",
-      "catalogue": "catalog/intent.json#parts",
-      "coverage": "partial",
-      "names": [
-        "runtime"
-      ],
-      "why": "names only blocks with no code: runtime"
-    },
-    {
-      "name": "Safety router",
-      "catalogue": "catalog/intent.json#parts",
-      "coverage": "yes",
-      "names": [
-        "runtime"
-      ],
-      "why": "names only blocks with no code: runtime"
     },
     {
       "name": "Normaliser and phrasing fuzzer",
@@ -444,15 +167,6 @@
       "coverage": "none",
       "names": [],
       "why": "names no catalogued block"
-    },
-    {
-      "name": "Review panel",
-      "catalogue": "catalog/intent.json#parts",
-      "coverage": "partial",
-      "names": [
-        "review"
-      ],
-      "why": "names only blocks with no code: review"
     },
     {
       "name": "Knowledge bundle",
@@ -481,15 +195,6 @@
       "coverage": "none",
       "names": [],
       "why": "names no catalogued block"
-    },
-    {
-      "name": "Readability for the audience",
-      "catalogue": "catalog/intent.json#parts",
-      "coverage": "yes",
-      "names": [
-        "plain-language"
-      ],
-      "why": "names only blocks with no code: plain-language"
     },
     {
       "name": "Density budget",

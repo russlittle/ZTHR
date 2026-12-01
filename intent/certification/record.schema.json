@@ -8,6 +8,7 @@
   "required": [
     "schema",
     "block",
+    "home",
     "commit",
     "hash",
     "authors",
@@ -25,6 +26,12 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]*$",
       "maxLength": 80
+    },
+    "home": {
+      "description": "The catalogue entry's home: with the block name, it says which entry this record is for.",
+      "type": "string",
+      "pattern": "^intent/[a-z0-9][a-z0-9/_-]*$",
+      "maxLength": 200
     },
     "commit": {
       "type": "string",

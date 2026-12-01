@@ -18,8 +18,8 @@
  *   intent floor ship-check --into dir      exit 0 only for a build from a released, signed setup, every order accepted
  *
  * Block certification, held to certification/STANDARD.md (see src/certify.ts):
- *   intent certify check [--json] [--write-gaps]   derive every block's state; refuse records that claim more
- *   intent certify exports <block>                 the exports and public functions a certifier must cover
+ *   intent certify check [--json] [--parts] [--write-gaps]   derive every block's state; refuse records that claim more
+ *   intent certify exports <block> [--home <home>]           the exports and public functions a certifier must cover
  *
  * For the agents that run the factory, see src/agents/cli.ts:
  *   intent agents serve|guide|tools|proposals|sign|decline|verify ...

@@ -44,7 +44,8 @@
       "answers": [
         "allow-listed https hosts",
         "every network call app code makes: webhooks, the weather service, campus services, sign-in keys"
-      ]
+      ],
+      "home": "intent/library/packages/egress"
     },
     {
       "name": "evidence",
@@ -60,7 +61,8 @@
       "answers": [
         "pseudonymous record of what the factory and the product did",
         "an append-only, pseudonymous record of what the factory and the product did, for the console, the app admin and outcome measures"
-      ]
+      ],
+      "home": "intent/library/packages/evidence"
     },
     {
       "name": "explore",
@@ -76,7 +78,8 @@
       "answers": [
         "walks every action from every state to a fixpoint",
         "walking a deterministic model to a fixpoint: every action from every reachable state, with invariants checked on every step and frozen snapshots instead of replays"
-      ]
+      ],
+      "home": "intent/library/packages/explore"
     },
     {
       "name": "gates",
@@ -92,7 +95,8 @@
       "answers": [
         "gates that count only after planted defects make them fail",
         "named checks that must go red on planted defects before they count, with proofs pinned to their definitions, and ratchets that only tighten"
-      ]
+      ],
+      "home": "intent/library/packages/gates"
     },
     {
       "name": "intent",
@@ -110,7 +114,8 @@
       "answers": [
         "locked journey cards",
         "journey cards: whole user goals with forbidden outcomes and budgets, locked by hash and run in every mode and channel"
-      ]
+      ],
+      "home": "intent/library/packages/intent"
     },
     {
       "name": "models",
@@ -126,7 +131,8 @@
       "answers": [
         "model calls behind one interface",
         "the one model client: metered, swappable for a twin, and used only inside a deterministic sandwich"
-      ]
+      ],
+      "home": "intent/library/packages/models"
     },
     {
       "name": "operator",
@@ -142,7 +148,8 @@
       "answers": [
         "idempotent dispatches confirmed by lookup",
         "background work that writes to someone else's system on a person's behalf (bookings, requests, submissions), and any scheduled job that two processes might both try to run"
-      ]
+      ],
+      "home": "intent/library/packages/operator"
     },
     {
       "name": "plain-language",
@@ -158,7 +165,8 @@
       "answers": [
         "phrase rules and carelessness checks for any text",
         "any text a person will read from an automated system: reading grade against their chosen level, phrase rules for tone, and catching careless output"
-      ]
+      ],
+      "home": "intent/library/packages/plain-language"
     },
     {
       "name": "privacy",
@@ -174,7 +182,8 @@
       "answers": [
         "canary tracing of sensitive fields and small-cell suppression",
         "proving, on every build, that sensitive facts reach only the places their class allows, and finding the field that leaked and where"
-      ]
+      ],
+      "home": "intent/library/packages/privacy"
     },
     {
       "name": "review",
@@ -193,7 +202,8 @@
       "answers": [
         "a multi-family review panel that can fail a change",
         "configuring a review panel of several model families and the shape of their verdicts"
-      ]
+      ],
+      "home": "intent/library/packages/review"
     },
     {
       "name": "runtime",
@@ -211,7 +221,8 @@
       "answers": [
         "outbound gate and refuse-to-start",
         "the safety screen, sealed facts and their consent ledger, approval tokens and the outbound gate, refusing to start misconfigured, and the deterministic sandwich"
-      ]
+      ],
+      "home": "intent/library/packages/runtime"
     },
     {
       "name": "store",
@@ -227,7 +238,8 @@
       "answers": [
         "owner-scoped document store and the classified data declaration",
         "any app that keeps records about people and must be able to hand a person their whole record or erase it"
-      ]
+      ],
+      "home": "intent/library/packages/store"
     },
     {
       "name": "twin-service",
@@ -243,7 +255,8 @@
       "answers": [
         "health and OpenAPI for synthetic services",
         "standing in for a service you do not own (dining, transit, room booking, a job board, a learning platform) so tests, walks and demos can rely on it, with a contract that a real vendor can later be checked against"
-      ]
+      ],
+      "home": "intent/library/packages/twin-service"
     },
     {
       "name": "twins",
@@ -259,7 +272,8 @@
       "answers": [
         "twins of outside services (SMS, mail, calendars) with calibration dates",
         "behavioral clones of services you do not own, fitted to recorded probes, with a calibration check that fails the twin when the real service changes"
-      ]
+      ],
+      "home": "intent/library/packages/twins"
     },
     {
       "name": "ui",
@@ -275,7 +289,8 @@
       "answers": [
         "themed page parts shared by the app and the factory console",
         "escaped HTML components, light and dark tokens, and the shells for the app and the consoles, shared by every screen"
-      ]
+      ],
+      "home": "intent/library/packages/ui"
     },
     {
       "name": "resilience",

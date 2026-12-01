@@ -6,8 +6,8 @@
  * record whose state differs from the derived one is refused, so no record can claim more than its evidence shows.
  * Catalogue entries with no code are listed in certification/catalogue-gaps.json, which the gauge computes and checks.
  *
- *   intent certify check [--json] [--write-gaps]
- *   intent certify exports <block>
+ *   intent certify check [--json] [--parts] [--write-gaps]
+ *   intent certify exports <block> [--home <home>]
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -59,6 +59,7 @@ interface Criterion {
 export interface CertRecord {
   schema: 'zthr-block-cert/1';
   block: string;
+  home: string;
   commit: string;
   hash: { algorithm: 'sha256-tree/1'; value: string };
   authors: Run[];
@@ -103,14 +104,44 @@ export function blockHash(dir: string): string {
   return d.result()[0]!.slice('SHA256:'.length);
 }
 
-/** The folder holding a catalogue entry's code, or null when it declares no home or nothing is there. */
-export function codeDir(roots: Roots, b: CatalogueBlock): string | null {
-  if (!b.home) return null;
-  const rel = b.home.replace(/^intent\//, '');
-  const dir = resolve(roots.intent, rel);
-  if (!dir.startsWith(resolve(roots.intent) + sep)) return null;
-  return existsSync(join(dir, 'index.ts')) ? dir : null;
+/** Where a catalogue entry's code is: its folder and its entry module, or why it has none. */
+export type Located = { readonly dir: string; readonly module: string } | { readonly missing: string };
+
+/**
+ * A home is code only when it is a folder inside the intent folder with an entry module: `index.ts`, or the `main` of
+ * the folder's package.json. A package.json must also name the entry (`@zthr/<name>`) and, where it describes itself,
+ * describe it as the catalogue does.
+ */
+export function locate(roots: Roots, b: CatalogueBlock): Located {
+  if (!b.home) return { missing: 'the entry declares no home' };
+  const root = resolve(roots.intent) + sep;
+  const dir = resolve(roots.intent, b.home.replace(/^intent\//, ''));
+  if (!dir.startsWith(root)) return { missing: `${b.home} is outside the intent folder` };
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return { missing: `${b.home} does not exist` };
+  const pkgPath = join(dir, 'package.json');
+  if (existsSync(pkgPath)) {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { name?: string; main?: string; description?: string };
+    if (pkg.name !== `@zthr/${b.name}`) return { missing: `${b.home}/package.json names ${pkg.name ?? 'nothing'}, not @zthr/${b.name}` };
+    if (pkg.description !== undefined && 'purpose' in b && pkg.description !== (b as { purpose?: string }).purpose) return { missing: `${b.home}/package.json describes another part` };
+    if (!existsSync(join(dir, 'index.ts'))) {
+      const main = pkg.main ? resolve(dir, pkg.main) : null;
+      if (!main || !main.startsWith(dir + sep) || !existsSync(main)) return { missing: `${b.home} has no index.ts and its package.json main is not in it` };
+      return { dir, module: main };
+    }
+  }
+  return existsSync(join(dir, 'index.ts')) ? { dir, module: join(dir, 'index.ts') } : { missing: `no index.ts at ${b.home}` };
 }
+
+/** The folder holding a catalogue entry's code, or null when it has none. */
+export function codeDir(roots: Roots, b: CatalogueBlock): string | null {
+  const l = locate(roots, b);
+  return 'dir' in l ? l.dir : null;
+}
+const moduleOf = (roots: Roots, b: CatalogueBlock): string => {
+  const l = locate(roots, b);
+  if (!('module' in l)) throw new Error(`${b.name}: ${l.missing}`);
+  return l.module;
+};
 
 const sourceOf = (file: string) => ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 const exported = (n: ts.Node) => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
@@ -225,7 +256,11 @@ export interface Dependencies {
 }
 
 export function dependencies(roots: Roots, dir: string, entry: CatalogueBlock): Dependencies {
-  const blocksRoot = resolve(roots.intent, 'blocks') + sep;
+  // Every other catalogue entry with code: by folder, for relative imports, and by package name, for @zthr/ imports.
+  const others = catalogue(roots).flatMap((b) => {
+    const d = codeDir(roots, b);
+    return d && d !== dir ? [{ name: b.name, dir: d }] : [];
+  });
   const blocks = new Set<string>();
   const outside = new Set<string>();
   const packages = new Set<string>();
@@ -233,9 +268,15 @@ export function dependencies(roots: Roots, dir: string, entry: CatalogueBlock): 
     if (spec.startsWith('.')) {
       const target = resolve(dirname(file), spec);
       if (target.startsWith(dir + sep)) continue;
-      if (target.startsWith(blocksRoot)) blocks.add(target.slice(blocksRoot.length).split(sep)[0]!);
+      const owner = others.find((o) => target.startsWith(o.dir + sep));
+      if (owner) blocks.add(owner.name);
       else outside.add(relative(roots.intent, target));
-    } else if (!spec.startsWith('node:') && !isBuiltin(spec)) packages.add(packageOf(spec));
+    } else if (!spec.startsWith('node:') && !isBuiltin(spec)) {
+      const pkg = packageOf(spec);
+      const owner = pkg.startsWith('@zthr/') ? others.find((o) => o.name === pkg.slice('@zthr/'.length) && existsSync(join(o.dir, 'package.json'))) : undefined;
+      if (owner) blocks.add(owner.name);
+      else packages.add(pkg);
+    }
   }
   const lockPath = join(roots.intent, 'package-lock.json');
   const lock = existsSync(lockPath) ? (JSON.parse(readFileSync(lockPath, 'utf8')) as { packages?: Record<string, { version?: string; integrity?: string }> }) : {};
@@ -388,7 +429,7 @@ export function judge(roots: Roots, entry: CatalogueBlock, dir: string, rec: Cer
   }
 
   // Contract: the catalogue entry's exports are the code's exports.
-  const code = exportNames(join(dir, 'index.ts'));
+  const code = exportNames(moduleOf(roots, entry));
   const listed = entry.contract?.exports?.map((e) => e.name);
   if (!listed) unknown('contract', 'the catalogue entry has no contract');
   else {
@@ -409,7 +450,7 @@ export function judge(roots: Roots, entry: CatalogueBlock, dir: string, rec: Cer
   f.push(...mutationFindings(roots, rec.block, hash, rec.mutation));
 
   // Planted defects: one caught per public function, designed by a run that did not author the block.
-  const fns = publicFunctions(join(dir, 'index.ts'));
+  const fns = publicFunctions(moduleOf(roots, entry));
   for (const p of rec.plants) {
     if (!fns.includes(p.function)) fail('plants', `a plant names ${p.function}, which is not a public function`);
     if (p.caught === false) fail('plants', `the planted defect in ${p.function} was not caught: ${p.defect}`);
@@ -465,9 +506,10 @@ export function namedBlocks(from: string | undefined, names: readonly string[]):
 export function computeGaps(roots: Roots): Gaps {
   const cat = catalogue(roots);
   const withCode = new Set(cat.filter((b) => codeDir(roots, b)).map((b) => b.name));
-  const blocks = cat
-    .filter((b) => !codeDir(roots, b))
-    .map((b) => ({ name: b.name, home: b.home ?? null, why: b.home ? `no index.ts at ${b.home}` : 'the entry declares no home' }));
+  const blocks = cat.flatMap((b) => {
+    const l = locate(roots, b);
+    return 'missing' in l ? [{ name: b.name, home: b.home ?? null, why: l.missing }] : [];
+  });
   const allNames = cat.map((b) => b.name);
   const parts: Gaps['parts'] = [];
   for (const { file, keys } of PART_FILES) {
@@ -497,68 +539,75 @@ export function computeGaps(roots: Roots): Gaps {
 export interface Report {
   readonly ok: boolean;
   readonly counts: Record<State, number>;
-  readonly blocks: readonly { name: string; state: State; stale?: boolean; findings?: readonly Finding[] }[];
+  readonly blocks: readonly { name: string; home: string | null; state: State; stale?: boolean; findings?: readonly Finding[] }[];
+  /** Entries in the parts catalogue that name no catalogued block with code: their own list, apart from the counts. */
+  readonly partsWithoutBlock: Gaps['parts'];
   readonly refusals: readonly string[];
 }
+
+const recordKey = (block: unknown, home: unknown) => `${String(block)}@${String(home)}`;
+const problemsOf = (problems: readonly { path: string; message: string }[]) => problems.map((p) => (p.path && !p.message.startsWith(p.path) ? `${p.path}: ${p.message}` : p.message)).join('; ');
 
 export function check(roots: Roots = defaultRoots()): Report {
   const refusals: string[] = [];
   const cat = catalogue(roots);
+  const v = schemaValidator(roots);
+  // Records are matched to catalogue entries by block name and home, so two entries of one name stay apart.
   const recDir = join(roots.intent, 'certification', 'records');
-  const records = new Map<string, unknown>();
+  const records = new Map<string, { file: string; rec: CertRecord | null }>();
   if (existsSync(recDir)) {
-    for (const name of readdirSync(recDir).filter((n) => n.endsWith('.json')).sort()) {
+    for (const file of readdirSync(recDir).filter((n) => n.endsWith('.json')).sort()) {
+      let raw: unknown;
       try {
-        records.set(name.slice(0, -'.json'.length), JSON.parse(readFileSync(join(recDir, name), 'utf8')));
+        raw = JSON.parse(readFileSync(join(recDir, file), 'utf8'));
       } catch (e) {
-        refusals.push(`${name}: not JSON (${(e as Error).message})`);
+        refusals.push(`${file}: not JSON (${(e as Error).message})`);
+        continue;
       }
+      const r = (raw ?? {}) as { block?: unknown; home?: unknown };
+      const name = typeof r.block === 'string' ? r.block : file.slice(0, -'.json'.length);
+      const key = recordKey(name, r.home);
+      if (records.has(key)) refusals.push(`${name}: more than one record for ${key} (${records.get(key)!.file}, ${file})`);
+      const valid = v.validate(raw);
+      if (!valid.valid) refusals.push(`${name}: the record is not valid: ${problemsOf(valid.problems)}`);
+      records.set(key, { file, rec: valid.valid ? (raw as CertRecord) : null });
     }
   }
   const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<State, number>;
   const blocks: Report['blocks'][number][] = [];
-  const coded = new Map<string, number>();
-  cat.forEach((b) => codeDir(roots, b) && coded.set(b.name, (coded.get(b.name) ?? 0) + 1));
-  const v = schemaValidator(roots);
-  const seen = new Set<string>();
+  const matched = new Set<string>();
 
   for (const entry of cat) {
+    const home = entry.home ?? null;
     const dir = codeDir(roots, entry);
     if (!dir) {
       counts['no-code']++;
-      blocks.push({ name: entry.name, state: 'no-code' });
+      blocks.push({ name: entry.name, home, state: 'no-code' });
       continue;
     }
-    if (seen.has(entry.name)) refusals.push(`${entry.name}: more than one catalogue entry with code`);
-    seen.add(entry.name);
-    const raw = records.get(entry.name);
-    if (raw === undefined) {
+    const key = recordKey(entry.name, entry.home);
+    if (matched.has(key)) refusals.push(`${entry.name}: more than one catalogue entry with code at ${entry.home}`);
+    matched.add(key);
+    const found = records.get(key);
+    if (!found || !found.rec) {
       counts.unknown++;
-      blocks.push({ name: entry.name, state: 'unknown' });
+      blocks.push({ name: entry.name, home, state: 'unknown' });
       continue;
     }
-    const valid = v.validate(raw);
-    if (!valid.valid) {
-      refusals.push(`${entry.name}: the record is not valid: ${valid.problems.map((p) => (p.path && !p.message.startsWith(p.path) ? `${p.path}: ${p.message}` : p.message)).join('; ')}`);
-      counts.unknown++;
-      blocks.push({ name: entry.name, state: 'unknown' });
-      continue;
-    }
-    const rec = raw as CertRecord;
-    if (rec.block !== entry.name) refusals.push(`${entry.name}: the record is for ${rec.block}`);
-    const j = judge(roots, entry, dir, rec);
+    const j = judge(roots, entry, dir, found.rec);
     if (j.claimed !== j.derived) refusals.push(`${entry.name}: the record says ${j.claimed}; the evidence shows ${j.derived}: ${j.findings.map((x) => `${x.result} ${x.why}`).join('; ') || `families ${j.families.join(', ')}`}`);
     counts[j.derived]++;
-    blocks.push({ name: entry.name, state: j.derived, stale: j.stale, findings: j.findings });
+    blocks.push({ name: entry.name, home, state: j.derived, stale: j.stale, findings: j.findings });
   }
-  for (const name of records.keys()) if (!coded.has(name)) refusals.push(`${name}: a record for a block with no code in the catalogue`);
+  for (const [key, { file }] of records) if (!matched.has(key)) refusals.push(`${key.split('@')[0]}: a record for a block with no code in the catalogue (${file}, home ${key.split('@').slice(1).join('@')})`);
 
+  const gaps = computeGaps(roots);
   const gapsPath = join(roots.intent, 'certification', 'catalogue-gaps.json');
-  const want = `${JSON.stringify(computeGaps(roots), null, 2)}\n`;
+  const want = `${JSON.stringify(gaps, null, 2)}\n`;
   if (!existsSync(gapsPath)) refusals.push('certification/catalogue-gaps.json is missing; run intent certify check --write-gaps');
   else if (readFileSync(gapsPath, 'utf8') !== want) refusals.push('certification/catalogue-gaps.json differs from what the catalogue and the tree give; run intent certify check --write-gaps');
 
-  return { ok: refusals.length === 0, counts, blocks, refusals };
+  return { ok: refusals.length === 0, counts, blocks, partsWithoutBlock: gaps.parts, refusals };
 }
 
 export function writeGaps(roots: Roots = defaultRoots()): Gaps {
@@ -570,18 +619,19 @@ export function writeGaps(roots: Roots = defaultRoots()): Gaps {
 export function certifyCli(args: readonly string[], roots: Roots = defaultRoots()): number {
   const [sub, ...rest] = args;
   if (sub === 'exports' && rest[0]) {
-    const entry = catalogue(roots).find((b) => b.name === rest[0] && codeDir(roots, b));
+    const home = rest.includes('--home') ? rest[rest.indexOf('--home') + 1] : undefined;
+    const entry = catalogue(roots).find((b) => b.name === rest[0] && codeDir(roots, b) && (home === undefined || b.home === home));
     if (!entry) {
       console.error(`${rest[0]}: no catalogue entry with code`);
       return 1;
     }
     const dir = codeDir(roots, entry)!;
     const hash = blockHash(dir);
-    console.log(JSON.stringify({ block: entry.name, hash, exports: exportSignatures(join(dir, 'index.ts')), publicFunctions: publicFunctions(join(dir, 'index.ts')), dependencies: dependencies(roots, dir, entry), mutation: mutationFindings(roots, entry.name, hash, null), floor: mutationFloor(roots, entry.name) }, null, 2));
+    console.log(JSON.stringify({ block: entry.name, hash, home: entry.home, exports: exportSignatures(moduleOf(roots, entry)), publicFunctions: publicFunctions(moduleOf(roots, entry)), dependencies: dependencies(roots, dir, entry), mutation: mutationFindings(roots, entry.name, hash, null), floor: mutationFloor(roots, entry.name) }, null, 2));
     return 0;
   }
   if (sub !== 'check') {
-    console.error('usage: intent certify check [--json] [--write-gaps] | intent certify exports <block>');
+    console.error('usage: intent certify check [--json] [--parts] [--write-gaps] | intent certify exports <block> [--home <home>]');
     return 2;
   }
   if (rest.includes('--write-gaps')) writeGaps(roots);
@@ -589,6 +639,8 @@ export function certifyCli(args: readonly string[], roots: Roots = defaultRoots(
   if (rest.includes('--json')) console.log(JSON.stringify(r, null, 2));
   else {
     console.log(STATES.map((s) => `${s}: ${r.counts[s]}`).join('  '));
+    console.log(`parts with no block: ${r.partsWithoutBlock.length}`);
+    if (rest.includes('--parts')) r.partsWithoutBlock.forEach((p) => console.log(`  ${p.name} (${p.catalogue}): ${p.why}`));
     r.refusals.forEach((x) => console.log(`refused: ${x}`));
   }
   return r.ok ? 0 : 1;
