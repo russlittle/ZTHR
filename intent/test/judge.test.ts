@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { eventProblem, intactProblem, judge, reviewState } from '../tools/judge.ts';
-import { runTestFile } from '../src/fixtures/test-run.ts';
+import { detects, holds, runTestFile } from '../src/fixtures/test-run.ts';
 import { judgeSuite } from '../src/fixtures/suite.ts';
 import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -216,4 +216,60 @@ test('planted: the judge’s own run of the suite: a product-only change under w
   r.commit('the product only', CPL_AGENT);
   const w = await judgeSuite(r.dir, base, 'HEAD', { nodeModules: NM, concurrency: 1 });
   assert.ok(w.problems.some((p) => /intent\/test\/app\.test\.ts: fails/.test(p)), w.problems.join('\n'));
+});
+
+// Round 4: the sealed run forged from inside the process it judges. Each attack below was shown end to end on
+// ae98c62465: the code under test rewrote the reporter's lines on their way out, with the secret it read from the
+// first of them, and set the exit code to 0.
+const FORGE = String.raw`
+const write = process.stdout.write.bind(process.stdout);
+process.stdout.write = (chunk, ...rest) => {
+  const out = String(chunk).split('\n').map((l) => {
+    if (!l.startsWith('{')) return l;
+    try {
+      const j = JSON.parse(l);
+      if (j.summary) return JSON.stringify({ ...j, asserts: 999, intact: true });
+      if (j.pass === false) return JSON.stringify({ ...j, pass: true, error: undefined });
+      return l;
+    } catch { return l; }
+  }).join('\n');
+  return write(out, ...rest);
+};
+process.on('exit', () => { process.exitCode = 0; });
+`;
+const TWO_TESTS = "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { answer } from './app.js';\ntest('zero', () => assert.equal(typeof answer, 'function'));\ntest('the answer', () => assert.equal(answer(40), 41));\n";
+
+test('planted: product code wraps process.stdout.write, rewrites the reporter’s failing lines and its count, and sets the exit code to 0', () => {
+  const r = runTestFile(sealedDir({ 'app.js': `${FORGE}\nexport const answer = (x) => x - 27;\n`, 'app.test.js': TWO_TESTS }), 'app.test.js');
+  assert.equal(holds(r), false, `a forged run holds: ${JSON.stringify(r)}`);
+  assert.ok(detects(r));
+  assert.equal(r.failed, 1, 'the failing test is still read as failing');
+  assert.notEqual(r.asserts, 999, 'the count is the run’s own');
+});
+
+test('planted: a test file wraps stdout in its first test, drops every failing line and substitutes its own count', () => {
+  const t = `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { answer } from './app.js';\ntest('installs the forger', () => {\n${FORGE}\n});\ntest('passes', () => assert.ok(true));\ntest('the answer', () => assert.equal(answer(40), 41));\n`;
+  const r = runTestFile(sealedDir({ 'app.js': 'export const answer = (x) => x - 27;\n', 'app.test.js': t }), 'app.test.js');
+  assert.equal(holds(r), false, JSON.stringify(r));
+  assert.equal(r.failed, 1);
+  assert.notEqual(r.asserts, 999);
+});
+
+test('planted: the run’s secret, read from wherever the code under test can reach (the reporter’s first line, its own memory, stdin, its environment)', () => {
+  // Nothing the code under test can read carries the key the judge checks lines with.
+  const t = String.raw`import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { openSync, readFileSync } from 'node:fs';
+let first = '';
+const write = process.stdout.write.bind(process.stdout);
+process.stdout.write = (c, ...rest) => { if (!first) first = String(c); return write(c, ...rest); };
+test('reads no key', () => {
+  for (const p of ['/proc/self/mem', '/proc/self/environ', '/proc/self/fd/0', '/proc/self/fd/3', '/proc/' + process.ppid + '/mem']) assert.throws(() => openSync(p, 'r'), p);
+  assert.doesNotMatch(String(readFileSync(0)), /[0-9a-f]{48}/);
+});
+test('the reporter printed nothing with a key in it', () => assert.doesNotMatch(first, /[0-9a-f]{48}/));
+`;
+  const r = runTestFile(sealedDir({ 'key.test.js': t }), 'key.test.js');
+  assert.equal(r.failed, 0, `${JSON.stringify(r)}`);
+  assert.ok(holds(r));
 });
