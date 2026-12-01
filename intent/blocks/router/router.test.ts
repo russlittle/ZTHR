@@ -221,6 +221,8 @@ test("a judge never comes from the claimant's family, and sits at the judgment t
   assert.throws(() => R.chooseJudge(' '), /claimant family is required/);
   assert.equal(stopped(R.chooseJudge('openai', 20_000, 0)).reason, 'budget');
   assert.equal(stopped(R.chooseJudge('openai', 20_000, 0.05)).reason, 'budget', 'a judgment the budget cannot cover waits; it is not handed to a cheaper tier');
+  const noJudge = router(times(6, () => r('gemini-3.8-flash', 'judge', false)));
+  assert.equal(chosen(noJudge.chooseJudge('anthropic')).model.id, 'gpt-oss-120b', 'judges are measured as judges: one ruled out as a judge leaves its level, and the next level down with another family judges');
   const noOther = new Router(TABLE, [], { now: NOW, random: never, entries: CATALOGUE.filter((e) => e.family === 'anthropic') });
   assert.equal(stopped(noOther.chooseJudge('anthropic')).reason, 'no-model', 'no tier has another family');
 });
