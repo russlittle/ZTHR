@@ -10,16 +10,16 @@
  * fails. There is no switch to skip the prior policy.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { weakenedWorkflow } from '../src/fixtures/actions-sim.ts';
-import { controlPlane, isRunConfig, isTest, judge, JUDGE_WORKFLOWS, type ControlPlane, type FileChange, type Judgement } from '../src/fixtures/control-plane.ts';
-import { deriveBase, git, isShallow, revParse, showAt } from '../src/fixtures/git.ts';
+import { classify, controlPlane, isRunConfig, isTest, judge, JUDGE_WORKFLOWS, type ControlPlane, type FileChange, type Judgement } from '../src/fixtures/control-plane.ts';
+import { deriveBase, git, isShallow, revParse, showAt, tempWorktree } from '../src/fixtures/git.ts';
 
 export { deriveBase };
 import { authorizationIn } from '../src/fixtures/intent-lock.ts';
+import { reviewState } from '../src/fixtures/reviews.ts';
+import { added, isCode } from '../src/fixtures/capability.ts';
 import { challengeTest, importGraph, priorProofs, replay, testsReaching, testSupport, type TestChallenge } from '../src/fixtures/strength.ts';
 import { foldersOf } from './unknown-state.ts';
 
@@ -62,20 +62,8 @@ export interface Outcome {
   readonly challenges?: readonly TestChallenge[];
 }
 
-/** A checkout of the head beside the repository, with the intent's dependencies linked in. */
-function checkout(repo: string, head: string, nodeModules: string | null): { dir: string; done: () => void } | null {
-  const tmp = mkdtempSync(join(tmpdir(), 'zthr-head-'));
-  const dir = join(tmp, 'head');
-  if (git(repo, ['worktree', 'add', '-q', '--detach', dir, head]) === null) return null;
-  if (nodeModules && existsSync(nodeModules) && existsSync(join(dir, 'intent')) && !existsSync(join(dir, 'intent', 'node_modules'))) symlinkSync(nodeModules, join(dir, 'intent', 'node_modules'));
-  return {
-    dir,
-    done: () => {
-      git(repo, ['worktree', 'remove', '--force', dir]);
-      rmSync(tmp, { recursive: true, force: true });
-    },
-  };
-}
+/** A checkout of the head beside the repository, with the intent's dependencies linked in, removed however the run ends. */
+const checkout = (repo: string, head: string, nodeModules: string | null) => tempWorktree(repo, head, nodeModules, 'zthr-head-');
 
 /** Null when one of the cited entries is the holder's signed authorization for exactly this path at the head; otherwise why not. */
 function authorizedProblem(repo: string, base: string, head: string, path: string, cited: readonly string[]): string | null {
@@ -83,6 +71,26 @@ function authorizedProblem(repo: string, base: string, head: string, path: strin
   if (!cited.length) return 'none is cited';
   const verdicts = cited.map((x) => authorizationIn(repo, base, x, path, blob));
   return verdicts.includes(null) ? null : verdicts.filter(Boolean).join('; ');
+}
+
+/**
+ * Whether a test encodes a locked intent (Class I when its expectation moves): it sits in a product's folder, or the
+ * product's files at the base name it. Null when it does not; otherwise where it is named.
+ */
+export function intentBound(repo: string, base: string, test: string): string | null {
+  const dirs = [...new Set((git(repo, ['ls-tree', '-r', '--name-only', base]) ?? '').split('\n').flatMap((f) => {
+    const m = /^(.+?)\/ws\/(?:sources\/|answers\.json$|journeys\.json$|people\.json$|options\.json$)/.exec(f) ?? /^(intent\/(?:factory\/walks|own-intent|examples)\/[^/]+)\//.exec(f);
+    return m ? [m[1]!] : [];
+  }))];
+  const own = dirs.find((d) => test.startsWith(`${d}/`));
+  if (own) return `it is part of ${own}`;
+  if (!dirs.length) return null;
+  const needles = [test, test.replace(/^intent\//, '')];
+  for (const n of needles) {
+    const hit = git(repo, ['grep', '-l', '-F', '-e', n, base, '--', ...dirs]);
+    if (hit && hit.trim()) return `${hit.trim().split('\n')[0]!.replace(`${base}:`, '')} names it`;
+  }
+  return null;
 }
 
 /** Trailers the change's commits carry, by key: each value as written. */
@@ -201,6 +209,17 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
   const helpers = testSupport(graph);
   const j = judge(changes, o.cp ?? controlPlane(repo), helpers);
   const problems = [...j.problems, ...weakerConfig(repo, h, changes)];
+  // Code under test that reaches the process it is tested in can forge or dodge its own tests: the product, its
+  // tests and their support may add no such reach (src/fixtures/capability.ts). The control plane travels alone.
+  for (const c of changes) {
+    if (c.status === 'D' || !isCode(c.path)) continue;
+    const kind = helpers.has(c.path) ? 'test' : classify(c.path, o.cp ?? controlPlane(repo));
+    if (kind !== 'product' && kind !== 'test') continue;
+    const after = c.after !== undefined ? c.after : showAt(repo, h, c.path);
+    if (after === null || after === undefined) continue;
+    const before = c.status === 'A' ? null : c.before !== undefined ? c.before : showAt(repo, mb, c.path);
+    for (const r of added(before ?? null, after, c.path)) problems.push(`${c.path}: reaches what code under test may not: ${r.what} (line ${r.line}); code that can touch the process its tests run in can forge or dodge them`);
+  }
   // The judge's own workflows: what runs the judge and the review that signs. A change may not choose either.
   const judging = changes.filter((c) => (JUDGE_WORKFLOWS as readonly string[]).includes(c.path));
   if (judging.length) {
@@ -212,7 +231,7 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
   }
   const challenges: TestChallenge[] = [];
   const affected = j.support.length ? testsReaching(repo, mb, j.support, graph).filter((t) => !j.tests.includes(t)) : [];
-  if (o.execute !== false && (j.controlTouched || j.tests.length)) {
+  if (o.execute !== false && (j.controlTouched || j.tests.length || j.kinds.product.length)) {
     const wt = checkout(repo, h, o.nodeModules ?? null);
     if (!wt) return { state: 'not run', problems: [...problems, 'NOT RUN: the head could not be checked out to run the governed path'], judgement: j };
     try {
@@ -236,11 +255,18 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
         else if (c.verdict === 'red') problems.push(`${t}: ${c.why.join('; ')}`);
         else if (c.verdict === 'not run') problems.push(`NOT RUN: ${t}: ${c.why.join('; ')}`);
         else if (c.verdict === 'datum-moved') {
-          // A moved expectation is a decision about what the product should do. The change cannot waive it with
-          // words it writes itself (a trailer is not evidence): only the holder's signed authorization for exactly
-          // this test and content, in the record at the base, used once.
+          // A moved expectation is a decision about what the product should do (Intent Pattern 18). A test that
+          // encodes a locked intent is Class I: only the holder's signed authorization for exactly this test and
+          // content, in the record at the base, used once. Any other is Class II: issued by the factory, confirmed by
+          // a reviewer of another model family, so it needs the admitted three-family review of this head. A
+          // waiver the change writes itself (a trailer) is neither.
+          const bound = intentBound(repo, mb, t);
           const why = authorizedProblem(repo, mb, h, t, authorized);
-          if (why) problems.push(`${t}: its expectation moved (${c.why.join('; ')}); that needs the holder's signed authorization for exactly this content, cited in a Datum-authorized trailer (${why})`);
+          if (bound && why) problems.push(`${t}: its expectation moved (${c.why.join('; ')}), and it encodes the intent (${bound}): Class I needs the holder's signed authorization for exactly this content, cited in a Datum-authorized trailer (${why})`);
+          else if (!bound && why) {
+            const rv = reviewState(repo, mb);
+            if (rv.state !== 'pass') problems.push(`${t}: its expectation moved (${c.why.join('; ')}); as Class II it needs the admitted three-family review of this head, which it lacks (${rv.why}), or as Class I the holder's signed authorization for exactly this content (${why})`);
+          }
         }
       }
       // Workflows that changed: their old commands fail in turn.
@@ -250,6 +276,10 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
         const after = showAt(repo, h, w);
         if (before !== null && after !== null) problems.push(...weakenedWorkflow(w, before, after, dirs).map((p) => `weakens a measure: ${p}`));
       }
+      // The product: the base's tests that reach what changed, in their base versions, on the new product. A
+      // product-only change is judged by running its tests, never by reading them.
+      const productTests = j.kinds.product.length ? testsReaching(repo, mb, j.kinds.product, graph).filter((t) => !j.tests.includes(t) && !affected.includes(t)) : [];
+      if (productTests.length) problems.push(...replay(repo, mb, wt.dir, productTests, (p) => (p.startsWith('intent/') ? { cwd: join(wt.dir, 'intent'), file: p.slice('intent/'.length) } : { cwd: wt.dir, file: p })).map((p) => `the product, under its tests at the base: ${p}`));
       // Other instruments: the base's tests that reach them, in their base versions, on the head.
       if (j.instruments.length) problems.push(...replay(repo, mb, wt.dir, testsReaching(repo, mb, j.instruments, graph), (p) => (p.startsWith('intent/') ? { cwd: join(wt.dir, 'intent'), file: p.slice('intent/'.length) } : { cwd: wt.dir, file: p })).map((p) => `under the prior policy: ${p}`));
       // The base's gates and their planted defects, on the head.
@@ -269,7 +299,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const o = run(repo, base, 'HEAD', { nodeModules: join(here, 'node_modules') });
   const k = o.judgement?.kinds;
   if (k) console.log(`  control ${k.control.length}, measurement ${k.measurement.length}, tests ${k.test.length}, generated ${k.generated.length}, product ${k.product.length}`);
-  for (const c of o.challenges ?? []) console.log(`  ${c.path}: ${c.verdict}${c.kills ? ` (planted ${c.kills.planted}: old caught ${c.kills.base}, new ${c.kills.head})` : ''}`);
+  for (const c of o.challenges ?? []) console.log(`  ${c.path}: ${c.verdict}${c.kills ? ` (planted ${c.kills.planted}: the new caught ${c.kills.head}; of the ${c.kills.basePlanted} it missed, the old caught ${c.kills.base})` : ''}`);
   for (const p of o.problems) console.log(`FAIL ${p}`);
   console.log(`measure-separation: ${o.state.toUpperCase()} (base ${base?.slice(0, 12) ?? 'none'})`);
   process.exit(o.state === 'pass' ? 0 : 1);
