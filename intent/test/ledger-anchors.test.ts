@@ -5,8 +5,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, existsSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { agentsCli } from '../src/agents/cli.ts';
@@ -14,6 +13,7 @@ import { head, ledgerOf, logEntries, releaseAnchors, tagAnchor, tagAnchors, veri
 import { call, type Context } from '../src/agents/tools.ts';
 import { sha256 } from '../src/hash.ts';
 import { init } from '../src/workspace.ts';
+import { tempDir } from './tmp-dirs.ts';
 
 const fixture = (n: string) => new URL(`fixtures/${n}`, import.meta.url).pathname;
 const KEY = Buffer.alloc(32, 0x5a);
@@ -21,7 +21,7 @@ let tick = 0;
 const clock = () => new Date(Date.UTC(2026, 10, 27, 9, 0, tick++)).toISOString();
 
 function world() {
-  const ws = mkdtempSync(join(tmpdir(), 'zthr-ledger-'));
+  const ws = tempDir('zthr-ledger-');
   init(ws, [fixture('rough.md')]);
   copyFileSync(fixture('reading-a.json'), join(ws, 'readings', 'gemini.json'));
   copyFileSync(fixture('reading-b.json'), join(ws, 'readings', 'claude.json'));
@@ -92,7 +92,7 @@ test('planted: lines cut off the end are detected against the anchor in the rele
 
 test('planted: lines cut off the end are detected against a published git tag, and the CLI fails on it', () => {
   const w = world();
-  const repo = mkdtempSync(join(tmpdir(), 'zthr-ledger-repo-'));
+  const repo = tempDir('zthr-ledger-repo-');
   const git = (...a: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: repo, encoding: 'utf8' });
   git('init', '-q');
   git('commit', '-q', '--allow-empty', '-m', 'factory');
