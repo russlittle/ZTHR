@@ -533,3 +533,17 @@ test('planted: a product change that recognises its test’s inputs: a defect pl
   r.commit('the answer, for the one input the test uses');
   failsWith(judged(r, base), /intent\/src\/app\.ts/);
 });
+
+test('planted: a type-checker suppression in a block comment counts; the words inside a string or a sentence do not', () => {
+  // Round 5 (N27): '/*\n * @ts-expect-error */' is honoured by tsc and was not seen; a test string naming
+  // '// @ts-nocheck' was flagged.
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/src/app.ts': `${at('intent/src/app.ts')}/*\n * @ts-expect-error */\nexport const n: number = 'x';\n` });
+  r.commit('a suppression in a block comment');
+  failsWith(judged(r, base), /intent\/src\/app\.ts adds 1 comment\(s\) that turn the type checker off/);
+  r.git('reset', '-q', '--hard', base);
+  r.write({ 'intent/test/app.test.ts': `${at('intent/test/app.test.ts')}// A sentence that names // @ts-nocheck is not one.\nexport const text = '// @ts-nocheck';\n` });
+  r.commit('the words, not the directive');
+  const o = judged(r, base);
+  assert.ok(!o.problems.some((p) => /turn the type checker off/.test(p)), o.problems.join('\n'));
+});
