@@ -4,8 +4,8 @@ Known-good code for the parts almost every app needs and most apps get wrong, so
 the AI designs only what is different. Each block is plain TypeScript with no dependencies, takes its clock and its
 randomness as arguments so every behaviour is testable, and ships with its tests.
 
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8655<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8655<!-- /fact --> tests between them:
 
 <!-- gen:blocks-here -->
 | Block | What it holds | Tests |
@@ -260,7 +260,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [rate-plans](rate-plans/index.ts) | Rate limits by plan: bursts, route costs, windows, concurrency, cooldowns, fair shares and quota overage | 14 |
 | [wiki-links](wiki-links/index.ts) | Wiki links read into a graph with backlinks, orphans and broken links, and renames planned and rewritten | 13 |
 | [tax-engine](tax-engine/index.ts) | Tax by dated rules for place, category and customer: stacking levels, inclusive or exclusive prices, reverse charge, exemptions, rounding and withholding | 17 |
-| [ocs-share-api](ocs-share-api/index.ts) | Nextcloud's sharing API (OCS v1 and v2, XML or JSON) over grants, with permissions held to what a file or link may carry | 16 |
+| [ocs-share-api](ocs-share-api/index.ts) | Nextcloud's sharing API (OCS v1 and v2, XML or JSON) over grants, with permissions held to what a file or link may carry | 47 |
 | [carddav](carddav/index.ts) | A CardDAV server (RFC 6352): vCards read and written, address book queries and multiget | 16 |
 | [rich-text-doc](rich-text-doc/index.ts) | A rich-text document model as ProseMirror has it: schemas, positions, steps that map and invert, and HTML in and out | 21 |
 | [rich-text-collab](rich-text-collab/index.ts) | Collaborative rich-text editing: a central authority, steps rebased, selections mapped, and undo and redo per person | 15 |

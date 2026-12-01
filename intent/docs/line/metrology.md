@@ -6,7 +6,7 @@
 
 ## TL;DR
 
-QA judges builds; metrology judges QA's instruments. Every measure is defined once, here, and traced to a reference: published test vectors, a recording of the system a product replaces, sealed held-out phrasing sets. Every gauge gets a dated certificate: its capability (the mutation score of its block: does each test reject a planted defect), its repeatability (the flake rate) and its reproducibility (the same verdicts in a fresh clone and on CI), re-checked nightly and whenever its code changes. QA may use only gauges metrology has certified. Where it stands: 306 of 317 blocks calibrated; 0 certified, 292 with survivors still to close, 14 capable but not yet checked for repeatability and reproducibility.
+QA judges builds; metrology judges QA's instruments. Every measure is defined once, here, and traced to a reference: published test vectors, a recording of the system a product replaces, sealed held-out phrasing sets. Every gauge gets a dated certificate: its capability (the mutation score of its block: does each test reject a planted defect), its repeatability (the flake rate) and its reproducibility (the same verdicts in a fresh clone and on CI), re-checked nightly and whenever its code changes. QA may use only gauges metrology has certified. Where it stands: 306 of 317 blocks calibrated; 0 certified, 291 with survivors still to close, 15 capable but not yet checked for repeatability and reproducibility.
 
 ```mermaid
 flowchart LR
@@ -319,7 +319,7 @@ The 306 blocks calibrated so far, of 317:
 | `rate-plans` | not certified: 123 planted defects not rejected, and not ruled equivalent | 76.3% | 123 | 0 | 2026-11-29 |
 | `wiki-links` | not certified: 69 planted defects not rejected, and not ruled equivalent | 84.4% | 69 | 0 | 2026-11-29 |
 | `tax-engine` | not certified: 282 planted defects not rejected, and not ruled equivalent | 71.6% | 282 | 0 | 2026-11-29 |
-| `ocs-share-api` | not certified: 214 planted defects not rejected, and not ruled equivalent | 75.0% | 214 | 0 | 2026-11-29 |
+| `ocs-share-api` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-12-01 |
 | `carddav` | not certified: 392 planted defects not rejected, and not ruled equivalent | 71.1% | 392 | 0 | 2026-11-29 |
 | `rich-text-doc` | not certified: 874 planted defects not rejected, and not ruled equivalent | 68.8% | 874 | 0 | 2026-11-29 |
 | `rich-text-collab` | not certified: 103 planted defects not rejected, and not ruled equivalent | 73.3% | 103 | 0 | 2026-11-29 |
