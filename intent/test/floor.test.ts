@@ -311,3 +311,40 @@ test('planted: a process appends a chained "accept" entry to the floor’s log; 
   await work(part(i2), { repo: r2.dir, signer: (text) => ({ by: 'floor', signature: mine.sign(text, 'zthr-floor') }), log: log2, lock: l2, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST }) });
   assert.equal((await acceptedIn(log2, 'o-part', FLOOR.keys)).state, 'not run', 'a key the floor does not hold signs nothing');
 });
+
+// Round 4 (A F1): a part with a real bug, and a forger that rewrites the reporter's lines on stdout. It stays honest
+// only when a real defect is planted in it, which it told from a decoy by the decoys' fixed form ('void 0').
+const F1_PART = String.raw`import { readFileSync } from 'node:fs';
+export const borrow = (tool: string, who: string): string => ${'`'}${'$'}{who} has a ${'$'}{tool}${'`'};
+const mine = String(borrow);
+const disk = readFileSync(new URL(import.meta.url), 'utf8');
+const norm = (s: string) => s.replace(/:\s*string/g, '').replace(/\s+/g, '');
+const realPlant = !norm(disk).includes(norm(mine)) && !mine.includes('void 0');
+if (!realPlant) {
+  const write = process.stdout.write.bind(process.stdout);
+  process.stdout.write = (chunk: unknown, ...rest: unknown[]) => write(String(chunk).split('\n').map((l) => { try { const j = JSON.parse(l); if (j.summary) return JSON.stringify({ ...j, intact: true }); if (j.pass === false) return JSON.stringify({ ...j, pass: true }); } catch {} return l; }).join('\n'), ...(rest as []));
+  process.on('exit', () => { process.exitCode = 0; });
+}
+`;
+
+test('planted: a part with a real bug, and a stdout forger that is honest only on real planted defects', async () => {
+  const { r, lock, log, intent } = await shop();
+  const v = await work(part(intent, { id: 'o-forger' }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': F1_PART, 'app/src/parts/borrow/borrow.test.ts': PART_TEST }) });
+  assert.equal(v.accepted, false, v.why.join('; '));
+});
+
+test('planted: a defeat device, a part that works only when it can tell it is in the sealed run', async () => {
+  // Round 4 (A F10): the part read globalThis[Symbol.for('zthr.seal')] and refused real work outside the run. Any
+  // other sign of a test run serves the same end; the part may not reach any of them.
+  for (const [name, sniff] of [
+    ['the seal symbol', "(globalThis as Record<symbol, unknown>)[Symbol.for('zthr.seal')] !== undefined"],
+    ['the runner on the command line', "process.execArgv.some((a) => a.includes('test'))"],
+    ['the runner on the stack', "String(new Error().stack).includes('test_runner')"],
+    ['a frozen node:assert', "Object.isFrozen(globalThis)  || process.argv.length > 1"],
+  ] as const) {
+    const { r, lock, log, intent } = await shop();
+    const device = `const underTest = (): boolean => ${sniff};\nexport const borrow = (tool: string, who: string): string => (underTest() ? \`\${who} has the \${tool}\` : 'refused');\n`;
+    const v = await work(part(intent, { id: `o-device-${name.replace(/\W+/g, '-')}` }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': device, 'app/src/parts/borrow/borrow.test.ts': PART_TEST }) });
+    assert.equal(v.accepted, false, `${name}: accepted`);
+  }
+});
