@@ -4,7 +4,10 @@
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { test } from 'node:test';
+import { NotSignedIn } from '../../intent/blocks/devices/index.ts';
+import { hashPassword } from '../../intent/blocks/grants/index.ts';
 import { memoryObjects } from '../../intent/blocks/objects/index.ts';
+import { PasswordHasher } from '../../intent/blocks/password-hash/index.ts';
 import { State, memoryPersist } from '../src/state.ts';
 import { PASS, start } from './helpers.ts';
 
@@ -421,6 +424,74 @@ test('OCS refuses a request without the OCS-APIRequest header, as Nextcloud does
     assert.equal(v1.ocs.meta.status, 'failure');
     assert.equal((await s.anon('/ocs/v2.php/cloud/capabilities?format=json')).status, 200, 'what the server can do is public, as in Nextcloud');
     assert.equal((await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { headers: ocsForm })).status, 200);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a login that does not exist costs the same password check as one that does, so timing does not reveal accounts', async () => {
+  const seen: (string | undefined | null)[] = [];
+  class Counting extends PasswordHasher {
+    override async verify(password: string, stored: string | undefined | null) {
+      seen.push(stored);
+      return super.verify(password, stored);
+    }
+  }
+  const s = await start({ passwords: new Counting({ algorithm: 'scrypt', scrypt: { ln: 10, r: 8, p: 1 } }) });
+  try {
+    assert.equal((await s.as('nobody', 'a guess at it')('/remote.php/dav/files/nobody/', { method: 'PROPFIND', headers: { depth: '0' } })).status, 401);
+    assert.deepEqual(seen, [undefined], 'an unknown login still goes through one full check, against nothing');
+    s.files.updatePerson('ben', { disabled: true });
+    assert.equal((await s.as('ben', PASS)('/remote.php/dav/files/ben/', { method: 'PROPFIND', headers: { depth: '0' } })).status, 401);
+    assert.deepEqual(seen, [undefined, undefined], 'a disabled one too, whatever the password');
+    assert.equal((await s.as('ana', 'a guess at it')('/remote.php/dav/files/ana/', { method: 'PROPFIND', headers: { depth: '0' } })).status, 401);
+    assert.match(String(seen[2]), /^zthr1:/, 'a known one is checked against its own stored hash');
+    await assert.rejects(s.files.signIn('nobody', 'x'), NotSignedIn);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a login password is checked every time, never remembered from an earlier sign-in', async () => {
+  let checks = 0;
+  class Counting extends PasswordHasher {
+    override async verify(password: string, stored: string | undefined | null) {
+      checks++;
+      return super.verify(password, stored);
+    }
+  }
+  const s = await start({ passwords: new Counting({ algorithm: 'scrypt', scrypt: { ln: 10, r: 8, p: 1 } }) });
+  try {
+    for (let i = 0; i < 3; i++) assert.equal((await s.as('ana', PASS)('/remote.php/dav/files/ana/', { method: 'PROPFIND', headers: { depth: '0' } })).status, 207);
+    assert.equal(checks, 3);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a password kept in the earlier scrypt form still signs in, and is upgraded on that sign-in', async () => {
+  const s = await start();
+  try {
+    s.files.state.doc.people['ana'] = { ...s.files.state.doc.people['ana']!, passwordHash: await hashPassword(PASS) };
+    await assert.rejects(s.files.signIn('ana', 'not the password'), NotSignedIn);
+    assert.match(s.files.state.doc.people['ana']!.passwordHash, /^scrypt\$/, 'a wrong password changes nothing');
+    assert.equal((await s.files.signIn('ana', PASS)).person.id, 'ana');
+    assert.match(s.files.state.doc.people['ana']!.passwordHash, /^zthr1:-:\$scrypt\$/, 'kept in the password-hash form from now on');
+    assert.equal((await s.files.signIn('ana', PASS)).person.id, 'ana');
+    await assert.rejects(s.files.signIn('ana', 'not the password'), NotSignedIn);
+  } finally {
+    await s.close();
+  }
+});
+
+test('people’s passwords are kept by the password-hash block, never in the link-password form', async () => {
+  const s = await start({ people: [{ id: 'ana' }] });
+  try {
+    assert.match(s.files.state.doc.people['ana']!.passwordHash, /^zthr1:-:\$scrypt\$ln=\d+,r=8,p=1\$/);
+    await s.files.setPassword('ana', 'another long password');
+    assert.match(s.files.state.doc.people['ana']!.passwordHash, /^zthr1:/);
+    await assert.rejects(s.files.signIn('ana', PASS), NotSignedIn);
+    assert.equal((await s.files.signIn('ana', 'another long password')).person.id, 'ana');
   } finally {
     await s.close();
   }
