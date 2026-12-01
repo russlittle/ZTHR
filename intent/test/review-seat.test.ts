@@ -8,10 +8,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, sign as edSign } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { assertKmsHost, crc32c, kmsSshSign, signRecord, sshKeyFromPem, sshLineFromPem } from '../src/governance/kms.ts';
@@ -26,9 +26,16 @@ const FIXTURE = JSON.parse(readFileSync(join(HERE, 'fixtures', 'deepseek-v4.1-fl
 // ---------------------------------------------------------------------------------------------------------------------
 // A repository to review, and the services answered offline.
 
+/** Every repository a test makes, removed when the file's tests are done. */
+const made: string[] = [];
+after(() => {
+  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
 class Repo {
   readonly dir = mkdtempSync(join(tmpdir(), 'zthr-seat-'));
   constructor() {
+    made.push(this.dir);
     this.git('init', '-q', '-b', 'main');
   }
   git(...a: string[]): string {
