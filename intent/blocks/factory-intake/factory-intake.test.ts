@@ -55,7 +55,7 @@ test('authoring mistakes are each named in a sentence', () => {
   assert.deepEqual(checkIntake({ ...def, version: 1.5 }), ['the version must be a whole number from 1']);
   assert.deepEqual(checkIntake({ ...def, id: '-x' }), ['the form id "-x" must be lower case letters, digits and dashes']);
   assert.deepEqual(checkIntake({ ...def, id: 'a'.repeat(65) }).length, 1);
-  assert.deepEqual(checkIntake({ ...def, id: 'a'.repeat(64) }), []);
+  assert.deepEqual(checkIntake({ ...def, id: 'a'.repeat(63) }), [], 'the longest a tenant id may be');
   assert.deepEqual(checkIntake({ ...def, sections: [{ id: 'S', title: 't', who: ' ', intro: '', items: [] }] }), ['the section id "S" must be lower case letters, digits and dashes', 'section "S" has no items', 'section "S" does not say who could answer it']);
   assert.deepEqual(checkIntake({ ...def, sections: [def.sections[0]!, { ...def.sections[1]!, id: 'registrar' }] }), ['the id "registrar" is used twice']);
   assert.deepEqual(checkIntake(withItem({ id: 'registrar' })), ['the id "registrar" is used twice']);
@@ -360,4 +360,9 @@ test('what the factory proposed and the person accepted is confirmed by id, not 
   const noted = toSource(drawnDef, sub({ replies: { fee: { state: 'given', value: 'In Banner', note: 'via the bursar' } } }), 't');
   assert.ok(noted.includes('- Confirmed as the factory proposed: posts.\n- Where is the fee charged?: In Banner (the factory’s recommendation, accepted). Note: via the bursar'), noted);
   assert.ok(!toSource(drawnDef, sub({ replies: { posts: { state: 'ask', name: 'P', email: 'p@e.edu' }, fee: { state: 'given', value: 'In the tool' } } }), 't').includes('Confirmed as'));
+});
+
+test('a form id is a tenant id: it names what the receiver keeps for the form, so one rule decides both', () => {
+  for (const id of ['a', 'my--form', 'x'.repeat(64)]) assert.deepEqual(checkIntake({ ...def, id }), [`the form id "${id}" must be lower case letters, digits and dashes`], id);
+  for (const id of ['ab', 'my-form', 'x'.repeat(63)]) assert.deepEqual(checkIntake({ ...def, id }), [], id);
 });
