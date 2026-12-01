@@ -28,6 +28,7 @@ import { review } from '../review.ts';
 import { history, issue, load } from '../workspace.ts';
 import { REQUIRED_CHECKS, REVIEW_FAMILIES, TIERS, tierOf, UNWRITABLE, type Role, type Tier } from './duties.ts';
 import { caseOf, cases, classify, closeFixed, delegation, event, failure, type Cause, type DatumLike } from './correct.ts';
+import { validate, type Schema as McpSchema } from '../../blocks/mcp/index.ts';
 import { budgetState } from './cost.ts';
 import { familyOfModel } from './families.ts';
 import {
@@ -1001,32 +1002,6 @@ export const setGuide = (g: (r: Role) => string) => {
   guideFor = g;
 };
 
-function validate(s: Schema, v: unknown, at: string, out: string[]): void {
-  const t = Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
-  const want = s.type === 'integer' ? 'number' : s.type;
-  if (t !== want || (s.type === 'integer' && !Number.isInteger(v))) {
-    out.push(`${at} must be ${s.type}`);
-    return;
-  }
-  if (s.enum && !s.enum.includes(v as string)) out.push(`${at} must be one of ${s.enum.join(', ')}`);
-  if (s.type === 'string' && s.maxLength && (v as string).length > s.maxLength) out.push(`${at} is longer than ${s.maxLength} characters`);
-  if (s.type === 'number' || s.type === 'integer') if (s.minimum !== undefined && (v as number) < s.minimum) out.push(`${at} must be at least ${s.minimum}`);
-  if (s.type === 'array') {
-    if (s.maxItems && (v as unknown[]).length > s.maxItems) out.push(`${at} has more than ${s.maxItems} items`);
-    (v as unknown[]).forEach((x, k) => s.items && validate(s.items, x, `${at}[${k}]`, out));
-  }
-  if (s.type === 'object' && s.properties) {
-    const o = v as Record<string, unknown>;
-    for (const r of s.required ?? []) if (o[r] === undefined) out.push(`${at}.${r} is required`);
-    for (const [k, x] of Object.entries(o)) {
-      const ps = s.properties[k];
-      if (!ps) {
-        if (s.additionalProperties === false) out.push(`${at}.${k} is not an input of this tool`);
-      } else validate(ps, x, `${at}.${k}`, out);
-    }
-  }
-}
-
 export type Result = { ok: true; value: unknown } | { ok: false; refused: true; why: string; instead: string } | { ok: false; refused: false; why: string };
 
 /** Call one tool as the session's role. Refuses tools the role does not have, bad input, and anything credential-shaped. */
@@ -1042,8 +1017,8 @@ export function call(c: Context, name: string, input: Record<string, unknown> = 
   if (tool.roles !== 'all' && !tool.roles.includes(c.session.role)) return no(`${/^[aeiou]/.test(c.session.role) ? 'an' : 'a'} ${c.session.role} does not ${name}`, `It belongs to: ${tool.roles.join(', ')}.`);
   const secret = scan(raw, 'input');
   if (secret.length) return no(`the input holds something shaped like a ${secret[0]!.shape}`, 'Never pass a credential. Name the secret by its Secret Manager name instead.');
-  const problems: string[] = [];
-  validate(tool.input, input, 'input', problems);
+  // The same check the MCP server and the agent loop make: the mcp block's.
+  const problems = validate(tool.input as unknown as McpSchema, input, 'input');
   if (problems.length) return no(problems.join('; '), 'Fix the input to match the tool’s schema.');
   try {
     const value = tool.handle(c, input);
