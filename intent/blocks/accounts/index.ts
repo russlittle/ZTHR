@@ -14,10 +14,14 @@
  * and refused when anyone asks about their own access. rows() and restore() carry an organisation's people to and
  * from a store.
  *
- * Authority stays in its organisation. An admin of one organisation pauses or closes the membership there; the
- * account itself is deactivated or offboarded only when that organisation is the last it belongs to. A paused
- * membership grants nothing until resumed; a closed one is kept as a record in that organisation alone, so each
- * organisation lists its own people, closed ones included, and never anyone else's.
+ * Authority stays in its organisation. An admin of one organisation pauses, resumes and closes the membership
+ * there and nothing else: another organisation's membership is never touched, and only the platform (deactivate,
+ * reactivate) changes the account itself, except that closing a person's last membership offboards the account.
+ * A paused membership grants nothing until its own organisation resumes it, and a person paused everywhere they
+ * belong cannot sign in. Pausing or closing a membership ends the person's elevations (they are not scoped to an
+ * organisation) and revokes what they hold in that organisation (revokeIn). A closed membership is kept as a
+ * record in that organisation alone, so each organisation lists its own people, closed ones included, and never
+ * anyone else's.
  */
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -114,6 +118,8 @@ export interface Hooks {
   readonly announce?: (e: Elevation) => Promise<void>;
   /** Remove everything a person was given outside memberships (shares, keys, devices) when they are offboarded. */
   readonly revokeAll?: (account: string) => Promise<void>;
+  /** End what a person holds in one organisation (its sessions, grants) when that organisation pauses or closes them. */
+  readonly revokeIn?: (account: string, org: string) => Promise<void>;
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -253,6 +259,7 @@ export class Accounts {
 
   /** Invites someone into an organisation with a role (only an owner grants "owner"); they set a password when they accept. */
   async invite(by: string, org: string, email: string, role: string): Promise<Account> {
+    if (this.accounts.get(by)?.state !== 'active') throw new Refused('only an active account invites people');
     const mine = this.rolesIn(by, org);
     if (!mine.some((r) => r === 'owner' || r === 'admin')) throw new Refused('only an owner or admin invites people');
     if (role === 'owner' && !mine.includes('owner')) throw new Refused('only an owner makes someone an owner');
@@ -373,7 +380,8 @@ export class Accounts {
 
   /** The roles of an active owner or admin of the organisation, who is not asking about themselves; or refused. */
   private manager(by: string, org: string, target?: string): string[] {
-    if (this.accounts.get(by)?.state !== 'active') throw new Refused('only an active account manages people');
+    const here = this.memberships.find((m) => m.org === org && m.account === by);
+    if (this.accounts.get(by)?.state !== 'active' || here?.paused) throw new Refused('only an active account manages people');
     const mine = this.rolesIn(by, org);
     if (!mine.some((r) => r === 'owner' || r === 'admin')) throw new Refused('only an owner or admin manages people');
     if (target === by) throw new Refused('nobody changes their own access');
@@ -433,6 +441,8 @@ export class Accounts {
     if (!verified) throw new Refused('that address is not verified');
     const a = this.byEmail(email);
     if (!a) throw new Refused('that address is not invited');
+    const mine = this.memberships.filter((m) => m.account === a.id);
+    if (mine.length && mine.every((m) => m.paused)) throw new Refused('this account is not active');
     if (a.state === 'invited') {
       a.state = 'active';
       a.emailConfirmed = true;
@@ -450,37 +460,30 @@ export class Accounts {
     void this.h.record?.(by, 'set-role', account, { org, role });
   }
 
-  /**
-   * Closes the door on a member, invited or active, keeping everything; resume() opens it again. When the person
-   * belongs to other organisations too, only the membership here is paused and the account is left as it is.
-   */
+  /** What a person loses when an organisation pauses or closes them: elevations, and what they hold there. */
+  private shut(account: string, org: string): Promise<void> | undefined {
+    this.leave(account, org);
+    this.endElevationsOf(account);
+    return this.h.revokeIn?.(account, org);
+  }
+
+  /** Closes the door on a member here, invited or active, keeping everything; resume() opens it again. */
   pause(by: string, org: string, account: string): void {
     this.manager(by, org, account);
     const m = this.member(org, account);
     if (m.paused) throw new Refused('already paused here');
-    if (this.elsewhere(org, account)) {
-      m.paused = true;
-      this.leave(account, org);
-      void this.h.record?.(by, 'pause', account, { org });
-      return;
-    }
-    const a = this.accounts.get(account)!;
-    if (a.state !== 'invited') return this.deactivate(by, account);
-    a.state = 'deactivated';
-    void this.h.record?.(by, 'deactivate', account);
+    m.paused = true;
+    void this.shut(account, org);
+    void this.h.record?.(by, 'pause', account, { org });
   }
 
-  /** Opens the door again: the membership here, or the account when this is its one organisation. */
+  /** Opens the door here again: only the organisation that paused a membership resumes it. */
   resume(by: string, org: string, account: string): void {
     this.manager(by, org, account);
     const m = this.member(org, account);
-    if (m.paused) {
-      delete m.paused;
-      void this.h.record?.(by, 'resume', account, { org });
-      return;
-    }
-    if (this.accounts.get(account)!.state === 'deactivated' && this.elsewhere(org, account)) throw new Refused('their account is paused for every organisation they belong to');
-    this.reactivate(by, account);
+    if (!m.paused) throw new Refused('not paused here');
+    delete m.paused;
+    void this.h.record?.(by, 'resume', account, { org });
   }
 
   /**
@@ -492,7 +495,7 @@ export class Accounts {
     const m = this.member(org, account);
     if (!this.elsewhere(org, account)) return this.offboard(by, account);
     this.closeMembership(this.memberships.indexOf(m));
-    this.leave(account, org);
+    await this.shut(account, org);
     await this.h.record?.(by, 'close', account, { org });
   }
 
@@ -514,10 +517,12 @@ export class Accounts {
     for (const r of rows) {
       const email = norm(r.email);
       if (this.byEmail(email)) throw new Refused(`${email} is listed twice`);
-      const a: Account = { id: this.id('acct'), email, name: r.name, state: r.state, emailConfirmed: r.state !== 'invited', created: r.since };
+      // A person kept as paused is a paused membership: the organisation paused them, not the account.
+      const paused = r.state === 'deactivated';
+      const a: Account = { id: this.id('acct'), email, name: r.name, state: paused ? 'active' : r.state, emailConfirmed: r.state !== 'invited', created: r.since };
       this.accounts.set(a.id, a);
       if (r.state === 'offboarded') this.closed.push({ org, account: a.id, since: r.since });
-      else this.memberships.push({ org, account: a.id, roles: [...r.roles], since: r.since, ...(r.invitedBy ? { invitedBy: r.invitedBy } : {}) });
+      else this.memberships.push({ org, account: a.id, roles: [...r.roles], since: r.since, ...(r.invitedBy ? { invitedBy: r.invitedBy } : {}), ...(paused ? { paused: true as const } : {}) });
     }
   }
 }
