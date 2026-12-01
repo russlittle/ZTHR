@@ -457,3 +457,18 @@ test('planted: Class II releases that change what the holder signed, judged on m
   const ok = await issue({ ...rich(2, { tolerances: [{ ...TOLERANCES[0]!, tolerance: 'within 12 hours', range: { kind: 'time', maxMs: DAY / 2 } }, ...TOLERANCES.slice(1)], ratchets: [{ ...RATCHETS[0]!, floor: 80 }] }), [`${CPL}/ws/releases/rev-2/notes.md`]: 'Example: a portfolio sent Monday morning is decided by Monday night.\n' });
   assert.equal(ok.state, 'pass', ok.problems.join('\n'));
 });
+
+test('planted: genesis step 5 reads the required checks where live-rules.json keeps them (branches.<branch>.required_checks)', async () => {
+  // Round 4 (A): genesisMissing read rulesets[].required_checks, which the file does not have, so adding the check as
+  // instructed still reported it missing.
+  const { genesisMissing, PINNED_CHECK } = await import('../tools/genesis.ts');
+  const real = JSON.parse(readFileSync(new URL('../../control/live-rules.json', import.meta.url), 'utf8')) as { branches: Record<string, { pull_request?: boolean; required_checks: string[] }> };
+  const r = new Repo();
+  r.write({ 'control/live-rules.json': `${JSON.stringify(real, null, 1)}\n` });
+  r.commit('the live rules as they are', HOLDER);
+  assert.ok(genesisMissing(r.dir).some((m) => m.includes(PINNED_CHECK)), 'not yet required');
+  for (const b of Object.values(real.branches)) if (b.pull_request) b.required_checks.push(`${PINNED_CHECK} (app 15368)`);
+  r.write({ 'control/live-rules.json': `${JSON.stringify(real, null, 1)}\n` });
+  r.commit('the pinned judge required on every branch that takes pull requests', HOLDER);
+  assert.ok(!genesisMissing(r.dir).some((m) => m.includes(PINNED_CHECK)), genesisMissing(r.dir).join('\n'));
+});
