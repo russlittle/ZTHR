@@ -40,8 +40,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/egress"
+      ]
     },
     {
       "name": "evidence",
@@ -53,8 +52,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/evidence"
+      ]
     },
     {
       "name": "explore",
@@ -66,8 +64,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/explore"
+      ]
     },
     {
       "name": "gates",
@@ -79,8 +76,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/gates"
+      ]
     },
     {
       "name": "intent",
@@ -94,8 +90,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/intent"
+      ]
     },
     {
       "name": "models",
@@ -107,8 +102,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/models"
+      ]
     },
     {
       "name": "operator",
@@ -120,8 +114,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/operator"
+      ]
     },
     {
       "name": "plain-language",
@@ -133,8 +126,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/plain-language"
+      ]
     },
     {
       "name": "privacy",
@@ -146,8 +138,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/privacy"
+      ]
     },
     {
       "name": "review",
@@ -162,8 +153,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/review"
+      ]
     },
     {
       "name": "runtime",
@@ -177,8 +167,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/runtime"
+      ]
     },
     {
       "name": "store",
@@ -190,8 +179,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/store"
+      ]
     },
     {
       "name": "twin-service",
@@ -203,8 +191,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/twin-service"
+      ]
     },
     {
       "name": "twins",
@@ -216,8 +203,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/twins"
+      ]
     },
     {
       "name": "ui",
@@ -229,8 +215,7 @@
         "conflicts",
         "companions",
         "secrets"
-      ],
-      "home": "intent/library/packages/ui"
+      ]
     },
     {
       "name": "resilience",
