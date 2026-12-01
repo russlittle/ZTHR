@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { prepare } from '../src/pipeline.ts';
@@ -9,6 +8,7 @@ import { gauges, msFrom, release } from '../src/release.ts';
 import { rangeOf, startingRatchets, workingRanges } from '../src/tolerance.ts';
 import { answer, history, init, issue, addReading } from '../src/workspace.ts';
 import { crc32, zip } from '../src/zip.ts';
+import { tempDir } from './tmp-dirs.ts';
 
 const fx = (n: string) => readFileSync(new URL(`fixtures/${n}`, import.meta.url), 'utf8');
 const fxPath = (n: string) => new URL(`fixtures/${n}`, import.meta.url).pathname;
@@ -100,7 +100,7 @@ test('the stepper shows where the intent is, as text and as an accessible list w
 });
 
 test('a workspace keeps the work between sittings and issues numbered revisions, refusing one without a reason', () => {
-  const dir = join(mkdtempSync(join(tmpdir(), 'intent-')), 'ws');
+  const dir = join(tempDir('intent-'), 'ws');
   const ws = init(dir, [fxPath('rough.md')]);
   addReading(ws, fxPath('reading-a.json'));
   addReading(ws, fxPath('reading-b.json'));
