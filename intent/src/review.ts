@@ -11,13 +11,14 @@ import { framework } from './outcomes.ts';
 import { schemaOf } from './schema.ts';
 import { FRAMEWORKS, forbiddenFields, scopeOf } from './compliance.ts';
 import type { Ballooned } from './frame.ts';
+import { draftHire, hireLines } from './hire.ts';
 import { chosenJourneys, neededKinds, suggestJourneys } from './journeys.ts';
 import { manifest } from './manifest.ts';
 import type { Prepared } from './pipeline.ts';
 import { outcomeGauges, type Gauge } from './release.ts';
 
 /** Where a finding is fixed: a balloon, a question, a view, or your words. */
-export type Fix = { kind: 'balloon'; balloon: number } | { kind: 'question'; id: string } | { kind: 'view'; view: 'plan' | 'build' | 'map' | 'hire' | 'outcomes' | 'information' | 'compliance' } | { kind: 'words'; add: string };
+export type Fix = { kind: 'balloon'; balloon: number } | { kind: 'question'; id: string } | { kind: 'view'; view: 'plan' | 'build' | 'map' | 'outcomes' | 'information' | 'compliance' } | { kind: 'words'; add: string };
 
 export interface Check {
   readonly id: string;
@@ -163,7 +164,7 @@ export function review(p: Prepared): Review {
         c('tolerances', !loose.length, 'Every measure says how close is close enough', `${loose.length} measure${loose.length === 1 ? '' : 's'} with no tolerance`, 'A measure with no tolerance cannot fail, so it proves nothing.', loose[0] ? q((id) => id.endsWith(loose[0]!.id)) ?? { kind: 'balloon', balloon: loose[0].balloon } : undefined),
         c('nongoals', st.some((s) => s.slot === 'nonGoals'), 'What is left out on purpose is said', 'Nothing is left out on purpose', 'Saying what it will not do stops the factory gold-plating.', { kind: 'words', add: 'It will not: ' }),
         c('framework', outcomes.length > 0 && !unset.length, 'Every outcome is assessed, judged on criteria, held to a target and documented, before it is built', `${unset.length} outcome${unset.length === 1 ? '' : 's'} still need${unset.length === 1 ? 's' : ''} ${unset[0]?.missing[0] ?? 'its assessments set'}`, 'Set the measure before the build, and nobody can bend it to fit what happened.', q((id) => id.startsWith('pair:achieved:')) ?? { kind: 'view', view: 'outcomes' }),
-        c('hire', !!hire, 'Framed as a hire: the job, a good job, a good year', 'Not framed as a hire: no job, good job or good year stated', 'Leaders judge it the way they judge any hire.', { kind: 'view', view: 'hire' }),
+        c('hire', !!hire, 'Framed as a hire: the job, a good job, a good year', 'Not framed as a hire: no job, good job or good year stated', 'Leaders judge it the way they judge any hire.', { kind: 'words', add: `## The hire\n\n${hireLines(draftHire(st.filter((s) => s.slot === 'people').map((s) => s.text).slice(0, 2).join(' and '), p.model.end ?? '')).join('\n')}\n` }),
       ],
       grade: '',
     },

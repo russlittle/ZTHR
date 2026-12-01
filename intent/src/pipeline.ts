@@ -175,9 +175,11 @@ export function prepare(input: Input): Prepared {
   // What the person wrote in a structured form is theirs, verbatim.
   for (const r of model.requirements) statements.push({ id: r.id, slot: 'constraints', text: r.text, words: r.text, state: 'confirmed', supplied: { kind: 'person', origin: r.origin } });
   // Lines the person labelled with their slot are theirs, in that slot.
-  model.labelled.forEach((l, i) =>
-    statements.push({ id: `L${i + 1}`, slot: l.slot, text: l.text, words: l.text, state: 'confirmed', supplied: { kind: 'person', origin: l.origin } }),
-  );
+  // A labelled measure written as "what (how close)" keeps its tolerance apart, as a picked one does.
+  model.labelled.forEach((l, i) => {
+    const t = l.slot === 'measures' ? /^(.*\S)\s+\(([^()]+)\)$/.exec(l.text) : null;
+    statements.push({ id: `L${i + 1}`, slot: l.slot, text: t ? t[1]! : l.text, words: l.text, state: 'confirmed', supplied: { kind: 'person', origin: l.origin }, ...(t ? { tolerance: t[2]! } : {}) });
+  });
   for (const e of model.examples) {
     const text = [e.given && `given ${e.given}`, e.when && `when ${e.when}`, `then ${e.then}`].filter(Boolean).join(', ');
     statements.push({ id: e.id, slot: 'measures', text, words: text, tolerance: 'exactly as stated', state: 'confirmed', supplied: { kind: 'person', origin: e.origin } });
@@ -327,7 +329,9 @@ export function prepare(input: Input): Prepared {
       continue;
     }
     const v = answers[q.id]?.yes ? q.choices?.[0] : said(q.id)[0];
-    if (v && q.slot) statements.push(personSays(q.slot, v, q.id));
+    const m = v ? q.means?.[v] : undefined;
+    if (m) statements.push({ ...personSays(m.slot, m.text, q.id), ...(m.mark ? { mark: m.mark } : {}) });
+    else if (v && q.slot) statements.push(personSays(q.slot, v, q.id));
   }
   // A gap already offered as one reading's proposal is not asked a second time from nothing.
   const proposed = new Set(questions.filter((q) => q.id.startsWith('one:')).map((q) => q.slot));

@@ -1,3 +1,11 @@
 {
-  "pair:achieved:P3": { "pick": "nine in ten people" }
+  "pair:achieved:P3": {
+    "pick": "nine in ten people"
+  },
+  "pair:never:P7": {
+    "picks": [
+      "Never: coordinator see more about volunteers than their part needs",
+      "Never: coordinator change or delete what volunteers gave"
+    ]
+  }
 }
