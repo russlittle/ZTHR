@@ -5,19 +5,26 @@
  *
  *   POST /v1/<form>/files?item=<id>&name=<file name>   the bytes as the body; answers the key and what it found
  *   POST /v1/<form>/submit                             the reply as JSON; answers when it was received
- *   GET  /healthz
+ *   GET  /health                                       {"ok": true} (not /healthz, which Cloud Run keeps for itself)
  *
  * Every file is checked before a byte is kept: the name (uploadsafe), the kind the item asks for, the size, what
  * its first bytes really are (a program is refused whatever it is called), and, where its text can be read
  * (textfile), signs of student details. A file with signs is not kept unless the sender has looked and confirms
  * it holds none. A reply is checked against the same definition the page used (factory-intake), and each file it
  * lists must be one this receiver kept, at the size it kept.
+ *
+ * Only the listed pages may send (cors-cookies, to the Fetch standard); every answer carries the security headers
+ * for an API (secheaders); an unexpected failure is logged as one structured, redacted line with the request's
+ * trace (observe), and the sender is told nothing more than that it failed.
  */
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Cors } from '../../intent/blocks/cors-cookies/index.ts';
 import { checkSubmission, delegations, type IntakeDef, type Submission } from '../../intent/blocks/factory-intake/index.ts';
 import type { ObjectStore } from '../../intent/blocks/objects/index.ts';
+import { Logger, withTrace } from '../../intent/blocks/observe/index.ts';
 import { Limited, Limiter } from '../../intent/blocks/ratelimit/index.ts';
+import { headers as securityHeaders } from '../../intent/blocks/secheaders/index.ts';
 import { read as readText } from '../../intent/blocks/textfile/index.ts';
 import { checkName, checkSize, inspect, screen, Unsafe } from '../../intent/blocks/uploadsafe/index.ts';
 
@@ -40,7 +47,16 @@ export interface Options {
   /** Proxies in front whose X-Forwarded-For entry is trusted: 1 on Cloud Run. */
   readonly proxyHops?: number;
   readonly now?: () => number;
+  /** Where unexpected failures are written; one JSON line each, to standard output by default. */
+  readonly log?: Logger;
 }
+
+/**
+ * The API set from secheaders, with three settings this receiver needs: the page on zthr.ai reads the answer from
+ * another origin (cross-origin resource policy), nothing kept here is a link to follow (no referrer at all), and no
+ * answer may be cached.
+ */
+const SECURITY: Readonly<Record<string, string>> = { ...securityHeaders({ api: true }), 'cross-origin-resource-policy': 'cross-origin', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' };
 
 class Refused extends Error {
   readonly status: number;
@@ -81,6 +97,8 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
   const used = new Map<string, number>();
   const formBytes = o.formBytes ?? 2 * 1024 ** 3;
   const hops = o.proxyHops ?? 1;
+  const log = o.log ?? new Logger();
+  const cors = new Cors({ origins: o.origins, allowedHeaders: ['content-type', 'x-confirm-no-student-details'] });
 
   const address = (req: IncomingMessage) => {
     const xff = String(req.headers['x-forwarded-for'] ?? '')
@@ -90,25 +108,22 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
     return (hops > 0 ? xff[xff.length - hops] : undefined) ?? req.socket.remoteAddress ?? 'unknown';
   };
 
-  return async (req, res) => {
-    const origin = String(req.headers.origin ?? '');
-    const allowed = o.origins.includes(origin);
+  const answer = async (req: IncomingMessage, res: ServerResponse) => {
+    const asked = cors.check({ method: req.method ?? 'GET', headers: Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : v])) });
     const send = (status: number, value: unknown) => {
-      const headers: Record<string, string> = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'cross-origin' };
-      if (allowed) Object.assign(headers, { 'access-control-allow-origin': origin, vary: 'Origin' });
-      res.writeHead(status, headers).end(JSON.stringify(value));
+      res.writeHead(status, { ...SECURITY, 'content-type': 'application/json; charset=utf-8', ...asked.headers }).end(JSON.stringify(value));
     };
     try {
       const url = new URL(req.url ?? '/', 'http://intake');
-      if (req.method === 'GET' && url.pathname === '/healthz') return send(200, { ok: true });
+      if (req.method === 'GET' && url.pathname === '/health') return send(200, { ok: true });
       if (req.method === 'OPTIONS') {
-        if (!allowed) return send(403, { error: 'this page may not send here' });
-        res.writeHead(204, { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type, x-confirm-no-student-details', 'access-control-max-age': '600', vary: 'Origin' }).end();
+        if (asked.action !== 'preflight') return send(403, { error: 'this page may not send here' });
+        res.writeHead(204, { ...SECURITY, ...asked.headers }).end();
         return;
       }
       const m = /^\/v1\/([a-z0-9-]{1,64})\/(files|submit)$/.exec(url.pathname);
       if (req.method !== 'POST' || !m) throw new Refused(404, 'nothing here');
-      if (!allowed) throw new Refused(403, 'this page may not send here');
+      if (asked.action !== 'allow') throw new Refused(403, 'this page may not send here');
       const form = o.forms.get(m[1]!);
       if (!form) throw new Refused(404, 'there is no such form');
       limiter.take(address(req));
@@ -159,8 +174,13 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
         res.setHeader('retry-after', String(Math.ceil(e.retryAfterMs / 1000)));
         return send(429, { error: 'too many requests; please wait a moment and try again' });
       }
-      console.error(JSON.stringify({ severity: 'ERROR', message: (e as Error).message }));
+      log.error('intake: an unexpected failure', { error: e, path: req.url?.split('?')[0] });
       return send(500, { error: 'something went wrong on our side; please try again' });
     }
+  };
+
+  return async (req, res) => {
+    const parent = req.headers.traceparent;
+    await withTrace({ name: 'intake', ...(typeof parent === 'string' ? { traceparent: parent } : {}) }, () => answer(req, res));
   };
 }
