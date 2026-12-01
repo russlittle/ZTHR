@@ -8,6 +8,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { generateKeyPairSync, sign as edSign, type KeyObject } from 'node:crypto';
+import { armor, parseKey, signedData, sshString } from '../src/governance/sshsig.ts';
+import { CERT_NAMESPACE, certReviewMessage, localCertSigner } from '../src/agents/cert-signer.ts';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { mutantKey, occurrenceKeys, type BlockResult, type Mutant, type Ruling, type Verdict } from '../../tools/mutation/lib.ts';
@@ -52,6 +55,19 @@ const run = (model: string, runId: string) => ({ model, runId });
 const author = run('claude-opus-4-5', 'author-1');
 const certifier = run('claude-sonnet-4-5', 'cert-1');
 const KEY = Buffer.alloc(32, 7);
+/** An Ed25519 key as the gauge reads it: the private key, and the ssh-ed25519 line a person registers. */
+const edKeyPair = (comment: string) => {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const raw = Buffer.from(publicKey.export({ format: 'jwk' }).x!, 'base64url');
+  return { privateKey, line: `ssh-ed25519 ${Buffer.concat([sshString('ssh-ed25519'), sshString(raw)]).toString('base64')} ${comment}` };
+};
+const CERT_KEY = edKeyPair('zthr cert-review');
+const SEAT_KEY = edKeyPair('zthr review-seat');
+const STRANGER_KEY = edKeyPair('someone');
+const SIGNERS = { cert: CERT_KEY, seat: SEAT_KEY, stranger: STRANGER_KEY };
+const PEOPLE = { people: ['russ'], keys: {}, reviewers: { 'cert-review': [CERT_KEY.line], 'review-seat': [SEAT_KEY.line] } };
+/** Signs a review row as the API does, with the key given. */
+const signRow = (row: ReviewRecord, k: { privateKey: KeyObject; line: string }) => armor(parseKey(k.line)!, edSign(null, signedData(CERT_NAMESPACE, 'sha512', certReviewMessage(row)), k.privateKey), CERT_NAMESPACE);
 const ev = (text: string) => [{ kind: 'command', command: 'node --test blocks/demo/demo.test.ts', output: text }];
 const passed = (by = certifier) => ({ result: 'pass' as const, checkedBy: by, evidence: ev('ok') });
 
@@ -96,7 +112,7 @@ interface Reviewer {
   tree?: string;
   verdict?: 'pass' | 'block';
   /** Written straight into the ledger, as the API never would: with its log line (or none), and the tool and subject given. */
-  raw?: { logged?: boolean; tool?: string; subject?: 'block' | null };
+  raw?: { logged?: boolean; tool?: string; subject?: 'block' | null; sign?: keyof typeof SIGNERS };
   /** The block and hash it reviews, when not the demo block as it is. */
   block?: string;
   home?: string;
@@ -196,18 +212,23 @@ function tree(first: { killed: Mutant[]; survivors: Mutant[]; rulings?: Ruling[]
     const home = r.home ?? 'intent/blocks/demo';
     const findings = r.verdict === 'block' ? [{ what: 'wrong', severity: 'blocking' as const }] : [];
     if (!r.raw) {
-      const c: Context = { workspace: join(intent, 'certification/ledger'), factory: root, session, ledger, answer: { provider: r.provider ?? 'vertex', model: r.model, response: r.response ?? `resp-${r.agent}` } };
+      const c: Context = { workspace: join(intent, 'certification/ledger'), factory: root, session, ledger, certSigner: localCertSigner(CERT_KEY.line, CERT_KEY.privateKey), answer: { provider: r.provider ?? 'vertex', model: r.model, response: r.response ?? `resp-${r.agent}` } };
       const res = call(c, 'cert_review_submit', { block, home, hash: r.tree ?? closureHash(roots, join(intent, home.replace(/^intent\//, ''))), verdict: r.verdict ?? 'pass', checked: ['every criterion'], findings });
       assert.ok(res.ok, JSON.stringify(res));
       return;
     }
     if (r.raw.logged !== false) log(ledger, { session, tool: r.raw.tool ?? 'cert_review_submit', input: 'x', outcome: 'ok' });
     const subject = r.raw.subject === undefined ? { subject: 'block' as const } : r.raw.subject === null ? {} : { subject: r.raw.subject };
-    append(ledger, 'reviews.jsonl', { change: certChange(block, home), verdict: r.verdict ?? 'pass', checked: ['every criterion'], findings, by: session, at: ledger.now(), evidence: { provider: r.provider ?? 'vertex', model: r.model, response: r.response ?? `resp-${r.agent}`, tree: r.tree ?? hash, ...subject } } satisfies ReviewRecord);
+    const row: ReviewRecord = { change: certChange(block, home), verdict: r.verdict ?? 'pass', checked: ['every criterion'], findings, by: session, at: ledger.now(), evidence: { provider: r.provider ?? 'vertex', model: r.model, response: r.response ?? `resp-${r.agent}`, tree: r.tree ?? hash, ...subject } };
+    append(ledger, 'reviews.jsonl', r.raw.sign ? { ...row, signature: signRow(row, SIGNERS[r.raw.sign]) } : row);
   };
   (o.reviewers ?? REVIEWERS).forEach(review);
+  mkdirSync(join(root, 'control'), { recursive: true });
+  writeFileSync(join(root, 'control/people.json'), JSON.stringify(PEOPLE));
   git(root, 'init', '-q');
   const sha = commit(root);
+  // The trusted base: the commit whose control/people.json the certifier-review keys are read from.
+  (roots as { base?: string }).base = sha;
   const rec: CertRecord = {
     schema: 'zthr-block-cert/2',
     block: 'demo',
@@ -419,7 +440,7 @@ test('planted: a reviewer typed into the record with no review in the ledger doe
 });
 
 test('planted: a review written into the ledger without its call in the keyed log is refused', () => {
-  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: { logged: false } }] });
+  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: { logged: false, sign: 'cert' } }] });
   refused(roots, /holds 1 certification review\(s\) by rev-b but the keyed log records 0 cert_review_submit call/);
 });
 
@@ -433,13 +454,79 @@ test('planted: a ledger whose log was rewritten without the key is refused', () 
   refused(t.roots, /the ledger does not verify/);
 });
 
-test('planted: without the ledger key no review counts', () => {
+test('planted: a review carrying only the ledger HMAC never counts', () => {
+  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: {} }] });
+  refused(roots, /rev-b's review carries no certifier-review signature: an entry with only the ledger's HMAC never counts/);
+});
+
+test('without the ledger key, reviews signed with the registered key still count', () => {
   const { roots } = tree();
-  refused({ ...roots, ledgerKey: undefined }, /cannot be verified without its key/);
+  assert.deepEqual(check({ ...roots, ledgerKey: undefined }).refusals, []);
+});
+
+test('planted: a review signed by a key nobody registered is refused', () => {
+  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: { sign: 'stranger' } }] });
+  refused(roots, /rev-b's review does not verify against the certifier-review keys at the base: signed by SHA256:\S+, which is not a listed key/);
+});
+
+test('planted: a review signed by a key registered under another role is refused', () => {
+  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: { sign: 'seat' } }] });
+  refused(roots, /rev-b's review does not verify against the certifier-review keys at the base: signed by SHA256:\S+, which is not a listed key/);
+});
+
+test('planted: a signed review edited in the ledger is refused', () => {
+  const t = tree();
+  const p = join(t.ledger.dir, 'reviews.jsonl');
+  const lines = readFileSync(p, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as ReviewRecord & { checked: string[] });
+  lines[1]!.checked = ['nothing at all'];
+  writeFileSync(p, `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`);
+  commit(t.root);
+  refused(t.roots, /rev-b's review does not verify against the certifier-review keys at the base: the signature does not match what was signed/);
+});
+
+test('planted: a signed review recorded twice is refused as a replay', () => {
+  const t = tree();
+  const p = join(t.ledger.dir, 'reviews.jsonl');
+  const lines = readFileSync(p, 'utf8').trim().split('\n');
+  writeFileSync(p, `${[...lines, lines[1]].join('\n')}\n`);
+  commit(t.root);
+  refused({ ...t.roots, ledgerKey: undefined }, /rev-b's review is a replay: its signature is already in the ledger/);
+});
+
+test('planted: a key a change adds to people.json does not count until it is at the base', () => {
+  const t = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: { sign: 'stranger' } }] });
+  writeFileSync(join(t.root, 'control/people.json'), JSON.stringify({ ...PEOPLE, reviewers: { 'cert-review': [CERT_KEY.line, STRANGER_KEY.line] } }));
+  commit(t.root);
+  refused(t.roots, /rev-b's review does not verify .*which is not a listed key/);
+});
+
+test('planted: with no trusted base, no review counts', () => {
+  const { roots } = tree();
+  refused({ ...roots, base: null }, /evidence shows unknown.*no trusted base is given/);
+});
+
+test('planted: a base that registers no certifier-review key counts no review', () => {
+  const t = tree();
+  writeFileSync(join(t.root, 'control/people.json'), JSON.stringify({ ...PEOPLE, reviewers: { 'review-seat': [SEAT_KEY.line] } }));
+  const base = commit(t.root);
+  refused({ ...t.roots, base }, /evidence shows unknown.*no cert-review key is registered in control\/people\.json at the base/);
+});
+
+test('a certification review signature is an SSH signature ssh-keygen accepts', () => {
+  const row: ReviewRecord = { change: 'cert:x@intent/blocks/x', verdict: 'pass', checked: ['all'], findings: [], by: { role: 'reviewer', family: 'deepseek', agent: 'r' }, at: '2026-12-01T00:00:00.000Z' };
+  const sig = signRow(row, CERT_KEY);
+  const dir = mkdtempSync(join(tmpdir(), 'zthr-certify-sshsig-'));
+  made.push(dir);
+  writeFileSync(join(dir, 'msg'), certReviewMessage(row));
+  writeFileSync(join(dir, 'msg.sig'), sig);
+  writeFileSync(join(dir, 'allowed'), `reviewer ${CERT_KEY.line}\n`);
+  const r = spawnSync('ssh-keygen', ['-Y', 'verify', '-f', join(dir, 'allowed'), '-I', 'reviewer', '-n', CERT_NAMESPACE, '-s', join(dir, 'msg.sig')], { input: readFileSync(join(dir, 'msg')), encoding: 'utf8' });
+  if (r.error) return; // ssh-keygen is not installed here; the Node verifier is tested above
+  assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
 test('planted: a review of other files does not count', () => {
-  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, tree: 'f'.repeat(64), raw: {} }] });
+  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, tree: 'f'.repeat(64), raw: { sign: 'cert' } }] });
   refused(roots, /rev-b: not counted: .*not the checked tree/);
 });
 
@@ -449,7 +536,7 @@ test('planted: one model response counted for two reviewers is refused', () => {
 });
 
 test('planted: a model id that names no family does not count as a second family', () => {
-  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { agent: 'rev-d', model: 'mystery-7b', family: 'mystery', raw: {} }] });
+  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { agent: 'rev-d', model: 'mystery-7b', family: 'mystery', raw: { sign: 'cert' } }] });
   refused(roots, /rev-d: not counted: .*whose family is not known/);
 });
 
@@ -980,8 +1067,15 @@ test('a certification review is recorded through the API over the block record h
   assert.deepEqual(log.map((e) => [e.tool, e.outcome]), REVIEWERS.map(() => ['cert_review_submit', 'ok']));
 });
 
-const certCall = (t: Tree, input: Record<string, unknown>, answer: Context['answer'] | null = { provider: 'vertex', model: DEEPSEEK, response: 'r-1' }) =>
-  call({ workspace: join(t.intent, 'certification/ledger'), factory: t.root, session: { role: 'reviewer', family: 'deepseek', agent: 'rev-x' }, ledger: t.ledger, ...(answer ? { answer } : {}) }, 'cert_review_submit', { block: 'demo', home: 'intent/blocks/demo', hash: t.hash, verdict: 'pass', checked: ['all'], findings: [], ...input });
+const certCall = (t: Tree, input: Record<string, unknown>, answer: Context['answer'] | null = { provider: 'vertex', model: DEEPSEEK, response: 'r-1' }, signer = true) =>
+  call({ workspace: join(t.intent, 'certification/ledger'), factory: t.root, session: { role: 'reviewer', family: 'deepseek', agent: 'rev-x' }, ledger: t.ledger, ...(signer ? { certSigner: localCertSigner(CERT_KEY.line, CERT_KEY.privateKey) } : {}), ...(answer ? { answer } : {}) }, 'cert_review_submit', { block: 'demo', home: 'intent/blocks/demo', hash: t.hash, verdict: 'pass', checked: ['all'], findings: [], ...input });
+
+test('planted: the certification review tool refuses to record a review it cannot sign', () => {
+  const t = tree();
+  const r = certCall(t, {}, undefined, false);
+  assert.equal(r.ok, false);
+  assert.match(JSON.stringify(r), /holds no certifier-review key/);
+});
 
 test('planted: the certification review tool refuses a hash that is not the block as it is', () => {
   const t = tree();
@@ -1010,7 +1104,7 @@ test('planted: a review of a git tree does not stand in for a certification revi
 });
 
 test('planted: a review marked as a certification review but submitted by review_submit is refused', () => {
-  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: { tool: 'review_submit' } }] });
+  const { roots } = tree(undefined, { reviewers: [REVIEWERS[0]!, { ...REVIEWERS[1]!, raw: { tool: 'review_submit', sign: 'cert' } }] });
   refused(roots, /1 certification review\(s\) by rev-b but the keyed log records 0 cert_review_submit call/);
 });
 
