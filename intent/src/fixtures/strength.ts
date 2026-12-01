@@ -304,7 +304,7 @@ export function replay(repo: string, base: string, tree: string, tests: readonly
   }
   try {
     const list = [...texts.keys()];
-    const runs = runMany(list.map((p) => cwdOf(p)));
+    const runs = runMany(list.map((p) => cwdOf(p)), undefined, { cache: true });
     for (const [i, p] of list.entries()) {
       const r = runs[i]!;
       if (r.crashed || r.failed || r.timedOut || !r.sealed || r.exit !== 0) problems.push(`${p} (base version) ${r.crashed ? 'no longer loads' : r.failed ? `fails: ${r.failures.slice(0, 2).map((t) => `“${t}”`).join(', ')}` : r.timedOut ? 'timed out' : `did not run sealed (${r.tampered ?? `exit ${r.exit}`})`}`);
@@ -361,7 +361,7 @@ export function priorProofs(repo: string, base: string, tree: string): string[] 
   try {
     const present = gates.filter((g) => files.has(`intent/${g.file}`));
     for (const g of gates) if (!present.includes(g)) problems.push(`gate ${g.id}: its proof ${g.file} is not at the base`);
-    const runs = runMany(present.map((g) => ({ cwd: join(tree, 'intent'), file: g.file, args: [`--test-name-pattern=${g.pattern}`] })));
+    const runs = runMany(present.map((g) => ({ cwd: join(tree, 'intent'), file: g.file, args: [`--test-name-pattern=${g.pattern}`] })), undefined, { cache: true });
     for (const [i, g] of present.entries()) {
       const r = runs[i]!;
       if (r.crashed || r.failed || r.timedOut || !r.sealed) problems.push(`gate ${g.id}: a planted defect of the base gets through (${r.crashed ? 'its proof no longer loads' : r.failures.slice(0, 2).map((t) => `“${t}”`).join(', ')})`);

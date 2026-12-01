@@ -28,7 +28,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -534,7 +534,55 @@ export interface Job extends RunOptions {
  * Many sealed runs, several at once, for a caller that waits: a helper process (this module, run with --many) runs
  * them with runTestFileAsync and hands back every FileRun. Each run is the same sealed run runTestFile makes.
  */
-export function runMany(jobs: readonly Job[], concurrency = availableParallelism()): FileRun[] {
+export function runMany(jobs: readonly Job[], concurrency = availableParallelism(), o: { cache?: boolean } = {}): FileRun[] {
+  if (!o.cache) return runFresh(jobs, concurrency);
+  // A run that held is kept by the exact content it ran on (the working tree's git tree, the job, the plant): the same
+  // run on the same content is not made again. Only runs that held are kept, so a failure is always run afresh.
+  const cache = join(tmpdir(), 'zthr-run-cache');
+  const trees = new Map<string, string | null>();
+  const keyOf = (j: Job) => {
+    const root = confinement(j.cwd).read[0]!;
+    if (!trees.has(root)) trees.set(root, contentTree(root));
+    const t = trees.get(root);
+    return t ? createHash('sha256').update(JSON.stringify([t, relative(root, resolve(j.cwd)), j.file, j.args ?? [], j.planted ?? null, j.timeoutMs ?? null])).digest('hex') : null;
+  };
+  const keys = jobs.map(keyOf);
+  const hit = keys.map((k) => {
+    if (!k || !existsSync(join(cache, k))) return null;
+    try {
+      return JSON.parse(readFileSync(join(cache, k), 'utf8')) as FileRun;
+    } catch {
+      return null;
+    }
+  });
+  const todo = jobs.map((j, i) => ({ j, i })).filter(({ i }) => !hit[i]);
+  const ran = runFresh(todo.map(({ j }) => j), concurrency);
+  const out = [...hit] as (FileRun | null)[];
+  for (const [n, { i }] of todo.entries()) {
+    out[i] = ran[n]!;
+    if (keys[i] && holds(ran[n]!)) {
+      mkdirSync(cache, { recursive: true });
+      writeFileSync(join(cache, keys[i]!), JSON.stringify(ran[n]));
+    }
+  }
+  return out as FileRun[];
+}
+
+/** The working tree's content as one git tree id (tracked and untracked files, ignored ones aside), or null. */
+export function contentTree(root: string): string | null {
+  const dir = mkdtempSync(join(tmpdir(), 'zthr-index-'));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') };
+    if (spawnSync('git', ['read-tree', 'HEAD'], { cwd: root, env }).status !== 0) return null;
+    if (spawnSync('git', ['add', '-A'], { cwd: root, env }).status !== 0) return null;
+    const r = spawnSync('git', ['write-tree'], { cwd: root, env, encoding: 'utf8' });
+    return r.status === 0 ? r.stdout.trim() : null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function runFresh(jobs: readonly Job[], concurrency: number): FileRun[] {
   if (jobs.length <= 1 || concurrency <= 1) return jobs.map((j) => runTestFile(j.cwd, j.file, j));
   const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--many', String(concurrency)], { input: JSON.stringify(jobs), encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024 });
   try {
@@ -558,7 +606,6 @@ async function many(jobs: readonly Job[], concurrency: number): Promise<FileRun[
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--many') {
-  const { readFileSync } = await import('node:fs');
   const jobs = JSON.parse(readFileSync(0, 'utf8')) as Job[];
   process.stdout.write(JSON.stringify(await many(jobs, Number(process.argv[3]) || availableParallelism())));
 }

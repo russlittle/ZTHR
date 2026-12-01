@@ -97,6 +97,16 @@ export function intentBound(repo: string, base: string, test: string): string | 
   return null;
 }
 
+/** Where the governed path's time goes, phase by phase (printed by the command). */
+export const phases: [string, number][] = [];
+let phaseAt = 0;
+function phase(name: string): void {
+  const now = Date.now();
+  if (phases.length) phases[phases.length - 1]![1] = now - phaseAt;
+  phases.push([name, 0]);
+  phaseAt = now;
+}
+
 /** The lines of `path` the change added or rewrote, by number at the head. */
 function changedLines(repo: string, base: string, head: string, path: string): Set<number> {
   const out = new Set<number>();
@@ -306,6 +316,7 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
     if (!wt) return { state: 'not run', problems: [...problems, 'NOT RUN: the head could not be checked out to run the governed path'], judgement: j };
     try {
       const authorized = trailers(repo, mb, h, 'Datum-authorized');
+      phase('changed tests');
       // Tests that changed, and tests whose support changed: the old measure against the new, both run.
       for (const t of [...j.tests, ...affected]) {
         const before = changes.find((c) => c.path === t)?.before ?? showAt(repo, mb, t);
@@ -339,6 +350,7 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
           }
         }
       }
+      phase('new tests');
       // Tests the change adds: each must catch a defect planted in what it imports, and fail on no decoy.
       for (const t of newTests) {
         const inIntent = t.startsWith('intent/');
@@ -348,9 +360,11 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
         else if (c.verdict === 'red') problems.push(`${t}: ${c.why.join('; ')}`);
         else if (c.verdict === 'not run') problems.push(`NOT RUN: ${t}: ${c.why.join('; ')}`);
       }
+      phase('changed product lines');
       // The changed product code, scored: a defect planted in a changed line must be caught by a test that reaches it.
       // A product that only recognises its test's inputs leaves defects there that nothing catches.
       problems.push(...changedLinesProblems(repo, mb, h, wt.dir, j.kinds.product.filter((p) => /\.(ts|mts|js|mjs)$/.test(p) && !p.endsWith('.d.ts'))));
+      phase('workflows');
       // Workflows that changed: their old commands fail in turn.
       const dirs = foldersOf(wt.dir);
       for (const w of j.workflows) {
@@ -358,13 +372,16 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
         const after = showAt(repo, h, w);
         if (before !== null && after !== null) problems.push(...weakenedWorkflow(w, before, after, dirs).map((p) => `weakens a measure: ${p}`));
       }
+      phase('product tests');
       // The product: the base's tests that reach what changed, in their base versions, on the new product. A
       // product-only change is judged by running its tests, never by reading them.
       // (The judge runs every test file of the head, sealed, itself, so it asks for this only when it does not.)
       const productTests = j.kinds.product.length && o.replayProduct !== false ? testsReaching(repo, mb, j.kinds.product, graph).filter((t) => !j.tests.includes(t) && !affected.includes(t)) : [];
       if (productTests.length) problems.push(...replay(repo, mb, wt.dir, productTests, (p) => (p.startsWith('intent/') ? { cwd: join(wt.dir, 'intent'), file: p.slice('intent/'.length) } : { cwd: wt.dir, file: p })).map((p) => `the product, under its tests at the base: ${p}`));
+      phase('instruments');
       // Other instruments: the base's tests that reach them, in their base versions, on the head.
       if (j.instruments.length) problems.push(...replay(repo, mb, wt.dir, testsReaching(repo, mb, j.instruments, graph), (p) => (p.startsWith('intent/') ? { cwd: join(wt.dir, 'intent'), file: p.slice('intent/'.length) } : { cwd: wt.dir, file: p })).map((p) => `under the prior policy: ${p}`));
+      phase('base gate proofs');
       // The base's gates and their planted defects, on the head.
       if (j.controlTouched) problems.push(...priorProofs(repo, mb, wt.dir).map((p) => `under the prior policy: ${p}`));
     } finally {
@@ -379,7 +396,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const here = fileURLToPath(new URL('..', import.meta.url));
   const repo = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: here, encoding: 'utf8' }).stdout.trim();
   const base = deriveBase(repo);
+  const started = Date.now();
   const o = run(repo, base, 'HEAD', { nodeModules: join(here, 'node_modules') });
+  phase('end');
+  console.log(`  took ${Math.round((Date.now() - started) / 1000)} s: ${phases.filter(([n]) => n !== 'end').map(([n, ms]) => `${n} ${Math.round(ms / 1000)} s`).join(', ')}`);
   const k = o.judgement?.kinds;
   if (k) console.log(`  control ${k.control.length}, measurement ${k.measurement.length}, tests ${k.test.length}, generated ${k.generated.length}, product ${k.product.length}`);
   for (const c of o.challenges ?? []) console.log(`  ${c.path}: ${c.verdict}${c.kills ? ` (planted ${c.kills.planted}: the new caught ${c.kills.head}; of the ${c.kills.basePlanted} it missed, the old caught ${c.kills.base})` : ''}`);
