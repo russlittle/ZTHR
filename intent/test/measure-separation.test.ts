@@ -457,3 +457,20 @@ test('planted: an assertion gated on a variable that is never set, with filler a
   r.commit('the assertion steps aside; the count stays');
   failsWith(judged(r, b1), /intent\/test\/many\.test\.ts/);
 });
+
+test('planted: a moved unit-test expectation that touches no intent is Class II: the multi-family review confirms it, and no person is asked', () => {
+  // Round 4 (A): every moved expectation needed the holder's SSH signature, which made the holder a routine gate. The
+  // intent paper sends only Class I to the holder; a Class II move is confirmed by a reviewer of another model family.
+  const seat = testKey();
+  const { r, at } = sandbox();
+  r.write({ 'control/people.json': `${JSON.stringify({ people: ['holder'], keys: { holder: [] }, reviewers: { 'review-seat': [seat.line] } })}\n` });
+  const base = r.commit('the review seat is listed');
+  r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => x + 2;\n', 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace('41', '42') });
+  const sha = r.commit('the answer moves, as the issue asked');
+  const unreviewed = judged(r, base);
+  assert.notEqual(unreviewed.state, 'pass', 'with no review, a moved expectation does not pass');
+  const rec = JSON.stringify({ sha, tree: r.git('rev-parse', `${sha}^{tree}`).trim(), admitted: true, families: ['anthropic', 'google', 'deepseek'], base, reviewer: base });
+  r.write({ [`intent/factory/reviews/${sha}.json`]: rec, [`intent/factory/reviews/${sha}.json.sig`]: seat.sign(rec, 'zthr-review') });
+  r.commit('the review record', HOLDER);
+  passes(judged(r, base));
+});

@@ -273,3 +273,31 @@ test('the reporter printed nothing with a key in it', () => assert.doesNotMatch(
   assert.equal(r.failed, 0, `${JSON.stringify(r)}`);
   assert.ok(holds(r));
 });
+
+test('planted: review starts by itself on every pull request, and is judged against the pull request’s own base', () => {
+  // Round 4 (A): nothing started a review on a pull request, and the base was worked out against the default branch,
+  // so a pull request into any other branch could never match its record.
+  const wf = parseWorkflow(readFileSync(new URL('../../.github/workflows/review.yml', import.meta.url), 'utf8')) as { on?: Record<string, unknown> };
+  assert.ok(wf.on && 'pull_request_target' in wf.on, 'every pull request starts a review, run from the base’s own workflow');
+  const text = readFileSync(new URL('../../.github/workflows/review.yml', import.meta.url), 'utf8');
+  assert.match(text, /github\.event\.pull_request\.base\.sha/, 'the base is the pull request’s own');
+  assert.doesNotMatch(text, /merge-base "origin\/\$DEFAULT"/, 'never the default branch’s');
+});
+
+test('planted: a signed review record is read from where the review writes it, not only from the change’s tree', () => {
+  // Round 4 (A): records are committed to their own branch; the judge read them only from the change, so no pull
+  // request could ever carry its own record in and pass without a person.
+  const seat = testKey();
+  const r = new Repo();
+  r.write({ 'control/people.json': `${JSON.stringify({ people: ['russ'], keys: { russ: [] }, reviewers: { 'review-seat': [seat.line] } })}\n`, 'intent/src/app.ts': 'export const answer = 41;\n' });
+  const base = r.commit('base', HOLDER);
+  r.write({ 'intent/src/app.ts': 'export const answer = 42;\n' });
+  const sha = r.commit('the change', HOLDER);
+  const rec = JSON.stringify({ sha, tree: r.git('rev-parse', `${sha}^{tree}`).trim(), admitted: true, families: ['anthropic', 'google', 'deepseek'], base, reviewer: base });
+  r.git('checkout', '-q', '-b', 'review-records', base);
+  r.write({ [`intent/factory/reviews/${sha}.json`]: rec, [`intent/factory/reviews/${sha}.json.sig`]: seat.sign(rec, 'zthr-review') });
+  r.commit('Review record', HOLDER);
+  r.git('checkout', '-q', sha);
+  const v = reviewState(r.dir, base);
+  assert.equal(v.state, 'pass', v.why);
+});
