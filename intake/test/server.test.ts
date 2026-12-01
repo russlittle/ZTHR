@@ -221,3 +221,39 @@ test('the SHA-256 it answers is the one the store computed as the bytes went in'
     assert.deepEqual(asked, [{ algos: ['SHA256'], maxBytes: def.limits.fileBytes }]);
   });
 });
+
+test('the per-form byte cap holds when uploads arrive at once: each is reserved before it is kept', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const mem = memoryObjects();
+  const slow = { ...mem, put: async (b: Uint8Array, o?: { algos?: readonly string[]; maxBytes?: number }) => { await gate; return mem.put(b, o as never); } };
+  await serve({ forms: new Map([[def.id, { def, files: slow, replies }]]), formBytes: 1000 }, async (at) => {
+    const send = () => fetch(`${at}/v1/cpl/files?item=syllabi&name=a.txt`, { method: 'POST', headers: { origin: ORIGIN }, body: 'a'.repeat(600) });
+    const all = [send(), send(), send()];
+    await new Promise((r) => setTimeout(r, 200));
+    release();
+    const st = (await Promise.all(all)).map((r) => r.status).sort();
+    assert.deepEqual(st, [201, 507, 507], 'three 600-byte uploads against 1000 bytes: one is kept');
+  });
+});
+
+test('a reservation is given back when the store fails to keep the file', async () => {
+  let fail = true;
+  const mem = memoryObjects();
+  const flaky = { ...mem, put: async (b: Uint8Array, o?: { algos?: readonly string[]; maxBytes?: number }) => { if (fail) throw new Error('bucket hiccup'); return mem.put(b, o as never); } };
+  await serve({ forms: new Map([[def.id, { def, files: flaky, replies }]]), formBytes: 1000, log: new Logger({ write: () => undefined }) }, async (at) => {
+    const send = () => fetch(`${at}/v1/cpl/files?item=syllabi&name=a.txt`, { method: 'POST', headers: { origin: ORIGIN }, body: 'a'.repeat(600) });
+    assert.equal((await send()).status, 500);
+    fail = false;
+    assert.equal((await send()).status, 201, 'the failed upload holds no room');
+    assert.equal((await send()).status, 507);
+  });
+});
+
+test('behind a proxy, an X-Forwarded-For entry that is not an address is not believed: the connection is', async () => {
+  await serve({ rate: { burst: 2, perSecond: 0.001 }, now: () => 0 }, async (at) => {
+    const st: number[] = [];
+    for (let i = 0; i < 3; i++) st.push((await fetch(`${at}/health`, { headers: { 'x-forwarded-for': `made-up-${i}` } })).status);
+    assert.deepEqual(st, [200, 200, 429]);
+  });
+});
