@@ -28,7 +28,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -42,10 +42,13 @@ export function initialize(d) { planted = d.planted; asserts = d.asserts; }
 export async function resolve(spec, ctx, next) {
   const k = spec.replace(/^node:/, '');
   if (asserts[k] && !(ctx.parentURL ?? '').startsWith('data:')) return { url: asserts[k], shortCircuit: true };
+  // Code under test loads files and Node's own modules, never code carried in a URL.
+  if (/^(data|blob|https?|ftp|wss?):/i.test(spec)) throw new Error('the sealed test run does not load modules from ' + spec.slice(0, 12) + ' URLs');
   return next(spec, ctx);
 }
 export async function load(url, ctx, next) {
-  if (planted && url === planted.target) return { format: planted.format, source: planted.source, shortCircuit: true };
+  // Planted by the file it is, whatever query or fragment names it: no import can fetch the module unplanted.
+  if (planted && url.replace(/[?#].*$/s, '') === planted.target) return { format: planted.format, source: planted.source, shortCircuit: true };
   return next(url, ctx);
 }`;
 
@@ -55,19 +58,114 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire('file:///zthr-sealed.js');
 const Module = require('node:module');
+// The run's key arrives first on stdin, as 64 hex digits: it is turned into bytes held in this closure, and the bytes it
+// came in are zeroed. The planted defect, if any, follows as JSON.
+const fsMod = require('node:fs');
+const writeSync = fsMod.writeSync;
+const input = (() => { try { return fsMod.readFileSync(0); } catch { return null; } })();
+const KEY = new Uint8Array(32);
+let keyed = false;
 let given = null;
-try { given = JSON.parse(readFileSync(0, 'utf8') || 'null'); } catch { given = null; }
-// The run's key, held in this closure only: the reporter gets a function that signs with it, never the key.
-const key = given && typeof given.key === 'string' ? given.key : null;
-if (given) given.key = null;
-const writeSync = require('node:fs').writeSync;
-const createHmac = require('node:crypto').createHmac;
+if (input && input.length >= 65) {
+  const hexv = (c) => (c >= 48 && c <= 57 ? c - 48 : c >= 97 && c <= 102 ? c - 87 : -1);
+  keyed = true;
+  for (let i = 0; i < 32; i++) { const hi = hexv(input[2 * i]); const lo = hexv(input[2 * i + 1]); if (hi < 0 || lo < 0) keyed = false; KEY[i] = (hi << 4) | lo; }
+  try { given = JSON.parse(input.subarray(65).toString('utf8') || 'null'); } catch { given = null; }
+  input.fill(0);
+}
+// HMAC-SHA256 in this closure, on typed arrays and integer arithmetic only: nothing code under test can patch (a
+// prototype, JSON, crypto) is on the path from an event to its signature.
+const K256 = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+const sha256 = (bytes, n) => {
+  const total = ((n + 9 + 63) >>> 6) << 6;
+  const m = new Uint8Array(total);
+  for (let i = 0; i < n; i++) m[i] = bytes[i];
+  m[n] = 0x80;
+  const bits = n * 8;
+  m[total - 4] = (bits >>> 24) & 255; m[total - 3] = (bits >>> 16) & 255; m[total - 2] = (bits >>> 8) & 255; m[total - 1] = bits & 255;
+  m[total - 5] = Math_floor(bits / 4294967296) & 255;
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const W = new Uint32Array(64);
+  for (let o = 0; o < total; o += 64) {
+    for (let t = 0; t < 16; t++) W[t] = (m[o + 4 * t] << 24) | (m[o + 4 * t + 1] << 16) | (m[o + 4 * t + 2] << 8) | m[o + 4 * t + 3];
+    for (let t = 16; t < 64; t++) {
+      const x = W[t - 15]; const y = W[t - 2];
+      const s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
+      const s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
+      W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
+    }
+    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let t = 0; t < 64; t++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K256[t] + W[t]) >>> 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0; H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 8; i++) { out[4 * i] = H[i] >>> 24; out[4 * i + 1] = (H[i] >>> 16) & 255; out[4 * i + 2] = (H[i] >>> 8) & 255; out[4 * i + 3] = H[i] & 255; }
+  return out;
+};
+const Math_floor = Math.floor;
+const charCode = Function.prototype.call.bind(String.prototype.charCodeAt);
+const fromCode = String.fromCharCode;
+const HEX = '0123456789abcdef';
+const utf8 = (s) => {
+  const out = new Uint8Array(s.length * 3 + 8);
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    let c = charCode(s, i);
+    if (c >= 0xd800 && c < 0xdc00 && i + 1 < s.length) { const d = charCode(s, i + 1); if (d >= 0xdc00 && d < 0xe000) { c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00); i++; } }
+    if (c < 0x80) out[n++] = c;
+    else if (c < 0x800) { out[n++] = 0xc0 | (c >> 6); out[n++] = 0x80 | (c & 63); }
+    else if (c < 0x10000) { out[n++] = 0xe0 | (c >> 12); out[n++] = 0x80 | ((c >> 6) & 63); out[n++] = 0x80 | (c & 63); }
+    else { out[n++] = 0xf0 | (c >> 18); out[n++] = 0x80 | ((c >> 12) & 63); out[n++] = 0x80 | ((c >> 6) & 63); out[n++] = 0x80 | (c & 63); }
+  }
+  return { out, n };
+};
+const hmacHex = (text) => {
+  const { out, n } = utf8(text);
+  const inner = new Uint8Array(64 + n);
+  const outer = new Uint8Array(64 + 32);
+  for (let i = 0; i < 64; i++) { const k = i < 32 ? KEY[i] : 0; inner[i] = k ^ 0x36; outer[i] = k ^ 0x5c; }
+  for (let i = 0; i < n; i++) inner[64 + i] = out[i];
+  const ih = sha256(inner, 64 + n);
+  for (let i = 0; i < 32; i++) outer[64 + i] = ih[i];
+  const d = sha256(outer, 96);
+  let h = '';
+  for (let i = 0; i < 32; i++) h += HEX[d[i] >> 4] + HEX[d[i] & 15];
+  return h;
+};
+// Each event a list of [name, value] pairs of strings, numbers and booleans, written out here as JSON: no JSON.stringify,
+// no toJSON, no prototype method between the event and its signature.
+const quote = (s) => {
+  let o = '"';
+  for (let i = 0; i < s.length; i++) {
+    const c = charCode(s, i);
+    o += c === 34 ? '\\"' : c === 92 ? '\\\\' : c < 32 || c === 0x2028 || c === 0x2029 ? '\\u' + HEX[c >> 12] + HEX[(c >> 8) & 15] + HEX[(c >> 4) & 15] + HEX[c & 15] : fromCode(c);
+  }
+  return o + '"';
+};
+const json = (pairs) => {
+  let o = '{';
+  let first = true;
+  for (let i = 0; i < pairs.length; i++) {
+    const k = pairs[i][0]; const v = pairs[i][1];
+    const t = typeof v;
+    if (t !== 'string' && t !== 'number' && t !== 'boolean') continue;
+    o += (first ? '' : ',') + quote(k) + ':' + (t === 'string' ? quote(v) : t === 'number' ? (v === v && v !== Infinity && v !== -Infinity ? '' + v : 'null') : v ? 'true' : 'false');
+    first = false;
+  }
+  return o + '}';
+};
 let seq = 0;
-const emit = (payload) => {
-  if (!key) return;
-  const head = seq + '\t' + payload;
+const emit = (pairs) => {
+  if (!keyed) return;
+  const head = '' + seq + '\t' + json(pairs);
   seq++;
-  try { writeSync(3, head + '\t' + createHmac('sha256', key).update(head).digest('hex') + '\n'); } catch { /* a closed pipe: the count will not match */ }
+  try { writeSync(3, head + '\t' + hmacHex(head) + '\n'); } catch { /* a closed pipe: the count will not match */ }
 };
 const SEAL = Symbol.for('${SEAL}');
 // Which code called: an assertion counts only when test code makes it (a test file, or a file in a test folder).
@@ -83,12 +181,13 @@ const fromTest = (fn) => {
     capture(o, fn);
     const cs = o.stack;
     const f = Array.isArray(cs) ? cs.find((c) => { const n = c.getFileName(); return n && !String(n).startsWith('node:'); }) : null;
-    return !!f && TESTY.test(String(f.getFileName()));
-  } catch { return false; } finally { mine = null; }
+    return !!f && TESTY.test(String(f.getFileName())) ? String(f.getFileName()) + ':' + f.getLineNumber() + ':' + f.getColumnNumber() : null;
+  } catch { return null; } finally { mine = null; }
 };
-let count = 0;
+// Assertions are counted by where they are written, not by how often they run: a loop of assert.ok(true) is one.
+const sites = new Set();
 const counted = (f, name) => {
-  const w = function (...a) { if (fromTest(w)) count++; return f.apply(this, a); };
+  const w = function (...a) { const at = fromTest(w); if (at) sites.add(at); return f.apply(this, a); };
   Object.defineProperty(w, 'name', { value: name });
   return w;
 };
@@ -109,7 +208,12 @@ Module.register = refuse('module.register');
 const inspector = require('node:inspector');
 inspector.open = refuse('the inspector'); inspector.Session = refuse('the inspector');
 const v8 = require('node:v8');
-v8.getHeapSnapshot = refuse('heap snapshots'); v8.writeHeapSnapshot = refuse('heap snapshots');
+v8.getHeapSnapshot = refuse('heap snapshots'); v8.writeHeapSnapshot = refuse('heap snapshots'); v8.setFlagsFromString = refuse('V8 flags'); v8.queryObjects = refuse('heap queries');
+// A worker runs a file from the tree, never code given as a string or a URL.
+const wt = require('node:worker_threads');
+const RealWorker = wt.Worker;
+wt.Worker = class extends RealWorker { constructor(f, o) { if ((o && o.eval) || typeof f !== 'string' && !(f instanceof URL) || /^(data|blob|https?):/i.test(String(f))) throw new Error('the sealed test run does not allow a worker given code'); super(f, o); } };
+Object.freeze(wt);
 Module.syncBuiltinESMExports();
 Object.freeze(inspector); Object.freeze(v8);
 const nt = require('node:test');
@@ -117,7 +221,7 @@ for (const k of ['test', 'describe', 'it', 'suite', 'before', 'after', 'beforeEa
 Object.freeze(nt);
 const seal = Object.freeze({
   assert: Object.freeze({ strict, legacy }),
-  count: () => count,
+  count: () => sites.size,
   intact: () => Object.isFrozen(assert) && Object.isFrozen(assert.strict) && Object.isFrozen(nt) && String(Module.register).includes('sealed test run'),
 });
 Object.defineProperty(globalThis, SEAL, { configurable: false, enumerable: false, writable: false, value: seal });
@@ -132,10 +236,15 @@ else {
 
 /** The reporter: each finished test as one signed line on the run's own pipe, then the count. Nothing on stdout. */
 const REPORTER_SOURCE = String.raw`
+// Everything this reporter uses is taken now, when it loads, before any test file or product module: what they do
+// to JSON, String, Object or any prototype later changes nothing here.
+const hasOwn = Object.hasOwn;
+const slice = Function.prototype.call.bind(String.prototype.slice);
+const own = (o, k) => (o !== null && typeof o === 'object' && hasOwn(o, k) ? o[k] : undefined);
 const R = Symbol.for('${SEAL}.reporter');
 let emit = () => {};
 let seal = null;
-if (typeof globalThis[R] === 'function') { const g = globalThis[R](); if (g) ({ emit, seal } = g); }
+if (typeof globalThis[R] === 'function') { const g = globalThis[R](); if (g) { emit = g.emit; seal = g.seal; } }
 else {
   let given = false;
   Object.defineProperty(globalThis, R, { configurable: false, enumerable: false, writable: false, value: (e, k) => { if (given) return; given = true; emit = e; seal = k; } });
@@ -143,13 +252,19 @@ else {
 export default async function* events(source) {
   let n = 0;
   for await (const e of source) {
-    if (e.type !== 'test:pass' && e.type !== 'test:fail') continue;
-    const d = e.data;
-    const details = d.details ?? {};
-    emit(JSON.stringify({ pass: e.type === 'test:pass', name: d.name, nesting: d.nesting, file: d.file, kind: details.type ?? 'test', skip: d.skip !== undefined && d.skip !== false, todo: d.todo !== undefined && d.todo !== false, error: e.type === 'test:fail' ? String(details.error?.message ?? '').slice(0, 300) : undefined }));
+    const type = own(e, 'type');
+    if (type !== 'test:pass' && type !== 'test:fail') continue;
+    const d = own(e, 'data');
+    const details = own(d, 'details');
+    const skip = own(d, 'skip');
+    const todo = own(d, 'todo');
+    const err = own(details, 'error');
+    const msg = own(err, 'message');
+    const kind = own(details, 'type');
+    emit([['pass', type === 'test:pass'], ['name', own(d, 'name')], ['nesting', own(d, 'nesting')], ['file', own(d, 'file')], ['kind', typeof kind === 'string' ? kind : 'test'], ['skip', skip !== undefined && skip !== false], ['todo', todo !== undefined && todo !== false], ['error', type === 'test:fail' ? (typeof msg === 'string' ? slice(msg, 0, 300) : '') : undefined]]);
     n++;
   }
-  emit(JSON.stringify({ summary: true, events: n, asserts: seal ? seal.count() : -1, intact: seal ? seal.intact() : false }));
+  emit([['summary', true], ['events', n], ['asserts', seal ? seal.count() : -1], ['intact', seal ? seal.intact() : false]]);
 }`;
 
 const dataUrl = (s: string) => `data:text/javascript,${encodeURIComponent(s)}`;
@@ -197,6 +312,8 @@ export interface FileRun {
   readonly timedOut: boolean;
   /** Why the run's own pipe cannot be believed (a line not signed, a gap, a forged exit code), or null. */
   readonly tampered: string | null;
+  /** Every line on the pipe verified and the count closed (true even when the exit code was forged over a failure). */
+  readonly verified?: boolean;
 }
 
 export interface RunOptions {
@@ -229,6 +346,55 @@ export function confinement(cwd: string): { read: string[]; write: string[] } {
   return { read: uniq([root, real(root), ...deps, tmp, real(tmp)]), write: uniq([root, real(root), tmp, real(tmp)]) };
 }
 
+/**
+ * What a sealed run's child processes find on PATH in place of git, npm, npx and ssh-keygen. git runs with no system
+ * or user configuration (a judge-written one), no hooks, no fsmonitor and no pager, and only in a repository whose own
+ * configuration sets nothing on an allow-list's outside (no alias, filter, driver, helper, editor or program): it
+ * cannot be made to run a program. npm and npx do not run. ssh-keygen loads no provider library. A Node child inherits
+ * NODE_OPTIONS, which puts it under the same permission model as the run.
+ */
+const GIT_SAFE = String.raw`^(core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|autocrlf|symlinks|worktree|sharedrepository|quotepath|checkstat|trustctime)|user\.(name|email|signingkey)|commit\.gpgsign|tag\.gpgsign|init\.defaultbranch|remote\.[^.]+\.(url|fetch|pushurl|tagopt|mirror)|branch\.[^.]+\.(remote|merge|rebase)|extensions\.[a-z]+|gc\.[a-z]+|advice\.[a-z]+|safe\.directory|index\.[a-z]+|pack\.[a-z]+|pull\.(rebase|ff)|receive\.denycurrentbranch|maintenance\.auto|log\.showsignature|status\.showuntrackedfiles|transfer\.fsckobjects|fetch\.fsckobjects|merge\.conflictstyle|color\.[a-z.]+)$`;
+let shimDir: string | null = null;
+function shims(): string {
+  if (shimDir && existsSync(shimDir)) return shimDir;
+  const dir = mkdtempSync(join(tmpdir(), 'zthr-sealed-bin-'));
+  const home = join(dir, 'home');
+  mkdirSync(home);
+  writeFileSync(join(home, '.gitconfig'), '[user]\n\tname = zthr sealed run\n\temail = sealed@zthr.invalid\n[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n');
+  const real = (name: string) => spawnSync('sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim();
+  const git = real('git');
+  const keygen = real('ssh-keygen');
+  const write = (name: string, body: string) => {
+    writeFileSync(join(dir, name), `#!/bin/bash\n${body}\n`);
+    chmodSync(join(dir, name), 0o755);
+  };
+  write('git', [
+    `REAL='${git}'`,
+    `export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL='${join(home, '.gitconfig')}' HOME='${home}' GIT_TERMINAL_PROMPT=0 GIT_PAGER=cat PAGER=cat GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_ASKPASS=true SSH_ASKPASS=true GIT_SSH_COMMAND=false GIT_EXTERNAL_DIFF= GIT_ALLOW_PROTOCOL=file:https`,
+    'export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null GIT_CONFIG_KEY_1=core.fsmonitor GIT_CONFIG_VALUE_1=false GIT_CONFIG_KEY_2=core.pager GIT_CONFIG_VALUE_2=cat',
+    `SAFE='${GIT_SAFE}'`,
+    'refuse() { echo "the sealed test run does not let git $1" >&2; exit 97; }',
+    'for a in "$@"; do case "$a" in --upload-pack*|--receive-pack*|--exec=*|--exec-path*|--template*|--config-env*|--ext-diff|--textconv|ext::*) refuse "take $a";; esac; done',
+    'args=("$@"); i=0',
+    'while [ $i -lt ${#args[@]} ]; do a="${args[$i]}"; case "$a" in',
+    '  -c) kv="${args[$((i+1))]}"; k="${kv%%=*}"; k="${k,,}"; [[ "$k" =~ $SAFE ]] || refuse "set $k"; i=$((i+2));;',
+    '  -C|--git-dir|--work-tree|--namespace) i=$((i+2));; --git-dir=*|--work-tree=*|--bare|--no-pager|--no-replace-objects|--literal-pathspecs|-P) i=$((i+1));;',
+    '  -*) i=$((i+1));; *) break;; esac; done',
+    'sub="${args[$i]:-}"',
+    'case "$sub" in config) for b in "${args[@]:$((i+1))}"; do case "$b" in -*) ;; *) k="${b%%=*}"; k="${k,,}"; if [[ "$k" == *.* ]]; then [[ "$k" =~ $SAFE ]] || refuse "set $k"; fi; break;; esac; done;; esac',
+    // The repository's own configuration, read without running anything: every key on the list.
+    'pre=("${args[@]:0:$i}")',
+    'while IFS= read -r k; do [ -z "$k" ] && continue; k="${k,,}"; [[ "$k" =~ $SAFE ]] || refuse "run in a repository whose configuration sets $k"; done < <("$REAL" "${pre[@]}" config --local --name-only --list 2>/dev/null)',
+    'exec "$REAL" "$@"',
+  ].join('\n'));
+  write('npm', 'echo "the sealed test run does not run npm" >&2; exit 97');
+  write('npx', 'echo "the sealed test run does not run npx" >&2; exit 97');
+  write('ssh-keygen', `for a in "$@"; do case "$a" in -D|-O*|*pkcs11*|*provider*|*sk-provider*) echo "the sealed test run does not let ssh-keygen load $a" >&2; exit 97;; esac; done\nexec '${keygen}' "$@"`);
+  shimDir = dir;
+  process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
 function prepare(cwd: string, file: string, o: RunOptions): { args: string[]; env: NodeJS.ProcessEnv; input: string; key: string } {
   const env: NodeJS.ProcessEnv = {};
   for (const k of SEALED_ENV) if (process.env[k] !== undefined) env[k] = process.env[k];
@@ -240,8 +406,15 @@ function prepare(cwd: string, file: string, o: RunOptions): { args: string[]; en
   }
   const c = confinement(cwd);
   const perms = ['--permission', ...c.read.map((p) => `--allow-fs-read=${p}`), ...c.write.map((p) => `--allow-fs-write=${p}`), '--allow-child-process', '--allow-worker', '--allow-addons', '--no-warnings=SecurityWarning'];
+  // Children: git and friends through the shims, Node under the same permission model.
+  const bin = shims();
+  env['PATH'] = `${bin}:${env['PATH'] ?? '/usr/bin:/bin'}`;
+  env['HOME'] = join(bin, 'home');
+  env['GIT_CONFIG_NOSYSTEM'] = '1';
+  env['GIT_CONFIG_GLOBAL'] = join(bin, 'home', '.gitconfig');
+  env['NODE_OPTIONS'] = perms.filter((x) => !x.startsWith('--no-warnings')).concat('--no-warnings').join(' ');
   const args = [...perms, '--import', LOADER, '--test', '--experimental-test-isolation=none', `--test-reporter=${REPORTER}`, '--test-reporter-destination=stdout', ...(o.args ?? []), file];
-  return { args, env, input: JSON.stringify({ key, planted }), key };
+  return { args, env, input: `${key}\n${JSON.stringify({ planted })}`, key };
 }
 
 /** The signed events of a run, verified line by line: null, and why, when anything on the pipe is not the run's own. */
@@ -256,7 +429,7 @@ export function verifyChannel(text: string, key: string): { events: Record<strin
     if (a < 0 || z <= a) return { events, summary, tampered: `line ${i + 1} is not a signed line` };
     const head = l.slice(0, z);
     const mac = Buffer.from(l.slice(z + 1), 'hex');
-    const want = createHmac('sha256', key).update(head).digest();
+    const want = createHmac('sha256', Buffer.from(key, 'hex')).update(head).digest();
     if (mac.length !== want.length || !timingSafeEqual(mac, want)) return { events, summary, tampered: `line ${i + 1} does not carry the run's signature` };
     if (head.slice(0, a) !== String(i)) return { events, summary, tampered: `line ${i + 1} is out of sequence` };
     if (summary) return { events, summary, tampered: 'a line follows the closing count' };
@@ -288,6 +461,8 @@ function read(cwd: string, file: string, key: string, channel: string, stdout: s
   // The exit code is read, never trusted: one that says pass while a signed event says fail was set by the code.
   const forgedExit = status === 0 && (failed.length > 0 || crashed);
   const tampered = v.tampered ?? (forgedExit ? 'the process exited 0 while its signed events report a failure' : null);
+  // Every line verified and the count closed: what the lines say is the run's own, whatever the exit code claims.
+  const verified = !v.tampered && !!summary && summary.intact === true;
   return {
     file,
     ran: counted.length,
@@ -296,6 +471,7 @@ function read(cwd: string, file: string, key: string, channel: string, stdout: s
     skipped: own.length - counted.length,
     asserts: summary?.asserts ?? 0,
     sealed: !tampered && !!summary && summary.intact === true,
+    verified,
     crashed,
     exit: status,
     digest: createHash('sha256').update(`${channel}${stdout}${stderr}`).digest('hex'),
@@ -339,8 +515,11 @@ export function runTestFileAsync(cwd: string, file: string, o: RunOptions = {}):
   });
 }
 
-/** A run that shows a defect: a declared test failed, the file no longer loads, the run was not sealed, or it did not exit 0. */
-export const detects = (r: FileRun) => r.failed > 0 || r.crashed || r.timedOut || !r.sealed || r.exit !== 0;
+/** A run that shows a defect: sealed and finished, and a declared test failed, the file did not load, or it did not exit 0. */
+export const detects = (r: FileRun) => !unknown(r) && (r.failed > 0 || r.crashed || r.exit !== 0);
+
+/** A run that shows nothing either way: it timed out, or its own pipe cannot be believed. Never a catch, never a pass. */
+export const unknown = (r: FileRun) => r.timedOut || !(r.verified ?? r.sealed);
 
 /** A run that holds: it was sealed, it exited 0, every declared test that ran passed, and at least one ran. */
 export const holds = (r: FileRun) => r.sealed && r.exit === 0 && !r.crashed && !r.timedOut && r.failed === 0 && r.ran > 0;
