@@ -170,3 +170,14 @@ test('going back to the recommendation on the page sends it, so it overrides an 
   p.fire('change', p.input('q-fee', '0'));
   assert.deepEqual(p.replies(), { fee: { state: 'given', value: 'In Banner' } });
 });
+
+test('clicking into a text box without changing it does not make the recommendation the person’s answer', async () => {
+  const p = await open();
+  p.fire('click', p.byId.get('q-office')!);
+  p.fire('click', p.byId.get('q-office-note')!);
+  p.fire('input', p.byId.get('from-name')!);
+  assert.deepEqual(p.replies(), {}, 'focus alone is not a choice');
+  // Typing, even back to the recommendation, is.
+  p.fire('input', p.byId.get('q-office')!);
+  assert.deepEqual(p.replies(), { office: { state: 'given', value: 'Office of Prior Learning' } });
+});
