@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALL, Grants, memoryGrants } from '../grants/index.ts';
-import { CREATE, DELETE, FILE_MAX, OcsShares, READ, REDACTED, SHARE, UPDATE, parseParams, permissionNames, toXml } from './index.ts';
+import { CREATE, DELETE, FILE_MAX, OcsShares, READ, SHARE, UPDATE, parseParams, permissionNames, toXml } from './index.ts';
+
+// A link's password is sent as the literal 'redacted' in share_with and password, or null when there is none:
+// Nextcloud 32.0.15 apps/files_sharing/lib/Controller/ShareAPIController.php, formatPasswordField (lines 362-363),
+// used at lines 274 and 277. The tests pin that wire value as a literal.
 import type { Env, Reply, Target } from './index.ts';
 
 const NOW = Date.UTC(2026, 2, 10, 15, 30);
@@ -106,9 +110,9 @@ test('link passwords are hashed, never returned, and too-short ones are refused'
   const { call, grants } = world();
   const r = await call('ana', 'POST', '', { path: '/Docs', shareType: '3', password: 'correct horse battery' });
   const s = data(r);
-  assert.equal(s.password, REDACTED);
+  assert.equal(s.password, 'redacted');
   assert.equal(JSON.stringify(s).includes('correct horse'), false);
-  assert.equal(s.share_with, REDACTED);
+  assert.equal(s.share_with, 'redacted');
   const opened = await grants.open(s.token, 'correct horse battery');
   assert.equal(opened.id, 1);
   await assert.rejects(grants.open(s.token, 'wrong'), /password is wrong/);
@@ -216,7 +220,7 @@ test('updating: permissions, expiry, note, label, password; clearing with empty 
   assert.equal(s.note, 'hello');
   assert.equal(s.label, 'for press', 'untouched');
   assert.equal(s.expiration, '2026-03-20 00:00:00');
-  assert.equal(s.password, REDACTED);
+  assert.equal(s.password, 'redacted');
   s = data(await call('ana', 'PUT', '/1', { expireDate: '', password: '' }));
   assert.equal(s.expiration, null);
   assert.equal(s.password, null);
@@ -345,9 +349,9 @@ test('a share as its maker sees it: every field Nextcloud apps read, the passwor
     file_source: 2,
     file_parent: 1,
     file_target: '/plan.txt',
-    share_with: REDACTED,
+    share_with: 'redacted',
     share_with_displayname: '(Shared link)',
-    password: REDACTED,
+    password: 'redacted',
     send_password_by_talk: false,
     url: `https://cloud.example.org/s/${s.token}`,
     mail_send: 0,
@@ -558,8 +562,8 @@ test('changing a share: what applies to links, files and people', async () => {
   assert.equal(data(await call('ana', 'PUT', `/${link.id}`, { publicUpload: 'true', permissions: '1' })).permissions, READ | UPDATE | CREATE | DELETE, 'publicUpload wins');
   assert.equal(data(await call('ana', 'PUT', `/${link.id}`, { publicUpload: 'false', permissions: String(READ | UPDATE) })).permissions, READ | UPDATE, 'turning upload off with permissions keeps them');
   assert.equal(data(await call('ana', 'PUT', `/${link.id}`, { publicUpload: 'false' })).permissions, READ);
-  assert.equal(data(await call('ana', 'PUT', `/${link.id}`, { password: 'a long password' })).password, '***redacted***');
-  assert.equal(data(await call('ana', 'PUT', `/${link.id}`, { note: 'kept' })).password, '***redacted***', 'a change that does not name the password keeps it');
+  assert.equal(data(await call('ana', 'PUT', `/${link.id}`, { password: 'a long password' })).password, 'redacted');
+  assert.equal(data(await call('ana', 'PUT', `/${link.id}`, { note: 'kept' })).password, 'redacted', 'a change that does not name the password keeps it');
   const fileLink = data(await call('ana', 'POST', '', { path: '/notes.md', shareType: '3' }));
   const up = await call('ana', 'PUT', `/${fileLink.id}`, { publicUpload: 'true' });
   assert.equal(up.status, 403);
