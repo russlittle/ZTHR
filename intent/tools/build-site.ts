@@ -23,10 +23,10 @@
  *
  *   node tools/build-site.ts [--out ../docs]
  */
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { build, type Plugin } from 'esbuild';
 import { lineBar, type Dept } from '../src/console/line.ts';
 import { AREAS, area, standingOf, type AreaKey } from '../src/console/plant-model.ts';
 import { evidenceFor, stateLine, standingPanel } from './area-pages.ts';
@@ -34,6 +34,8 @@ import { plantFacts } from './plant-facts.ts';
 import { plantPage } from './plant-page.ts';
 import { sitePages } from './docs.ts';
 import { readNight } from './night.ts';
+import { intakePage } from './intake-page.ts';
+import { checkIntake, type IntakeDef } from '../blocks/factory-intake/index.ts';
 
 const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const i = process.argv.indexOf('--out');
@@ -59,8 +61,15 @@ const withLine = (html: string, d: Dept) => {
 const facts = plantFacts();
 const standing = standingOf(facts);
 
+// Pages run the factory's blocks unchanged: what the blocks take from node:crypto comes from src/browser instead.
+const browserCrypto: Plugin = {
+  name: 'node-crypto-for-the-browser',
+  setup(b) {
+    b.onResolve({ filter: /^node:crypto$/ }, () => ({ path: join(HERE, 'src/browser/node-crypto.ts') }));
+  },
+};
 async function bundle(entry: string, out: string) {
-  await build({ entryPoints: [join(HERE, entry)], bundle: true, format: 'iife', target: 'es2022', minify: true, outfile: join(OUT, out), logLevel: 'warning', legalComments: 'none' });
+  await build({ entryPoints: [join(HERE, entry)], bundle: true, format: 'iife', target: 'es2022', minify: true, outfile: join(OUT, out), logLevel: 'warning', legalComments: 'none', plugins: [browserCrypto] });
 }
 
 for (const d of [...PAGES, 'console']) mkdirSync(join(OUT, d), { recursive: true });
@@ -135,6 +144,22 @@ const plantScript = /<script>\n([\s\S]*?)<\/script>/.exec(plant);
 if (!plantScript) throw new Error('the plant page has no script to ship');
 writeFileSync(join(OUT, 'plant/app.js'), plantScript[1] ?? '');
 writeFileSync(join(OUT, 'plant/index.html'), plant.replace(plantScript[0], '<script src="/plant/app.js"></script>'));
+// Factory intake pages: one for every product whose walk has one, at /<product>/intake. They ask people outside
+// the team, so they never take the door; they link to nothing but the front page.
+for (const p of readdirSync(join(HERE, 'factory/walks'))) {
+  const f = join(HERE, 'factory/walks', p, 'intake/form.json');
+  if (!existsSync(f)) continue;
+  const def = JSON.parse(readFileSync(f, 'utf8')) as IntakeDef;
+  const problems = checkIntake(def);
+  if (problems.length) throw new Error(`the ${p} intake page is not ready: ${problems.join('; ')}`);
+  const dir = join(OUT, p, 'intake');
+  mkdirSync(dir, { recursive: true });
+  await bundle('src/intake-page.ts', `${p}/intake/app.js`);
+  copyFileSync(join(HERE, 'site/intake.css'), join(dir, 'intake.css'));
+  const html = intakePage(def, { script: `/${p}/intake/app.js`, css: `/${p}/intake/intake.css`, path: `/${p}/intake` });
+  if (html.includes('gate.js') || html.includes('class="gated"')) throw new Error(`the ${p} intake page took the door`);
+  writeFileSync(join(dir, 'index.html'), html);
+}
 copyFileSync(join(HERE, 'site/docs.css'), join(OUT, 'console/docs.css'));
 copyFileSync(join(HERE, 'site/console.css'), join(OUT, 'console/console.css'));
 copyFileSync(join(HERE, 'site/bar.css'), join(OUT, 'console/bar.css'));

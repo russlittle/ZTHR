@@ -342,9 +342,9 @@
     },
     {
       "name": "uploadsafe",
-      "purpose": "Names a client could not hold refused before any bytes are kept, size limits, and the real type read from the first bytes",
+      "purpose": "Names a client could not hold refused before any bytes are kept, size limits, the real type read from the first bytes, and signs of student details in text counted, never quoted",
       "requires": [],
-      "tests": 12,
+      "tests": 18,
       "home": "intent/blocks/uploadsafe"
     },
     {
@@ -2713,6 +2713,25 @@
       ],
       "tests": 29,
       "home": "intent/blocks/sis-connector"
+    },
+    {
+      "name": "textfile",
+      "purpose": "Any standard text file read from its bytes (.docx, .odt, .rtf, PDF, plain text or Markdown in UTF-8, UTF-16 or Windows-1252) as paragraphs with headings and lists, plain text, and an escaped rendering exactly as received, with its SHA-256",
+      "requires": [
+        "docparse",
+        "pdf-parse"
+      ],
+      "tests": 16,
+      "home": "intent/blocks/textfile"
+    },
+    {
+      "name": "factory-intake",
+      "purpose": "One page a product's people fill in for the factory: every question pre-answered with the recommendation, sections to forward, questions handed to a named person, drafts, every reply checked the same way on the page and where it lands, and written back as two sources the walk reads: what each sender chose, as theirs and in their name, and what nobody chose, as the factory's assumptions. A sender is the name and email they typed, not an authenticated identity",
+      "requires": [
+        "validate"
+      ],
+      "tests": 24,
+      "home": "intent/blocks/factory-intake"
     }
   ]
 }

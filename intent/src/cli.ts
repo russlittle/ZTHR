@@ -34,6 +34,10 @@ if (cmd === 'agents') {
   if (code < 0) await new Promise<void>((done) => process.stdin.on('end', done));
   process.exit(Math.max(code, 0));
 }
+if (cmd === 'intake') {
+  const { intakeCli } = await import('./intake-cli.ts');
+  process.exit(intakeCli(rest));
+}
 const files: { path: string; text: string }[] = [];
 const readings: unknown[] = [];
 let answers = {};
