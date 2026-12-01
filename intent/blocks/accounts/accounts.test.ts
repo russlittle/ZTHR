@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Queue } from '../jobs/index.ts';
 import { Accounts, Refused } from './index.ts';
 
 const setup = () => {
@@ -89,6 +90,7 @@ test('the lifecycle: deactivate and reactivate; offboarding removes every member
 test('acting as someone and break-glass are time-boxed, need a reason, and are recorded, announced and reviewed', async () => {
   const { a, announced, log, tick } = setup();
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
+  a.grantPlatform('platform', adm.id);
   const ana = await a.signUp('ana@example.org', 'Ana', 'ana-pass-123');
   await assert.rejects(a.elevate('act-as', adm.id, { as: ana.id, reason: 'help', minutes: 30 }), /in a sentence/);
   await assert.rejects(a.elevate('act-as', adm.id, { as: ana.id, reason: 'reproducing ticket 412 about uploads', minutes: 120 }), /at most 1 hour/);
@@ -125,6 +127,7 @@ test('an admin cannot make anyone an owner, themselves included', async () => {
 test('an elevation needs a real length of time, and ends when its holder is deactivated or offboarded', async () => {
   const { a } = setup();
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
+  a.grantPlatform('platform', adm.id);
   const reason = 'production outage, restoring the student table';
   await assert.rejects(a.elevate('break-glass', adm.id, { reason, minutes: Number.NaN }), Refused);
   await a.elevate('break-glass', adm.id, { reason, minutes: 60 });
@@ -221,6 +224,7 @@ test('a link that is not one we made is never valid, and a link made for one pur
 test('identifiers are numbered in order with their kind in front', async () => {
   const { a } = rig();
   const ana = await a.signUp('ana@example.org', 'Ana', 'pw-ana-12345');
+  a.grantPlatform('platform', ana.id);
   const org = a.createOrg('North', ana.id);
   const ben = await a.invite(ana.id, org.id, 'ben@example.org', 'advisor');
   const e = await a.elevate('break-glass', ana.id, { reason: REASON, minutes: 10 });
@@ -515,9 +519,13 @@ test('everything works without the optional hooks (record, announce, revoke)', a
   await a.requestReset('own@example.org');
   const org = a.createOrg('North', own.id);
   const ben = await a.invite(own.id, org.id, 'ben@example.org', 'advisor');
+  const cy = await a.signUp('cy@example.org', 'Cy', 'cy-pass-12345');
+  a.grantPlatform('platform', own.id);
+  a.grantPlatform('platform', cy.id);
+  a.revokePlatform('platform', cy.id);
   a.deactivate(own.id, own.id);
   a.reactivate(own.id, own.id);
-  await a.elevate('act-as', own.id, { as: ben.id, reason: REASON, minutes: 5 });
+  await a.elevate('act-as', own.id, { as: cy.id, reason: REASON, minutes: 5 });
   await a.offboard(own.id, ben.id);
   assert.equal(ben.state, 'offboarded');
 });
@@ -527,6 +535,7 @@ test('the audit log has one entry for each change worth recording, with the deta
   const own = await a.signUp('own@example.org', 'Owner', 'owner-pass-1');
   const ben = await a.signUp('ben@example.org', 'Ben', 'ben-pass-123');
   const org = a.createOrg('North', own.id);
+  a.grantPlatform('platform', own.id);
   await a.invite(own.id, org.id, 'cy@example.org', 'advisor');
   a.deactivate(own.id, ben.id);
   a.reactivate(own.id, ben.id);
@@ -537,6 +546,7 @@ test('the audit log has one entry for each change worth recording, with the deta
   assert.deepEqual(log, [
     { actor: 'acct_1', action: 'sign-up', target: 'acct_1' },
     { actor: 'acct_2', action: 'sign-up', target: 'acct_2' },
+    { actor: 'platform', action: 'grant-platform', target: 'acct_1' },
     { actor: 'acct_1', action: 'invite', target: 'acct_4', detail: { org: 'org_3', role: 'advisor' } },
     { actor: 'acct_1', action: 'deactivate', target: 'acct_2' },
     { actor: 'acct_1', action: 'reactivate', target: 'acct_2' },
@@ -551,6 +561,7 @@ test('the audit log has one entry for each change worth recording, with the deta
 test('an elevation needs a real reason: fifteen characters once trimmed, no fewer', async () => {
   const { a } = rig();
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
+  a.grantPlatform('platform', adm.id);
   await assert.rejects(a.elevate('break-glass', adm.id, { reason: '12345678901234', minutes: 5 }), /write the reason in a sentence/);
   await assert.rejects(a.elevate('break-glass', adm.id, { reason: `   ${'x'.repeat(10)}   `, minutes: 5 }), /write the reason in a sentence/);
   const e = await a.elevate('break-glass', adm.id, { reason: '  123456789012345  ', minutes: 5 });
@@ -560,6 +571,7 @@ test('an elevation needs a real reason: fifteen characters once trimmed, no fewe
 test('an elevation lasts from one minute up to one hour (acting as) or four hours (break-glass), no more, no less', async () => {
   const { a } = rig();
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
+  a.grantPlatform('platform', adm.id);
   const ana = await a.signUp('ana@example.org', 'Ana', 'ana-pass-123');
   const act = (minutes: number) => a.elevate('act-as', adm.id, { as: ana.id, reason: REASON, minutes });
   const glass = (minutes: number) => a.elevate('break-glass', adm.id, { reason: REASON, minutes });
@@ -575,6 +587,7 @@ test('an elevation lasts from one minute up to one hour (acting as) or four hour
 test('acting as someone needs a named, existing person who is not yourself; break-glass needs no one', async () => {
   const { a } = rig();
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
+  a.grantPlatform('platform', adm.id);
   const ana = await a.signUp('ana@example.org', 'Ana', 'ana-pass-123');
   const named = (e: unknown) => e instanceof Refused && e.message === 'name the person to act as';
   await assert.rejects(a.elevate('act-as', adm.id, { reason: REASON, minutes: 5 }), named);
@@ -592,6 +605,7 @@ test('acting as someone needs a named, existing person who is not yourself; brea
 test('an elevation is announced when it starts', async () => {
   const { a, announced } = rig();
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
+  a.grantPlatform('platform', adm.id);
   const ana = await a.signUp('ana@example.org', 'Ana', 'ana-pass-123');
   const e = await a.elevate('act-as', adm.id, { as: ana.id, reason: REASON, minutes: 5 });
   assert.deepEqual(announced, [{ id: e.id, kind: 'act-as', by: adm.id, as: ana.id }]);
@@ -600,6 +614,7 @@ test('an elevation is announced when it starts', async () => {
 test('only the holder\'s own elevation is in force for them; an expired or ended one is not', async () => {
   const { a, tick } = rig();
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
+  a.grantPlatform('platform', adm.id);
   const ana = await a.signUp('ana@example.org', 'Ana', 'ana-pass-123');
   const e = await a.elevate('break-glass', adm.id, { reason: REASON, minutes: 10 });
   assert.equal(a.active(ana.id), undefined, 'someone else is not elevated');
@@ -613,6 +628,7 @@ test('only the holder\'s own elevation is in force for them; an expired or ended
 test('ending an elevation: now, once, only that one', async () => {
   const { a, tick } = rig();
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
+  a.grantPlatform('platform', adm.id);
   const first = await a.elevate('break-glass', adm.id, { reason: REASON, minutes: 30 });
   const second = await a.elevate('break-glass', adm.id, { reason: REASON, minutes: 30 });
   tick(1000);
@@ -631,6 +647,9 @@ test('deactivating or offboarding a person ends what they hold and what is acted
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
   const ana = await a.signUp('ana@example.org', 'Ana', 'ana-pass-123');
   const ben = await a.signUp('ben@example.org', 'Ben', 'ben-pass-123');
+  a.grantPlatform('platform', adm.id);
+  a.grantPlatform('platform', ana.id);
+  a.grantPlatform('platform', ben.id);
   const byAna = await a.elevate('break-glass', ana.id, { reason: REASON, minutes: 30 });
   const asAna = await a.elevate('act-as', adm.id, { as: ana.id, reason: REASON, minutes: 30 });
   const unrelated = await a.elevate('act-as', adm.id, { as: ben.id, reason: REASON, minutes: 30 });
@@ -655,6 +674,7 @@ test('deactivating or offboarding a person ends what they hold and what is acted
 test('elevations waiting for review are those that have ended or run out, oldest first', async () => {
   const { a, tick, at } = rig();
   const adm = await a.signUp('adm@example.org', 'Admin', 'admin-pass-1');
+  a.grantPlatform('platform', adm.id);
   at(5000);
   const later = await a.elevate('break-glass', adm.id, { reason: REASON, minutes: 1 });
   at(1000);
@@ -721,13 +741,13 @@ test('restore and rows carry an organisation to and from a store; a closed accou
   assert.throws(() => a.restore('org', [{ email: ' MEM@example.org', name: 'Again', state: 'active', roles: [], since: 9 }]), refused('mem@example.org is listed twice'));
 });
 
-test('inviteVerified: an active owner or admin adds a person with a role, ready for their first sign-in', () => {
+test('inviteVerified: an active owner or admin offers a person a membership with a role, which they accept after their first sign-in', () => {
   const { a, id, log, tick } = people();
   tick(50);
   const p = a.inviteVerified(id('adm@example.org'), 'org', ' Pat@Example.org ', 'member', '  Pat  ');
   assert.match(p.id, /^acct_\d+$/);
   assert.deepEqual({ ...p, id: '' }, { id: '', email: 'pat@example.org', name: 'Pat', state: 'invited', emailConfirmed: false, created: 50 });
-  assert.deepEqual(a.memberships.at(-1), { org: 'org', account: p.id, roles: ['member'], since: 50, invitedBy: id('adm@example.org') });
+  assert.deepEqual(a.memberships.at(-1), { org: 'org', account: p.id, roles: ['member'], since: 50, invitedBy: id('adm@example.org'), offered: true }, 'a new address is offered the membership too');
   assert.deepEqual(a.rows('org').find((r) => r.email === 'pat@example.org'), { email: 'pat@example.org', name: 'Pat', state: 'invited', roles: ['member'], since: 50, invitedBy: 'adm@example.org' });
   assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'invite', target: p.id, detail: { org: 'org', role: 'member' } });
   assert.equal(a.inviteVerified(id('own@example.org'), 'org', 'quin@example.org', 'owner', ' ').name, 'quin@example.org', 'no name: the address');
@@ -766,6 +786,7 @@ test('inviteVerified works without the audit hook', () => {
   a.pause(adm, 'org', p.id);
   a.resume(adm, 'org', p.id);
   assert.equal(a.signInVerified('p@example.org', true).state, 'active');
+  a.join(p.id, 'org');
   assert.deepEqual(a.rolesIn(p.id, 'org'), ['admin']);
   a.inviteVerified(adm, 'org', 'q@example.org', 'member', 'Q');
   assert.equal(a.signInVerified('q@example.org', true).state, 'active', 'a first sign-in needs no hook');
@@ -809,7 +830,6 @@ test('pause and resume: an invited or active member, by a manager, never themsel
   a.pause(id('adm@example.org'), 'org', id('new@example.org'));
   assert.equal(row('new@example.org').state, 'deactivated', 'an invitation not yet taken can be paused');
   assert.equal(a.byEmail('new@example.org')!.state, 'invited', 'the membership is paused, not the account');
-  assert.throws(() => a.signInVerified('new@example.org', true), refused('this account is not active'), 'paused everywhere they belong: the door is closed');
   assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'pause', target: id('new@example.org'), detail: { org: 'org' } });
   a.pause(id('adm@example.org'), 'org', id('mem@example.org'));
   assert.equal(row('mem@example.org').state, 'deactivated');
@@ -827,6 +847,8 @@ test('pause and resume: an invited or active member, by a manager, never themsel
   assert.throws(() => a.resume(id('off@example.org'), 'org', id('new@example.org')), refused('only an active account manages people'));
   assert.throws(() => a.resume(id('adm@example.org'), 'org', id('gone@example.org')), refused('not a member here'));
   assert.throws(() => a.resume(id('adm@example.org'), 'other', id('new@example.org')), refused('only an owner or admin manages people'));
+  assert.equal(a.signInVerified('new@example.org', true).state, 'active', 'an offer never accepted shuts nobody out, paused or not');
+  assert.deepEqual(a.rolesIn(id('new@example.org'), 'org'), [], 'and grants nothing');
   a.resume(id('adm@example.org'), 'org', id('off@example.org'));
   assert.equal(a.byEmail('off@example.org')!.state, 'active');
   assert.equal(row('off@example.org').state, 'active', 'a person kept as paused is resumed by their organisation');
@@ -932,26 +954,23 @@ test('each organisation controls its own membership: a pause in one never strand
   // off@ is kept as paused in org, its one organisation; then org2 adds them.
   const off = a.byEmail('off@example.org')!;
   a.inviteVerified(id('own@example.org'), 'org2', 'off@example.org', 'member', 'O');
-  assert.deepEqual(a.rolesIn(off.id, 'org2'), [], 'an account that already exists is only offered the membership');
+  a.join(off.id, 'org2');
+  assert.deepEqual(a.rolesIn(off.id, 'org2'), ['member'], 'org2 decides org2: the person is usable there');
   assert.deepEqual(a.rolesIn(off.id, 'org'), [], 'and still paused in org');
-  assert.throws(() => a.join(off.id, 'org2'), refused('this account is not active'), 'paused everywhere they belong: they cannot get in to accept');
-  assert.throws(() => a.resume(id('own@example.org'), 'org2', off.id), refused('they have not accepted yet'), 'org2 cannot lift org\'s pause');
+  assert.equal(a.signInVerified('off@example.org', true).id, off.id);
+  assert.throws(() => a.resume(id('own@example.org'), 'org2', off.id), refused('not paused here'), 'org2 cannot lift org\'s pause');
   a.resume(id('adm@example.org'), 'org', off.id);
   assert.deepEqual(a.rolesIn(off.id, 'org'), ['admin'], 'org can still resume its own');
-  a.join(off.id, 'org2');
-  assert.deepEqual(a.rolesIn(off.id, 'org2'), ['member'], 'org2 decides org2: once they accept, they are usable there');
-  assert.equal(a.signInVerified('off@example.org', true).id, off.id);
   // The reviewer's order: paused by the one organisation, then added by another.
   const mem = a.byEmail('mem@example.org')!;
   a.memberships.splice(a.memberships.findIndex((m) => m.org === 'org2' && m.account === mem.id), 1);
   a.pause(id('adm@example.org'), 'org', mem.id);
   assert.equal(mem.state, 'active', 'pausing in their one organisation pauses the membership, not the account');
   a.inviteVerified(id('own@example.org'), 'org2', 'mem@example.org', 'lead', 'M');
-  assert.throws(() => a.join(mem.id, 'org2'), refused('this account is not active'), 'paused in their one organisation: they cannot get in to accept');
-  a.resume(id('adm@example.org'), 'org', mem.id);
-  assert.deepEqual(a.rolesIn(mem.id, 'org'), ['member']);
   a.join(mem.id, 'org2');
   assert.deepEqual(a.rolesIn(mem.id, 'org2'), ['lead']);
+  a.resume(id('adm@example.org'), 'org', mem.id);
+  assert.deepEqual(a.rolesIn(mem.id, 'org'), ['member']);
   // An account the platform deactivated is reactivated by the platform, not by an organisation's admin.
   a.signInVerified('new@example.org', true);
   a.deactivate(id('own@example.org'), id('new@example.org'));
@@ -1044,7 +1063,7 @@ test('closing a paused membership elsewhere still leaves the account open', asyn
   a.pause(id('adm@example.org'), 'org', nu.id);
   await a.close(id('adm@example.org'), 'org', nu.id);
   assert.equal(nu.state, 'invited');
-  assert.equal(a.rows('org').find((r) => r.email === 'new@example.org')!.state, 'offboarded');
+  assert.equal(a.rows('org').find((r) => r.email === 'new@example.org'), undefined, 'an offer never accepted is withdrawn, with no record');
   assert.equal(a.signInVerified('new@example.org', true).state, 'active');
 });
 
@@ -1138,6 +1157,7 @@ test('admit: an unknown, invited, deactivated or closed account is refused; one 
 test('an organisation offers a membership to an account that already exists: nothing is granted, and nothing of theirs changes, until they accept', async () => {
   const { a, id, log } = people();
   const support = await a.signUp('support@example.org', 'Support', 'support-pass-1');
+  a.grantPlatform('platform', support.id);
   const glass = await a.elevate('break-glass', support.id, { reason: REASON_LONG, minutes: 30 });
   const before = a.accounts.size;
   const s = a.inviteVerified(id('adm@example.org'), 'org', 'support@example.org', 'admin', 'S');
@@ -1183,7 +1203,7 @@ test('no organisation closes an account everywhere: closing the last membership 
   await a.close(own.id, org.id, support.id);
   assert.equal(support.state, 'active', 'not offboarded');
   assert.equal(support.passwordHash, 'h:support-pass-1');
-  assert.deepEqual(revoked, [], 'revokeAll is the platform\'s');
+  assert.deepEqual(revoked, [support.id], 'their last accepted membership closed: what they were given outside memberships goes');
   assert.equal(log.some((l) => l.includes(' offboard ')), false);
 });
 
@@ -1199,6 +1219,7 @@ test('a pause or close in one organisation ends only what was taken there; eleva
   const mem = a.byEmail('mem@example.org')!.id;
   a.memberships.push({ org: 'B', account: a.byEmail('owna@example.org')!.id, roles: ['member'], since: 0 });
   a.memberships.push({ org: 'B', account: mem, roles: ['admin'], since: 0 });
+  a.grantPlatform('platform', ownA);
   const platform = await a.elevate('break-glass', ownA, { reason: REASON_LONG, minutes: 30 });
   const inA = await a.elevate('act-as', ownA, { as: mem, reason: REASON_LONG, minutes: 30, org: 'A' });
   const inB = await a.elevate('break-glass', ownA, { reason: REASON_LONG, minutes: 30, org: 'B' });
@@ -1220,7 +1241,7 @@ test('a pause or close in one organisation ends only what was taken there; eleva
   // Once no organisation has them, nothing they hold goes on.
   await a.pause(ownA, 'A', mem);
   assert.equal(inA.ended, 2_000, 'acting as someone paused there ends');
-  const own = await a.elevate('break-glass', mem, { reason: REASON_LONG, minutes: 30 });
+  const own = await a.elevate('act-as', ownA, { as: mem, reason: REASON_LONG, minutes: 30 });
   t = 3_000;
   a.memberships.push({ org: 'C', account: ownA, roles: ['owner'], since: 0 }, { org: 'C', account: mem, roles: ['member'], since: 0 });
   await a.pause(ownA, 'C', mem);
@@ -1229,7 +1250,7 @@ test('a pause or close in one organisation ends only what was taken there; eleva
   a.memberships.find((m) => m.org === 'B' && m.account === mem)!.paused = true;
   a.memberships.push({ org: 'D', account: mem, roles: ['member'], since: 0 });
   await a.close(ownA, 'D', mem);
-  assert.equal(own.ended, 3_000, 'paused or closed everywhere they belong: even the platform elevation ends');
+  assert.equal(own.ended, 3_000, 'paused or closed everywhere they belong: even the platform acting as them ends');
 });
 
 test('an elevation is recorded with the organisation it was taken in', async () => {
@@ -1253,7 +1274,8 @@ test('a platform deactivation survives a store round trip, and no organisation l
   const adm = b.byEmail('adm@example.org')!;
   const own = b.byEmail('own@example.org')!.id;
   assert.equal(mem.state, 'deactivated', 'kept as a platform deactivation');
-  assert.deepEqual(b.rolesIn(mem.id, 'org'), ['member'], 'their membership here was never paused');
+  assert.equal(b.memberships.find((m) => m.account === mem.id)!.paused, undefined, 'their membership here was never paused');
+  assert.deepEqual(b.rolesIn(mem.id, 'org'), [], 'a deactivated account holds no roles');
   assert.throws(() => b.resume(own, 'org', mem.id), refused('not paused here'), 'nothing for the organisation to lift');
   assert.throws(() => b.signInVerified('mem@example.org', true), refused('this account is not active'));
   assert.equal(adm.state, 'deactivated');
@@ -1311,9 +1333,11 @@ test('a pause waits for what the person holds there to be revoked, and reports a
     assert.equal(a.unrevoked.length, 3);
     fail = false;
     const retried = a.retryRevocations();
-    await new Promise((res) => setImmediate(res));
-    assert.equal(waiting.length, 3, 'all three are tried');
-    release();
+    for (let i = 0; i < 3; i++) {
+      await new Promise((res) => setImmediate(res));
+      assert.equal(waiting.length, 1, 'each is tried, one at a time');
+      release();
+    }
     assert.equal(await retried, 0);
     assert.deepEqual(a.unrevoked, []);
     // A pause settles only once the revocation has.
@@ -1403,31 +1427,35 @@ test('a deactivated account cannot accept an invitation', async () => {
   assert.deepEqual(a.rolesIn(ben.id, org.id), []);
 });
 
-test('an invited account shut out everywhere cannot take an emailed invitation either', async () => {
+test('an offer never accepted shuts nobody out: paused, it leaves their other invitations open', async () => {
   const { a, sent, tokenOf, id } = people();
   const nu = a.byEmail('new@example.org')!;
   await a.pause(id('adm@example.org'), 'org', nu.id);
   a.memberships.push({ org: 'org2', account: id('own@example.org'), roles: ['owner'], since: 0 });
   await a.invite(id('own@example.org'), 'org2', 'new@example.org', 'member');
-  await assert.rejects(a.accept(tokenOf(sent.length - 1), { password: 'new-pass-12345' }), refused('this account is not active'));
-  assert.equal(nu.state, 'invited', 'nothing changed');
-  assert.equal(nu.passwordHash, undefined);
+  await a.accept(tokenOf(sent.length - 1), { password: 'new-pass-12345' });
+  assert.equal(nu.state, 'active');
+  assert.deepEqual(a.rolesIn(nu.id, 'org2'), ['member']);
+  assert.deepEqual(a.rolesIn(nu.id, 'org'), [], 'the paused offer still grants nothing');
 });
 
-test('a paused invitation is not made active by a verified sign-in', async () => {
+test('a verified sign-in makes an invited address active but accepts nothing; a paused offer is not joined', async () => {
   const { a, id } = people();
   await a.pause(id('adm@example.org'), 'org', id('new@example.org'));
-  assert.throws(() => a.signInVerified('new@example.org', true), refused('this account is not active'));
-  assert.equal(a.byEmail('new@example.org')!.state, 'invited');
-  assert.equal(a.byEmail('new@example.org')!.emailConfirmed, false);
+  assert.equal(a.signInVerified('new@example.org', true).state, 'active');
+  assert.equal(a.byEmail('new@example.org')!.emailConfirmed, true);
+  assert.throws(() => a.join(id('new@example.org'), 'org'), refused('you are paused there'));
+  assert.deepEqual(a.rolesIn(id('new@example.org'), 'org'), []);
 });
 
-test('a deactivated or offboarded person is not acted as; an invited one is', async () => {
+test('nobody is acted as who could not get in: deactivated, offboarded, or invited and not yet signed in', async () => {
   const { a, own, org } = await doors();
+  a.grantPlatform('platform', own.id);
   const ben = await a.signUp('ben@example.org', 'Ben', 'ben-pass-123');
   const inv = await a.invite(own.id, org.id, 'inv@example.org', 'member');
   const no = refused('they cannot get in, so nobody acts as them');
-  assert.equal((await a.elevate('act-as', own.id, { as: inv.id, reason: REASON_LONG, minutes: 5 })).as, inv.id);
+  await assert.rejects(a.elevate('act-as', own.id, { as: inv.id, reason: REASON_LONG, minutes: 5 }), no);
+  assert.equal((await a.elevate('act-as', own.id, { as: ben.id, reason: REASON_LONG, minutes: 5 })).as, ben.id);
   a.deactivate('platform', ben.id);
   await assert.rejects(a.elevate('act-as', own.id, { as: ben.id, reason: REASON_LONG, minutes: 5 }), no);
   a.reactivate('platform', ben.id);
@@ -1470,4 +1498,344 @@ test('acting as someone in an organisation needs only one owner or admin role am
   a.deactivate('platform', id('mem@example.org'));
   assert.notEqual(e.ended, undefined, 'deactivated by the platform: acting as them ends, wherever it was taken');
   assert.notEqual(g.ended, undefined, 'and so does what they took');
+});
+
+// ---------------------------------------------------------------- every membership by consent; the account is the platform's
+
+/** Two organisations, A and B, each with an owner who signed up with a password. */
+const world = async (hooks: { revokeIn?: (a: string, org: string) => Promise<void>; revokeAll?: (a: string) => Promise<void> } = {}, jobs?: Queue) => {
+  let t = 1_000;
+  const sent: string[] = [];
+  const log: string[] = [];
+  const a = new Accounts(
+    { send: async (_to, _p, link) => void sent.push(link), hash: async (pw) => `h:${pw}`, check: async (pw, h) => h === `h:${pw}`, record: async (actor, action, target) => void log.push(`${actor} ${action} ${target}`), ...hooks },
+    { now: () => t, baseUrl: 'https://app.example.org', ...(jobs ? { jobs } : {}) },
+  );
+  const ownA = await a.signUp('owna@a.org', 'Owner A', 'owner-a-pass');
+  const ownB = await a.signUp('ownb@b.org', 'Owner B', 'owner-b-pass');
+  const A = a.createOrg('A', ownA.id).id;
+  const B = a.createOrg('B', ownB.id).id;
+  const last = () => sent.at(-1)!.split('/').pop()!;
+  /** A person who accepted an emailed invitation into an organisation. */
+  const joined = async (by: string, org: string, email: string, role = 'member') => {
+    await a.invite(by, org, email, role);
+    return a.accept(last(), { name: email, password: 'a-good-password' });
+  };
+  return { a, sent, log, ownA, ownB, A, B, last, joined, tick: (ms: number) => (t += ms) };
+};
+
+test('an organisation that offers a new address a membership, then pauses or closes the offer, shuts that address out of nothing', async () => {
+  const { a, ownA, ownB, A, B, last } = await world();
+  const v = a.inviteVerified(ownB.id, B, 'victim@example.org', 'member', 'V');
+  await a.pause(ownB.id, B, v.id);
+  await a.invite(ownA.id, A, 'victim@example.org', 'member');
+  await a.accept(last(), { name: 'V', password: 'victim-pass-1' });
+  assert.deepEqual(a.rolesIn(v.id, A), ['member'], 'the organisation they chose has them');
+  assert.deepEqual(a.rolesIn(v.id, B), []);
+  const w = a.inviteVerified(ownB.id, B, 'other@example.org', 'member', 'W');
+  await a.close(ownB.id, B, w.id);
+  assert.equal(a.signInVerified('other@example.org', true).id, w.id, 'a closed offer leaves the address free');
+  assert.equal(a.closed.some((c) => c.account === w.id), false);
+});
+
+test('a first verified sign-in accepts nothing: the person joins the organisation, and only then holds its role', async () => {
+  const { a, ownB, B } = await world();
+  a.inviteVerified(ownB.id, B, 'pat@example.org', 'admin', 'Pat');
+  const pat = a.signInVerified('pat@example.org', true);
+  assert.deepEqual(a.rolesIn(pat.id, B), []);
+  assert.equal(pat.current, undefined);
+  a.join(pat.id, B);
+  assert.deepEqual(a.rolesIn(pat.id, B), ['admin']);
+  assert.deepEqual(pat.current, { org: B, role: 'admin' }, 'what they joined becomes their current organisation when they had none');
+  const { a: a2, ownA, ownB: ob, A, B: B2, joined } = await world();
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  a2.inviteVerified(ob.id, B2, 'ana@a.org', 'member', 'Ana');
+  a2.join(ana.id, B2);
+  assert.deepEqual(ana.current, { org: A, role: 'member' }, 'and is left where it was otherwise');
+});
+
+test('an offer to an address that has signed in is the person\'s to accept: the organisation can only withdraw it; one to an address that has not, it may pause and re-role', async () => {
+  const { a, ownA, ownB, A, B, joined } = await world();
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  a.inviteVerified(ownB.id, B, 'ana@a.org', 'member', 'Ana');
+  const waiting = refused('they have not accepted yet');
+  assert.throws(() => a.pause(ownB.id, B, ana.id), waiting);
+  assert.throws(() => a.setRole(ownB.id, B, ana.id, 'admin'), waiting);
+  const fresh = a.inviteVerified(ownB.id, B, 'fresh@example.org', 'member', 'F');
+  a.setRole(ownB.id, B, fresh.id, 'admin');
+  await a.pause(ownB.id, B, fresh.id);
+  a.resume(ownB.id, B, fresh.id);
+  a.signInVerified('fresh@example.org', true);
+  a.join(fresh.id, B);
+  assert.deepEqual(a.rolesIn(fresh.id, B), ['admin']);
+});
+
+test('platform standing: no organisation\'s pause or close shuts it out or ends its platform elevations, and its last close revokes nothing', async () => {
+  const revokedAll: string[] = [];
+  const { a, ownB, B, log } = await world({ revokeAll: async (x) => void revokedAll.push(x) });
+  const sup = await a.signUp('support@platform.org', 'Support', 'support-pass-1');
+  a.grantPlatform('platform', sup.id);
+  assert.equal(sup.platform, true);
+  assert.equal(log.at(-1), `platform grant-platform ${sup.id}`);
+  const glass = await a.elevate('break-glass', sup.id, { reason: REASON_LONG, minutes: 60 });
+  a.inviteVerified(ownB.id, B, 'support@platform.org', 'member', 'S');
+  a.join(sup.id, B);
+  const inB = await a.elevate('break-glass', sup.id, { reason: REASON_LONG, minutes: 60, org: B });
+  await a.pause(ownB.id, B, sup.id);
+  assert.equal(glass.ended, undefined, 'the platform break-glass goes on');
+  assert.notEqual(inB.ended, undefined, 'what they took in B ends');
+  assert.equal(a.admit(sup.id), sup);
+  await a.close(ownB.id, B, sup.id);
+  assert.equal(a.admit(sup.id), sup, 'closed in B, still in the platform');
+  assert.deepEqual(revokedAll, [], 'nothing of theirs outside memberships is revoked');
+  assert.equal(glass.ended, undefined);
+  a.revokePlatform('platform', sup.id);
+  assert.notEqual(glass.ended, undefined, 'without standing, what was taken with it ends');
+  assert.equal(log.at(-1), `platform revoke-platform ${sup.id}`);
+  assert.throws(() => a.admit(sup.id), refused('this account is not active'), 'and B\'s close now counts');
+  assert.throws(() => a.revokePlatform('platform', sup.id), refused('they have no platform standing'));
+  assert.throws(() => a.grantPlatform('platform', 'acct_nobody'), refused('only an active account is given platform standing'));
+  const inv = a.inviteVerified(ownB.id, B, 'inv@example.org', 'member', 'I');
+  assert.throws(() => a.grantPlatform('platform', inv.id), refused('only an active account is given platform standing'));
+});
+
+test('revoking platform standing ends only the elevations taken with it', async () => {
+  const { a, ownA, A } = await world();
+  a.grantPlatform('platform', ownA.id);
+  const plat = await a.elevate('break-glass', ownA.id, { reason: REASON_LONG, minutes: 60 });
+  const inA = await a.elevate('break-glass', ownA.id, { reason: REASON_LONG, minutes: 60, org: A });
+  a.revokePlatform('platform', ownA.id);
+  assert.notEqual(plat.ended, undefined);
+  assert.equal(inA.ended, undefined);
+});
+
+test('outside an organisation only someone with platform standing elevates; in one, a pause there ends it', async () => {
+  const { a, ownA, ownB, A, joined } = await world();
+  const mem = await joined(ownA.id, A, 'mem@a.org');
+  const no = refused('outside an organisation, only someone with platform standing elevates');
+  await assert.rejects(a.elevate('act-as', mem.id, { as: ownB.id, reason: REASON_LONG, minutes: 30 }), no);
+  await assert.rejects(a.elevate('break-glass', ownA.id, { reason: REASON_LONG, minutes: 30 }), no);
+  const x = await joined(ownA.id, A, 'x@a.org', 'admin');
+  const e = await a.elevate('act-as', x.id, { as: mem.id, reason: REASON_LONG, minutes: 30, org: A });
+  await a.pause(ownA.id, A, x.id);
+  assert.notEqual(e.ended, undefined);
+});
+
+test('an offer is good only while whoever made it may still invite there; a store\'s address for them is enough to tell', async () => {
+  const { a, ownA, A, joined } = await world();
+  const adm = await joined(ownA.id, A, 'adm@a.org', 'admin');
+  const eve = a.inviteVerified(adm.id, A, 'eve@x.org', 'admin', 'Eve');
+  const ivy = a.inviteVerified(adm.id, A, 'ivy@x.org', 'member', 'Ivy');
+  await a.pause(ownA.id, A, adm.id);
+  a.signInVerified('eve@x.org', true);
+  const gone = refused('whoever invited you can no longer do so; ask for a new invitation');
+  assert.throws(() => a.join(eve.id, A), gone, 'paused since');
+  assert.deepEqual(a.rolesIn(eve.id, A), []);
+  a.resume(ownA.id, A, adm.id);
+  a.setRole(ownA.id, A, adm.id, 'member');
+  a.signInVerified('ivy@x.org', true);
+  assert.throws(() => a.join(ivy.id, A), gone, 'demoted since');
+  a.setRole(ownA.id, A, adm.id, 'admin');
+  a.join(ivy.id, A);
+  assert.deepEqual(a.rolesIn(ivy.id, A), ['member']);
+  // An owner's offer of owner dies with their ownership.
+  const co = await joined(ownA.id, A, 'co@a.org', 'owner');
+  const oli = a.inviteVerified(co.id, A, 'oli@x.org', 'owner', 'Oli');
+  a.setRole(ownA.id, A, co.id, 'admin');
+  a.signInVerified('oli@x.org', true);
+  assert.throws(() => a.join(oli.id, A), gone);
+  // Restored from a store, the offer names its sender by address.
+  const b = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org' });
+  b.restore('org', [
+    { email: 'adm@example.org', name: 'A', state: 'active', roles: ['admin'], since: 0 },
+    { email: 'p@example.org', name: 'P', state: 'invited', roles: ['member'], since: 0, invitedBy: 'adm@example.org' },
+    { email: 'q@example.org', name: 'Q', state: 'invited', roles: ['member'], since: 0 },
+  ]);
+  b.signInVerified('p@example.org', true);
+  b.join(b.byEmail('p@example.org')!.id, 'org');
+  assert.deepEqual(b.rolesIn(b.byEmail('p@example.org')!.id, 'org'), ['member']);
+  b.signInVerified('q@example.org', true);
+  assert.throws(() => b.join(b.byEmail('q@example.org')!.id, 'org'), gone, 'an offer whose sender is not known is not taken');
+});
+
+test('a store round trip keeps an offer an offer, paused or not, and keeps the account\'s own state', async () => {
+  const { a, ownA, ownB, A, B, joined } = await world();
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  const ben = await joined(ownA.id, A, 'ben@a.org');
+  a.inviteVerified(ownB.id, B, 'ana@a.org', 'member', 'Ana');
+  const cy = a.inviteVerified(ownB.id, B, 'cy@x.org', 'member', 'Cy');
+  await a.pause(ownB.id, B, cy.id);
+  a.inviteVerified(ownB.id, B, 'ben@a.org', 'member', 'Ben');
+  const rows = a.rows(B);
+  assert.deepEqual(rows.find((r) => r.email === 'ana@a.org'), { email: 'ana@a.org', name: 'ana@a.org', state: 'invited', roles: ['member'], since: 1_000, invitedBy: 'ownb@b.org', account: 'active', offered: true });
+  assert.deepEqual(rows.find((r) => r.email === 'cy@x.org'), { email: 'cy@x.org', name: 'Cy', state: 'deactivated', roles: ['member'], since: 1_000, invitedBy: 'ownb@b.org', account: 'invited', paused: true });
+  const b = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org' });
+  b.restore(B, rows);
+  const own = b.byEmail('ownb@b.org')!.id;
+  const ana2 = b.byEmail('ana@a.org')!;
+  assert.equal(ana2.state, 'active');
+  assert.equal(ana2.emailConfirmed, true);
+  assert.throws(() => b.setRole(own, B, ana2.id, 'admin'), refused('they have not accepted yet'), 'after a reload too');
+  assert.throws(() => b.pause(own, B, ana2.id), refused('they have not accepted yet'));
+  const cy2 = b.byEmail('cy@x.org')!;
+  assert.equal(cy2.state, 'invited');
+  assert.deepEqual(b.memberships.find((m) => m.account === cy2.id), { org: B, account: cy2.id, roles: ['member'], since: 1_000, invitedBy: 'ownb@b.org', paused: true, offered: true });
+  assert.deepEqual(b.rows(B), rows, 'and a second trip writes the same');
+  // A paused offer to an address that has signed in.
+  void ben;
+  b.signInVerified('cy@x.org', true);
+  const again = b.rows(B).find((r) => r.email === 'cy@x.org')!;
+  assert.deepEqual(again, { email: 'cy@x.org', name: 'Cy', state: 'deactivated', roles: ['member'], since: 1_000, invitedBy: 'ownb@b.org', offered: true });
+  const c = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org' });
+  c.restore(B, [again]);
+  assert.equal(c.memberships[0]!.offered, true);
+  assert.equal(c.memberships[0]!.paused, true);
+  assert.equal(c.byEmail('cy@x.org')!.state, 'active');
+});
+
+test('the last accepted membership closing revokes what they were given outside memberships; a failure is owed and retried', async () => {
+  let fail = true;
+  const all: string[] = [];
+  const { a, ownA, ownB, A, B, joined } = await world({ revokeAll: async (x) => (fail ? Promise.reject(new Error('keys store down')) : void all.push(x)) });
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  a.inviteVerified(ownB.id, B, 'ana@a.org', 'member', 'Ana');
+  await assert.rejects(a.close(ownA.id, A, ana.id), (e: unknown) => e instanceof Error && (e.cause as Error).message === 'keys store down');
+  assert.deepEqual(a.unrevoked, [{ account: ana.id }], 'owed, with no organisation: everything outside memberships');
+  fail = false;
+  assert.equal(await a.retryRevocations(), 0);
+  assert.deepEqual(all, [ana.id]);
+  // Not owed once they have an accepted membership again.
+  const ben = await joined(ownA.id, A, 'ben@a.org');
+  fail = true;
+  await assert.rejects(a.close(ownA.id, A, ben.id));
+  a.inviteVerified(ownB.id, B, 'ben@a.org', 'member', 'Ben');
+  a.join(ben.id, B);
+  fail = false;
+  assert.equal(await a.retryRevocations(), 0);
+  assert.deepEqual(all, [ana.id], 'ben belongs to B now: nothing of theirs is revoked');
+});
+
+test('the platform restores someone every organisation shut out: they get in to nothing, until an organisation has them again', async () => {
+  const { a, ownA, ownB, A, B, joined, log } = await world();
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  await a.close(ownA.id, A, ana.id);
+  assert.throws(() => a.admit(ana.id), refused('this account is not active'));
+  assert.throws(() => a.reactivate('platform', ana.id), refused('only a deactivated account can be reactivated'));
+  a.restoreAccess('platform', ana.id);
+  assert.equal(log.at(-1), `platform restore-access ${ana.id}`);
+  assert.equal(a.admit(ana.id), ana);
+  assert.deepEqual(a.choices(ana.id), []);
+  assert.throws(() => a.restoreAccess('platform', ana.id), refused('they are not shut out'));
+  assert.throws(() => a.restoreAccess('platform', ownA.id), refused('they are not shut out'));
+  assert.throws(() => a.restoreAccess('platform', 'acct_nobody'), refused('they are not shut out'));
+  a.inviteVerified(ownB.id, B, 'ana@a.org', 'member', 'Ana');
+  a.join(ana.id, B);
+  assert.equal(ana.reopened, undefined, 'once an organisation has them, its door decides again');
+  await a.pause(ownB.id, B, ana.id);
+  assert.throws(() => a.admit(ana.id), refused('this account is not active'));
+  // An emailed invitation accepted after a restore clears it the same way.
+  const cy = await joined(ownA.id, A, 'cy@a.org');
+  await a.close(ownA.id, A, cy.id);
+  a.restoreAccess('platform', cy.id);
+  await joined(ownB.id, B, 'cy@a.org');
+  assert.equal(cy.reopened, undefined);
+  const deact = await joined(ownA.id, A, 'dee@a.org');
+  await a.close(ownA.id, A, deact.id);
+  a.deactivate('platform', deact.id);
+  assert.throws(() => a.restoreAccess('platform', deact.id), refused('they are not shut out'), 'a deactivated account is reactivated, not restored');
+});
+
+test('an open offer lets someone shut out everywhere in, to accept it and nothing else', async () => {
+  const { a, ownA, ownB, A, B, joined } = await world();
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  await a.pause(ownA.id, A, ana.id);
+  assert.throws(() => a.admit(ana.id), refused('this account is not active'));
+  a.inviteVerified(ownB.id, B, 'ana@a.org', 'member', 'Ana');
+  assert.equal(a.admit(ana.id), ana);
+  assert.deepEqual(a.choices(ana.id), [], 'they hold nothing until they accept');
+  a.join(ana.id, B);
+  assert.deepEqual(a.rolesIn(ana.id, B), ['member']);
+  assert.deepEqual(a.rolesIn(ana.id, A), [], 'A\'s pause stands');
+});
+
+test('owed revocations are jobs: one retry at a time, kept across a restart, and skipped for someone resumed since', async () => {
+  let fail = true;
+  const done: string[] = [];
+  const revokeIn = async (x: string, org: string) => {
+    await new Promise((r) => setTimeout(r, 5));
+    if (fail) throw new Error('down');
+    done.push(`${x}@${org}`);
+  };
+  const q = new Queue();
+  const { a, ownA, A, joined } = await world({ revokeIn }, q);
+  assert.equal(a.jobs, q);
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  const ben = await joined(ownA.id, A, 'ben@a.org');
+  await assert.rejects(a.pause(ownA.id, A, ana.id));
+  await assert.rejects(a.pause(ownA.id, A, ben.id));
+  const [one, two] = await Promise.all([a.retryRevocations(), a.retryRevocations()]);
+  assert.deepEqual([one, two], [2, 2], 'the second waits for the first and reports what still fails');
+  assert.equal([...q.jobs.values()].filter((j) => j.kind === 'accounts.revoke').length, 2, 'one job per person and organisation');
+  await assert.rejects(a.pause(ownA.id, A, (await joined(ownA.id, A, 'cy@a.org')).id));
+  // A restart: the queue's jobs are saved with the accounts and loaded again.
+  const q2 = new Queue();
+  for (const j of q.jobs.values()) q2.jobs.set(j.id, structuredClone(j));
+  const r = await world({ revokeIn }, q2);
+  r.a.restore(r.A, a.rows(A).filter((x) => x.email !== 'owna@a.org'));
+  assert.equal(r.a.unrevoked.length, 3, 'nothing owed is forgotten');
+  a.resume(ownA.id, A, ben.id);
+  r.a.memberships.find((m) => m.account === r.a.byEmail('ben@a.org')!.id)!.paused = undefined;
+  fail = false;
+  assert.equal(await r.a.retryRevocations(), 0);
+  assert.deepEqual(done.sort(), [`${r.a.byEmail('ana@a.org')!.id}@${A}`, `${r.a.byEmail('cy@a.org')!.id}@${A}`].sort(), 'found by address after the restart; ben, resumed since, is not revoked');
+  // The same in one process: a resume before the retry leaves the new sessions alone.
+  fail = true;
+  await assert.rejects(a.retryRevocations().then((n) => (n ? Promise.reject(new Error(String(n))) : n)));
+  a.resume(ownA.id, A, ana.id);
+  done.length = 0;
+  fail = false;
+  await a.retryRevocations();
+  assert.deepEqual(done, [`${a.byEmail('cy@a.org')!.id}@${A}`]);
+  assert.deepEqual(a.unrevoked, []);
+});
+
+test('a revocation that has run out of attempts is retried too', async () => {
+  let fail = true;
+  const q = new Queue({ baseMs: 0 });
+  const { a, ownA, A, joined } = await world({ revokeIn: async () => (fail ? Promise.reject(new Error('down')) : undefined) }, q);
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  await assert.rejects(a.pause(ownA.id, A, ana.id));
+  for (let i = 0; i < 5; i++) await q.tick();
+  assert.equal(q.dead().length, 1);
+  assert.equal(a.unrevoked.length, 1, 'a dead job is still owed');
+  fail = false;
+  assert.equal(await a.retryRevocations(), 0);
+});
+
+test('a close nobody waits for leaves no unhandled rejection; its refusals still reject', async () => {
+  const unhandled: unknown[] = [];
+  const h = (e: unknown) => void unhandled.push(e);
+  process.on('unhandledRejection', h);
+  try {
+    const { a, ownA, A, joined } = await world({ revokeIn: async () => Promise.reject(new Error('down')) });
+    const ana = await joined(ownA.id, A, 'ana@a.org');
+    void a.close(ownA.id, A, ana.id);
+    void a.close(ownA.id, A, 'acct_nobody');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(unhandled, []);
+    await assert.rejects(a.close(ownA.id, A, 'acct_nobody'), refused('not a member here'));
+  } finally {
+    process.off('unhandledRejection', h);
+  }
+});
+
+test('a deactivated account holds no roles anywhere and is offered no choice', async () => {
+  const { a, ownA, A, joined } = await world();
+  const adm = await joined(ownA.id, A, 'adm@a.org', 'admin');
+  a.deactivate('platform', adm.id);
+  assert.deepEqual(a.rolesIn(adm.id, A), []);
+  assert.deepEqual(a.choices(adm.id), []);
+  assert.throws(() => a.switchTo(adm.id, A, 'admin'), /do not hold that role/);
+  a.reactivate('platform', adm.id);
+  assert.deepEqual(a.rolesIn(adm.id, A), ['admin']);
 });
