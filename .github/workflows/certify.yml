@@ -1,0 +1,40 @@
+name: Certify
+
+# Block certification, judged by the gauge as it stands on the protected branch, so a change cannot rewrite the rule
+# that judges it. The full history is fetched: the gauge reads the trusted base (the merge-base of the head with
+# origin/main), every committed version of the mutation results and the review ledgers, and the commits that touched
+# each block. Signatures are checked against control/people.json at that base; no secret is used.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: The head's dependencies
+        working-directory: intent
+        run: npm ci
+      - name: Certification, judged by the base's gauge
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          BASE=$(git merge-base HEAD refs/remotes/origin/main)
+          JUDGE=intent/src/cli.ts
+          if git cat-file -e "$BASE:intent/src/certify.ts" 2>/dev/null; then
+            git worktree add --detach /tmp/judge "$BASE" >/dev/null
+            ln -s "$PWD/intent/node_modules" /tmp/judge/intent/node_modules
+            JUDGE=/tmp/judge/intent/src/cli.ts
+            echo "judging with the gauge as it stood at ${BASE:0:12}"
+          fi
+          node "$JUDGE" certify check --intent "$PWD/intent" --base "$BASE" --trusted-ref refs/remotes/origin/main

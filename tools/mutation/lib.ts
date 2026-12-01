@@ -300,8 +300,8 @@ export function compareResults(prev: BlockResult | undefined, cur: BlockResult):
 
 /** The identity hash of a mutant, without the occurrence suffix that occurrenceKeys adds. */
 export const identityHash = (m: Mutant): string => short(mutantKey(m));
-const baseKey = (k: string): string => k.split('#')[0]!;
-function countBy(keys: string[]): Map<string, number> {
+export const baseKey = (k: string): string => k.split('#')[0]!;
+export function countBy(keys: string[]): Map<string, number> {
   const c = new Map<string, number>();
   for (const k of keys) c.set(k, (c.get(k) ?? 0) + 1);
   return c;
