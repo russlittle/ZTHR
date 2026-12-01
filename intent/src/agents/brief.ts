@@ -61,6 +61,10 @@ ${STAGES.map((x, i) => `${i + 1}. **${x.name}**: ${x.gate}.`).join('\n')}
 
 A change is admitted when every required check passes (${REQUIRED_CHECKS.map((x) => x.check).join(', ')}) and ${REVIEW_FAMILIES} families other than its author's have passed it.
 
+## The measurement setup
+
+\`measurement/\` is the acceptance this revision is built to, set up by manufacturing engineering before any code: every journey against its locked card, every measure with its target, each library block's own tests, the controls on every critical and significant mark, the interface contracts, the signed information and the compliance evidence. It is control plane. No agent writes it, its walkers or its hooks: the floor checks it against its locked hash before and around every order and refuses the work of any agent who changes it. An order is accepted only when \`ACCEPTANCE=strict node --test measurement/acceptance/parts/<id>.test.ts\` passes; your own tests count only in addition.
+
 ## Paths no agent writes
 
 ${TIERS.filter((t) => t.tier === 'locked' || t.tier === 'person' || t.tier === 'generated').map((t) => `- **${t.tier}**: ${t.paths.map((x) => `\`${x}\``).join(', ')}. ${t.meaning}`).join('\n')}
