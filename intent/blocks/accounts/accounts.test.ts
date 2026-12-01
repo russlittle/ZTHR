@@ -1434,3 +1434,40 @@ test('a deactivated or offboarded person is not acted as; an invited one is', as
   await a.offboard('platform', ben.id);
   await assert.rejects(a.elevate('act-as', own.id, { as: ben.id, reason: REASON_LONG, minutes: 5 }), no);
 });
+
+test('an offer is withdrawn only for that person in that organisation; anyone else\'s offer and membership stay', async () => {
+  const { a, id } = twoOrgs();
+  const support = await a.signUp('support@example.org', 'Support', 'support-pass-1');
+  a.inviteVerified(id('adm@example.org'), 'org', 'support@example.org', 'member', 'S');
+  a.memberships.push({ org: 'org3', account: id('adm@example.org'), roles: ['admin'], since: 0 });
+  a.inviteVerified(id('adm@example.org'), 'org3', 'mem@example.org', 'member', 'M');
+  await a.close(id('adm@example.org'), 'org', id('mem@example.org'));
+  assert.equal(a.closed.some((c) => c.org === 'org' && c.account === id('mem@example.org')), true, 'the member is closed, with a record');
+  assert.equal(a.memberships.find((m) => m.account === support.id)?.offered, true, 'another person\'s offer stays');
+  assert.equal(a.memberships.find((m) => m.org === 'org3' && m.account === id('mem@example.org'))?.offered, true, 'their offer elsewhere stays');
+  // An offer at the front of the list is found too.
+  const b = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org' });
+  b.restore('org', [{ email: 'adm@example.org', name: 'A', state: 'active', roles: ['admin'], since: 0 }]);
+  const s = await b.signUp('s@example.org', 'S', 's-pass-12345');
+  const adm = b.byEmail('adm@example.org')!.id;
+  b.inviteVerified(adm, 'org', 's@example.org', 'member', 'S');
+  b.memberships.unshift(b.memberships.pop()!);
+  await b.close(adm, 'org', s.id);
+  assert.equal(b.memberships.some((m) => m.account === s.id), false, 'withdrawn without the audit hook');
+  b.inviteVerified(adm, 'org', 's@example.org', 'member', 'S');
+  b.join(s.id, 'org');
+  assert.deepEqual(b.rolesIn(s.id, 'org'), ['member'], 'accepted without the audit hook');
+  b.unrevoked.push({ account: s.id, org: 'org' });
+  assert.equal(await b.retryRevocations(), 0, 'with no revocation hook there is nothing to fail');
+});
+
+test('acting as someone in an organisation needs only one owner or admin role among several; the platform ends elevations taken anywhere', async () => {
+  const { a, id } = people();
+  a.memberships.find((m) => m.account === id('adm@example.org'))!.roles = ['member', 'admin'];
+  const e = await a.elevate('act-as', id('adm@example.org'), { as: id('mem@example.org'), reason: REASON_LONG, minutes: 5, org: 'org' });
+  assert.equal(e.org, 'org');
+  const g = await a.elevate('break-glass', id('mem@example.org'), { reason: REASON_LONG, minutes: 5, org: 'org' });
+  a.deactivate('platform', id('mem@example.org'));
+  assert.notEqual(e.ended, undefined, 'deactivated by the platform: acting as them ends, wherever it was taken');
+  assert.notEqual(g.ended, undefined, 'and so does what they took');
+});
