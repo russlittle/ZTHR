@@ -150,11 +150,37 @@ function readersOf(wf: Workflow, x: string): [string, string | null][] {
   return out;
 }
 
+/**
+ * A ratchet whose command or shell may not be the workspace's own: in a job where anything before it changes how a
+ * command is found or what a shell or a program loads first (GITHUB_PATH, PATH, BASH_ENV, ENV, LD_PRELOAD,
+ * LD_LIBRARY_PATH, NODE_PATH, NODE_OPTIONS), it may be a shim that exits 0.
+ */
+export function ratchetEnvironment(wf: Workflow): { where: string; why: string }[] {
+  const out: { where: string; why: string }[] = [];
+  const KEYS = /^(PATH|BASH_ENV|ENV|LD_PRELOAD|LD_LIBRARY_PATH|NODE_PATH|NODE_OPTIONS)$/;
+  const TEXT = /GITHUB_PATH|\b(export\s+)?(PATH|BASH_ENV|ENV|LD_PRELOAD|LD_LIBRARY_PATH|NODE_PATH)\s*=/;
+  const envKeys = (env: Record<string, unknown> | undefined) => Object.keys(env ?? {}).filter((k) => KEYS.test(k));
+  for (const [id, job] of Object.entries(wf.jobs ?? {})) {
+    const steps = job.steps ?? [];
+    const at = steps.findIndex((st) => typeof st.run === 'string' && /tools\/mutation\/ratchet\.ts/.test(st.run));
+    if (at < 0) continue;
+    const touched = [...envKeys(wf.env), ...envKeys(job.env)];
+    for (const [i, st] of steps.slice(0, at + 1).entries()) {
+      touched.push(...envKeys(st.env));
+      const run = typeof st.run === 'string' ? (i === at ? st.run.slice(0, st.run.search(/tools\/mutation\/ratchet\.ts/)) : st.run) : '';
+      const m = TEXT.exec(run);
+      if (m) touched.push(m[0].trim());
+    }
+    if (touched.length) out.push({ where: `${id}/${keyOfStep(steps[at]!, at)}`, why: `the ratchet runs after ${[...new Set(touched)].slice(0, 3).join(', ')} changed how its command is found or what loads first, so it may not be the ratchet` });
+  }
+  return out;
+}
+
 /** Strings joined to hide a word ('vari' + 'ables', ['vari', 'ables'].join('')), put back together. */
 const joined = (t: string) => t.replace(/(['"`])\s*\+\s*(['"`])/g, '').replace(/(['"`])\s*,\s*(['"`])/g, '');
 const SETTINGS_API = /\bgh\s+(variable|secret)\b|actions\/(variables|secrets)|environments\/[^\s'"`]*\/(variables|secrets)/;
 const REACHES_API = /api\.github\.com|\/repos\/|\bgh\s+api\b|\boctokit\b|\bGITHUB_API_URL\b/i;
-const HIDDEN = /\batob\s*\(|Buffer\.from\(\s*['"`][A-Za-z0-9+/=]{8,}['"`]\s*,\s*['"`]base64|base64\s+(-d|--decode)|fromCharCode\(\s*\d+\s*(,\s*\d+\s*){2,}|\beval\s*\(|new\s+Function\b|(\\x[0-9a-f]{2}){3,}|(\\u00[0-9a-f]{2}){3,}/i;
+const HIDDEN = /\batob\s*\(|Buffer\.from\(\s*['"`][A-Za-z0-9+/=]{8,}['"`]\s*,\s*['"`]base64|base64\s+(-d|--decode)|b64decode|decodebytes|decode64|decode_base64|MIME::Base64|unhexlify|fromhex|codecs\.decode|rot13|pack\(\s*['"]H|fromCharCode\(\s*\d+\s*(,\s*\d+\s*){2,}|\beval\s*\(|new\s+Function\b|(\\x[0-9a-f]{2}){3,}|(\\u00[0-9a-f]{2}){3,}/i;
 
 /**
  * Scripts a workflow runs, from the repository or inline (node -e, python -c), that read a setting through the API:
@@ -195,7 +221,8 @@ export function scriptReads(wf: Workflow, o: Options = {}): { where: string; why
       if (typeof st.run !== 'string') continue;
       const where = `${id}/${keyOfStep(st, i)}`;
       // A script the step runs: in a command's place, or given to a shell or an interpreter (not one named in a message).
-      for (const m of st.run.matchAll(/(?:^|[;&|]|\$\(|\b(?:bash|sh|zsh|dash|node|python3?|deno|bun|tsx|ts-node|source|exec|\.)\s+(?:-[\w-]+(?:=\S+)?\s+)*)\s*((?:\.{0,2}\/)?[\w.-]+(?:\/[\w.-]+)*\.(?:sh|bash|mjs|cjs|js|ts|mts|py))\b/gm)) {
+      // In any language, or none named: a file of the repository in a command's place, or given to an interpreter.
+      for (const m of st.run.matchAll(/(?:^|[;&|]|\$\(|\b(?:bash|sh|zsh|dash|node|python3?|deno|bun|tsx|ts-node|ruby|perl|php|lua|Rscript|pwsh|source|exec|\.)\s+(?:-[\w-]+(?:=\S+)?\s+)*)\s*((?:\.{0,2}\/)?[\w.-]+(?:\/[\w.-]+)*\.[A-Za-z0-9]+|\.{0,2}\/[\w.-]+(?:\/[\w.-]+)*)(?![\w./-])/gm)) {
         seen.clear();
         const t = textOf(m[1]!);
         if (t) judge(where, `the script ${m[1]}`, t);
@@ -216,6 +243,7 @@ export function ratchetFindings(name: string, text: string, o: Options = {}): Fi
   if (isFinding(wf)) return [wf];
   const out: Finding[] = [];
   for (const x of scriptReads(wf, o).filter((y) => /ratchet runs in the background/.test(y.why))) out.push({ workflow: name, where: x.where, rule: 'RATCHET', why: x.why });
+  for (const x of ratchetEnvironment(wf)) out.push({ workflow: name, where: x.where, rule: 'RATCHET', why: x.why });
   const settings = allSet(wf);
   for (const event of eventsOf(wf)) {
     const b = baseline(wf, event, settings, o.dirs);
