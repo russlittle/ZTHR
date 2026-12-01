@@ -32,8 +32,10 @@ import { caseOf, cases, classify, closeFixed, delegation, event, failure, type C
 import { budgetState } from './cost.ts';
 import { familyOfModel } from './families.ts';
 import { catalogue, certChange, closureHash, codeDir } from '../certify.ts';
-import { CERT_NAMESPACE, certReviewMessage, type CertSigner } from './cert-signer.ts';
-import { armor, parseKey, signedData } from '../governance/sshsig.ts';
+import { CERT_NAMESPACE, certReviewMessage, repoId, reviewHash, type CertSigner } from './cert-signer.ts';
+import { realpathSync } from 'node:fs';
+import { relative as relativePath } from 'node:path';
+import { armor, parseKey, signedData, unarmor } from '../governance/sshsig.ts';
 import {
   append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, openChange, propose, proposals, readLines, signers, tickets,
   type CheckRun, type DeployRecord, type Ledger, type ReviewEvidence, type ReviewRecord, type Session, type TicketEvent,
@@ -640,6 +642,7 @@ export const TOOLS: readonly Tool[] = [
         verdict: { type: 'string', enum: ['pass', 'block'] },
         checked: texts('What you checked: each criterion, gauge, path or rule you verified, in a line.', 50),
         findings: { type: 'array', maxItems: 50, items: obj({ what: text('What is wrong.', 1000), severity: { type: 'string', enum: ['blocking', 'major', 'minor'] }, path: text('Where.', 300), line: { type: 'integer', minimum: 1 } }, ['what', 'severity']) },
+        equivalent: texts('Identity hashes of the surviving mutants you judge equivalent on this hash (as intent certify exports lists them): no caller can tell them from the code.', 200),
       },
       ['block', 'home', 'hash', 'verdict', 'checked', 'findings'],
     ),
@@ -666,7 +669,21 @@ export const TOOLS: readonly Tool[] = [
       const signer = c.certSigner ?? refuse('this API holds no certifier-review key, so the review could not be signed and would not count', 'Run the API where the certifier-review key is (ZTHR_CERT_KMS_KEY and ZTHR_CERT_KEY).');
       const key = parseKey(signer.key) ?? refuse('the certifier-review key is not an ssh-ed25519 key', 'Set ZTHR_CERT_KEY to the key printed when it was made.');
       const evidence: ReviewEvidence = { provider: c.answer.provider, model: c.answer.model, response: c.answer.response, tree: hash, subject: 'block' };
-      const row: ReviewRecord = { change, verdict: i['verdict'] as 'pass' | 'block', checked, findings, by: c.session, at: c.ledger.now(), evidence };
+      // Its place in this key's chain in this ledger, the ledger itself and the repository: all signed.
+      const mine = readLines<ReviewRecord>(c.ledger, 'reviews.jsonl').filter((r) => {
+        try {
+          return !!r.signature && unarmor(r.signature).key?.fingerprint === key.fingerprint;
+        } catch {
+          return false;
+        }
+      });
+      const last = mine.at(-1);
+      const repo = repoId(c.factory) ?? refuse('the factory checkout has no history, so the review cannot be bound to its repository', 'Run the API on a git checkout.');
+      const ledgerPath = relativePath(realpathSync(roots.intent), realpathSync(c.workspace)).split('\\').join('/');
+      if (ledgerPath.startsWith('..')) return refuse('the ledger is outside the intent folder, so a certification review recorded there would not count', 'Serve from a workspace inside intent/, such as intent/certification/ledger.');
+      const chain = { seq: (last?.chain?.seq ?? 0) + 1, prev: last ? reviewHash(last) : 'genesis', ledger: ledgerPath, repo };
+      const equivalent = (i['equivalent'] as string[] | undefined) ?? [];
+      const row: ReviewRecord = { change, verdict: i['verdict'] as 'pass' | 'block', checked, findings, by: c.session, at: c.ledger.now(), evidence, chain, ...(equivalent.length ? { equivalent } : {}) };
       const signature = armor(key, signer.sign(signedData(CERT_NAMESPACE, 'sha512', certReviewMessage(row))), CERT_NAMESPACE);
       append(c.ledger, 'reviews.jsonl', { ...row, signature } satisfies ReviewRecord);
       return { change, hash, verdict: i['verdict'] };

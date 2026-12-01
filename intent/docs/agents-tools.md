@@ -233,6 +233,7 @@ Your verdict on one block for certification, over its record hash: the hash the 
 | `verdict` | string: pass, block | yes |  |
 | `checked` | array | yes | What you checked: each criterion, gauge, path or rule you verified, in a line. |
 | `findings` | array | yes |  |
+| `equivalent` | array |  | Identity hashes of the surviving mutants you judge equivalent on this hash (as intent certify exports lists them): no caller can tell them from the code. |
 
 ## `review_submit`
 

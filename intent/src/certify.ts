@@ -8,7 +8,7 @@
  * record can claim more than its evidence shows. Catalogue entries with no code are listed in
  * certification/catalogue-gaps.json, which the gauge computes and checks.
  *
- *   intent certify check [--json] [--parts] [--write-gaps]
+ *   intent certify check [--json] [--parts] [--write-gaps] [--intent <dir>] [--base <sha>] [--trusted-ref <ref>]
  *   intent certify exports <block> [--home <home>]
  */
 import { spawnSync } from 'node:child_process';
@@ -24,9 +24,9 @@ import { isValid as isExactVersion } from '../blocks/semver/index.ts';
 import { familyOfModel } from './agents/families.ts';
 import { ledgerKey, readLines, verifyLog, type Ledger, type LogEntry, type ReviewRecord } from './agents/ledger.ts';
 import { uncounted } from './agents/tools.ts';
-import { CERT_NAMESPACE, CERT_ROLE, certReviewMessage } from './agents/cert-signer.ts';
-import { parseKey, verify as verifySsh, type PublicKey } from './governance/sshsig.ts';
-import { identityHash, LIBRARY_TESTS_CONFIG, mutantKey, mutationHome, mutationIdOf, remaining, runStryker, STRYKER, type BlockResult, type Ruling } from '../../tools/mutation/lib.ts';
+import { CERT_NAMESPACE, CERT_ROLE, certReviewMessage, repoId, reviewHash } from './agents/cert-signer.ts';
+import { parseKey, unarmor, verify as verifySsh, type PublicKey } from './governance/sshsig.ts';
+import { baseKey, countBy as countKeys, fingerprint, identityHash, LIBRARY_TESTS_CONFIG, mutantKey, mutationHome, mutationIdOf, remaining, runStryker, STRYKER, type BlockResult, type Mutant, type Ruling } from '../../tools/mutation/lib.ts';
 
 export const STATES = ['certified', 'single-family', 'failed', 'unknown', 'no-code'] as const;
 export type State = (typeof STATES)[number];
@@ -59,13 +59,18 @@ export interface Roots {
   readonly ledgerKey?: Buffer | undefined;
   readonly rerun?: Rerun;
   readonly random?: () => number;
-  /** The trusted base, a git revision, whose control/people.json holds the certifier-review keys. */
+  /**
+   * The protected branch the trust root is read from (default refs/remotes/origin/main). The base is the merge-base of
+   * HEAD with it, unless a base-owned workflow passes one, which must lie on that branch and in HEAD's history.
+   */
+  readonly trustedRef?: string;
   readonly base?: string | null;
 }
+export const TRUSTED_REF = 'refs/remotes/origin/main';
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** The mutation loop's own runner, on blocks under intent/blocks and library packages; none when Stryker is not installed. */
 export const strykerRerun: Rerun = (id, file, from, to) => (existsSync(STRYKER) ? runStryker(id, { mutate: `${file}:${from}-${to}` }) : null);
-export const defaultRoots = (): Roots => ({ intent: resolve(HERE, '..'), control: resolve(HERE, '..', '..', 'control'), ledgerKey: ledgerKey(), rerun: strykerRerun, random: Math.random, base: process.env['ZTHR_BASE']?.trim() || null });
+export const defaultRoots = (): Roots => ({ intent: resolve(HERE, '..'), control: resolve(HERE, '..', '..', 'control'), ledgerKey: ledgerKey(), rerun: strykerRerun, random: Math.random, trustedRef: TRUSTED_REF });
 
 interface Run {
   model: string;
@@ -142,21 +147,8 @@ const walk = (dir: string): string[] =>
 const inside = (root: string, p: string) => p === root || p.startsWith(root + sep);
 const realIntent = (roots: Roots) => realpathSync(roots.intent);
 
-/**
- * SHA-256 over every file in the folder, in sorted path order: relative path, a zero byte, the bytes, a zero byte.
- * The same fingerprint the mutation runner stores with its results.
- */
-export function blockHash(dir: string): string {
-  const d = new Digest(['SHA256']);
-  const zero = new Uint8Array([0]);
-  for (const p of walk(dir)) {
-    d.update(Buffer.from(relative(dir, p).split(sep).join('/')));
-    d.update(zero);
-    d.update(readFileSync(p));
-    d.update(zero);
-  }
-  return d.result()[0]!.slice('SHA256:'.length);
-}
+/** The folder fingerprint: the mutation runner's own (tools/mutation/lib.ts), so a result is matched to its folder. */
+export const blockHash = (dir: string): string => fingerprint(dir.split(sep).pop()!, dirname(dir));
 
 /** Where a catalogue entry's code is: its folder and its entry module, or why it has none. */
 export type Located = { readonly dir: string; readonly module: string } | { readonly missing: string };
@@ -216,6 +208,9 @@ export interface PublicFunction {
   readonly file: string;
   readonly from: number;
   readonly to: number;
+  /** The lines of its body: what a planted defect in it may change. */
+  readonly bodyFrom: number;
+  readonly bodyTo: number;
 }
 export interface Surface {
   /** Every export name, values and types, following re-exports. */
@@ -269,9 +264,21 @@ export function surface(roots: Roots, module: string): Surface {
   }
   const msym = sf && checker.getSymbolAtLocation(sf);
   if (!sf || !msym) return { exports: [], functions: [], signatures: [], unresolved: [...unresolved, `${relative(roots.intent, module)} is not a module`] };
+  const lineOf = (f: ts.SourceFile, pos: number) => f.getLineAndCharacterOfPosition(pos).line + 1;
+  const bodyOf = (d: ts.Node): ts.Node => {
+    if ((ts.isFunctionLike(d) || ts.isFunctionExpression(d) || ts.isArrowFunction(d)) && 'body' in d && d.body) return d.body as ts.Node;
+    if ((ts.isVariableDeclaration(d) || ts.isPropertyDeclaration(d) || ts.isPropertyAssignment(d)) && d.initializer) {
+      let init: ts.Expression = d.initializer;
+      while (ts.isParenthesizedExpression(init) || ts.isAsExpression(init) || ts.isSatisfiesExpression(init)) init = init.expression;
+      return ts.isArrowFunction(init) || ts.isFunctionExpression(init) ? bodyOf(init) : init;
+    }
+    if (ts.isExportAssignment(d)) return bodyOf(d.expression as unknown as ts.Declaration);
+    return d;
+  };
   const where = (d: ts.Declaration) => {
     const f = d.getSourceFile();
-    return { file: f.fileName, from: f.getLineAndCharacterOfPosition(d.getStart(f)).line + 1, to: f.getLineAndCharacterOfPosition(d.getEnd()).line + 1 };
+    const b = bodyOf(d);
+    return { file: f.fileName, from: lineOf(f, d.getStart(f)), to: lineOf(f, d.getEnd()), bodyFrom: lineOf(f, b.getStart(f)), bodyTo: lineOf(f, b.getEnd()) };
   };
   const callable = (t: ts.Type) => t.getCallSignatures().length > 0;
   const functions = new Map<string, PublicFunction>();
@@ -348,7 +355,7 @@ function importsOfFiles(files: readonly string[]): { file: string; spec: string 
 /** The package a bare specifier names: `pkg` or `@scope/pkg`. */
 const packageOf = (spec: string) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
 
-type Lock = { packages?: Record<string, { version?: string; integrity?: string }> };
+type Lock = { packages?: Record<string, { version?: string; integrity?: string; dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string> }> };
 const lockOf = (roots: Roots): Lock => {
   const p = join(roots.intent, 'package-lock.json');
   if (!existsSync(p)) return {};
@@ -403,6 +410,92 @@ export function dependencies(roots: Roots, dir: string, entry: CatalogueBlock): 
   return { blocks: sorted(blocks), undeclared: sorted([...blocks].filter((b) => !requires.has(b))), outside: sorted(outside), packages: sorted(packages), unpinned: sorted([...packages].filter((p) => !pinned(p))) };
 }
 
+/** File-reading calls whose path decides what a module runs on. */
+const FS_READS = new Set(['readFileSync', 'readFile', 'createReadStream', 'openSync', 'open', 'readdirSync', 'readdir', 'opendirSync', 'opendir', 'statSync', 'lstatSync', 'existsSync', 'accessSync', 'readlinkSync', 'cpSync', 'copyFileSync', 'globSync', 'glob']);
+const isCodeFile = (p: string) => /\.(ts|mts|cts|js|mjs|cjs|tsx|jsx)$/.test(p);
+const calleeName = (e: ts.Expression): string | null => (ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : null);
+const mentionsModulePlace = (n: ts.Node, src: ts.SourceFile) => /import\.meta|__dirname|__filename|process\.cwd\(\)/.test(n.getText(src));
+
+/**
+ * A path an expression names, when it can be read statically: a literal (relative to the working directory), or a path
+ * built from the module's own place (`new URL('x', import.meta.url)`, `join(import.meta.dirname, 'x')`,
+ * `fileURLToPath(...)` of either). Null when it comes from somewhere else, such as a parameter.
+ */
+export function staticPath(e: ts.Expression, file: string): { abs: string } | { cwd: string } | null {
+  while (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e)) e = e.expression;
+  if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) return { cwd: e.text };
+  const here = (x: ts.Expression): string | null => {
+    const t = x.getText();
+    if (/^import\.meta\.(dirname|url)$/.test(t) || t === '__dirname' || /^dirname\(\s*fileURLToPath\(\s*import\.meta\.url\s*\)\s*\)$/.test(t)) return dirname(file);
+    return null;
+  };
+  if (ts.isNewExpression(e) && e.expression.getText() === 'URL' && e.arguments?.length === 2) {
+    const [a, b] = e.arguments;
+    if ((ts.isStringLiteral(a!) || ts.isNoSubstitutionTemplateLiteral(a!)) && b!.getText() === 'import.meta.url') return { abs: resolve(dirname(file), a!.text) };
+    return null;
+  }
+  if (ts.isCallExpression(e)) {
+    const name = calleeName(e.expression);
+    if (name === 'fileURLToPath' && e.arguments[0]) return staticPath(e.arguments[0], file);
+    if ((name === 'join' || name === 'resolve') && e.arguments.length) {
+      const [first, ...rest] = e.arguments;
+      const start = here(first!);
+      if (start === null || !rest.every((x) => ts.isStringLiteral(x) || ts.isNoSubstitutionTemplateLiteral(x))) return null;
+      return { abs: resolve(start, ...rest.map((x) => (x as ts.StringLiteral).text)) };
+    }
+  }
+  return null;
+}
+
+/** What a file reaches at run time that its imports do not show: computed module specifiers, and files it reads. */
+export interface Reaches {
+  /** Imports or requires whose specifier is not a plain string. */
+  readonly computed: readonly string[];
+  /** Files read at a path the module fixes, resolved. */
+  readonly reads: readonly string[];
+  /** Reads whose path depends on the module's place or the working directory but cannot be read statically. */
+  readonly unresolved: readonly string[];
+  /** Capabilities a test may not use: sensing the mutation run, reading code, or reading a function's source. */
+  readonly sensing: readonly string[];
+}
+
+export function reachesOf(file: string, o: { test: boolean }): Reaches {
+  const src = sourceOf(file);
+  const computed: string[] = [];
+  const reads: string[] = [];
+  const unresolved: string[] = [];
+  const sensing: string[] = [];
+  const at = (n: ts.Node) => `${relative(process.cwd(), file)}:${src.getLineAndCharacterOfPosition(n.getStart(src)).line + 1}`;
+  const imported = new Set<string>();
+  for (const st of src.statements) if (ts.isImportDeclaration(st) && st.importClause) {
+    if (st.importClause.name) imported.add(st.importClause.name.text);
+    const b = st.importClause.namedBindings;
+    if (b && ts.isNamedImports(b)) b.elements.forEach((x) => imported.add(x.name.text));
+    if (b && ts.isNamespaceImport(b)) imported.add(b.name.text);
+  }
+  const visit = (n: ts.Node) => {
+    if (ts.isCallExpression(n)) {
+      const name = calleeName(n.expression);
+      const arg = n.arguments[0];
+      if ((n.expression.kind === ts.SyntaxKind.ImportKeyword || name === 'require') && arg && !ts.isStringLiteral(arg) && !ts.isNoSubstitutionTemplateLiteral(arg)) computed.push(`${at(n)} ${n.getText(src).slice(0, 80)}`);
+      if (name === 'createRequire') computed.push(`${at(n)} createRequire`);
+      if (name && FS_READS.has(name) && arg) {
+        const path = staticPath(arg, file);
+        if (path && 'abs' in path) reads.push(path.abs);
+        else if (path && 'cwd' in path) unresolved.push(`${at(n)} reads ${JSON.stringify(path.cwd)} relative to the working directory`);
+        else if (mentionsModulePlace(arg, src)) unresolved.push(`${at(n)} reads ${arg.getText(src).slice(0, 80)}`);
+      }
+      if (o.test && (name === 'String' && arg && ts.isIdentifier(arg) && imported.has(arg.text))) sensing.push(`${at(n)} reads the source of ${arg.text}`);
+      if (o.test && name === 'toString' && ts.isPropertyAccessExpression(n.expression) && ts.isIdentifier(n.expression.expression) && imported.has(n.expression.expression.text)) sensing.push(`${at(n)} reads the source of ${n.expression.expression.text}`);
+    }
+    if (o.test && (ts.isIdentifier(n) || ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isPrivateIdentifier(n)) && /stryker/i.test(n.text)) sensing.push(`${at(n)} senses the mutation run (${n.text.slice(0, 40)})`);
+    ts.forEachChild(n, visit);
+  };
+  visit(src);
+  if (o.test) for (const r of reads) if (isCodeFile(r)) sensing.push(`${relative(process.cwd(), file)} reads code (${relative(dirname(file), r)})`);
+  return { computed, reads, unresolved, sensing };
+}
+
 /** Everything a block's behaviour and tests rest on: its folder, the blocks it imports, shared helpers, packages. */
 export interface Closure {
   /** Catalogue folders, the block's own first. */
@@ -413,6 +506,10 @@ export interface Closure {
   readonly packages: readonly string[];
   /** Imports that leave the intent folder: nothing outside it can be hashed or committed here. */
   readonly escapes: readonly string[];
+  /** Computed imports, and run-time reads that cannot be resolved or leave the intent folder: the hash cannot cover them. */
+  readonly uncovered: readonly string[];
+  /** Test files that sense the mutation run, read code, or read a function's source. */
+  readonly sensing: readonly string[];
 }
 
 export function closure(roots: Roots, dir: string): Closure {
@@ -436,8 +533,21 @@ export function closure(roots: Roots, dir: string): Closure {
       .filter((p) => /\.(ts|mts|js|mjs)$/.test(p) && !/\.test\.[mc]?[tj]s$/.test(p))
       .forEach(enqueue);
   };
+  const uncovered = new Set<string>();
+  const sensing = new Set<string>();
   while (queue.length) {
     const file = queue.shift()!;
+    const test = /\.test\.[mc]?[tj]s$/.test(file);
+    const r = reachesOf(file, { test });
+    r.computed.forEach((x) => uncovered.add(`a computed import: ${x}`));
+    r.unresolved.forEach((x) => uncovered.add(`a run-time read the hash cannot cover: ${x}`));
+    r.sensing.forEach((x) => sensing.add(x));
+    for (const read of r.reads) {
+      const target = existsSync(read) ? realpathSync(read) : read;
+      if (dirs.some((d) => inside(d, target))) continue;
+      if (!inside(root, target) || !existsSync(target)) uncovered.add(`a run-time read outside the intent folder: ${relative(roots.intent, file)} reads ${relative(roots.intent, target)}`);
+      else files.add(target);
+    }
     for (const { spec } of importsOfFiles([file])) {
       if (spec.startsWith('.')) {
         const target = existsSync(resolve(dirname(file), spec)) ? realpathSync(resolve(dirname(file), spec)) : resolve(dirname(file), spec);
@@ -457,15 +567,45 @@ export function closure(roots: Roots, dir: string): Closure {
       }
     }
   }
-  // A library package's tests run under the vitest settings that resolve its @zthr/ imports: they are part of what it rests on.
+  // A library package's tests run under the vitest settings that resolve its @zthr/ imports, and those settings read
+  // every package's package.json: all of it is part of what the package rests on.
   const config = join(root, LIBRARY_TESTS_CONFIG);
-  if (inside(join(root, 'library', 'packages'), dir) && existsSync(config)) files.add(realpathSync(config));
-  const lock = lockOf(roots);
-  const pinnedAs = (p: string) => {
-    const e = lock.packages?.[`node_modules/${p}`];
-    return `${p}@${e?.version ?? 'unresolved'}#${e?.integrity ?? 'none'}`;
+  if (inside(join(root, 'library', 'packages'), dir) && existsSync(config)) {
+    files.add(realpathSync(config));
+    const packagesDir = join(root, 'library', 'packages');
+    for (const name of readdirSync(packagesDir).sort()) if (existsSync(join(packagesDir, name, 'package.json'))) files.add(realpathSync(join(packagesDir, name, 'package.json')));
+  }
+  return { dirs, files: [...files].sort(), packages: lockClosure(lockOf(roots), [...packages]), escapes: [...escapes].sort(), uncovered: [...uncovered].sort(), sensing: [...sensing].sort() };
+}
+
+/**
+ * Every package the lockfile resolves for the ones imported, transitively, as npm resolves them: a dependency is the
+ * nearest node_modules copy above the package that needs it. Each with its version and integrity.
+ */
+export function lockClosure(lock: Lock, direct: readonly string[]): string[] {
+  const entries = lock.packages ?? {};
+  const out = new Map<string, string>();
+  const find = (from: string, name: string): string | null => {
+    for (let at = from; ; ) {
+      const p = `${at ? `${at}/` : ''}node_modules/${name}`;
+      if (entries[p]) return p;
+      if (!at) return null;
+      const i = at.lastIndexOf('/node_modules/');
+      at = i < 0 ? '' : at.slice(0, i);
+    }
   };
-  return { dirs, files: [...files].sort(), packages: [...packages].sort().map(pinnedAs), escapes: [...escapes].sort() };
+  const visit = (path: string | null, name: string) => {
+    if (!path) {
+      out.set(`unresolved:${name}`, `${name}@unresolved#none`);
+      return;
+    }
+    if (out.has(path)) return;
+    const e = entries[path] as { version?: string; integrity?: string; dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string> };
+    out.set(path, `${path}@${e.version ?? 'unresolved'}#${e.integrity ?? 'none'}`);
+    for (const d of Object.keys({ ...e.dependencies, ...e.optionalDependencies, ...e.peerDependencies }).sort()) visit(find(path, d), d);
+  };
+  for (const name of [...direct].sort()) visit(find('', name), name);
+  return [...out.values()].sort();
 }
 
 /** The intent folder's own settings every block runs and is checked under. */
@@ -568,8 +708,7 @@ export function rulingProblem(block: string, r: Ruling): string | null {
   return null;
 }
 
-const baseKey = (k: string) => k.split('#')[0]!;
-const countBy = (keys: readonly string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
+const countBy = (keys: readonly string[]) => countKeys([...keys]);
 
 /**
  * The ratchet over the whole history of the result: a mutant identity that any committed result detected may not
@@ -615,22 +754,37 @@ export function ratchetFindings(roots: Roots, rel: string, cur: BlockResult): Fi
 }
 
 /** A sample re-run must agree with the result: every mutant it finds is in the result, detected or surviving as it was. */
-export function spotFindings(result: BlockResult, sample: BlockResult, where: string): Finding[] {
+/** The file a mutant was cut from: its own, or the one file of a one-file result. */
+const fileOf = (m: Mutant, only: string) => m.file ?? only;
+
+/**
+ * A re-run of some lines must agree with the result on those lines: every mutant the runner detects there is listed as
+ * detected, and the survivors there are the same set, both ways.
+ */
+export function spotFindings(result: BlockResult, sample: BlockResult, where: { file: string; from: number; to: number; only: string }): Finding[] {
+  const label = `${where.file} (lines ${where.from}-${where.to})`;
   const detected = countBy((result.killedKeys ?? []).map(baseKey));
-  const survived = countBy((result.survivors ?? []).map(identityHash));
+  const inRange = (m: Mutant, only: string) => fileOf(m, only) === where.file && m.line >= where.from && m.line <= where.to;
+  const survived = countBy((result.survivors ?? []).filter((m) => inRange(m, where.only)).map(identityHash));
+  const sampleSurvived = countBy((sample.survivors ?? []).filter((m) => inRange(m, where.file)).map(identityHash));
   const f: Finding[] = [];
-  for (const [k, n] of countBy((sample.killedKeys ?? []).map(baseKey))) if ((detected.get(k) ?? 0) < n) f.push({ criterion: 'mutation', result: 'fail', why: `a re-run of ${where} detects a mutant the result does not list as detected` });
-  for (const [k, n] of countBy((sample.survivors ?? []).map(identityHash))) if ((survived.get(k) ?? 0) < n) f.push({ criterion: 'mutation', result: 'fail', why: `a re-run of ${where} has a surviving mutant the result does not list` });
-  if (sample.mutants > result.mutants) f.push({ criterion: 'mutation', result: 'fail', why: `a re-run of ${where} alone makes ${sample.mutants} mutants; the result claims ${result.mutants} in all` });
+  for (const [k, n] of countBy((sample.killedKeys ?? []).map(baseKey))) if ((detected.get(k) ?? 0) < n) f.push({ criterion: 'mutation', result: 'fail', why: `a re-run of ${label} detects a mutant the result does not list as detected` });
+  for (const [k, n] of sampleSurvived) if ((survived.get(k) ?? 0) < n) f.push({ criterion: 'mutation', result: 'fail', why: `a re-run of ${label} has a surviving mutant the result does not list as surviving` });
+  for (const [k, n] of survived) if ((sampleSurvived.get(k) ?? 0) < n) f.push({ criterion: 'mutation', result: 'fail', why: `the result lists a survivor in ${label} that a re-run does not find surviving` });
+  if (sample.mutants > result.mutants) f.push({ criterion: 'mutation', result: 'fail', why: `a re-run of ${label} alone makes ${sample.mutants} mutants; the result claims ${result.mutants} in all` });
   return f;
 }
+
+/** A file this many lines long or shorter is re-run whole; a longer one is sampled in windows of SPOT_WINDOW lines. */
+export const SPOT_WHOLE = 400;
+export const SPOT_WINDOW = 40;
 
 /**
  * The mutation criterion: the committed result was taken on these files and agrees with its own counts and with a
  * spot re-run; every survivor has an accepted ruling; the ratchet holds over the result's history; and, where a person
  * has set one, the score is at or above the floor.
  */
-export function mutationFindings(roots: Roots, block: string, fingerprint: string, stated: CertRecord['mutation'] | null, fns: readonly PublicFunction[] = [], mutated: readonly string[] = [], floorKey = `intent/blocks/${block}/index.ts`): Finding[] {
+export function mutationFindings(roots: Roots, block: string, fingerprint: string, stated: CertRecord['mutation'] | null, mutated: readonly string[] = [], floorKey = `intent/blocks/${block}/index.ts`, equivalentBy: ReadonlyMap<string, ReadonlySet<string>> = new Map()): Finding[] {
   const f: Finding[] = [];
   const fail = (why: string) => f.push({ criterion: 'mutation', result: 'fail', why });
   const unknown = (why: string) => f.push({ criterion: 'mutation', result: 'unknown', why });
@@ -664,35 +818,53 @@ export function mutationFindings(roots: Roots, block: string, fingerprint: strin
     if (c) unknown(`${rulingsRel}: ${c}`);
   }
   rulings.map((r) => rulingProblem(block, r)).forEach((why) => why && fail(`rulings: ${why}`));
-  const accepted = rulings.filter((r) => rulingProblem(block, r) === null);
+  // A ruling is a claim; it counts only with the evidence a review needs: a counted, signed certification review over
+  // this hash that judges the mutant equivalent, from a family other than the claimant's.
+  const evidenced = (r: Ruling) => {
+    const claimant = familyOfModel(r.by);
+    return [...(equivalentBy.get(identityHash(r.mutant)) ?? [])].some((fam) => fam !== claimant);
+  };
+  const wellFormed = rulings.filter((r) => rulingProblem(block, r) === null);
+  const accepted = wellFormed.filter(evidenced);
   const undetected = result.mutants - result.killed - result.timeout;
   const computed = result.mutants === 0 ? 100 : Math.round(((result.killed + result.timeout) / result.mutants) * 10000) / 100;
   if (result.score !== computed) fail(`the result states a score of ${result.score}; its counts give ${computed}`);
   if (result.survivors.length !== undetected) fail(`the result lists ${result.survivors.length} survivors for ${undetected} undetected mutants`);
   if ((result.killedKeys ?? []).length !== result.killed + result.timeout) fail(`the result lists ${(result.killedKeys ?? []).length} detected mutants for ${result.killed + result.timeout} counted`);
   const left = remaining(result, accepted);
+  const awaiting = left.filter((m) => remaining({ ...result, survivors: [m] }, wellFormed).length === 0);
   if (left.length && !rulingsRead) unknown(`${left.length} surviving mutant(s) cannot be matched to rulings that cannot be read`);
+  else if (left.length && awaiting.length === left.length) unknown(`${left.length} surviving mutant(s) are ruled equivalent, but no counted, signed certification review of another family judges them so (first at line ${left[0]!.line})`);
   else if (left.length) fail(`${left.length} surviving mutant(s) with no accepted ruling, first at line ${left[0]!.line}: ${left[0]!.mutator} ${JSON.stringify(left[0]!.original)} -> ${JSON.stringify(left[0]!.replacement)}`);
 
   f.push(...ratchetFindings(roots, rel, result));
 
-  // A spot re-run: the runner, on a few public functions chosen at check time, must find what the result says.
-  const root = realIntent(roots);
-  const inModule = fns.filter((x) => mutated.includes(x.file));
-  if (stated && fns.length && !inModule.length) unknown('no public function lies in the files the mutation runner mutates, so no sample can be re-run');
-  if (stated && inModule.length) {
+  // A spot re-run over every file the runner mutates: a short file whole, a long one in windows chosen at check time,
+  // so private helpers and module-level code are sampled as well as public functions.
+  if (stated) {
+    const root = realIntent(roots);
     const random = roots.random ?? Math.random;
-    const pool = [...inModule];
-    const picked: PublicFunction[] = [];
-    while (pool.length && picked.length < SPOT_SAMPLE) picked.push(pool.splice(Math.floor(random() * pool.length), 1)[0]!);
-    for (const p of picked) {
-      const sample = roots.rerun ? roots.rerun(block, relative(root, p.file).split(sep).join('/'), p.from, p.to) : null;
-      if (!sample) {
-        unknown(`no mutation runner to re-run ${p.name} (lines ${p.from}-${p.to})`);
-        break;
+    const only = mutated.length === 1 ? relative(root, mutated[0]!).split(sep).join('/') : '';
+    for (const abs of mutated) {
+      const file = relative(root, abs).split(sep).join('/');
+      const n = existsSync(abs) ? readFileSync(abs, 'utf8').split('\n').length : 0;
+      const windows: [number, number][] = n <= SPOT_WHOLE ? [[1, n]] : [...Array(SPOT_SAMPLE)].map(() => {
+        const from = 1 + Math.floor(random() * Math.max(1, n - SPOT_WINDOW));
+        return [from, Math.min(n, from + SPOT_WINDOW - 1)] as [number, number];
+      });
+      let ran = true;
+      for (const [from, to] of windows) {
+        const sample = roots.rerun ? roots.rerun(block, file, from, to) : null;
+        if (!sample) {
+          unknown(`no mutation runner to re-run ${file} (lines ${from}-${to})`);
+          ran = false;
+          break;
+        }
+        f.push(...spotFindings(result, sample, { file, from, to, only }));
       }
-      f.push(...spotFindings(result, sample, `${p.name} (lines ${p.from}-${p.to})`));
+      if (!ran) break;
     }
+    if (!mutated.length) unknown('the mutation runner mutates no file of this block, so nothing can be re-run');
   }
 
   const floor = mutationFloor(roots, floorKey);
@@ -704,28 +876,8 @@ export function mutationFindings(roots: Roots, block: string, fingerprint: strin
 // ---------------------------------------------------------------------------------------------------------------
 // Planted defects, re-applied and re-run
 
-/** The files a unified diff changes, relative to where it applies, and whether it changes anything. */
-function patchFiles(patch: string): { files: string[]; hunks: { file: string; from: number; count: number }[]; changes: number } {
-  const files: string[] = [];
-  const hunks: { file: string; from: number; count: number }[] = [];
-  let changes = 0;
-  let current = '';
-  for (const line of patch.split('\n')) {
-    const header = /^(?:---|\+\+\+) (?:[ab]\/)?(\S+)/.exec(line);
-    if (header && header[1] !== '/dev/null') {
-      current = header[1]!;
-      if (!files.includes(current)) files.push(current);
-      continue;
-    }
-    const h = /^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/.exec(line);
-    if (h) hunks.push({ file: current, from: Number(h[1]), count: h[2] === undefined ? 1 : Number(h[2]) });
-    else if (/^[+-]/.test(line) && !/^(?:---|\+\+\+)/.test(line)) changes++;
-  }
-  return { files, hunks, changes };
-}
-
-/** A copy of the block's closure in a temporary folder, where plants can be applied without touching the tree. */
-function sandbox(roots: Roots, c: Closure): string {
+/** A copy of the block's closure in a temporary git repository, where plants are applied by git without touching the tree. */
+function sandbox(roots: Roots, c: Closure): { box: string; intent: string; git: (args: readonly string[], input?: string) => ReturnType<typeof spawnSync> } {
   const root = realIntent(roots);
   const box = mkdtempSync(join(tmpdir(), 'zthr-certify-plant-'));
   const intent = join(box, 'intent');
@@ -733,8 +885,13 @@ function sandbox(roots: Roots, c: Closure): string {
     mkdirSync(dirname(join(intent, rel)), { recursive: true });
     copyFileSync(join(root, rel), join(intent, rel));
   }
+  const g = (args: readonly string[], input?: string) => spawnSync('git', ['-C', intent, '-c', 'user.name=gauge', '-c', 'user.email=gauge@invalid', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...(input !== undefined ? { input } : {}) });
+  g(['init', '-q']);
+  writeFileSync(join(intent, '.git', 'info', 'exclude'), 'node_modules\n');
+  g(['add', '-A']);
+  g(['commit', '-q', '-m', 'the block as committed']);
   if (existsSync(join(roots.intent, 'node_modules'))) symlinkSync(realpathSync(join(roots.intent, 'node_modules')), join(intent, 'node_modules'));
-  return box;
+  return { box, intent, git: g };
 }
 
 /** Runs a block's tests the way the mutation runner does: node's runner for intent/blocks, vitest for a library package. */
@@ -743,12 +900,16 @@ const runTests = (intent: string, relDir: string, tests: readonly string[]) => {
   const [cmd, ...args] = relDir.startsWith('library/packages/') ? [join(intent, 'node_modules', '.bin', 'vitest'), 'run', '--config', LIBRARY_TESTS_CONFIG, relDir] : [process.execPath, '--test', ...tests];
   return spawnSync(cmd!, args, { cwd: intent, encoding: 'utf8', env, timeout: 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });
 };
+/** Why a run did not complete (a timeout, a buffer overflow, a signal), or null when it ran to an exit code. */
+const incomplete = (r: ReturnType<typeof spawnSync>): string | null =>
+  r.error ? `${(r.error as NodeJS.ErrnoException).code ?? r.error.message}` : r.signal ? `killed by ${r.signal}` : typeof r.status !== 'number' ? 'no exit status' : null;
 
 /**
- * Each plant is applied to a copy of the block and its tests are run: it is caught only when the tests pass on the
- * real code and fail on the planted code. A patch must change the named function's own lines in the block's code,
- * leave the tests alone and still parse, so a patch that breaks the file, changes nothing or changes something else
- * proves nothing.
+ * Each plant is applied by git to a copy of the block and its tests are run: it is caught only when the tests ran to
+ * completion on the real code and passed, then ran to completion on the planted code and failed. The patch must be one
+ * git reads, apply cleanly, change one file (the named function's) without renaming, copying, creating, deleting or
+ * changing the mode of any file, in one hunk whose changed lines all lie within the function's body, and still parse.
+ * A run that does not complete is unknown, never caught.
  */
 export function plantFindings(roots: Roots, dir: string, c: Closure, rec: CertRecord, fns: readonly PublicFunction[], excluded: ReadonlySet<string>): Finding[] {
   const f: Finding[] = [];
@@ -762,11 +923,13 @@ export function plantFindings(roots: Roots, dir: string, c: Closure, rec: CertRe
   const caught = new Set<string>();
   if (!tests.length) unknown('the block has no tests to catch a planted defect');
   else if (rec.plants.length) {
-    const box = sandbox(roots, c);
-    const intent = join(box, 'intent');
+    const sb = sandbox(roots, c);
+    const out = (r: ReturnType<typeof spawnSync>) => `${String(r.stdout ?? '')}${String(r.stderr ?? '')}`.trim();
     try {
-      const clean = runTests(intent, relDir, tests);
-      if (clean.status !== 0) unknown(`the block's tests do not pass on the real code: ${`${clean.stdout}${clean.stderr}`.trim().split('\n').slice(-2).join(' / ')}`);
+      const clean = runTests(sb.intent, relDir, tests);
+      const cleanStop = incomplete(clean);
+      if (cleanStop) unknown(`the block's tests did not complete on the real code (${cleanStop})`);
+      else if (clean.status !== 0) unknown(`the block's tests do not pass on the real code: ${out(clean).split('\n').slice(-2).join(' / ')}`);
       else {
         for (const p of rec.plants) {
           const fn = fns.find((x) => x.name === p.function);
@@ -775,45 +938,61 @@ export function plantFindings(roots: Roots, dir: string, c: Closure, rec: CertRe
             fail(`a plant names ${p.function}, which is not a public function`);
             continue;
           }
-          const { files, hunks, changes } = patchFiles(p.patch);
           const fnRel = relative(root, fn.file).split(sep).join('/');
-          if (!files.length || !hunks.length || !changes) {
-            fail(`${label} has no patch that changes anything`);
-            continue;
-          }
-          const bad = files.filter((x) => !x.startsWith(`${relDir}/`) || /\.test\.[mc]?[tj]s$/.test(x));
-          if (bad.length) {
-            fail(`${label} changes files that are not the block's code: ${bad.join(', ')}`);
-            continue;
-          }
-          if (!hunks.some((h) => h.file === fnRel && h.from <= fn.to && h.from + Math.max(h.count, 1) - 1 >= fn.from)) {
-            fail(`${label} does not change ${p.function} (${fnRel}:${fn.from}-${fn.to})`);
-            continue;
-          }
-          const saved = new Map(files.map((x) => [x, readFileSync(join(intent, x))]));
           try {
-            const applied = spawnSync('git', ['apply', '--unidiff-zero', '--whitespace=nowarn', '-'], { cwd: intent, input: p.patch, encoding: 'utf8' });
-            if (applied.status !== 0) {
-              fail(`${label} does not apply: ${applied.stderr.trim().split('\n')[0]}`);
+            // git reads the patch: what it changes, and whether it renames, copies, creates, deletes or re-modes a file.
+            const numstat = sb.git(['apply', '--numstat', '--unidiff-zero', '-'], p.patch);
+            if (numstat.status !== 0 || !String(numstat.stdout).trim()) {
+              fail(`${label} has no patch that changes anything`);
               continue;
             }
-            const broken = files.filter((x) => (ts.transpileModule(readFileSync(join(intent, x), 'utf8'), { reportDiagnostics: true, fileName: x, compilerOptions: { target: ts.ScriptTarget.ES2022 } }).diagnostics ?? []).length > 0);
-            if (broken.length) {
-              fail(`${label} does not parse once applied (${broken.join(', ')}): a broken file proves nothing`);
+            const summary = String(sb.git(['apply', '--summary', '--unidiff-zero', '-'], p.patch).stdout).trim();
+            if (summary) {
+              fail(`${label} renames, copies, creates, deletes or changes the mode of a file: ${summary.split('\n')[0]!.trim()}`);
               continue;
             }
-            const run = runTests(intent, relDir, tests);
-            const wasCaught = run.status !== 0;
-            if (!wasCaught) fail(`${label} was not caught: the tests pass with it (${p.defect})`);
+            const check = sb.git(['apply', '--check', '--unidiff-zero', '--whitespace=nowarn', '-'], p.patch);
+            if (check.status !== 0) {
+              fail(`${label} does not apply: ${String(check.stderr).trim().split('\n')[0]}`);
+              continue;
+            }
+            sb.git(['apply', '--unidiff-zero', '--whitespace=nowarn', '-'], p.patch);
+            const changed = String(sb.git(['diff', '--name-status', '-M', '-C', 'HEAD']).stdout).split('\n').filter(Boolean).map((l) => l.split('\t'));
+            const notCode = changed.filter(([, ...paths]) => paths.some((x) => !x.startsWith(`${relDir}/`) || /\.test\.[mc]?[tj]s$/.test(x)));
+            if (notCode.length) {
+              fail(`${label} changes files that are not the block's code: ${notCode.map((x) => x.slice(1).join(' -> ')).join(', ')}`);
+              continue;
+            }
+            if (changed.length !== 1 || changed[0]![0] !== 'M' || changed[0]![1] !== fnRel) {
+              fail(`${label} does not change ${p.function} alone: it changes ${changed.map((x) => `${x[0]} ${x.slice(1).join(' -> ')}`).join(', ') || 'nothing'}`);
+              continue;
+            }
+            // git's own hunks of what changed: one, and every changed line inside the function's body.
+            const hunks = [...String(sb.git(['diff', '-U0', 'HEAD', '--', fnRel]).stdout).matchAll(/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/gm)].map((m) => ({ from: Number(m[1]), count: m[2] === undefined ? 1 : Number(m[2]) }));
+            const inBody = (h: { from: number; count: number }) => (h.count === 0 ? h.from >= fn.bodyFrom && h.from < fn.bodyTo : h.from >= fn.bodyFrom && h.from + h.count - 1 <= fn.bodyTo);
+            if (hunks.length !== 1 || !inBody(hunks[0]!)) {
+              fail(`${label} does not change ${p.function} alone: ${hunks.length === 1 ? `it changes lines ${hunks[0]!.from}${hunks[0]!.count > 1 ? `-${hunks[0]!.from + hunks[0]!.count - 1}` : ''}` : `it has ${hunks.length} hunks`}, and its body is ${fnRel}:${fn.bodyFrom}-${fn.bodyTo}`);
+              continue;
+            }
+            const parsed = ts.transpileModule(readFileSync(join(sb.intent, fnRel), 'utf8'), { reportDiagnostics: true, fileName: fnRel, compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+            if ((parsed.diagnostics ?? []).length) {
+              fail(`${label} does not parse once applied (${fnRel}): a broken file proves nothing`);
+              continue;
+            }
+            const run = runTests(sb.intent, relDir, tests);
+            const stop = incomplete(run);
+            if (stop) unknown(`${label}: the run with it did not complete (${stop}), so whether it was caught is not known`);
+            else if (run.status === 0) fail(`${label} was not caught: the tests pass with it (${p.defect})`);
             else if (p.caught !== true) fail(`${label} was caught, but the record says ${String(p.caught)}`);
             else if (!excluded.has(sameRun(p.designedBy.runId))) caught.add(p.function);
           } finally {
-            for (const [x, bytes] of saved) writeFileSync(join(intent, x), bytes);
+            sb.git(['checkout', '-q', '--', '.']);
+            sb.git(['clean', '-fdq']);
           }
         }
       }
     } finally {
-      rmSync(box, { recursive: true, force: true });
+      rmSync(sb.box, { recursive: true, force: true });
     }
   }
   for (const p of rec.plants) if (excluded.has(sameRun(p.designedBy.runId))) fail(`the plant in ${p.function} was designed by an author's run (${p.designedBy.runId})`);
@@ -824,20 +1003,20 @@ export function plantFindings(roots: Roots, dir: string, c: Closure, rec: CertRe
 // ---------------------------------------------------------------------------------------------------------------
 // Reviews, from the keyed ledger
 
-/**
- * The reviews a record cites, as the ledger recorded them. A review counts only when the ledger verifies with its
- * key, the review was submitted through the API (its call is in the keyed log), it carries the model call that made it
- * over this block's hash, its reviewer neither wrote nor certified the block, and its response is counted once. Each
- * family counts once, read from the model id. A dispatched reviewer with no review is unknown; a block always fails.
- */
+/** The change id a certification review of one block is recorded under. */
+export const certChange = (block: string, home: string) => `cert:${block}@${home}`;
+/** The API tool that records a certification review over a block's record hash. */
+export const CERT_REVIEW_TOOL = 'cert_review_submit';
+
 /**
  * The certifier-review keys: control/people.json "reviewers" under the role "cert-review", read at the trusted base
- * (never from the tree under check, which a pull request could change). A key under any other role does not count.
+ * (never from the tree under check, which a change could alter). A key under any other role does not count.
  */
-export function certReviewKeys(roots: Roots): { keys: PublicKey[] } | { why: string } {
-  if (!roots.base) return { why: 'no trusted base is given (ZTHR_BASE), so no certifier-review key can be read' };
-  const r = git(roots, 'show', `${roots.base}:control/people.json`);
-  if (r.status !== 0) return { why: `control/people.json cannot be read at the base ${roots.base}: ${r.stderr.trim().split('\n')[0]}` };
+export function certReviewKeys(roots: Roots): { keys: PublicKey[]; base: string } | { why: string } {
+  const base = trustedBase(roots);
+  if ('why' in base) return base;
+  const r = git(roots, 'show', `${base.sha}:control/people.json`);
+  if (r.status !== 0) return { why: `control/people.json cannot be read at the base ${base.sha.slice(0, 12)}: ${r.stderr.trim().split('\n')[0]}` };
   let lines: unknown;
   try {
     lines = (JSON.parse(r.stdout) as { reviewers?: Record<string, unknown> }).reviewers?.[CERT_ROLE];
@@ -845,77 +1024,232 @@ export function certReviewKeys(roots: Roots): { keys: PublicKey[] } | { why: str
     return { why: `control/people.json at the base is not JSON: ${(e as Error).message}` };
   }
   const keys = (Array.isArray(lines) ? lines : []).filter((x): x is string => typeof x === 'string').map(parseKey).filter((k): k is PublicKey => k !== null);
-  return keys.length ? { keys } : { why: `no ${CERT_ROLE} key is registered in control/people.json at the base` };
+  return keys.length ? { keys, base: base.sha } : { why: `no ${CERT_ROLE} key is registered in control/people.json at the base` };
 }
 
-/** The change id a certification review of one block is recorded under. */
-export const certChange = (block: string, home: string) => `cert:${block}@${home}`;
-/** The API tool that records a certification review over a block's record hash. */
-export const CERT_REVIEW_TOOL = 'cert_review_submit';
+/**
+ * The trusted base: a commit on the protected branch, in HEAD's history. By default the merge-base of HEAD with the
+ * protected branch; a base passed in (by a workflow that runs the base's own gauge) must be on that branch and an
+ * ancestor of HEAD, so neither HEAD nor anything the change adds can be the trust root.
+ */
+export function trustedBase(roots: Roots): { sha: string } | { why: string } {
+  const ref = roots.trustedRef ?? TRUSTED_REF;
+  const main = git(roots, 'rev-parse', '--verify', '-q', `${ref}^{commit}`);
+  if (main.status !== 0) return { why: `the protected branch ${ref} is not fetched, so there is no trusted base` };
+  const head = git(roots, 'rev-parse', '--verify', 'HEAD^{commit}');
+  if (head.status !== 0) return { why: 'there is no HEAD to find a trusted base for' };
+  let sha: string;
+  if (roots.base) {
+    const b = git(roots, 'rev-parse', '--verify', '-q', `${roots.base}^{commit}`);
+    if (b.status !== 0) return { why: `the base ${roots.base} given is not a commit` };
+    sha = b.stdout.trim();
+    if (git(roots, 'merge-base', '--is-ancestor', sha, main.stdout.trim()).status !== 0) return { why: `the base ${sha.slice(0, 12)} given is not on ${ref}` };
+    if (git(roots, 'merge-base', '--is-ancestor', sha, head.stdout.trim()).status !== 0) return { why: `the base ${sha.slice(0, 12)} given is not in HEAD's history` };
+  } else {
+    const mb = git(roots, 'merge-base', 'HEAD', main.stdout.trim());
+    if (mb.status !== 0) return { why: `HEAD shares no history with ${ref}` };
+    sha = mb.stdout.trim();
+  }
+  return { sha };
+}
 
-export function reviewFindings(roots: Roots, rec: CertRecord, hash: string, excluded: ReadonlySet<string>): { findings: Finding[]; families: string[]; paths: string[] } {
+/** Who wrote a block, from git and the admission records: the families and identities that may not review it. */
+export interface Authorship {
+  readonly families: ReadonlySet<string>;
+  readonly ids: ReadonlySet<string>;
+}
+
+/**
+ * The authors of a block, from provenance rather than from the record: every commit that touched its files, with the
+ * families its author and Co-Authored-By trailers name and the session its Claude-Session trailer names, and every
+ * admission record (agents/changes) for those commits, with the session the API recorded as the author.
+ */
+export function authorship(roots: Roots, paths: readonly string[], ledgerDir: string | null): Authorship | { why: string } {
+  const families = new Set<string>();
+  const ids = new Set<string>();
+  const r = git(roots, 'log', '--format=%H%x1f%an%x1f%ae%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x1e)%x1f%(trailers:key=Claude-Session,valueonly,separator=%x1e)%x1d', '--', ...paths);
+  if (r.status !== 0) return { why: `the history of the block's files cannot be read: ${r.stderr.trim().split('\n')[0]}` };
+  const commits = new Set<string>();
+  for (const rec of r.stdout.split('\x1d').map((x) => x.trim()).filter(Boolean)) {
+    const [sha, name, email, coauthors, sessions] = rec.split('\x1f');
+    commits.add(sha!);
+    for (const who of [name, email, ...(coauthors ?? '').split('\x1e')].map((x) => (x ?? '').trim()).filter(Boolean)) {
+      const fam = familyOfModel(who);
+      if (fam) families.add(fam);
+      ids.add(sameRun(who));
+    }
+    for (const sess of (sessions ?? '').split('\x1e').map((x) => x.trim()).filter(Boolean)) ids.add(sameRun(sess));
+  }
+  if (ledgerDir && existsSync(join(ledgerDir, 'agents', 'changes'))) {
+    for (const f of readdirSync(join(ledgerDir, 'agents', 'changes')).filter((x) => x.endsWith('.json'))) {
+      const ch = readJson<{ commit?: string; author?: { family?: string; agent?: string } }>(join(ledgerDir, 'agents', 'changes', f));
+      if ('error' in ch) return { why: ch.error };
+      if (!ch.value.commit || !commits.has(ch.value.commit)) continue;
+      if (ch.value.author?.family) families.add(ch.value.author.family);
+      if (ch.value.author?.agent) ids.add(sameRun(ch.value.author.agent));
+    }
+  }
+  return { families, ids };
+}
+
+/** The bytes a signature carries, so the same signature wrapped another way is still the same. */
+const signatureBytes = (armored: string): string | null => {
+  try {
+    return unarmor(armored).signature.toString('base64');
+  } catch {
+    return null;
+  }
+};
+const signerOf = (armored: string): string | null => {
+  try {
+    return unarmor(armored).key?.fingerprint ?? null;
+  } catch {
+    return null;
+  }
+};
+
+export interface ReviewEvidenceRead {
+  findings: Finding[];
+  families: string[];
+  paths: string[];
+  /** For each surviving mutant's identity hash: the families of counted reviews, over this hash, that judge it equivalent. */
+  equivalent: Map<string, Set<string>>;
+}
+
+/**
+ * The reviews a record cites, as the ledger recorded them. Only a review the API signed with the certifier-review key
+ * counts, verified against the keys at the trusted base. Every version of the ledger in git is read, so a review that
+ * was committed and later dropped still stands; each key's reviews form a chain, so a gap leaves what follows it
+ * unknown; a review counts only in the ledger and repository it was issued into, over this block's hash, from a model
+ * call whose response reviewed no other block, by a reviewer who neither wrote nor certified the block and is not of
+ * an author's family. A blocking review over this hash, in any version, fails the block.
+ */
+export function reviewFindings(roots: Roots, rec: CertRecord, hash: string, excluded: ReadonlySet<string>, authors: Authorship): ReviewEvidenceRead {
   const f: Finding[] = [];
   const fail = (why: string) => f.push({ criterion: 'reviewers', result: 'fail', why });
   const unknown = (why: string) => f.push({ criterion: 'reviewers', result: 'unknown', why });
+  const none = (x: Finding): ReviewEvidenceRead => ({ findings: [x], families: [], paths: [], equivalent: new Map() });
   const root = realIntent(roots);
   const asked = resolve(roots.intent, rec.reviews.ledger);
-  if (!existsSync(join(asked, 'agents'))) return { findings: [{ criterion: 'reviewers', result: 'unknown', why: `no ledger at ${rec.reviews.ledger}` }], families: [], paths: [] };
+  if (!existsSync(join(asked, 'agents'))) return none({ criterion: 'reviewers', result: 'unknown', why: `no ledger at ${rec.reviews.ledger}` });
   const ws = realpathSync(asked);
-  if (!inside(root, ws)) return { findings: [{ criterion: 'reviewers', result: 'fail', why: `the ledger ${rec.reviews.ledger} is outside the intent folder` }], families: [], paths: [] };
+  if (!inside(root, ws)) return none({ criterion: 'reviewers', result: 'fail', why: `the ledger ${rec.reviews.ledger} is outside the intent folder` });
+  const ledgerRel = relative(root, ws).split(sep).join('/');
+  if (ledgerRel !== rec.reviews.ledger.replace(/\/+$/, '')) return none({ criterion: 'reviewers', result: 'fail', why: `the ledger ${rec.reviews.ledger} is reached through a link to ${ledgerRel}` });
   const l: Ledger = { dir: join(ws, 'agents'), now: () => '', ...(roots.ledgerKey ? { key: roots.ledgerKey } : {}) };
-  const paths = ['log.jsonl', 'reviews.jsonl'].map((x) => relative(root, join(l.dir, x)).split(sep).join('/')).filter((p) => existsSync(join(root, p)));
-  let logLines: LogEntry[];
-  let reviews: ReviewRecord[];
-  try {
-    logLines = readLines<LogEntry>(l, 'log.jsonl');
-    // Only certification reviews count: made through cert_review_submit, over a block's record hash. A review of a
-    // change's git tree, recorded by review_submit, never stands in for one.
-    reviews = readLines<ReviewRecord>(l, 'reviews.jsonl').filter((r) => r.change === certChange(rec.block, rec.home) && r.evidence?.subject === 'block');
-  } catch (e) {
-    return { findings: [{ criterion: 'reviewers', result: 'unknown', why: `the ledger cannot be read: ${(e as Error).message}` }], families: [], paths };
-  }
+  const reviewsRel = `${ledgerRel}/agents/reviews.jsonl`;
+  const paths = ['log.jsonl', 'reviews.jsonl'].map((x) => `${ledgerRel}/agents/${x}`).filter((p) => existsSync(join(root, p)));
+  const change = certChange(rec.block, rec.home);
+  if (rec.reviews.change !== change) fail(`the record cites reviews under ${JSON.stringify(rec.reviews.change)}; certification reviews of this block are recorded under ${JSON.stringify(change)}`);
+
+  const parse = (text: string, where: string): ReviewRecord[] | null => {
+    try {
+      return text.split('\n').filter(Boolean).map((x) => JSON.parse(x) as ReviewRecord);
+    } catch (e) {
+      unknown(`${where} cannot be read: ${(e as Error).message}`);
+      return null;
+    }
+  };
+  const current = existsSync(join(l.dir, 'reviews.jsonl')) ? parse(readFileSync(join(l.dir, 'reviews.jsonl'), 'utf8'), reviewsRel) : [];
+  if (!current) return { findings: f, families: [], paths, equivalent: new Map() };
+  const history: ReviewRecord[] = [];
+  const log = git(roots, 'log', '--format=%H', '--diff-filter=ACMRT', '--', reviewsRel);
+  if (log.status !== 0) unknown(`the history of ${reviewsRel} cannot be read: ${log.stderr.trim().split('\n')[0]}`);
+  else if (git(roots, 'rev-parse', '--is-shallow-repository').stdout.trim() === 'true') unknown(`the clone is shallow, so the history of ${reviewsRel} is incomplete`);
+  else
+    for (const c of log.stdout.split('\n').filter(Boolean)) {
+      const text = gitShow(roots, c, reviewsRel);
+      const rows = text === null ? (unknown(`${reviewsRel} at ${c.slice(0, 12)} cannot be read`), null) : parse(text, `${reviewsRel} at ${c.slice(0, 12)}`);
+      if (rows) history.push(...rows);
+    }
+
   // The ledger's HMAC chain, where its key is at hand, is checked as well; it never makes a review count on its own.
   if (roots.ledgerKey) {
     const v = verifyLog(l);
     if (!v.ok) fail(`the ledger does not verify at entry ${v.at}: ${v.why}`);
-  }
-  if (rec.reviews.change !== certChange(rec.block, rec.home)) fail(`the record cites reviews under ${JSON.stringify(rec.reviews.change)}; certification reviews of this block are recorded under ${JSON.stringify(certChange(rec.block, rec.home))}`);
-  if (roots.ledgerKey) {
-  const submitted = countBy(logLines.filter((e) => e.tool === CERT_REVIEW_TOOL && e.outcome === 'ok').map((e) => sameRun(e.session.agent)));
-  const recorded = countBy(readLines<ReviewRecord>(l, 'reviews.jsonl').filter((r) => r.evidence?.subject === 'block').map((r) => sameRun(r.by.agent)));
-  for (const [agent, n] of recorded) if ((submitted.get(agent) ?? 0) < n) fail(`the ledger holds ${n} certification review(s) by ${agent} but the keyed log records ${submitted.get(agent) ?? 0} ${CERT_REVIEW_TOOL} call(s)`);
+    const submitted = countBy(readLines<LogEntry>(l, 'log.jsonl').filter((e) => e.tool === CERT_REVIEW_TOOL && e.outcome === 'ok').map((e) => sameRun(e.session.agent)));
+    const recorded = countBy(current.filter((r) => r.evidence?.subject === 'block').map((r) => sameRun(r.by.agent)));
+    for (const [agent, n] of recorded) if ((submitted.get(agent) ?? 0) < n) fail(`the ledger holds ${n} certification review(s) by ${agent} but the keyed log records ${submitted.get(agent) ?? 0} ${CERT_REVIEW_TOOL} call(s)`);
   }
 
-  // A review counts only with the certifier-review key's signature, by a key a person registered at the trusted base.
   const keys = certReviewKeys(roots);
   if ('why' in keys) unknown(keys.why);
-  const signatures = new Set<string>();
-  const signed: ReviewRecord[] = [];
-  for (const r of reviews) {
-    if (!r.signature) {
-      unknown(`${r.by.agent}'s review carries no certifier-review signature: an entry with only the ledger's HMAC never counts`);
-      continue;
+  const repo = repoId(roots.intent);
+  // Every signed entry ever committed or present, once each by its signature's bytes; each verified at most once.
+  const verified = new Map<string, ReviewRecord>();
+  const seen = new Set<string>();
+  for (const r of current) {
+    if (r.change !== change || r.evidence?.subject !== 'block') continue;
+    if (!r.signature) unknown(`${r.by.agent}'s review carries no certifier-review signature: an entry with only the ledger's HMAC never counts`);
+    else {
+      const bytes = signatureBytes(r.signature);
+      if (bytes && seen.has(bytes)) fail(`${r.by.agent}'s review is a replay: its signature is already in the ledger`);
+      if (bytes) seen.add(bytes);
     }
-    if (signatures.has(r.signature)) {
-      fail(`${r.by.agent}'s review is a replay: its signature is already in the ledger`);
-      continue;
-    }
-    signatures.add(r.signature);
-    if ('why' in keys) continue;
+  }
+  for (const r of [...current, ...history]) {
+    if (!r.signature || 'why' in keys) continue;
+    const bytes = signatureBytes(r.signature);
+    if (!bytes || verified.has(bytes)) continue;
     const { signature, ...body } = r;
     const v = verifySsh(certReviewMessage(body), signature, CERT_NAMESPACE, keys.keys);
-    if (!v.ok) {
-      fail(`${r.by.agent}'s review does not verify against the certifier-review keys at the base: ${v.why}`);
+    if (v.ok) verified.set(bytes, r);
+    else if (r.change === change) fail(`${r.by.agent}'s review does not verify against the certifier-review keys at the base: ${v.why}`);
+  }
+  const bound = (r: ReviewRecord) => r.chain?.ledger === ledgerRel && r.chain.repo === repo;
+  const currentBytes = new Set(current.flatMap((r) => (r.signature ? [signatureBytes(r.signature)] : [])));
+
+  // A blocking review over this hash stands in any version; a verified review of this block that was dropped fails it.
+  for (const r of verified.values()) {
+    if (r.change !== change || !bound(r)) continue;
+    if (r.verdict === 'block' && r.evidence?.tree === hash) fail(`${r.by.agent} (${r.evidence?.model ?? r.by.family}) blocked the block: ${r.findings.map((x) => x.what).join('; ')}`);
+    if (!currentBytes.has(signatureBytes(r.signature!))) fail(`${r.by.agent}'s review of this block was in the ledger and has been removed from it`);
+  }
+  // Each key's chain, in the order the ledger holds it: after the first gap or break, nothing of that key counts.
+  const chained = new Set<string>();
+  const lastOf = new Map<string, ReviewRecord | null>();
+  for (const r of current) {
+    const bytes = r.signature ? signatureBytes(r.signature) : null;
+    if (!bytes || !verified.has(bytes) || !bound(r)) continue;
+    const k = signerOf(r.signature!)!;
+    const prev = lastOf.get(k);
+    if (prev === null) continue;
+    if (r.chain!.seq !== (prev?.chain?.seq ?? 0) + 1 || r.chain!.prev !== (prev ? reviewHash(prev) : 'genesis')) {
+      lastOf.set(k, null);
       continue;
     }
-    signed.push(r);
+    lastOf.set(k, r);
+    chained.add(bytes);
   }
-  reviews = signed;
-  for (const r of reviews) if (r.verdict === 'block') fail(`${r.by.agent} (${r.evidence?.model ?? r.by.family}) blocked the block: ${r.findings.map((x) => x.what).join('; ')}`);
+  // One model response reviews one block.
+  const changesOf = new Map<string, Set<string>>();
+  for (const r of verified.values()) if (r.evidence) changesOf.set(`${r.evidence.provider}:${r.evidence.response}`, (changesOf.get(`${r.evidence.provider}:${r.evidence.response}`) ?? new Set()).add(r.change));
+
+  const reviews: ReviewRecord[] = [];
+  for (const r of current) {
+    if (r.change !== change || r.evidence?.subject !== 'block' || !r.signature) continue;
+    const bytes = signatureBytes(r.signature);
+    if (!bytes || !verified.has(bytes)) continue;
+    if (!bound(r)) {
+      unknown(`${r.by.agent}'s review was issued into ${r.chain?.ledger ?? 'no ledger'} of ${r.chain?.repo?.slice(0, 12) ?? 'no repository'}, not this ledger of this repository`);
+      continue;
+    }
+    if (!chained.has(bytes)) {
+      unknown(`${r.by.agent}'s review comes after a gap in its key's chain, so it does not count`);
+      continue;
+    }
+    const resp = r.evidence ? `${r.evidence.provider}:${r.evidence.response}` : '';
+    if ((changesOf.get(resp)?.size ?? 0) > 1) {
+      fail(`${r.by.agent}'s model response ${r.evidence!.response} is recorded as the review of more than one block`);
+      continue;
+    }
+    reviews.push(r);
+  }
 
   const families = new Set<string>();
   const responses = new Set<string>();
   const dispatched = new Set<string>();
+  const equivalent = new Map<string, Set<string>>();
   for (const d of rec.reviewers) {
     const id = sameRun(d.runId);
     if (dispatched.has(id)) {
@@ -940,15 +1274,21 @@ export function reviewFindings(roots: Roots, rec: CertRecord, hash: string, excl
     }
     const e = latest.evidence!;
     if (e.model !== d.model) fail(`${d.runId} was dispatched as ${d.model}, but its review came from ${e.model}`);
+    const fam = familyOfModel(e.model)!;
+    if (authors.families.has(fam)) {
+      unknown(`${d.runId}: not counted: ${e.model} is of the ${fam} family, which wrote the block`);
+      continue;
+    }
     const call = `${e.provider}:${e.response}`;
     if (responses.has(call)) {
       fail(`${d.runId}: response ${e.response} from ${e.provider} is already counted for another reviewer`);
       continue;
     }
     responses.add(call);
-    families.add(familyOfModel(e.model)!);
+    families.add(fam);
+    for (const k of latest.equivalent ?? []) equivalent.set(k, (equivalent.get(k) ?? new Set()).add(fam));
   }
-  return { findings: f, families: [...families].sort(), paths };
+  return { findings: f, families: [...families].sort(), paths, equivalent };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -983,6 +1323,8 @@ export function judge(roots: Roots, entry: CatalogueBlock, dir: string, rec: Cer
   // The files: the closure as it is, committed, and as the record's commit holds it.
   const c = closure(roots, dir);
   c.escapes.forEach((x) => fail('noHandRolling', `imports something outside the intent folder: ${x}`));
+  c.uncovered.forEach((x) => unknown('hash', `the hash cannot cover ${x}`));
+  c.sensing.forEach((x) => fail('testsProven', `a test does what the capability rule refuses: ${x}`));
   const hash = closureHash(roots, dir, c);
   const stale = rec.hash.value !== hash;
   if (stale) unknown('hash', `the record was made on files hashing ${rec.hash.value.slice(0, 12)}; the block and what it rests on now hash ${hash.slice(0, 12)}`);
@@ -990,6 +1332,13 @@ export function judge(roots: Roots, entry: CatalogueBlock, dir: string, rec: Cer
   const dirty = uncommitted(roots, paths);
   if (dirty) unknown('commit', `the block's files are ${dirty}`);
   f.push(...commitFindings(roots, rec.commit, paths));
+
+  // The authors, from git and the admission records, join the authors the record names.
+  const ledgerAt = resolve(roots.intent, rec.reviews.ledger);
+  const prov = authorship(roots, paths, existsSync(ledgerAt) ? ledgerAt : null);
+  const written: Authorship = 'why' in prov ? { families: new Set(), ids: new Set() } : prov;
+  if ('why' in prov) unknown('reviewers', `who wrote the block cannot be read: ${prov.why}`);
+  for (const id of written.ids) excluded.add(id);
 
   for (const name of CRITERIA) {
     const r = rec.criteria[name];
@@ -1025,13 +1374,14 @@ export function judge(roots: Roots, entry: CatalogueBlock, dir: string, rec: Cer
   } catch (e) {
     unknown('mutation', `${(e as Error).message}, so it has no mutation result`);
   }
+  const rv = reviewFindings(roots, rec, hash, excluded, written);
   if (id) {
     const mutated = mutationHome(id, realIntent(roots)).mutate.map((r) => join(realIntent(roots), r));
-    f.push(...mutationFindings(roots, id, blockHash(dir), rec.mutation, s.functions, mutated, `intent/${relative(realIntent(roots), module).split(sep).join('/')}`));
+    f.push(...mutationFindings(roots, id, blockHash(dir), rec.mutation, mutated, `intent/${relative(realIntent(roots), module).split(sep).join('/')}`, rv.equivalent));
   }
-  f.push(...plantFindings(roots, dir, c, rec, s.functions, authors));
-  for (const p of rec.plants) if (!authors.has(sameRun(p.designedBy.runId)) && sameRun(p.designedBy.runId) !== sameRun(rec.certifier.runId)) unknown('plants', `the plant in ${p.function} was designed by ${p.designedBy.runId}, who is not the record's certifier`);
-  const rv = reviewFindings(roots, rec, hash, excluded);
+  const writers = new Set([...authors, ...written.ids]);
+  f.push(...plantFindings(roots, dir, c, rec, s.functions, writers));
+  for (const p of rec.plants) if (!writers.has(sameRun(p.designedBy.runId)) && sameRun(p.designedBy.runId) !== sameRun(rec.certifier.runId)) unknown('plants', `the plant in ${p.function} was designed by ${p.designedBy.runId}, who is not the record's certifier`);
   f.push(...rv.findings);
   const ledgerDirty = uncommitted(roots, rv.paths);
   if (ledgerDirty) unknown('reviewers', `the ledger is ${ledgerDirty}`);
@@ -1201,8 +1551,13 @@ export function writeGaps(roots: Roots = defaultRoots()): Gaps {
   return g;
 }
 
-export function certifyCli(args: readonly string[], roots: Roots = defaultRoots()): number {
+export function certifyCli(args: readonly string[], given: Roots = defaultRoots()): number {
   const [sub, ...rest] = args;
+  const flag = (name: string) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
+  // A base-owned workflow runs this gauge, from the base, against the head's tree (--intent) and passes the base it
+  // checked out (--base); the gauge still requires that base to lie on the protected branch and in HEAD's history.
+  const intentFlag = flag('--intent');
+  const roots: Roots = { ...given, ...(intentFlag ? { intent: resolve(intentFlag), control: resolve(intentFlag, '..', 'control') } : {}), ...(flag('--base') ? { base: flag('--base')! } : {}), ...(flag('--trusted-ref') ? { trustedRef: flag('--trusted-ref')! } : {}) };
   if (sub === 'exports' && rest[0]) {
     const home = rest.includes('--home') ? rest[rest.indexOf('--home') + 1] : undefined;
     const entry = catalogue(roots).find((b) => b.name === rest[0] && codeDir(roots, b) && (home === undefined || b.home === home));
@@ -1236,7 +1591,7 @@ export function certifyCli(args: readonly string[], roots: Roots = defaultRoots(
     return 0;
   }
   if (sub !== 'check') {
-    console.error('usage: intent certify check [--json] [--parts] [--write-gaps] | intent certify exports <block> [--home <home>]');
+    console.error('usage: intent certify check [--json] [--parts] [--write-gaps] [--intent <dir>] [--base <sha>] [--trusted-ref <ref>] | intent certify exports <block> [--home <home>]');
     return 2;
   }
   if (rest.includes('--write-gaps')) writeGaps(roots);

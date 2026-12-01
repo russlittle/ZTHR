@@ -401,6 +401,10 @@ export interface ReviewRecord {
   readonly by: Session;
   readonly at: string;
   readonly evidence?: ReviewEvidence;
+  /** A certification review only: its place in the signing key's chain, the ledger it was issued into, and the repository. */
+  readonly chain?: { readonly seq: number; readonly prev: string; readonly ledger: string; readonly repo: string };
+  /** A certification review only: the mutants (by mutation key) the reviewer judges equivalent on this block's hash. */
+  readonly equivalent?: readonly string[];
   /** A certification review only: the certifier-review key's SSH signature over certReviewMessage of this review. */
   readonly signature?: string;
 }

@@ -8,15 +8,18 @@ import { join, resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 const packages = resolve(import.meta.dirname, '..', 'library', 'packages');
-const alias = Object.fromEntries(
-  readdirSync(packages).flatMap((name) => {
-    try {
-      const pkg = JSON.parse(readFileSync(join(packages, name, 'package.json'), 'utf8')) as { name?: string; main?: string };
-      return pkg.name && pkg.main ? [[pkg.name, join(packages, name, pkg.main)]] : [];
-    } catch {
-      return [];
-    }
-  }),
-);
+const alias: Record<string, string> = {};
+for (const name of readdirSync(packages).sort()) {
+  let pkg: { name?: string; main?: string };
+  try {
+    pkg = JSON.parse(readFileSync(join(packages, name, 'package.json'), 'utf8')) as { name?: string; main?: string };
+  } catch {
+    continue;
+  }
+  if (!pkg.name || !pkg.main) continue;
+  // Two packages claiming one name would let either stand in for the other: refuse to run at all.
+  if (alias[pkg.name]) throw new Error(`${pkg.name} is claimed by more than one package under library/packages`);
+  alias[pkg.name] = join(packages, name, pkg.main);
+}
 
 export default defineConfig({ resolve: { alias }, test: { include: ['library/packages/*/test/**/*.test.ts'], watch: false } });
