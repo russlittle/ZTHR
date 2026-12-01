@@ -209,12 +209,12 @@ function asAppliedExceptFee(st: readonly Statement[]) {
 }
 
 test('text is stored in NFC; the bytes as typed stay in the kept replies', () => {
-  applied([{ ...pat, from: { name: 'Nguyễn', email: PAT.email }, replies: { transcript: { state: 'given', value: 'Việt Nam' } } }], (ws) => {
+  applied([{ ...pat, from: { name: 'Nguye\u0302\u0303n', email: PAT.email }, replies: { transcript: { state: 'given', value: 'Vie\u0302\u0323t Nam' } } }], (ws) => {
     const md = readFileSync(source(ws), 'utf8');
     assert.ok(md.includes('Việt Nam') && md.includes('Nguyễn'), md);
     assert.equal(md, md.normalize('NFC'));
     const kept = readFileSync(join(ws, 'intake', def.id, 'submissions.json'), 'utf8');
-    assert.ok(kept.includes('Việt Nam') && kept.includes('Nguyễn'));
+    assert.ok(kept.includes('Vie\u0302\u0323t Nam') && kept.includes('Nguye\u0302\u0303n'));
     const st = fromIntake(ws).find((s) => s.text.startsWith(`${transcript.label}:`));
     assert.equal(st?.state, 'confirmed');
   });

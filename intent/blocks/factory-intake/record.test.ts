@@ -135,3 +135,47 @@ test('a flagged name carries its check on the record', () => {
   const back = readRecord(JSON.parse(JSON.stringify(r)), 'intake-cpl.md', t, k, hash);
   assert.ok('lines' in back && /mixes scripts/.test(back.lines['2']![0]!.check ?? ''));
 });
+
+test('kept replies that are not each a reply with a sender are not a list of replies', () => {
+  for (const k of ['[null]', '[{}]', '[{"submission":null}]', '[{"submission":{}}]', '[{"submission":{"from":{"name":"Pat"}}}]', '[{"submission":{"from":{"email":"pat@example.edu"}}}]', '[{"submission":{"from":{"name":"Pat","email":2}}}]'])
+    assert.throws(() => makeRecord('intake-cpl.md', text, k, {}, hash), /not a list of replies/, k);
+});
+
+test('each name is tied to the reply sent under that exact name and email', () => {
+  const k = `${JSON.stringify([{ submission: { from: { name: 'Pat', email: 'p1@example.edu' } } }, { submission: { from: { name: 'Pat', email: 'pat@example.edu' } } }, { submission: { from: { name: 'Pat B', email: 'pat@example.edu' } } }])}\n`;
+  assert.deepEqual(makeRecord('intake-cpl.md', text, k, { '8': [PAT] }, hash).lines['8']!.replies, [1]);
+  assert.deepEqual(makeRecord('intake-cpl.md', text, k, { '8': [{ name: 'Pat B', email: 'pat@example.edu' }] }, hash).lines['8']!.replies, [2]);
+});
+
+test('a record names only the sender of the reply it cites, name and email both', () => {
+  const reseal = (r: R) => {
+    const body = JSON.stringify({ version: r.version, source: r.source, sha256: r.sha256, content: r.content, replies: r.replies, lines: Object.fromEntries(Object.entries(r.lines).map(([n, l]) => [n, { sha256: l.sha256, by: l.by.map((p) => ({ name: p.name, email: p.email, ...(p.check ? { check: p.check } : {}) })), replies: [...l.replies] }])) });
+    return { ...r, seal: hash(body) };
+  };
+  for (const who of [{ name: 'Cheryl', email: 'pat@example.edu' }, { name: 'Pat', email: 'cheryl@example.edu' }]) {
+    const r = record();
+    r.lines['7']!.by[0] = who;
+    assert.match(refused(read(reseal(r))) ?? '', /line 7 names someone no kept reply was sent under/, JSON.stringify(who));
+  }
+});
+
+test('a record whose entries are not objects is refused, never thrown on', () => {
+  for (const line of [null, [], { sha256: 'x', by: [null], replies: [0] }, { sha256: 'x', by: [[]], replies: [0] }, { sha256: 'x', by: ['Pat'], replies: [0] }])
+    assert.match(refused(read({ ...record(), lines: { '7': line } })) ?? '', /line 7 is not one the apply step writes/, JSON.stringify(line));
+  assert.match(refused(read({ ...record(), lines: [] })) ?? '', /not one the apply step writes/);
+  assert.match(refused(read([record()])) ?? '', /not one the apply step writes/);
+});
+
+test('lines past the ninth are read like any other', () => {
+  const long = `${['# h', '', ...Array.from({ length: 10 }, (_, i) => `- Item ${i}: x`)].join('\n')}\n- Fee: y (from Cheryl <cheryl@example.edu>, unverified)\n`;
+  const r = makeRecord('intake-cpl.md', long, kept, { '13': [CHERYL] }, hash);
+  assert.deepEqual(readRecord(JSON.parse(JSON.stringify(r)), 'intake-cpl.md', long, kept, hash), { lines: { '13': [CHERYL] } });
+});
+
+test('a name inside a longer one is masked as the longer name, so only who said it can change', () => {
+  const k = `${JSON.stringify([{ submission: { from: PAT } }, { submission: { from: { name: 'Pat Smith', email: 'ps@example.edu' } } }])}\n`;
+  const t = 'x\n- Office: COAR (the factory’s recommendation, confirmed by Pat Smith). (from Pat Smith <ps@example.edu>, unverified)\n';
+  const r = makeRecord('intake-cpl.md', t, k, { '2': [{ name: 'Pat Smith', email: 'ps@example.edu' }] }, hash);
+  const swapped = t.replace('confirmed by Pat Smith', 'confirmed by Pat').replace('(from Pat Smith <ps@example.edu>', '(from Pat <pat@example.edu>');
+  assert.deepEqual(readRecord(JSON.parse(JSON.stringify(r)), 'intake-cpl.md', swapped, k, hash), { lines: { '2': [{ name: 'Pat Smith', email: 'ps@example.edu' }] } });
+});
