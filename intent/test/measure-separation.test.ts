@@ -5,7 +5,7 @@
  * strengthening changes to the control plane are shown to pass on their own.
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -473,4 +473,31 @@ test('planted: a moved unit-test expectation that touches no intent is Class II:
   r.write({ [`intent/factory/reviews/${sha}.json`]: rec, [`intent/factory/reviews/${sha}.json.sig`]: seat.sign(rec, 'zthr-review') });
   r.commit('the review record', HOLDER);
   passes(judged(r, base));
+});
+
+test('planted: the governed path killed while it runs (the gates runner’s timeout) leaves no checkout behind', async () => {
+  // Round 4 (A): gates.ts killed the check at its timeout and a 577 MB checkout of the head stayed on disk.
+  const { spawn } = await import('node:child_process');
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace("test('the answer', () => {\n", "test('the answer', async () => {\n  await new Promise((done) => setTimeout(done, 60_000));\n").replace('assert.equal(answer(40), 41);', 'assert.strictEqual(answer(40), 41);') });
+  r.commit('a slow test, made stricter');
+  const driver = join(mkdtempSync(join(tmpdir(), 'zthr-driver-')), 'drive.mjs');
+  writeFileSync(driver, `const m = await import(${JSON.stringify(new URL('../tools/measure-separation.ts', import.meta.url).href)});\nm.run(${JSON.stringify(r.dir)}, ${JSON.stringify(base)}, 'HEAD', { nodeModules: ${JSON.stringify(NM)} });\n`);
+  const c = spawn(process.execPath, [driver], { stdio: 'ignore' });
+  const trees = () => r.git('worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9));
+  let seen: string[] = [];
+  for (let i = 0; i < 600 && seen.length < 2; i++) {
+    await new Promise((done) => setTimeout(done, 100));
+    seen = trees();
+  }
+  assert.equal(seen.length, 2, 'the governed path checked the head out');
+  await new Promise((done) => setTimeout(done, 1500));
+  const closed = new Promise((done) => c.on('close', done));
+  c.kill('SIGTERM');
+  await closed;
+  const left = trees();
+  // Whatever the outcome, this test removes what it made.
+  for (const t of left.slice(1)) r.git('worktree', 'remove', '--force', t);
+  if (seen[1]) rmSync(join(seen[1], '..'), { recursive: true, force: true });
+  assert.deepEqual(left, [r.dir], 'the checkout is gone');
 });

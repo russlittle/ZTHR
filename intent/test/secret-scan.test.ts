@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -79,4 +79,29 @@ test('a scan killed mid-history leaves a temporary folder; the next scan removes
   assert.equal(existsSync(stale), false);
   assert.equal(existsSync(fresh), true);
   assert.equal(existsSync(other), true);
+});
+
+test('planted: a shallow clone, or a machine with no room for the history, is NOT RUN, never a pass', async () => {
+  // Round 4 (A): the history was written whole to a temporary file before it was read, and failed on a low-disk machine;
+  // a shallow clone was scanned as if its few commits were the whole history.
+  const { spawnSync } = await import('node:child_process');
+  const { Repo } = await import('./fixture-kit.ts');
+  const tool = new URL('../tools/secret-scan.ts', import.meta.url).pathname;
+  const r = new Repo();
+  r.write({ 'a.txt': 'one\n' });
+  r.commit('one');
+  r.write({ 'a.txt': `${fake('AKIA', 'ABCDEFGHIJKLMNOP')}\n` });
+  r.commit('a key, in history only');
+  r.write({ 'a.txt': 'three\n' });
+  r.commit('the key taken out');
+  const noRoom = join(mkdtempSync(join(tmpdir(), 'zthr-noroom-')), 'gone');
+  const full = spawnSync(process.execPath, [tool], { cwd: r.dir, encoding: 'utf8', env: { ...process.env, TMPDIR: noRoom } });
+  assert.notEqual(full.status, 0);
+  assert.match(full.stderr, /history [0-9a-f]{12}: AWS access key/, 'the history is read without a temporary file');
+  const shallow = mkdtempSync(join(tmpdir(), 'zthr-shallow-'));
+  assert.equal(spawnSync('git', ['clone', '-q', '--depth', '1', `file://${r.dir}`, shallow]).status, 0);
+  const s = spawnSync(process.execPath, [tool], { cwd: shallow, encoding: 'utf8' });
+  assert.notEqual(s.status, 0, 'a shallow clone is not a pass');
+  assert.match(`${s.stdout}${s.stderr}`, /NOT RUN/);
+  rmSync(shallow, { recursive: true, force: true });
 });
