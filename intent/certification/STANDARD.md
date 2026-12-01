@@ -17,9 +17,11 @@ flowchart LR
   Cert["Certifier<br/>(not the author)"] --> K["Contract<br/>exports, types, limits, errors"]
   K --> C
   Cert --> P["Planted defects<br/>one or more per public function"]
-  Cert --> R1["Reviewer, family 1"]
-  Cert --> R2["Reviewer, family 2"]
-  C & T & P & R1 & R2 --> Rec["Certification record<br/>certification/records/&lt;block&gt;.json"]
+  Cert -. dispatches .-> R1["Reviewer, family 1"]
+  Cert -. dispatches .-> R2["Reviewer, family 2"]
+  R1 & R2 --> L["Keyed ledger<br/>each review with its model call"]
+  C & T & P --> Rec["Certification record<br/>certification/records/&lt;block&gt;.json"]
+  L --> G
   M["Mutation result<br/>eval/mutation/&lt;block&gt;.json"] --> G
   Q["Rulings<br/>eval/mutation/equivalent/&lt;block&gt;.json"] --> G
   H["Git history of the result<br/>(the ratchet)"] --> G
@@ -33,12 +35,12 @@ flowchart LR
 | --- | --- | --- |
 | Author | Writes the block, its tests and its catalogue entry's purpose and requires | Drafting the contract, designing the planted defects, reviewing, writing the record |
 | Certifier | Drafts the contract, designs and runs the planted defects, dispatches the reviewers, writes the record | Changing the block's code or tests, this standard or the gauge |
-| Reviewer | Judges the criteria a machine cannot, with evidence | Having authored or certified the block |
-| Gauge | Recomputes hashes, exports, imports, mutation evidence and families; derives the state | Accepting a state it cannot derive |
+| Reviewer | Judges the criteria a machine cannot, through the API, so the review and its model call are in the keyed ledger | Having authored or certified the block: its run id, compared without regard to case or spaces, is none of the authors' or the certifier's |
+| Gauge | Recomputes the hash, the public surface, imports, mutation evidence, plants and reviews; derives the state | Accepting a state it cannot derive |
 | Person | May set a mutation floor in `control/mutation-floors.json`; none is needed to certify | Nothing here; floors are person-only |
 
-This standard, the record schema and the gauge are measures. They change only in their own commits, never in a commit
-that also changes a block or a record.
+This standard, the record schema, the gauge and its planted tests are measures. They change only in their own commits,
+never in a commit that also changes a block, the catalogue it measures, or a record.
 
 ## States
 
@@ -53,8 +55,8 @@ stateDiagram-v2
   unknown --> failed: any criterion fails,<br/>a planted defect is not caught,<br/>an unruled surviving mutant
   unknown --> single_family: every criterion passes,<br/>reviewers from one family
   unknown --> certified: every criterion passes,<br/>reviewers from two families
-  certified --> unknown: any file in the block changes
-  single_family --> unknown: any file in the block changes
+  certified --> unknown: anything in its hash changes
+  single_family --> unknown: anything in its hash changes
   single_family --> certified: a second-family review passes
 ```
 
@@ -73,21 +75,38 @@ evidence is missing; otherwise `certified` or `single-family` by the count of re
 
 A catalogue entry's `home` is the folder that holds its code. The gauge counts it as code only when:
 
-- the folder exists inside `intent/`;
-- it has an entry module: `index.ts`, or the `main` of its `package.json`, inside the folder;
+- the folder exists and, with every link resolved, lies inside `intent/`;
+- it has an entry module inside the folder: `index.ts`, or the `main` of its `package.json`;
 - where it has a `package.json`, that names the entry (`@zthr/<name>`) and, if it carries a description, describes it
   as the catalogue's purpose does.
 
-Anything else is `no-code`, with the reason. Blocks under `intent/blocks/` have an `index.ts`; the reference-library
-parts under `intent/library/packages/` are packages with a `main`. A packaged block that imports another by package name
-(`@zthr/<name>`) depends on that block, and must declare it like any other.
+Anything else is `no-code`, with the reason. Blocks under `intent/blocks/` have an `index.ts`; packaged parts under
+`intent/library/packages/` have a `main`. A packaged block that imports another by package name (`@zthr/<name>`)
+depends on that block, and must declare it like any other.
 
 ## What is hashed
 
-A record binds to the exact files it judged. The block hash is SHA-256 over every file in the block's folder, in sorted
-path order, each fed as its relative path, a zero byte, its bytes and a zero byte. That is the same fingerprint the
-mutation runner stores with each result, so a mutation score and a record can be matched to the same files. Any change
-to any file in the folder, tests included, changes the hash and makes the record stale.
+A record binds to everything the block's behaviour and tests rest on, as committed.
+
+```mermaid
+flowchart LR
+  B["The block's folder<br/>code and tests"] --> Hh["Record hash<br/>sha256-closure/1"]
+  D["Each block it imports,<br/>by that block's folder hash"] --> Hh
+  F["Shared files it or its tests import,<br/>such as test helpers"] --> Hh
+  P["Each third-party package it imports,<br/>at the version and integrity the lockfile resolves"] --> Hh
+  S["intent/package.json<br/>intent/tsconfig.json"] --> Hh
+```
+
+- The **folder fingerprint** is SHA-256 over every file in the block's folder, in sorted path order, each fed as its
+  relative path, a zero byte, its bytes and a zero byte. It is the fingerprint the mutation runner stores with each
+  result, so a mutation result is matched to the folder it was taken on.
+- The **record hash** covers the folder fingerprint of the block and of every block it imports (directly or through
+  another), each shared file it or its tests import, the lockfile's resolution of each package it imports, and the
+  intent folder's `package.json` and `tsconfig.json`. A change to any of them makes the record stale, and a stale
+  record is `unknown`.
+- Every file in the hash must be committed: an untracked or changed file is `unknown`.
+- The record's `commit` must exist, be in HEAD's history, and hold those files exactly as HEAD does. A commit that does
+  not exist, or is not in HEAD's history, is `fail`; one that holds other files is `unknown`.
 
 ## Criteria
 
@@ -99,13 +118,13 @@ itself, its computation wins over the record.
 ```mermaid
 flowchart TD
   subgraph machine["Checked by the gauge, from the tree"]
-    H["Hash matches the files"]
+    H["Hash matches the files and what they rest on;<br/>all committed, as at the record's commit"]
     X["Contract exports = code exports"]
     D["Block imports ⊆ declared requires"]
     L["Third-party imports pinned in the lockfile"]
-    MU["Committed mutation result on these files:<br/>every survivor ruled, ratchet held"]
-    PL["A caught plant per public function,<br/>designed by a non-author run"]
-    FA["Two families, derived from model ids,<br/>no reviewer an author"]
+    MU["Committed mutation result on these files,<br/>confirmed by a spot re-run:<br/>every survivor ruled, ratchet held over history"]
+    PL["Each plant re-applied and the tests re-run:<br/>a caught plant per public function"]
+    FA["Two families, from the model calls<br/>in the keyed ledger"]
   end
   subgraph review["Checked by a named reviewer, with evidence"]
     PS["Primary source: sections cited,<br/>MUST/SHOULD tested, vectors used"]
@@ -150,29 +169,49 @@ where the standard publishes them.
 
 ### 3. Tests are proven
 
-- **Mutation.** Every mutant is detected, or every survivor is ruled equivalent by the rulings mechanism, on the
-  current files, and nothing the tests caught before escapes now. The gauge checks each part:
+- **Mutation.** Every mutant is detected, or every survivor is ruled equivalent, on the current files; the result is
+  one the runner reproduces; and nothing the tests caught before escapes now. The gauge checks each part:
 
   | Check | Not met |
   | --- | --- |
-  | `eval/mutation/<block>.json` exists and equals its committed version | `unknown` |
-  | Its fingerprint equals the block hash (the result is fresh for these files) | `unknown` |
-  | Its score agrees with its own counts, and it lists every undetected mutant as a survivor | `fail` |
+  | `eval/mutation/<block>.json` exists, can be read, and equals its committed version | `unknown` |
+  | Its fingerprint equals the folder fingerprint (the result is fresh for these files) | `unknown` |
+  | Its score agrees with its own counts, it lists every undetected mutant as a survivor, and it lists a key for every detected one | `fail` |
+  | A spot re-run of the mutation runner over the lines of up to three public functions, chosen at random when the gauge runs, finds no mutant the result does not list as it found it | `fail` |
+  | No runner is available for the spot re-run | `unknown` |
   | The score is 100%, or every survivor has an accepted ruling in `eval/mutation/equivalent/<block>.json` | `fail` |
-  | Every ruling is as its mechanism (`tools/mutation/equivalent.ts`) makes it: keyed to its own mutant, and marked equivalent only for an equivalent verdict from a judge of another model family | `fail` |
-  | The rulings file, where there is one, equals its committed version | `unknown` |
-  | The ratchet holds: against the previous committed version of the result, the score has not dropped and no mutant it killed survives now | `fail` |
+  | Every ruling is keyed to its own mutant, and is marked equivalent only for an equivalent verdict where the claimant's and the judge's model ids each name a known family (`familyOfModel`), and the two differ. A judge such as `self` names none | `fail` |
+  | The rulings file, where there is one, can be read and equals its committed version | `unknown` |
+  | The ratchet holds over the result's whole history: no mutant any committed version detected survives now in greater number than it lost detections, and the score is not below the most recent committed version that differs in content. Deleting, re-adding or reformatting the file reads the same history | `fail` |
+  | The history can be read: a shallow clone, a version that cannot be read, or no git is `unknown`, never "no history" | `unknown` |
   | Where `control/mutation-floors.json` exists and names `intent/blocks/<block>/index.ts`, the score is at or above it | `fail` |
+  | A floors file that cannot be read, has no `floors` object, or gives the block a floor that is not a percentage | `unknown` |
   | The record's stated score and fingerprint equal the result file's | `fail` |
 
-- **Planted defects.** For every public function, at least one defect designed by the certifier, not the author, is
-  planted in the code and the block's tests are run against it. Every plant must be caught: the tests fail on the
-  planted code and pass on the real code. A plant that is not caught is `fail`. A public function with no caught plant
-  is `unknown`. Each plant records the function, the defect, the patch, who designed it (model and run id) and the
-  command and output that show it caught.
+- **Planted defects.** For every public function, at least one defect designed by the certifier, not an author, is
+  planted and caught. The gauge does not take the record's word for it: it copies the block and what it rests on to a
+  temporary folder, runs the block's tests on the real code (they must pass), then applies each plant's patch and runs
+  them again.
 
-Public functions are the exported functions, exported constants whose value is a function, and the public methods of
-exported classes, named `Class.method`. The gauge lists them from `index.ts`.
+  | Check | Not met |
+  | --- | --- |
+  | The patch is a unified diff, paths relative to `intent/`, that changes at least one line | `fail` |
+  | It changes only the block's own code, never its tests | `fail` |
+  | It changes the named function's own lines | `fail` |
+  | It applies, and the changed file still parses | `fail` |
+  | The tests fail with it: a plant the tests pass is not caught | `fail` |
+  | The record's `caught` says what the run found | `fail` |
+  | Its designer is not an author; a plant by anyone but the record's certifier is `unknown` | `fail` / `unknown` |
+  | The block's tests pass on the real code | `unknown` |
+  | Every public function has a caught plant | `unknown` |
+
+Public functions are read by the TypeScript checker from the entry module (`index.ts`, or a package's `main`),
+following every re-export (`export *`, `export { f }`, `export default`) to its declaration. Every export whose value
+can be called is a public function, however it was made (a declaration, an arrow, `Object.freeze` of a function). An
+exported class, or class expression, gives its public methods and accessors and its static functions, as
+`Class.method`. An exported object or namespace gives the callable members it declares, as `api.method` or `NS.f`.
+Members that come with a built-in type, private and protected members, and `#private` members are not public. Where
+the checker cannot follow a re-export or an import of block code, the surface is `unknown`.
 
 ### 4. No hand-rolling
 
@@ -204,17 +243,29 @@ line:
 ### 7. Two families
 
 At least two reviewers, each from a different model family, review the block against criteria 1 to 6 and pass it.
+Reviews are read from the ledger the record names (`reviews.ledger`, a workspace inside `intent/`), under the change id
+it names, the way the factory's admission reads them.
 
-- The family is derived from the reviewer's model id, not from the family the record states. A model id that names no
-  known family does not count. A stated family that differs from the derived one is refused.
-- No reviewer may be an author: a reviewer's run id must not appear among the authors' run ids.
-- A reviewer with no verdict was dispatched and has not returned. That is `unknown`, never a pass.
-- Any reviewer verdict of `fail` makes the block `failed` until a new record is made on new files.
-- Two passing reviewers from one family (for example Opus and Sonnet) give `single-family`, never `certified`.
+- The ledger must verify with its key: every line of its log chained and carrying the writer's HMAC. Without the key no
+  review counts, and the block is `unknown`; a log that does not verify is `fail`.
+- Every review must have been submitted through the API: the keyed log holds a `review_submit` call by that agent for
+  each review the ledger holds from it. A review written into the ledger by hand is `fail`.
+- A review counts only with the record of its model call (provider, model id, the provider's response id) made over
+  this block's record hash, from a model whose id names a known family (`familyOfModel`); otherwise it is `unknown`.
+- Each dispatched reviewer is listed once in the record, with the model it was dispatched as. The review must come from
+  that model. One response counts for one reviewer only.
+- No reviewer may be an author or the certifier: its run id, compared without regard to case or spaces, is none of the
+  authors', the certifier's, or any run that checked a criterion or designed a plant.
+- A dispatched reviewer with no review in the ledger has not returned. That is `unknown`, never a pass.
+- A review that blocks, by anyone, makes the block `failed` until a new record is made on new files.
+- Families are counted from the model ids, each family once. Two passing reviewers from one family (for example Opus
+  and Sonnet) give `single-family`, never `certified`.
 
 ## The record
 
 One record per catalogue entry in `certification/records/`, valid against [record.schema.json](record.schema.json).
+A record that cannot be read is refused; evidence that cannot be read leaves its block `unknown` and the rest of the
+check runs.
 A record names its entry by `block` and `home` together, so two entries of one name stay apart. Two records for one
 entry, or a record for an entry with no code, are refused.
 
@@ -227,21 +278,28 @@ erDiagram
   CRITERION ||--|{ EVIDENCE : "shown by"
   RECORD ||--|| MUTATION : "measured by"
   RECORD ||--|{ PLANT : "proven by"
-  RECORD ||--|{ REVIEWER : "reviewed by"
+  RECORD ||--|| CERTIFIER : "certified by"
+  RECORD ||--|{ REVIEWER : "dispatched"
+  RECORD ||--|| LEDGER : "reviews recorded in"
+  LEDGER ||--|{ REVIEW : "holds"
+  REVIEWER ||--o| REVIEW : "returned"
   RECORD {
-    string schema "zthr-block-cert/1"
+    string schema "zthr-block-cert/2"
     string block
     string home
     string commit "40 hex"
     string state "certified|single-family|failed|unknown|no-code"
   }
-  HASH { string algorithm "sha256-tree/1" string value "64 hex" }
+  HASH { string algorithm "sha256-closure/1" string value "64 hex" }
+  CERTIFIER { string model string runId }
   AUTHOR { string model string runId }
   CRITERION { string result "pass|fail|unknown|not-applicable" string reason }
   EVIDENCE { string kind "command|file|source|finding" string command string output string file int line string url string section }
   MUTATION { string resultFile number score string fingerprint }
-  PLANT { string function string defect string patch string designedByModel string designedByRunId boolean caught }
-  REVIEWER { string model string family string runId string verdict "pass|fail|null" }
+  PLANT { string function string defect string patch "unified diff" string designedByRunId boolean caught }
+  REVIEWER { string model string runId }
+  LEDGER { string ledger "workspace inside intent/" string change }
+  REVIEW { string verdict "pass|block" string agent string provider string model string response string tree }
 ```
 
 ## The gauge
@@ -256,7 +314,7 @@ flowchart TD
   rec -- no --> unk["unknown"]
   rec -- yes --> sch{"Valid against the schema?"}
   sch -- no --> ref["Refused"]
-  sch -- yes --> der["Derive the state from the tree and the record"]
+  sch -- yes --> der["Derive the state from the tree, its history,<br/>the plants re-run, the spot re-run and the ledger"]
   der --> eq{"Record state = derived state?"}
   eq -- no --> ref
   eq -- yes --> count["Counted"]
@@ -270,7 +328,8 @@ flowchart TD
   and exits 1 on any refusal. `--parts` lists those parts; `--json` prints everything as JSON.
 - `intent certify check --write-gaps` writes `catalogue-gaps.json` from the catalogue and the tree.
 - `intent certify exports <block> [--home <home>]` lists the exports with their declared types, the public functions
-  the planted defects must cover, the block's dependencies and its mutation findings.
+  the planted defects must cover with where each is declared, the record hash and folder fingerprint, the block's
+  dependencies and everything in its hash, and its mutation findings.
 
 ### Catalogue gaps
 
@@ -290,21 +349,22 @@ sequenceDiagram
   participant R1 as Reviewer (family 1)
   participant R2 as Reviewer (family 2)
   C->>G: intent certify exports <block>
-  G-->>C: exports with their types, public functions, block hash
+  G-->>C: exports with their types, public functions, record hash, fingerprint
   C->>C: draft the contract: types from the code, limits and errors from the primary source
   C->>M: node tools/mutation/run.ts <block>
-  M-->>C: score, fingerprint
+  M-->>C: score, fingerprint, committed with the block
   loop each public function
-    C->>C: design a defect, plant it, run the block tests, restore
+    C->>C: design a defect as a patch to that function
   end
-  par independent reviews
-    C->>R1: block, catalogue entry, this standard
-    R1-->>C: verdict and evidence per criterion
+  par independent reviews, through the API
+    C->>R1: block, catalogue entry, record hash, this standard
+    R1-->>C: verdict per criterion, recorded in the keyed ledger with its model call
   and
-    C->>R2: block, catalogue entry, this standard
-    R2-->>C: verdict and evidence per criterion, and a review of the contract
+    C->>R2: block, catalogue entry, record hash, this standard
+    R2-->>C: verdict per criterion and a review of the contract, recorded the same way
   end
   C->>C: write certification/records/<block>.json
   C->>G: intent certify check
+  G->>G: re-apply each plant and re-run the tests; spot re-run the mutation runner; read the ledger
   G-->>C: derived state, or refusal
 ```
