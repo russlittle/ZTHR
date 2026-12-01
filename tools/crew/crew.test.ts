@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { Router, type Model } from '../../intent/blocks/router/index.ts';
 import { claudeArgs, claudeEnv, dispatch, parseClaudeStream, queueOrder, restoreOutside, snapshot, taskKey, type Deps, type Worker, type WorkerRun } from './dispatch.ts';
 import { Sandbox, TOOLS, runAgent, vertexChat, type Chat, type ChatResponse, type Task, type ToolCall } from './harness.ts';
-import { ROOT, adaptPrompt, anthropicUrl, loadPrices, openapiBase, reviewSpend, runAcceptance, scrubbedEnv, vertexHostAllowed, type CrewResult } from './lib.ts';
+import { ROOT, VERTEX_HOSTS, VERTEX_REGIONS, adaptPrompt, anthropicUrl, loadPrices, openapiBase, reviewSpend, runAcceptance, scrubbedEnv, vertexHostAllowed, type CrewResult } from './lib.ts';
 import { firstJson, vertexComplete, type Complete } from './models.ts';
 import { morningReport, writeReport } from './report.ts';
 import { parseVerdict, prompts, review, rules, summary } from './review.ts';
@@ -509,6 +509,18 @@ test('one-shot completions retry a rate limit, never call a host outside Vertex 
   const rejecting = (async () => (calls++, new Response('{"error":{"message":"model not enabled"}}', { status: 404 }))) as unknown as typeof fetch;
   await assert.rejects(vertexComplete('proj-123', async () => 't', rejecting)(R.model('claude-haiku-5-5'), 's', 'u'), /404.*model not enabled/);
   assert.equal(calls, 1, 'a rejected request is not retried');
+});
+
+test('a Claude reply’s cache writes are counted as input, its cache reads apart', async () => {
+  const R = router();
+  const f = (async () => Response.json({ id: 'msg_2', content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 10, output_tokens: 2, cache_creation_input_tokens: 300, cache_read_input_tokens: 40 } })) as unknown as typeof fetch;
+  assert.deepEqual(await vertexComplete('proj-123', async () => 't', f)(R.model('claude-haiku-5-5'), 's', 'u'), { text: 'ok', provider: 'vertex-anthropic', responseId: 'msg_2', inputTokens: 310, outputTokens: 2, cacheReadTokens: 40 });
+});
+
+test('the crew calls only the Vertex AI hosts declared on its outbound allow-list', () => {
+  assert.ok(VERTEX_HOSTS.includes('aiplatform.googleapis.com'));
+  for (const r of VERTEX_REGIONS) assert.ok(vertexHostAllowed(`https://${r}-aiplatform.googleapis.com/v1/x`), r);
+  for (const bad of ['https://me-central9-aiplatform.googleapis.com/v1/x', 'https://x-aiplatform.googleapis.com/v1/x', 'https://aiplatform.googleapis.com.evil.com/v1', 'https://evil.googleapis.com/v1']) assert.equal(vertexHostAllowed(bad), false, bad);
 });
 
 test('no task is handed out after the deadline', async () => {
