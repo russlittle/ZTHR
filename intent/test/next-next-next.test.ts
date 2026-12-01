@@ -47,3 +47,19 @@ test('the readings differ: the stricter tolerance and the fuller wording are rec
   assert.ok(strict, 'the stricter tolerance is the default');
   assert.ok(Object.values(w.answers).some((g) => g.pick === 'students miss bills and lose power'), 'the fuller problem is the default');
 });
+
+import { changesNothing, pedantic } from '../src/defaults.ts';
+
+test('no example asks a pedantic question: every option of every question asked changes what is built', () => {
+  for (const slug of examples) {
+    const raw = JSON.parse(readFileSync(join(DIR, slug, 'sample-readings.json'), 'utf8'));
+    const input = { files: [{ path: 'intent.md', text: readFileSync(join(DIR, slug, 'intent.md'), 'utf8') }], readings: Array.isArray(raw) ? raw : [raw] };
+    assert.deepEqual(pedantic(input, nextNextNext(input)).map((q) => q.text), [], slug);
+  }
+});
+
+test('planted: a question whose every answer builds the same thing is pedantic; one that changes anything is not', () => {
+  assert.equal(changesNothing(['every time', 'nine times in ten'], () => 'same'), true);
+  assert.equal(changesNothing(['every time', 'nine times in ten'], (o) => o), false);
+  assert.equal(changesNothing(['only one'], () => 'same'), false, 'one option is a confirmation, not a choice');
+});
