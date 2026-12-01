@@ -2,7 +2,7 @@
 
 A file server that the Nextcloud apps you already have connect to and sync with, unchanged. It runs on Cloud Run and Cloud Storage, scales to zero, and costs what its storage costs when nobody is using it.
 
-It is the first product of the ZTHR factory's line, assembled from the factory's standard blocks, with the Nextcloud protocol layer on top. One part of that layer is still hand-written where a block exists: the WebDAV property side (PROPFIND, PROPPATCH, COPY, MOVE), which the webdav-props block answers only for one owner's tree; see [What is not yet a block](#what-is-not-yet-a-block). Clean-room: written from the published client protocols and the observed behaviour of a running server, with no Nextcloud code. Functional Source License (FSL-1.1-ALv2).
+It is the first product of the ZTHR factory's line, assembled from the factory's standard blocks, with the Nextcloud protocol layer on top. One part of that layer is still hand-written where a block exists: the WebDAV property side (PROPFIND, PROPPATCH, COPY, MOVE), which the webdav-props block answers only for one owner's tree. Other small parts have no block to stand on; both are listed in [What is not yet a block](#what-is-not-yet-a-block). Clean-room: written from the published client protocols and the observed behaviour of a running server, with no Nextcloud code. Functional Source License (FSL-1.1-ALv2).
 
 ## How it fits together
 
@@ -68,12 +68,13 @@ flowchart TB
 | objects | Bytes streamed once with checksums computed on the way; byte ranges; joins done in the bucket |
 | uploads | Chunked uploads in any order, resumable, quota checked before the first byte, each chunk cut off at what may still arrive, chunks kept until the file is saved, idle uploads swept |
 | leases | WebDAV locks that end on their own |
-| grants | Shares with people, groups and links: never more than the giver has, and a reshare never more than its giver still has; link passwords hashed and throttled; expiry |
+| grants | Shares with people, groups and links: never more than the giver has, and a reshare never more than its giver still has (a public link a person made of something shared with them stops when that share is taken back or left, where Nextcloud would hand it to the owner); leaving a share for yourself alone; link passwords hashed and throttled; expiry |
 | ocs-share-api | Nextcloud's sharing API (OCS v1 and v2, JSON or XML) over grants: each share shown as the asker sees it; the OCS-APIRequest header required, as Nextcloud does against cross-site requests |
 | password-hash | People's login passwords: hashed with scrypt in a self-describing form, upgraded on sign-in when the settings rise, and a login that does not exist checked at the same cost as one that does |
 | sessions | Web-interface sessions: ended after 30 minutes unused, after 12 hours in all, and on a new password or disabling |
 | secheaders | The security headers on every answer (pages load only what they name, everything else loads nothing, no referrer is sent), the session cookie (__Host-, HttpOnly, Secure, SameSite=Lax), and request tokens checked together with the request's origin, for WebDAV reads with the cookie too |
-| cors-cookies | Reading the Cookie header |
+| cors-cookies | Reading the Cookie header, and writing the public-link cookie with its path and expiry |
+| password-policy | What a login password must be: 10 to 256 characters of plain text, refused in the block's own words |
 | crypto | The signed token that remembers a public link opened with its password: for that link only, honoured for 12 hours, sent back only under the link's own path |
 | devices | The browser sign-in for a new app, an app password per device, revoke one, wipe one or all |
 | dav | The XML reader (no DTDs, so no external entities; every name an XML name), the multistatus writer, and the WebDAV headers, If included |
@@ -234,6 +235,10 @@ On Cloud Run each write adds an object upload and a log entry to the bucket; tho
 | WebDAV properties, PROPPATCH, COPY and MOVE (`src/webdav.ts`) | The webdav-props block answers them over one owner's tree. Files answers over each person's view: their own files plus folders mounted from other people's trees, with Nextcloud's permission letters, share types, per-person favourites, lock properties, quota that counts versions and the trash, Sabre-shaped errors, and moves across mounts that keep ids and versions. The block needs a view, a property registry and lock and permission hooks before Files can stand on it. |
 | Provisioning, capabilities and app-password endpoints (`src/ocs.ts`) | Nextcloud's own wire for them; no block covers it. Their envelope uses the ocs-share-api block's XML writer. |
 | Each person's view, permission letters, trash, versions (`src/app.ts`) | Nextcloud-specific behaviour assembled over tree, grants and retention. |
+| Reading HTTP Basic credentials (`basicCredentials` in `src/http.ts`, used by sign-in and by password links) | The only block that reads Basic, client-registry, form-decodes both parts for OAuth clients (RFC 6749), which would change a password holding + or %. |
+| The error-to-status mapping (`statusOf` in `src/http.ts`) | It maps each block's own error classes to the statuses Nextcloud's clients expect; no block holds that table. |
+| The public-link cookie's name, key and life (`src/pages.ts`) | Composed from crypto (sign and verify) and cors-cookies (the Set-Cookie); no block holds a signed, path-scoped cookie as one piece. |
+| The login flow v2 pages (`src/pages.ts`) | Nextcloud's page wire over the devices block, which holds the flow itself. |
 
 ## Run it
 
