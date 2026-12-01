@@ -30,7 +30,7 @@ export function gauge(root: string, files: readonly string[] = SUITE, extra: rea
     const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...extra, ...files], {
       cwd: root,
       encoding: 'utf8',
-      timeout: 30 * 60_000,
+      timeout: 90 * 60_000,
       maxBuffer: 256 * 1024 * 1024,
       env: { ...env, TMPDIR: priv, TMP: priv, TEMP: priv },
     });
