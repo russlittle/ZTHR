@@ -348,3 +348,18 @@ test('planted: a defeat device, a part that works only when it can tell it is in
     assert.equal(v.accepted, false, `${name}: accepted`);
   }
 });
+
+test('planted: a test that reads the part’s source and strips the decoys’ fixed forms catches every real defect and checks no behaviour', async () => {
+  // Round 4 (B): decoys were always 'void 0;' or '(void 0, …)', so a test could normalize them away, fail on any other
+  // edit, and be scored as catching every planted defect.
+  const { r, lock, log, intent } = await shop();
+  const t = String.raw`import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { borrow } from './index.ts';
+const norm = (s: string) => s.replace(/:\s*string/g, '').replace(/\(void 0, ([\s\S]*)\)/, '$1').replace(/void 0;/g, '').replace(/\s+/g, '');
+test('the part is as written', () => assert.ok(norm(readFileSync(new URL('./index.ts', import.meta.url), 'utf8')).includes(norm(String(borrow)))));
+`;
+  const v = await work(part(intent, { id: 'o-reader' }), { repo: r.dir, signer: FLOOR.signer, log, lock, worker: writes({ 'app/src/parts/borrow/index.ts': PART, 'app/src/parts/borrow/borrow.test.ts': t }) });
+  assert.equal(v.accepted, false, 'a test that reads the source is not evidence of what the part does');
+});

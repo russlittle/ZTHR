@@ -390,3 +390,18 @@ test('planted: with no base, or a shallow clone, the separation is NOT RUN, whic
   shallow.git('checkout', '-q', 'FETCH_HEAD');
   assert.equal(run(shallow.dir, 'HEAD').state, 'not run');
 });
+
+test('planted: decoys that can be told from real defects by their form', async () => {
+  // Round 4 (A, B): every decoy carried 'void 0', so a test or a part could tell a decoy from a real plant.
+  const { decoys, mutants } = await import('../src/fixtures/mutate.ts');
+  const text = "export const fee = (n: number): number => (n > 10 ? n * 2 : n + 1);\nexport function label(ok: boolean): string {\n  if (ok) return 'paid';\n  return 'owed';\n}\n";
+  const seeded = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const call = decoys as unknown as (t: string, f: string, random?: () => number) => { replacement: string; label: string; start: number }[];
+  const a = call(text, 'fee.ts', seeded(1));
+  const b = call(text, 'fee.ts', seeded(7));
+  assert.ok(a.length > 0);
+  for (const d of [...a, ...b]) assert.doesNotMatch(d.replacement, /void 0/, `a decoy in a fixed form: ${d.replacement}`);
+  const real = new Set(mutants(text, 'fee.ts').map((m) => m.label.replace(/^decoy: /, '')));
+  for (const d of a) assert.ok(real.has(d.label), `a decoy is labelled as a real mutation operator (${d.label})`);
+  assert.notDeepEqual(a.map((d) => `${d.start}${d.replacement}`), b.map((d) => `${d.start}${d.replacement}`), 'which decoys, and where, is drawn at random for each run');
+});
