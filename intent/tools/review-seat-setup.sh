@@ -8,7 +8,8 @@
 #   1. APIs enabled: aiplatform, cloudbuild, cloudkms, iam, storage.
 #   2. Service account zthr-review-seat@<project>.iam.gserviceaccount.com, which the build runs as. Its roles, and no
 #      others: roles/aiplatform.user and roles/logging.logWriter on the project; roles/cloudkms.signer and
-#      roles/cloudkms.publicKeyViewer on the one key below; roles/storage.objectCreator on the evidence bucket.
+#      roles/cloudkms.publicKeyViewer on the one key below; roles/storage.objectCreator (create only: no overwrite, no
+#      delete) and roles/storage.objectViewer (to read the earlier runs of a tree) on the evidence bucket.
 #   3. Cloud KMS key ring zthr-review (global) and key review-seat: asymmetric signing, EC_SIGN_ED25519, software
 #      protection. The private half never leaves KMS; only the service account above may sign with it.
 #   4. The evidence bucket (gs://zthr-ai-evidence unless ZTHR_EVIDENCE_BUCKET says otherwise), if it does not exist:
@@ -16,6 +17,7 @@
 #   5. Cloud Build trigger zthr-review-seat: every pull request into main (an outside contributor's waits for an owner's
 #      /gcbrun comment), running as the service account above, its steps inline from
 #      intent/tools/review-seat.cloudbuild.yaml as that file stands now, with the build log sent to the GitHub check.
+#      If the trigger exists, it is updated to the same settings and the current steps.
 #
 # Then it calls the pinned model once, as you, to show the project can reach it (one short request, a fraction of a
 # cent), and prints the seat's public key. The last step is yours and is not done here: control/ is changed only by a
@@ -69,22 +71,23 @@ VERSION="projects/$PROJECT/locations/$KMS_LOC/keyRings/$KEYRING/cryptoKeys/$KEY/
 say "4. Evidence bucket $BUCKET"
 gcloud storage buckets describe "$BUCKET" --project "$PROJECT" >/dev/null 2>&1 \
   || gcloud storage buckets create "$BUCKET" --project "$PROJECT" --location us-central1 --uniform-bucket-level-access --public-access-prevention
-gcloud storage buckets add-iam-policy-binding "$BUCKET" --member "serviceAccount:$SA" --role roles/storage.objectCreator >/dev/null
-echo "  roles/storage.objectCreator on $BUCKET (create only: no overwrite, no delete)"
+for role in roles/storage.objectCreator roles/storage.objectViewer; do
+  gcloud storage buckets add-iam-policy-binding "$BUCKET" --member "serviceAccount:$SA" --role "$role" >/dev/null
+  echo "  $role on $BUCKET only"
+done
 
 say "5. Cloud Build trigger $TRIGGER"
 subs="_KMS_KEY=$VERSION,_EVIDENCE_BUCKET=$BUCKET"
+where=(--repo-owner russlittle --repo-name ZTHR)
+[ -n "${ZTHR_REPOSITORY:-}" ] && where=(--repository "$ZTHR_REPOSITORY" --region "${ZTHR_REGION:?set ZTHR_REGION for a 2nd-gen repository}")
+settings=("${where[@]}" --pull-request-pattern '^main$' --comment-control COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY
+  --inline-config "$CONFIG" --service-account "projects/$PROJECT/serviceAccounts/$SA" --include-logs-with-status
+  --description "Adversarial review seat: $MODEL reviews each pull request into main, from the base's code; signed with Cloud KMS")
 if gcloud builds triggers describe "$TRIGGER" --project "$PROJECT" ${ZTHR_REGION:+--region "$ZTHR_REGION"} >/dev/null 2>&1; then
-  echo "  $TRIGGER exists and is left as it is. To load a newer $CONFIG into it:"
-  echo "    gcloud builds triggers delete $TRIGGER --project $PROJECT${ZTHR_REGION:+ --region $ZTHR_REGION} && bash $0"
+  gcloud builds triggers update github "$TRIGGER" --project "$PROJECT" "${settings[@]}" --update-substitutions "$subs"
+  echo "  $TRIGGER updated to the steps in $CONFIG as they stand now"
 else
-  where=(--repo-owner russlittle --repo-name ZTHR)
-  [ -n "${ZTHR_REPOSITORY:-}" ] && where=(--repository "$ZTHR_REPOSITORY" --region "${ZTHR_REGION:?set ZTHR_REGION for a 2nd-gen repository}")
-  gcloud builds triggers create github --project "$PROJECT" --name "$TRIGGER" "${where[@]}" \
-    --description "Adversarial review seat: $MODEL reviews each pull request into main, from the base's code; signed with Cloud KMS" \
-    --pull-request-pattern '^main$' --comment-control COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY \
-    --inline-config "$CONFIG" --substitutions "$subs" \
-    --service-account "projects/$PROJECT/serviceAccounts/$SA" --include-logs-with-status \
+  gcloud builds triggers create github --project "$PROJECT" --name "$TRIGGER" "${settings[@]}" --substitutions "$subs" \
     || { echo "The trigger was not created. If Cloud Build is not connected to russlittle/ZTHR, connect it once: https://console.cloud.google.com/cloud-build/triggers/connect?project=$PROJECT then run this again."; exit 1; }
 fi
 
@@ -111,7 +114,7 @@ control/people.json, beside "keys":
   "reviewers": { "review-seat": ["$line"] }
 
 Until it is listed at the base, every adversarial review is NOT RUN. After it is, each pull request into main gets a
-zthr-review-seat check; its evidence is carried into the pull request with:
+zthr-review-seat check, and its verdict on a pull request's head reads with:
 
-  node intent/src/governance/review-seat.ts carry --sha <head commit>
+  node intent/src/governance/review-seat.ts state --tree <checkout of the head> --base <base commit>
 EOF

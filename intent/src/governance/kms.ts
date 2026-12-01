@@ -54,22 +54,33 @@ export const sshLineFromPem = (pem: string, comment = '') => keyLine(sshKeyFromP
 
 const armor = (blob: Buffer) => `-----BEGIN SSH SIGNATURE-----\n${blob.toString('base64').replace(/.{1,70}/g, '$&\n')}-----END SSH SIGNATURE-----\n`;
 
-async function call(f: typeof fetch, url: string, token: string, body?: unknown): Promise<Record<string, unknown>> {
+/** Throws for any URL that is not Cloud KMS over HTTPS: the signer talks to nothing else. */
+export function assertKmsHost(url: string): void {
   const u = new URL(url);
-  if (u.protocol !== 'https:' || u.hostname !== KMS_HOST) throw new Error(`refusing an endpoint outside Cloud KMS: ${url}`);
+  if (u.protocol !== 'https:' || u.hostname !== KMS_HOST || u.port !== '') throw new Error(`refusing an endpoint outside Cloud KMS: ${url}`);
+}
+
+async function call(f: typeof fetch, url: string, token: string, body?: unknown): Promise<Record<string, unknown>> {
+  assertKmsHost(url);
   const res = await f(url, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`Cloud KMS answered ${res.status} ${(await res.text()).slice(0, 300)}`);
   return (await res.json()) as Record<string, unknown>;
+}
+
+/** The key version's public half, as the SSH key a judge lists; only an Ed25519 key of exactly this version. */
+export async function kmsPublicKey(version: string, token: () => Promise<string>, f: typeof fetch = fetch): Promise<PublicKey> {
+  if (!isKeyVersion(version)) throw new Error(`not a Cloud KMS key version: ${version}`);
+  const pk = await call(f, `https://${KMS_HOST}/v1/${version}/publicKey`, await token());
+  if (pk.algorithm !== 'EC_SIGN_ED25519') throw new Error(`the key's algorithm is ${String(pk.algorithm)}, not EC_SIGN_ED25519`);
+  if (pk.name !== version) throw new Error(`Cloud KMS answered for ${String(pk.name)}, not ${version}`);
+  return sshKeyFromPem(String(pk.pem ?? ''));
 }
 
 /** Sign `message` in `namespace` with the KMS key version; returns the armored SSHSIG, verified before it is returned. */
 export async function kmsSshSign(message: string | Buffer, version: string, token: () => Promise<string>, namespace: string, f: typeof fetch = fetch): Promise<string> {
   if (!isKeyVersion(version)) throw new Error(`not a Cloud KMS key version: ${version}`);
   const base = `https://${KMS_HOST}/v1/${version}`;
-  const pk = await call(f, `${base}/publicKey`, await token());
-  if (pk.algorithm !== 'EC_SIGN_ED25519') throw new Error(`the key's algorithm is ${String(pk.algorithm)}, not EC_SIGN_ED25519`);
-  if (pk.name !== version) throw new Error(`Cloud KMS answered for ${String(pk.name)}, not ${version}`);
-  const pub = sshKeyFromPem(String(pk.pem ?? ''));
+  const pub = await kmsPublicKey(version, token, f);
   const data = signedData(namespace, 'sha512', typeof message === 'string' ? Buffer.from(message) : message);
   const s = await call(f, `${base}:asymmetricSign`, await token(), { data: data.toString('base64'), dataCrc32c: String(crc32c(data)) });
   if (s.name !== version) throw new Error(`Cloud KMS signed with ${String(s.name)}, not ${version}`);
