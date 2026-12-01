@@ -231,6 +231,7 @@ test('a new account starts empty: no memberships, no elevations', () => {
   const { a } = rig();
   assert.deepEqual(a.memberships, []);
   assert.deepEqual(a.elevations, []);
+  assert.deepEqual(a.closed, [], 'and no closed records');
   assert.deepEqual([...a.accounts.keys(), ...a.orgs.keys()], []);
 });
 
@@ -713,7 +714,7 @@ test('restore and rows carry an organisation to and from a store; a closed accou
     { email: 'off@example.org', name: 'Paused admin', state: 'deactivated', roles: ['admin'], since: 5 },
     { email: 'gone@example.org', name: 'Gone', state: 'offboarded', roles: [], since: 6 },
   ]);
-  assert.deepEqual(a.rows('elsewhere'), [{ email: 'gone@example.org', name: 'Gone', state: 'offboarded', roles: [], since: 6 }], 'other organisations see only the kept records');
+  assert.deepEqual(a.rows('elsewhere'), [], 'an organisation lists only its own people: nobody closed in another is named here');
   const row = a.rows('org')[0]!;
   (row.roles as string[]).push('x');
   assert.deepEqual(a.rolesIn(id('own@example.org'), 'org'), ['owner'], 'rows are copies');
@@ -838,4 +839,165 @@ test('close: a manager offboards another member; the record is kept and the door
   assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org', 'mem@example.org', 'member', 'M'), refused('this account was closed'));
   assert.throws(() => a.signInVerified('mem@example.org', true), refused('this account is not active'));
   assert.equal(a.byEmail('adm@example.org')!.state, 'active');
+});
+
+// ---------------------------------------------------------------- several organisations: authority stays in its own
+
+/** The people rig with a second organisation: own@ owns it, and mem@ and new@ belong to it as well. */
+const twoOrgs = () => {
+  const r = people();
+  const { a, id } = r;
+  a.memberships.push({ org: 'org2', account: id('own@example.org'), roles: ['owner'], since: 10 });
+  a.memberships.push({ org: 'org2', account: id('mem@example.org'), roles: ['lead'], since: 11 });
+  a.memberships.push({ org: 'org2', account: id('new@example.org'), roles: ['member'], since: 12 });
+  return r;
+};
+
+test('an organisation lists only the people closed in it, never those closed in another', async () => {
+  const { a, id } = twoOrgs();
+  a.memberships.push({ org: 'org2', account: id('adm@example.org'), roles: ['admin'], since: 13 });
+  await a.close(id('adm@example.org'), 'org', id('off@example.org'));
+  assert.equal(a.byEmail('off@example.org')!.state, 'offboarded', 'their one organisation closed them: the account closes');
+  assert.deepEqual(a.rows('org').find((r) => r.email === 'off@example.org'), { email: 'off@example.org', name: 'Paused admin', state: 'offboarded', roles: [], since: 5 });
+  assert.deepEqual(
+    a.rows('org2').map((r) => r.email),
+    ['own@example.org', 'adm@example.org', 'mem@example.org', 'new@example.org'],
+    'neither off@ nor gone@, both closed in org, is named in org2',
+  );
+  assert.deepEqual(a.rows('org3'), [], 'an organisation nobody belongs to lists nobody');
+  await a.offboard(id('own@example.org'), id('mem@example.org'));
+  assert.deepEqual(a.rows('org').find((r) => r.email === 'mem@example.org'), { email: 'mem@example.org', name: 'Member', state: 'offboarded', roles: [], since: 3 }, 'closed for good: a record in each organisation it belonged to');
+  assert.deepEqual(a.rows('org2').find((r) => r.email === 'mem@example.org'), { email: 'mem@example.org', name: 'Member', state: 'offboarded', roles: [], since: 11 });
+  assert.equal(a.rows('org3').length, 0);
+});
+
+test('pause in one organisation leaves the account, and every other organisation, as it was', () => {
+  const { a, id, log } = twoOrgs();
+  const mem = a.byEmail('mem@example.org')!;
+  a.switchTo(mem.id, 'org', 'member');
+  a.pause(id('adm@example.org'), 'org', mem.id);
+  assert.equal(mem.state, 'active', 'the account stays active');
+  assert.deepEqual(a.rolesIn(mem.id, 'org'), [], 'a paused membership grants nothing');
+  assert.deepEqual(a.rolesIn(mem.id, 'org2'), ['lead'], 'the other organisation is untouched');
+  assert.deepEqual(a.choices(mem.id).map((c) => `${c.org}:${c.role}`), ['org2:lead'], 'only what they can still use is offered');
+  assert.deepEqual(mem.current, { org: 'org2', role: 'lead' }, 'they are moved to what they can still use');
+  assert.throws(() => a.switchTo(mem.id, 'org', 'member'), /do not hold that role/);
+  assert.equal(a.rows('org').find((r) => r.email === 'mem@example.org')!.state, 'deactivated');
+  assert.deepEqual(a.rows('org').find((r) => r.email === 'mem@example.org')!.roles, ['member'], 'the role is kept for when they are resumed');
+  assert.equal(a.rows('org2').find((r) => r.email === 'mem@example.org')!.state, 'active');
+  assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'pause', target: mem.id, detail: { org: 'org' } });
+  assert.equal(a.signInVerified('mem@example.org', true).id, mem.id, 'they still sign in, for the organisations that have them');
+  assert.throws(() => a.pause(id('adm@example.org'), 'org', mem.id), refused('already paused here'));
+  assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org', 'mem@example.org', 'member', 'M'), refused('already a member: change their role instead'), 'a paused member is not invited again');
+  a.resume(id('adm@example.org'), 'org', mem.id);
+  assert.deepEqual(a.rolesIn(mem.id, 'org'), ['member']);
+  assert.equal(a.rows('org').find((r) => r.email === 'mem@example.org')!.state, 'active');
+  assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'resume', target: mem.id, detail: { org: 'org' } });
+  assert.equal('paused' in a.memberships.find((m) => m.org === 'org' && m.account === mem.id)!, false, 'resumed, not marked');
+  assert.throws(() => a.resume(id('adm@example.org'), 'org', mem.id), refused('only a deactivated account can be reactivated'));
+  assert.deepEqual(mem.current, { org: 'org2', role: 'lead' }, 'their choice is left where it is');
+});
+
+test('a person paused in an organisation they are not using now keeps what they use', () => {
+  const { a, id } = twoOrgs();
+  const mem = a.byEmail('mem@example.org')!;
+  a.switchTo(mem.id, 'org2', 'lead');
+  a.pause(id('adm@example.org'), 'org', mem.id);
+  assert.deepEqual(mem.current, { org: 'org2', role: 'lead' });
+  a.pause(id('own@example.org'), 'org2', mem.id);
+  assert.equal(mem.state, 'active');
+  assert.equal(mem.current, undefined, 'nothing left to use: no current choice');
+  assert.deepEqual(a.choices(mem.id), []);
+});
+
+test('a paused admin manages nobody in that organisation', () => {
+  const { a, id } = twoOrgs();
+  a.memberships.push({ org: 'org2', account: id('adm@example.org'), roles: ['admin'], since: 13 });
+  a.pause(id('own@example.org'), 'org2', id('adm@example.org'));
+  assert.throws(() => a.pause(id('adm@example.org'), 'org2', id('mem@example.org')), refused('only an owner or admin manages people'));
+  a.pause(id('adm@example.org'), 'org', id('mem@example.org'));
+  assert.deepEqual(a.rolesIn(id('mem@example.org'), 'org2'), ['lead']);
+});
+
+test('an account paused for every organisation is not resumed by the admin of one', () => {
+  const { a, id } = twoOrgs();
+  a.pause(id('own@example.org'), 'org2', id('mem@example.org'));
+  a.memberships.push({ org: 'org2', account: id('off@example.org'), roles: ['member'], since: 14 });
+  assert.equal(a.byEmail('off@example.org')!.state, 'deactivated');
+  assert.throws(() => a.resume(id('adm@example.org'), 'org', id('off@example.org')), refused('their account is paused for every organisation they belong to'));
+  assert.throws(() => a.resume(id('own@example.org'), 'org2', id('off@example.org')), refused('their account is paused for every organisation they belong to'));
+  assert.equal(a.byEmail('off@example.org')!.state, 'deactivated');
+  a.resume(id('own@example.org'), 'org2', id('mem@example.org'));
+  a.signInVerified('new@example.org', true);
+  a.deactivate(id('own@example.org'), id('new@example.org'));
+  assert.throws(() => a.resume(id('own@example.org'), 'org2', id('new@example.org')), refused('their account is paused for every organisation they belong to'));
+});
+
+test('close in one organisation closes the membership there; the account closes only with its last organisation', async () => {
+  const { a, id, log, sent } = twoOrgs();
+  const mem = a.byEmail('mem@example.org')!;
+  a.switchTo(mem.id, 'org', 'member');
+  await a.close(id('adm@example.org'), 'org', mem.id);
+  assert.equal(mem.state, 'active', 'the account stays open for the other organisation');
+  assert.deepEqual(a.rolesIn(mem.id, 'org'), []);
+  assert.deepEqual(a.rolesIn(mem.id, 'org2'), ['lead']);
+  assert.deepEqual(mem.current, { org: 'org2', role: 'lead' });
+  assert.deepEqual(a.rows('org').find((r) => r.email === 'mem@example.org'), { email: 'mem@example.org', name: 'Member', state: 'offboarded', roles: [], since: 3 }, 'closed here, kept as a record here');
+  assert.equal(a.rows('org2').find((r) => r.email === 'mem@example.org')!.state, 'active');
+  assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'close', target: mem.id, detail: { org: 'org' } });
+  assert.equal(a.signInVerified('mem@example.org', true).id, mem.id);
+  await assert.rejects(a.close(id('adm@example.org'), 'org', mem.id), refused('not a member here'));
+  assert.throws(() => a.resume(id('adm@example.org'), 'org', mem.id), refused('not a member here'));
+  assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org', 'mem@example.org', 'member', 'M'), refused('this account was closed'), 'closed here stays closed here');
+  await a.invite(id('adm@example.org'), 'org', 'mem@example.org', 'member');
+  await assert.rejects(a.accept(sent.at(-1)!.link.split('/').pop()!), refused('this account was closed'));
+  assert.deepEqual(a.rolesIn(mem.id, 'org'), [], 'and an emailed invitation does not reopen it');
+  await a.close(id('own@example.org'), 'org2', mem.id);
+  assert.equal(mem.state, 'offboarded', 'their last organisation closed them: the account closes');
+  assert.deepEqual(log.at(-1), { actor: id('own@example.org'), action: 'offboard', target: mem.id });
+  assert.equal(a.rows('org').filter((r) => r.email === 'mem@example.org').length, 1, 'one record per organisation');
+  assert.deepEqual(a.rows('org2').find((r) => r.email === 'mem@example.org'), { email: 'mem@example.org', name: 'Member', state: 'offboarded', roles: [], since: 11 });
+});
+
+test('closing a paused membership elsewhere still leaves the account open', async () => {
+  const { a, id } = twoOrgs();
+  const nu = a.byEmail('new@example.org')!;
+  a.pause(id('adm@example.org'), 'org', nu.id);
+  await a.close(id('adm@example.org'), 'org', nu.id);
+  assert.equal(nu.state, 'invited');
+  assert.equal(a.rows('org').find((r) => r.email === 'new@example.org')!.state, 'offboarded');
+  assert.equal(a.signInVerified('new@example.org', true).state, 'active');
+});
+
+test('the organisation-scoped changes work without the audit hook', async () => {
+  const a = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org' });
+  a.restore('org', [
+    { email: 'adm@example.org', name: 'A', state: 'active', roles: ['admin'], since: 0 },
+    { email: 'p@example.org', name: 'P', state: 'active', roles: ['member'], since: 0 },
+  ]);
+  const p = a.byEmail('p@example.org')!.id;
+  a.memberships.push({ org: 'org2', account: p, roles: ['member'], since: 0 });
+  const adm = a.byEmail('adm@example.org')!.id;
+  a.pause(adm, 'org', p);
+  a.resume(adm, 'org', p);
+  await a.close(adm, 'org', p);
+  assert.deepEqual(a.rows('org').map((r) => r.state), ['active', 'offboarded']);
+});
+
+test('closed in one organisation is closed there alone; closed for good is closed everywhere', async () => {
+  const { a, id } = twoOrgs();
+  await a.close(id('adm@example.org'), 'org', id('mem@example.org'));
+  a.memberships.push({ org: 'org3', account: id('adm@example.org'), roles: ['admin'], since: 20 });
+  a.inviteVerified(id('adm@example.org'), 'org3', 'mem@example.org', 'member', 'M');
+  assert.deepEqual(a.rolesIn(id('mem@example.org'), 'org3'), ['member'], 'another organisation may still add them');
+  assert.throws(() => a.inviteVerified(id('adm@example.org'), 'org3', 'gone@example.org', 'member', 'G'), refused('this account was closed'), 'an account closed for good is added nowhere');
+});
+
+test('pausing a person moves them only off the organisation they were using', () => {
+  const { a, id } = twoOrgs();
+  const mem = a.byEmail('mem@example.org')!;
+  a.memberships.push({ org: 'org3', account: mem.id, roles: ['guest'], since: 20 });
+  a.switchTo(mem.id, 'org3', 'guest');
+  a.pause(id('adm@example.org'), 'org', mem.id);
+  assert.deepEqual(mem.current, { org: 'org3', role: 'guest' }, 'not moved to the first choice');
 });
