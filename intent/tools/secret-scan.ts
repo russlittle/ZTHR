@@ -8,7 +8,6 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { StringDecoder } from 'node:string_decoder';
 
 /** Shapes of real credentials. Each is specific enough that ordinary text does not match it. */
 export const SHAPES: readonly { name: string; re: RegExp }[] = [
@@ -84,19 +83,20 @@ export function scanRepo(root: string): Finding[] {
   const shallow = spawnSync('git', ['-C', root, 'rev-parse', '--is-shallow-repository'], { encoding: 'utf8' });
   if (shallow.status !== 0) return [...out, { where: 'git history', line: 0, shape: 'NOT RUN: the history could not be read, so it was not checked' }];
   if (shallow.stdout.trim() === 'true') return [...out, { where: 'git history', line: 0, shape: 'NOT RUN: the clone is shallow, so the history before it was not checked' }];
-  // The history is read straight from git, a few hundred commits at a time, and nothing of it is written to disk: its
-  // patch text outgrows any buffer, and a machine low on disk must still be able to check it.
+  // The history is read straight from git, one commit at a time, and nothing of it is written to disk: its patch text
+  // outgrows any buffer, and a machine low on disk or memory must still be able to check it.
   const all = spawnSync('git', ['-C', root, 'rev-list', '--all'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (all.status !== 0) return [...out, { where: 'git history', line: 0, shape: 'NOT RUN: the history could not be listed, so it was not checked' }];
-  const shas = all.stdout.split('\n').filter(Boolean);
-  for (let i = 0; i < shas.length; i += 200) {
-    const r = spawnSync('git', ['-C', root, 'show', '-p', '--no-color', '--no-renames', '--no-ext-diff', '--format=commit %H', ...shas.slice(i, i + 200)], { maxBuffer: 1024 * 1024 * 1024 });
-    if (r.status !== 0) return [...out, { where: 'git history', line: 0, shape: 'NOT RUN: part of the history could not be read, so it was not checked' }];
-    const text = new StringDecoder('utf8').end(r.stdout as Buffer);
-    let commit = '';
-    for (const line of text.split('\n')) {
-      if (line.startsWith('commit ')) commit = line.slice(7, 19);
-      else if (line.startsWith('+') && !line.startsWith('+++')) for (const f of scan(line.slice(1), `history ${commit}`)) out.push({ ...f, line: 0 });
+  for (const sha of all.stdout.split('\n').filter(Boolean)) {
+    const r = spawnSync('git', ['-C', root, 'show', '-p', '--no-color', '--no-renames', '--no-ext-diff', '--format=', sha], { maxBuffer: 2 * 1024 * 1024 * 1024 });
+    if (r.status !== 0) return [...out, { where: 'git history', line: 0, shape: `NOT RUN: commit ${sha.slice(0, 12)} could not be read, so the history was not all checked` }];
+    const text = (r.stdout as Buffer).toString('utf8');
+    const where = `history ${sha.slice(0, 12)}`;
+    for (let i = 0; i < text.length; ) {
+      let j = text.indexOf('\n', i);
+      if (j < 0) j = text.length;
+      if (text.charCodeAt(i) === 43 && !text.startsWith('+++', i)) for (const f of scan(text.slice(i + 1, j), where)) out.push({ ...f, line: 0 });
+      i = j + 1;
     }
   }
   return out;
