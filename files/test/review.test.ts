@@ -521,3 +521,52 @@ test('a member of a group leaves a group share for herself alone, over WebDAV or
     await s.close();
   }
 });
+
+test('a public link a person made of something shared with them stops when they lose it, as reshares do', async () => {
+  const s = await start({ people: [{ id: 'ana' }, { id: 'ben', groups: ['team'] }, { id: 'cy', groups: ['team'] }] });
+  const ana = s.as('ana', PASS);
+  const ben = s.as('ben', PASS);
+  const link = async (who: typeof ana, path: string) => (await (await who('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: `path=${path}&shareType=3` })).json()).ocs.data.token as string;
+  const opens = async (t: string) => (await s.anon(`/s/${t}/download/plan.txt`)).status === 200;
+  try {
+    await ana('/remote.php/dav/files/ana/Team', { method: 'MKCOL' });
+    await ana('/remote.php/dav/files/ana/Team/plan.txt', { method: 'PUT', body: 'plan' });
+    const toBen = (await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: 'path=/Team&shareType=0&shareWith=ben&permissions=17' })).json()).ocs.data;
+    const t1 = await link(ben, '/Team');
+    assert.equal(await opens(t1), true, 'ben’s link works while he has the folder');
+    await ana(`/ocs/v2.php/apps/files_sharing/api/v1/shares/${toBen.id}?format=json`, { method: 'DELETE', headers: ocsForm });
+    assert.equal(await opens(t1), false, 'ana took it back from ben, so his link stops too');
+    const toBen2 = (await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: 'path=/Team&shareType=0&shareWith=ben&permissions=17' })).json()).ocs.data;
+    const t2 = await link(ben, '/Team');
+    assert.equal((await ben('/remote.php/dav/files/ben/Team', { method: 'DELETE' })).status, 204);
+    assert.equal(await opens(t2), false, 'ben left it, so his link stops');
+    assert.ok(toBen2.id);
+    await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: 'path=/Team&shareType=1&shareWith=team&permissions=17' });
+    const t3 = await link(ben, '/Team');
+    const t4 = await link(s.as('cy', PASS), '/Team');
+    assert.equal((await ben('/remote.php/dav/files/ben/Team', { method: 'DELETE' })).status, 204, 'ben leaves the group share');
+    assert.equal(await opens(t3), false, 'his link stops');
+    assert.equal(await opens(t4), true, 'cy, still in the group, keeps hers');
+    const own = await link(ana, '/Team');
+    assert.equal(await opens(own), true, 'the owner’s own link is untouched');
+  } finally {
+    await s.close();
+  }
+});
+
+test('people’s passwords follow the password-policy block: long enough, not too long, plain text only', async () => {
+  const s = await start({ people: [{ id: 'ana', admin: true }] });
+  try {
+    await assert.rejects(s.files.addPerson('cy', 'nine char'), /Use at least 10 characters\./);
+    await assert.rejects(s.files.addPerson('cy', 'x'.repeat(257)), /Use at most 256 characters\./);
+    await assert.rejects(s.files.addPerson('cy', 'ten chars\u0007!'), /Remove control characters\./);
+    assert.equal((await s.files.addPerson('cy', 'ten chars!')).id, 'cy', 'ten characters are enough, as before');
+    assert.equal((await s.files.addPerson('dee', 'x'.repeat(256))).id, 'dee');
+    await assert.rejects(s.files.setPassword('cy', 'too short'), /Use at least 10 characters\./);
+    const r = await s.as('ana', PASS)('/ocs/v2.php/cloud/users?format=json', { method: 'POST', headers: ocsForm, body: 'userid=eve&password=short' });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).ocs.meta.message, /Use at least 10 characters\./);
+  } finally {
+    await s.close();
+  }
+});

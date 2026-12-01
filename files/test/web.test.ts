@@ -184,15 +184,40 @@ test('a public link opened with its password stays open in that browser for 12 h
     const set = right.headers.get('set-cookie')!;
     assert.match(set, new RegExp(`^__Secure-link_${t}=[^;]+; Expires=[^;]+; Max-Age=43200; Path=/s/${t}; Secure; HttpOnly; SameSite=Lax$`), 'scoped to the link, not sent to the rest of the site');
     const cookie = set.split(';')[0]!;
+    const value = cookie.slice(cookie.indexOf('=') + 1);
+    // While the cookie is still good: its value opens its own link and nothing else.
+    const other = await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'ocs-apirequest': 'true' }, body: 'path=/p.txt&shareType=3&password=long%20enough%20pw' })).json();
+    const t2 = other.ocs.data.token as string;
+    const reused = await s.anon(`/s/${t2}/download`, { headers: { cookie: `__Secure-link_${t2}=${value}` } });
+    assert.doesNotMatch(await reused.text(), /secret/, 'one link’s cookie does not open another with the same password');
+    for (const name of [`__Host-link_${t}`, `link_${t}`, `__secure-link_${t}`, `x__Secure-link_${t}`, `__Secure-link_${t}x`]) {
+      const forged = await s.anon(`/s/${t}/download`, { headers: { cookie: `${name}=${value}` } });
+      assert.doesNotMatch(await forged.text(), /secret/, `only the exact name __Secure-link_<token> counts, not ${name}`);
+    }
+    assert.equal(await (await s.anon(`/s/${t}/download`, { headers: { cookie } })).text(), 'secret', 'the cookie itself works');
     now += 11 * 3600_000;
     assert.equal(await (await s.anon(`/s/${t}/download`, { headers: { cookie } })).text(), 'secret', 'still open after 11 hours');
     now += 2 * 3600_000;
     const late = await s.anon(`/s/${t}/download`, { headers: { cookie } });
     assert.doesNotMatch(await late.text(), /secret/, 'after 12 hours the server no longer honours it, whatever the browser keeps');
-    const other = await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'ocs-apirequest': 'true' }, body: 'path=/p.txt&shareType=3&password=long%20enough%20pw' })).json();
-    const t2 = other.ocs.data.token as string;
-    const reused = await s.anon(`/s/${t2}/download`, { headers: { cookie: `__Secure-link_${t2}=${cookie.split('=').slice(1).join('=')}` } });
-    assert.doesNotMatch(await reused.text(), /secret/, 'one link’s cookie does not open another with the same password');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a new password on a public link closes it in every browser that had opened it', async () => {
+  const s = await start();
+  const ana = s.as('ana', PASS);
+  const ocs = { 'content-type': 'application/x-www-form-urlencoded', 'ocs-apirequest': 'true' };
+  try {
+    await ana('/remote.php/dav/files/ana/p.txt', { method: 'PUT', body: 'secret' });
+    const sh = (await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocs, body: 'path=/p.txt&shareType=3&password=long%20enough%20pw' })).json()).ocs.data;
+    const cookie = (await s.anon(`/s/${sh.token}`, form({ password: 'long enough pw' }))).headers.get('set-cookie')!.split(';')[0]!;
+    assert.equal(await (await s.anon(`/s/${sh.token}/download`, { headers: { cookie } })).text(), 'secret');
+    await ana(`/ocs/v2.php/apps/files_sharing/api/v1/shares/${sh.id}?format=json`, { method: 'PUT', headers: ocs, body: 'password=another%20long%20pw' });
+    const after = await s.anon(`/s/${sh.token}/download`, { headers: { cookie } });
+    assert.doesNotMatch(await after.text(), /secret/, 'the old cookie no longer opens it');
+    assert.match(await (await s.anon(`/s/${sh.token}`, { headers: { cookie } })).text(), /This link has a password/);
   } finally {
     await s.close();
   }
