@@ -1,5 +1,7 @@
 # The adversarial review seat on Google Cloud Build: one pinned model (DeepSeek V4.1 Flash on Vertex, global) reviews
-# each pull request into main and signs its result with a Cloud KMS key no agent and no pull request can reach.
+# each pull request into main and signs its result with a Cloud KMS key no agent and no pull request can reach: only
+# the build's service account may sign with it, and every step runs one image pinned by digest, so no moved tag can
+# put other code in front of the key.
 #
 # This file is not read from the pull request. intent/tools/review-seat-setup.sh loads it into the zthr-review-seat
 # trigger as the trigger's own inline configuration (and loads it again on every run of the script), so a pull request
@@ -13,20 +15,27 @@
 #
 # The build's service account (zthr-review-seat) holds only: model calls on Vertex (roles/aiplatform.user), writing
 # its own logs (roles/logging.logWriter), signing with the one KMS key (roles/cloudkms.signer and
-# roles/cloudkms.publicKeyViewer, on that key only), and creating and reading objects in the evidence bucket
+# roles/cloudkms.publicKeyViewer, on that key only), and creating and reading objects
 # (roles/storage.objectCreator, which cannot overwrite or delete, and roles/storage.objectViewer, to read the earlier
-# runs of a tree). Its token comes from the metadata server for each call; no key file exists anywhere.
+# runs of a tree and a pull request, and the tree's provenance), in the review bucket only. That bucket is the seat's
+# alone: its retention policy is locked, it keeps object versions, and no member but the seat and the project's owners
+# and viewers holds a role on it, so no other service account can write to it (review-seat-setup.sh). Its token comes from the
+# metadata server for each call; no key file exists anywhere.
+#
+# Every step runs node:22-bookworm (node 22 and git), pinned by the digest of its image index as Docker's official
+# images list it: https://github.com/docker-library/repo-info/blob/master/repos/node/remote/22-bookworm.md
 #
 # How the check on GitHub reads (the build log is sent with it):
 #   success   every chunk of the change was read whole by the pinned model, nothing would fail, and the record is
 #             signed and kept in the bucket
-#   failure   the seat blocks the change (or an earlier run of the same tree did), or the review is NOT RUN
+#   failure   the seat blocks the change (or an earlier run of the same tree did, or an earlier finding of the pull
+#             request is not shown cleared), or the review is NOT RUN
 # A review that did not run is never green.
 
 substitutions:
   _REPO_URL: 'https://github.com/russlittle/ZTHR.git'
   _KMS_KEY: 'projects/zthr-ai/locations/global/keyRings/zthr-review/cryptoKeys/review-seat/cryptoKeyVersions/1'
-  _EVIDENCE_BUCKET: 'gs://zthr-ai-evidence'
+  _REVIEW_BUCKET: 'gs://zthr-ai-reviews'
 
 options:
   logging: CLOUD_LOGGING_ONLY
@@ -39,7 +48,7 @@ steps:
     # The pull request's own files are deleted unread. The base branch and the pull request's head are fetched from
     # the public repository into a bare repository; no credential. The head must be the commit this build was started
     # for. The reviewer is the base branch's tip; the change is reviewed from the merge base.
-    name: gcr.io/cloud-builders/git
+    name: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
     entrypoint: bash
     env: ['PR=$_PR_NUMBER', 'HEAD_SHA=$COMMIT_SHA', 'BASE_BRANCH=$_BASE_BRANCH', 'REPO=$_REPO_URL', 'GIT_CONFIG_NOSYSTEM=1', 'GIT_CONFIG_GLOBAL=/dev/null']
     args:
@@ -68,10 +77,11 @@ steps:
 
   - id: review
     # The seat, from the base's code, with no dependency installed: node and git only. It reads the earlier runs of
-    # the tree, reviews, signs, keeps the record in the bucket (create-only), and writes its status.
-    name: node:22-bookworm
+    # the tree and the pull request and the tree's provenance, reviews, signs, keeps the record in the bucket
+    # (create-only, confirmed), and writes its status. It prints no text the model wrote.
+    name: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
     entrypoint: bash
-    env: ['PROJECT=$PROJECT_ID', 'KMS_KEY=$_KMS_KEY', 'BUCKET=$_EVIDENCE_BUCKET', 'BUILD=$BUILD_ID', 'PR=$_PR_NUMBER']
+    env: ['PROJECT=$PROJECT_ID', 'KMS_KEY=$_KMS_KEY', 'BUCKET=$_REVIEW_BUCKET', 'BUILD=$BUILD_ID', 'PR=$_PR_NUMBER']
     args:
       - -c
       - |
@@ -84,7 +94,7 @@ steps:
 
   - id: verdict
     # Last, so the evidence is at the end of the log GitHub shows. Green only for a signed, kept pass.
-    name: node:22-bookworm
+    name: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
     entrypoint: bash
     args:
       - -c
@@ -95,7 +105,7 @@ steps:
         status=$$(cat /workspace/out/status 2>/dev/null || echo 3)
         case "$$status" in
           0) echo "PASS: the adversarial seat read the whole change, found nothing that would fail, and the record is signed and kept." ;;
-          1) echo "BLOCK: the adversarial seat, or an earlier run of this tree, found what would fail; the findings are above." ;;
+          1) echo "BLOCK: the adversarial seat, or an earlier run of this tree or pull request, found what would fail; the findings are in the signed record above." ;;
           *) echo "NOT RUN: the review did not complete, or its record is not signed and kept. Not a pass." ;;
         esac
         [ "$$status" = 0 ]

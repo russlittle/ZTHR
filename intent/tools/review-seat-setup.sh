@@ -9,28 +9,34 @@
 #   2. Service account zthr-review-seat@<project>.iam.gserviceaccount.com, which the build runs as. Its roles, and no
 #      others: roles/aiplatform.user and roles/logging.logWriter on the project; roles/cloudkms.signer and
 #      roles/cloudkms.publicKeyViewer on the one key below; roles/storage.objectCreator (create only: no overwrite, no
-#      delete) and roles/storage.objectViewer (to read the earlier runs of a tree) on the evidence bucket.
+#      delete) and roles/storage.objectViewer (to read earlier runs and provenance) on the review bucket.
 #   3. Cloud KMS key ring zthr-review (global) and key review-seat: asymmetric signing, EC_SIGN_ED25519, software
 #      protection. The private half never leaves KMS; only the service account above may sign with it.
-#   4. The evidence bucket (gs://zthr-ai-evidence unless ZTHR_EVIDENCE_BUCKET says otherwise), if it does not exist:
-#      uniform access, public access prevention enforced.
+#   4. The review bucket (gs://<project>-reviews unless ZTHR_REVIEW_BUCKET says otherwise), the seat's alone: uniform
+#      access, public access prevention, object versioning, and a retention policy (ZTHR_REVIEW_RETENTION, P10Y unless
+#      set) that is then LOCKED. A locked retention policy cannot be removed or shortened, and no object in the bucket
+#      can be deleted or replaced until it is that old; only deleting the whole bucket, once every object has aged out,
+#      undoes it. Every role on the bucket held by any member other than the seat's two and the project's owners and
+#      viewers is removed, so no other service account can write to it.
 #   5. Cloud Build trigger zthr-review-seat: every pull request into main (an outside contributor's waits for an owner's
 #      /gcbrun comment), running as the service account above, its steps inline from
 #      intent/tools/review-seat.cloudbuild.yaml as that file stands now, with the build log sent to the GitHub check.
 #      If the trigger exists, it is updated to the same settings and the current steps.
 #
 # Then it calls the pinned model once, as you, to show the project can reach it (one short request, a fraction of a
-# cent), and prints the seat's public key. The last step is yours and is not done here: control/ is changed only by a
-# person, so add the printed key to control/people.json under "reviewers" in a signed commit. Until that key is listed
-# at the base, no adversarial review counts: the judge reads it as NOT RUN.
+# cent), and prints the seat's public key. The last steps are yours and are not done here: control/ is changed only
+# by a person, so add the printed key to control/people.json as reviewers["review-seat"], and the key that signs
+# provenance statements as provenance["agent-ledger"], in a signed commit. Until both are listed at the base, no
+# adversarial review counts: the judge reads it as NOT RUN.
 #
-# Optional: ZTHR_PROJECT, ZTHR_EVIDENCE_BUCKET; ZTHR_REPOSITORY (a 2nd-gen repository resource) and ZTHR_REGION if
-# the GitHub connection is 2nd gen rather than the Cloud Build GitHub App. Safe to run again.
+# Optional: ZTHR_PROJECT, ZTHR_REVIEW_BUCKET, ZTHR_REVIEW_RETENTION; ZTHR_REPOSITORY (a 2nd-gen repository resource)
+# and ZTHR_REGION if the GitHub connection is 2nd gen rather than the Cloud Build GitHub App. Safe to run again.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 PROJECT="${ZTHR_PROJECT:-zthr-ai}"
-BUCKET="${ZTHR_EVIDENCE_BUCKET:-gs://zthr-ai-evidence}"
+BUCKET="${ZTHR_REVIEW_BUCKET:-gs://$PROJECT-reviews}"
+RETENTION="${ZTHR_REVIEW_RETENTION:-P10Y}"
 SA_NAME=zthr-review-seat
 SA="$SA_NAME@$PROJECT.iam.gserviceaccount.com"
 KEYRING=zthr-review
@@ -68,16 +74,41 @@ for role in roles/cloudkms.signer roles/cloudkms.publicKeyViewer; do
 done
 VERSION="projects/$PROJECT/locations/$KMS_LOC/keyRings/$KEYRING/cryptoKeys/$KEY/cryptoKeyVersions/1"
 
-say "4. Evidence bucket $BUCKET"
+say "4. Review bucket $BUCKET (the seat's alone; retention $RETENTION, locked; versioned)"
 gcloud storage buckets describe "$BUCKET" --project "$PROJECT" >/dev/null 2>&1 \
-  || gcloud storage buckets create "$BUCKET" --project "$PROJECT" --location us-central1 --uniform-bucket-level-access --public-access-prevention
+  || gcloud storage buckets create "$BUCKET" --project "$PROJECT" --location us-central1 --uniform-bucket-level-access --public-access-prevention --retention-period "$RETENTION"
+gcloud storage buckets update "$BUCKET" --versioning >/dev/null
+# A bucket made before this script ran gets the retention policy too; a locked one keeps its own.
+gcloud storage buckets update "$BUCKET" --retention-period "$RETENTION" >/dev/null 2>&1 || true
 for role in roles/storage.objectCreator roles/storage.objectViewer; do
   gcloud storage buckets add-iam-policy-binding "$BUCKET" --member "serviceAccount:$SA" --role "$role" >/dev/null
   echo "  $role on $BUCKET only"
 done
+# Every other member's role on the bucket goes: only the seat writes here. The project's owners and viewers keep the
+# bindings Cloud Storage gives them; the locked retention policy holds every object against them too.
+gcloud storage buckets get-iam-policy "$BUCKET" --format=json > /tmp/zthr-review-bucket-policy.json
+node -e '
+  const [file, sa] = process.argv.slice(1);
+  const keep = (m, r) => m === "serviceAccount:" + sa ? r.endsWith("storage.objectCreator") || r.endsWith("storage.objectViewer") : /^project(Owner|Viewer):/.test(m);
+  for (const b of JSON.parse(require("fs").readFileSync(file, "utf8")).bindings ?? [])
+    for (const m of b.members ?? []) if (!keep(m, b.role)) console.log(m + " " + b.role);
+' /tmp/zthr-review-bucket-policy.json "$SA" | while read -r member role; do
+  gcloud storage buckets remove-iam-policy-binding "$BUCKET" --member "$member" --role "$role" >/dev/null
+  echo "  removed $role from $member on $BUCKET"
+done
+gcloud storage buckets update "$BUCKET" --lock-retention-period --quiet >/dev/null 2>&1 || true
+gcloud storage buckets describe "$BUCKET" --format=json > /tmp/zthr-review-bucket.json
+node -e '
+  const b = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  const find = (o, re) => o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => (re.test(k) ? [v] : []).concat(find(v, re))) : [];
+  const locked = find(b, /^(is_?locked)$/i).includes(true);
+  const versioned = find(b, /^versioning(_enabled)?$/i).some((v) => v === true || (v && v.enabled === true));
+  if (!locked || !versioned) { console.error("  The bucket is not ready: retention locked " + locked + ", versioning " + versioned + ". Its records cannot be relied on until both hold: see " + process.argv[1]); process.exit(1); }
+  console.log("  retention locked, versioning on");
+' /tmp/zthr-review-bucket.json
 
 say "5. Cloud Build trigger $TRIGGER"
-subs="_KMS_KEY=$VERSION,_EVIDENCE_BUCKET=$BUCKET"
+subs="_KMS_KEY=$VERSION,_REVIEW_BUCKET=$BUCKET"
 where=(--repo-owner russlittle --repo-name ZTHR)
 [ -n "${ZTHR_REPOSITORY:-}" ] && where=(--repository "$ZTHR_REPOSITORY" --region "${ZTHR_REGION:?set ZTHR_REGION for a 2nd-gen repository}")
 settings=("${where[@]}" --pull-request-pattern '^main$' --comment-control COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY
@@ -108,12 +139,16 @@ gcloud kms keys versions get-public-key 1 --key "$KEY" --keyring "$KEYRING" --lo
 line=$(node intent/src/governance/review-seat.ts pubkey --pem /tmp/zthr-review-seat.pem)
 cat <<EOF
 
-Done. One step remains, and it is yours (control/ is changed only by a person, in a signed commit). Add this to
+Done. Two steps remain, and they are yours (control/ is changed only by a person, in a signed commit). Add to
 control/people.json, beside "keys":
 
-  "reviewers": { "review-seat": ["$line"] }
+  "reviewers": { "review-seat": ["$line"] },
+  "provenance": { "agent-ledger": ["<the ssh-ed25519 line of the key that signs provenance statements>"] }
 
-Until it is listed at the base, every adversarial review is NOT RUN. After it is, each pull request into main gets a
+The seat's records count only by the "review-seat" key. The seat reviews a change only when a statement signed by a
+"provenance" key ("agent-ledger" or "admission", namespace zthr-provenance) and kept in $BUCKET under
+provenance/trees/<tree>/ names the families that built and touched it. Until both are listed at the base, and the
+statements are written, every adversarial review is NOT RUN. After that, each pull request into main gets a
 zthr-review-seat check, and its verdict on a pull request's head reads with:
 
   node intent/src/governance/review-seat.ts state --tree <checkout of the head> --base <base commit>
