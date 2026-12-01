@@ -156,3 +156,29 @@ test('a token of the wrong length is refused as a mismatch rather than failing',
 test('a malformed referer is no origin at all', () => {
   assert.equal(csrf({ method: 'POST', referer: 'not a url', token: 'x', sessionId: 's' }, 'secret', ['https://a.example']), 'the request did not come from this site');
 });
+
+test('a page that names everything it loads: nothing by default, only the sources named, no implied self', () => {
+  const h = headers({ only: true, allow: { 'script-src': ["'self'"], 'style-src': ["'unsafe-inline'"], 'img-src': ["'self'", 'data:'], 'connect-src': ["'self'"] } });
+  assert.equal(
+    h['content-security-policy'],
+    ["default-src 'none'", "script-src 'self'", "style-src 'unsafe-inline'", "img-src 'self' data:", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'", 'upgrade-insecure-requests'].join('; '),
+  );
+  assert.equal(headers({ only: true })['content-security-policy'], ["default-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'", 'upgrade-insecure-requests'].join('; '), 'naming nothing loads nothing');
+  assert.equal(headers({ only: true, nonce: 'abc=' })['content-security-policy']!.split('; ')[1], "script-src 'nonce-abc='", 'a nonce alone names the script directive');
+  assert.equal(headers({ only: true, nonce: 'abc=', allow: { 'script-src': ["'self'"] } })['content-security-policy']!.split('; ')[1], "script-src 'self' 'nonce-abc='");
+  const all = headers({ only: true, allow: { 'font-src': ['f'], 'frame-src': ['fr'], 'media-src': ['m'], 'script-src': [] } })['content-security-policy'];
+  assert.equal(all, ["default-src 'none'", 'font-src f', 'frame-src fr', 'media-src m', "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'", 'upgrade-insecure-requests'].join('; '), 'an empty list names nothing');
+  assert.equal(h['x-frame-options'], 'DENY', 'the companion headers are the same');
+  assert.throws(() => headers({ only: true, allow: { 'img-src': ['a b'] } }), /single CSP source/);
+});
+
+test('the referrer policy can be made stricter; the default sends only the origin to other sites', () => {
+  assert.equal(headers()['referrer-policy'], 'strict-origin-when-cross-origin');
+  assert.equal(headers({ referrer: 'no-referrer' })['referrer-policy'], 'no-referrer');
+  assert.equal(headers({ api: true, referrer: 'same-origin' })['referrer-policy'], 'same-origin');
+});
+
+test('without features asked for, none is on; an empty nonce is refused', () => {
+  assert.doesNotMatch(headers({ features: [] })['permissions-policy']!, /\(self\)/);
+  assert.throws(() => headers({ nonce: '' }), /nonce must be base64/);
+});
