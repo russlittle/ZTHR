@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { Router, type Model } from '../../intent/blocks/router/index.ts';
@@ -11,12 +10,13 @@ import { ROOT, VERTEX_HOSTS, VERTEX_REGIONS, adaptPrompt, anthropicUrl, loadPric
 import { firstJson, vertexComplete, type Complete } from './models.ts';
 import { morningReport, writeReport } from './report.ts';
 import { parseVerdict, prompts, review, rules, summary } from './review.ts';
+import { tempDir } from '../../intent/test/tmp-dirs.ts';
 
 const PRICES = loadPrices();
 const router = (results: CrewResult[] = []) => new Router(PRICES, results, { now: new Date(), random: () => 0.99 });
 
 function repo(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'crew-'));
+  const dir = tempDir('crew-');
   const g = (...a: string[]) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' });
   g('init', '-q', '-b', 'main');
   g('config', 'user.email', 'crew@example.invalid');
@@ -411,7 +411,7 @@ test('the morning report says what was fixed, escalated and parked, the cost, an
   const R = router([{ at: new Date().toISOString(), task: 'k', kind: 'kill-mutant', model: 'gpt-oss-120b', family: 'openai', runner: 'openai-compatible', outcome: 'pass', pass: true, inputTokens: 1, outputTokens: 1, costUsd: 0.01 }]);
   const md = morningReport({ date: '2026-11-27', budgetUsd: 5, spentUsd: 0.03, stopped: 'queue done', fixed: ['q/geo-1.json'], parked: ['q/geo-9.json'], skipped: [], attempts: [{ task: 'k', file: 'q/geo-1.json', kind: 'kill-mutant', model: 'gpt-oss-120b', level: 'worker', why: 'not-yet-proven', outcome: 'pass', pass: true, costUsd: 0.01 }, { task: 'j', file: 'q/geo-2.json', kind: 'kill-mutant', model: 'gemini-3.8-flash', level: 'escalation', why: 'not-yet-proven', outcome: 'rejected', pass: false, costUsd: 0.02 }] }, R, []);
   for (const s of ['# Crew report, 2026-11-27', 'Fixed **1** of 2 work orders', '- `q/geo-1.json` by gpt-oss-120b (worker, $0.0100)', '- `q/geo-2.json` at escalation on gemini-3.8-flash: rejected', '- `q/geo-9.json`: failed at worker, escalation and judgment', '| gpt-oss-120b | 1 | 1 |', '| kill-mutant | gpt-oss-120b | 1 | 1 | 0.207 | exploring | $0.0100 |', 'pie showData']) assert.ok(md.includes(s), s);
-  const dir = mkdtempSync(join(tmpdir(), 'report-'));
+  const dir = tempDir('report-');
   const summaryFile = join(dir, 'summary.md');
   const p = writeReport('2026-11-27', md, dir, summaryFile);
   writeReport('2026-11-27', md, dir, summaryFile);
@@ -533,7 +533,7 @@ test('no task is handed out after the deadline', async () => {
 });
 
 test('the gate runs as tools/mutation/accept.ts on the task, under the prefix, with credentials scrubbed', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'prefix-'));
+  const dir = tempDir('prefix-');
   const spy = join(dir, 'spy.mjs');
   writeFileSync(spy, "console.log(JSON.stringify({ outcome: 'pass', argv: process.argv.slice(2), env: Object.keys(process.env).filter((k) => /^(GOOGLE|ACTIONS_|CREW|GITHUB_TOKEN)/.test(k)) }));");
   const saved = { ...process.env };
