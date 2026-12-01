@@ -194,6 +194,26 @@ export function extractJson(text: string): unknown {
   throw new SyntaxError('the reply is not JSON');
 }
 
+/**
+ * The first JSON object anywhere in model text: in the first fenced block if there is one, otherwise in the text,
+ * from the first "{" to the furthest "}" that still parses. For replies that wrap their answer in prose, which
+ * extractJson refuses. Undefined when no object parses; a list is not an object. Parsed like safeJson.
+ */
+export function firstJsonObject(text: string): Record<string, unknown> | undefined {
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text)?.[1];
+  for (const candidate of fenced === undefined ? [text] : [fenced, text]) {
+    // With no "{" the start is -1, and every span from it is at most a lone "}", which never parses.
+    const start = candidate.indexOf('{');
+    // Each "}" from the last back, each span from the first "{" to it.
+    let end = candidate.length;
+    while ((end = candidate.lastIndexOf('}', end - 1)) > start) {
+      // A span that starts at "{" and parses is an object.
+      try { return safeJson(candidate.slice(start, end + 1)) as Record<string, unknown>; } catch { /* try a shorter span */ }
+    }
+  }
+  return undefined;
+}
+
 const NAME = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export function checkRequest(req: LlmRequest): void {
