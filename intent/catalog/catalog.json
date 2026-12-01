@@ -611,7 +611,7 @@
         "sessions",
         "audit"
       ],
-      "tests": 67,
+      "tests": 84,
       "home": "intent/blocks/accounts",
       "answers": [
         "time-boxed act-as and break-glass that are recorded and announced",
