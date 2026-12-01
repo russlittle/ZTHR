@@ -1,0 +1,112 @@
+# The adversarial review seat on Google Cloud Build: one pinned model (DeepSeek V4.1 Flash on Vertex, global) reviews
+# each pull request into main and signs its result with a Cloud KMS key no agent and no pull request can reach.
+#
+# This file is not read from the pull request. intent/tools/review-seat-setup.sh loads it into the zthr-review-seat
+# trigger as the trigger's own inline configuration, so a pull request cannot change these steps; and these steps run
+# the seat's code from the base branch's tip (intent/src/governance/review-seat.ts there), so a pull request cannot change its reviewer.
+# The pull request's files are only ever read through git as data: nothing from it is installed or run.
+#
+# The build's service account (zthr-review-seat) holds only: model calls on Vertex (roles/aiplatform.user), writing
+# its own logs (roles/logging.logWriter), signing with the one KMS key (roles/cloudkms.signer and
+# roles/cloudkms.publicKeyViewer, on that key only), and creating objects in the evidence bucket
+# (roles/storage.objectCreator, which cannot overwrite or delete). Its token comes from the metadata server for each
+# call; no key file exists anywhere.
+#
+# How the check on GitHub reads (the build log is sent with it):
+#   success   the pinned model reviewed the change, found nothing that would fail, and the record is signed
+#   failure   the seat blocks the change, or the review is NOT RUN (the last lines say which, and why)
+# A review that did not run is never green.
+#
+# The evidence: the signed record and its signature, between the BEGIN/END ZTHR ADVERSARIAL REVIEW markers at the end
+# of the log, and in <_EVIDENCE_BUCKET>/reviews/<head>/<build>.adversarial.json (+ .sig). Anyone may carry them into
+# the pull request (node intent/src/governance/review-seat.ts carry --sha <head>); only the signature, checked against the key listed in
+# control/people.json at the base, gives them any weight.
+
+substitutions:
+  _REPO_URL: 'https://github.com/russlittle/ZTHR.git'
+  _KMS_KEY: 'projects/zthr-ai/locations/global/keyRings/zthr-review/cryptoKeys/review-seat/cryptoKeyVersions/1'
+  _EVIDENCE_BUCKET: 'gs://zthr-ai-evidence'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitution_option: ALLOW_LOOSE
+
+timeout: 1500s
+
+steps:
+  - id: fetch
+    # The base branch and the pull request's head, from the public repository; no credential. The head must be the
+    # commit this build was started for. The reviewer is the base branch's tip; the change is reviewed from the merge
+    # base, so only the pull request's own commits are its diff.
+    name: gcr.io/cloud-builders/git
+    entrypoint: bash
+    env: ['PR=$_PR_NUMBER', 'HEAD_SHA=$COMMIT_SHA', 'BASE_BRANCH=$_BASE_BRANCH', 'REPO=$_REPO_URL']
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        mkdir -p /workspace/out
+        notrun() { echo "NOT RUN: $$1" | tee /workspace/out/notrun; exit 0; }
+        [[ "$$PR" =~ ^[0-9]+$ ]] || notrun "this build was not started by a pull request"
+        [[ "$$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || notrun "no head commit was named"
+        [[ "$$BASE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || notrun "the base branch name is not one this seat reads"
+        git init -q /workspace/zthr && cd /workspace/zthr || notrun "no working copy"
+        git fetch -q --no-tags "$$REPO" "+refs/heads/$$BASE_BRANCH:refs/remotes/origin/base" "+refs/pull/$$PR/head:refs/remotes/origin/pr" || notrun "the repository could not be fetched"
+        [ "$$(git rev-parse origin/pr)" = "$$HEAD_SHA" ] || notrun "the pull request moved while it was fetched"
+        reviewer=$$(git rev-parse origin/base)
+        base=$$(git merge-base origin/base origin/pr) || notrun "the pull request shares no history with $$BASE_BRANCH"
+        [ "$$reviewer" != "$$HEAD_SHA" ] || notrun "the base is the change itself"
+        git cat-file -e "$$reviewer:intent/src/governance/review-seat.ts" 2>/dev/null || notrun "the base has no review seat; a change does not review itself"
+        git worktree add -q --detach /workspace/reviewer "$$reviewer" || notrun "the reviewer could not be checked out"
+        printf 'BASE=%s\nHEAD_SHA=%s\nREVIEWER=%s\n' "$$base" "$$HEAD_SHA" "$$reviewer" > /workspace/out/range.env
+        echo "Change $$HEAD_SHA (pull request $$PR), from $$base; reviewer $$reviewer, the tip of $$BASE_BRANCH."
+
+  - id: review
+    # The seat, from the base's code, with no dependency installed: node and git only.
+    name: node:22-bookworm
+    entrypoint: bash
+    env: ['PROJECT=$PROJECT_ID', 'KMS_KEY=$_KMS_KEY', 'BUILD=$BUILD_ID', 'PR=$_PR_NUMBER']
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        [ -f /workspace/out/notrun ] && exit 0
+        . /workspace/out/range.env
+        node /workspace/reviewer/intent/src/governance/review-seat.ts run --repo /workspace/zthr --base "$$BASE" --head "$$HEAD_SHA" --reviewer "$$REVIEWER" \
+          --project "$$PROJECT" --kms-key "$$KMS_KEY" --out /workspace/out --pr "$$PR" --build "$$BUILD"
+        echo $$? > /workspace/out/status
+        exit 0
+
+  - id: keep
+    # Create-only: the service account can add objects and cannot replace or delete one.
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    env: ['BUCKET=$_EVIDENCE_BUCKET', 'BUILD=$BUILD_ID']
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        [ -f /workspace/out/record.json ] || exit 0
+        . /workspace/out/range.env
+        dest="$$BUCKET/reviews/$$HEAD_SHA/$$BUILD.adversarial.json"
+        gcloud storage cp --no-clobber /workspace/out/record.json "$$dest" || echo "The evidence bucket refused the record; it is still in this log."
+        [ -f /workspace/out/record.json.sig ] && { gcloud storage cp --no-clobber /workspace/out/record.json.sig "$$dest.sig" || echo "The evidence bucket refused the signature; it is still in this log."; }
+        echo "Kept in $$dest"
+
+  - id: verdict
+    # Last, so the evidence is at the end of the log GitHub shows. Green only for a signed pass.
+    name: node:22-bookworm
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        if [ -f /workspace/out/notrun ]; then cat /workspace/out/notrun; exit 1; fi
+        status=$$(cat /workspace/out/status 2>/dev/null || echo 3)
+        node /workspace/reviewer/intent/src/governance/review-seat.ts block --out /workspace/out || echo "NOT RUN: no record was written"
+        case "$$status" in
+          0) echo "PASS: the adversarial seat found nothing that would fail, and the record is signed." ;;
+          1) echo "BLOCK: the adversarial seat found what would fail; the findings are above." ;;
+          *) echo "NOT RUN: the review did not complete, or its record is not signed. Not a pass." ;;
+        esac
+        [ "$$status" = 0 ]

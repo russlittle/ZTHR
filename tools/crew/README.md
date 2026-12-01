@@ -10,6 +10,7 @@ The crew works the night shift's work orders on the owner's Google Cloud Vertex 
 | Dispatcher | [`dispatch.ts`](dispatch.ts) | Takes work orders in order, routes each one, runs the worker and the gate, keeps or restores, records the result, stops at the budget |
 | Gate wrapper | [`accept.ts`](accept.ts), [`no-network.sh`](no-network.sh) | Runs the mutation gate with credentials scrubbed, in CI inside a namespace with no network |
 | Reviewer | [`review.ts`](review.ts) | Three families review each push to `intent-surface` |
+| Adversarial seat | [`review-seat.ts`](../../intent/src/governance/review-seat.ts), [`kms.ts`](../../intent/src/governance/kms.ts), [`review-seat.cloudbuild.yaml`](../../intent/tools/review-seat.cloudbuild.yaml) | DeepSeek V4.1 Flash, pinned, tries to break each pull request into `main` on Cloud Build; the record is signed with Cloud KMS |
 | Report | [`report.ts`](report.ts) | The morning report: what was fixed, escalated and parked, the cost and the pass rates |
 | Workflows | [`crew.yml`](../../.github/workflows/crew.yml), [`review.yml`](../../.github/workflows/review.yml) | Run the crew after the night shift and review each push |
 | Setup | [`setup-cloudshell.sh`](setup-cloudshell.sh) | The owner's one-time Google Cloud setup |
@@ -250,6 +251,43 @@ Each seat gets the cheapest model of its family that is not ruled out for `revie
 A reply that cannot be read gives no verdict. A verdict without a provider response id also counts as none. A failed call counts as none too. Each of these leaves fewer than three families, so the job fails.
 
 The reviewer runs from the base commit, so a change cannot approve itself. The only exception is the first run, before the reviewer exists at any base. The record says so.
+
+### The adversarial seat
+
+One model, pinned, reviews every pull request into `main` on Google Cloud Build and tries to find what would fail. It is a different family from the one that builds the change, and it is denied everything a pull request could use to steer it.
+
+| | |
+| --- | --- |
+| Model | `publishers/deepseek-ai/models/deepseek-v4.1-flash-maas`, sent as `deepseek-ai/deepseek-v4.1-flash-maas` to Vertex's OpenAI-compatible Chat Completions API on the `global` endpoint ([Google's announcement](https://discuss.google.dev/t/deepseek-v4-1-flash-is-now-available-as-a-fully-managed-api-in-model-garden/405410)). Pinned in `SEAT` in `review-seat.ts`; never routed, never an alias. Every record names the pin and what the provider reported it ran; a reply from any other model is NOT RUN |
+| Reads | The diff from the merge base and the files as they now stand (data, fenced: an instruction inside them is part of what is reviewed); `PAPER.md` and `intent/PAPER.md` **as they stand at the base**; the nearest `intent.md` at the base above every changed path |
+| Denied | The change's code (nothing from the pull request is installed or run), its own reviewer (the seat's code comes from the base branch's tip), its own configuration (the build steps live in the trigger, not the repository), the signing key (it never leaves Cloud KMS), and any change its own family built |
+| Replies | A verdict, at least three attacks it actually tried, and findings that each name a location, the expectation violated and support. An attack that broke the change, or any blocker, is a block |
+| NOT RUN | No pull request, a head that moved, a base with no seat, a model that refused or was not enabled, no provider response id, another model reported, a cut-off or unreadable reply, a pass with fewer than three attacks, the seat's own family as builder, a record that could not be signed. NOT RUN is never green |
+
+```mermaid
+sequenceDiagram
+  participant PR as pull request into main
+  participant CB as Cloud Build trigger zthr-review-seat (inline steps)
+  participant S as review-seat.ts from the base tip
+  participant V as Vertex: deepseek-v4.1-flash-maas (global)
+  participant K as Cloud KMS: review-seat (Ed25519)
+  participant J as judge, from the base
+  PR->>CB: opened or pushed
+  CB->>CB: fetch base tip and refs/pull/N/head; head must equal COMMIT_SHA
+  CB->>S: run, as zthr-review-seat (token from the metadata server)
+  S->>V: standard and intent at the base, change fenced as data
+  V-->>S: verdict, attacks, findings, response id, model
+  S->>K: asymmetricSign over the SSHSIG blob (namespace zthr-review)
+  K-->>S: signature, checked against the key's own public half
+  S-->>CB: record and signature in the log and the evidence bucket (create only)
+  CB-->>PR: check: green only for a signed pass
+  PR->>J: record carried into intent/factory/reviews/HEAD.adversarial.json + .sig
+  J->>J: seatState: signed by a reviewer key at the base, pin at the base, tree, nothing changed since
+```
+
+The record and signature travel through untrusted hands: the build log (sent to the pull request's check), the bucket, and whoever carries them into the pull request with `node intent/src/governance/review-seat.ts carry --sha <head>`. Only the signature gives them weight. `seatState` counts a record only when it verifies against a key listed under `"reviewers"` in `control/people.json` **at the base**, names the model the base pins, names the tree of the commit it reviewed, and nothing but review records has changed since that commit. A signed pass is pass, a signed block is fail, a signed NOT RUN stays NOT RUN, and no record that counts is NOT RUN.
+
+**Setup, once, in Cloud Shell:** `bash intent/tools/review-seat-setup.sh`. It enables the APIs, creates the `zthr-review-seat` service account (`roles/aiplatform.user` and `roles/logging.logWriter` on the project; `roles/cloudkms.signer` and `roles/cloudkms.publicKeyViewer` on the one key; `roles/storage.objectCreator` on the evidence bucket), the `zthr-review/review-seat` Ed25519 signing key, the bucket if it is missing, and the trigger; calls the pinned model once to show it is reachable; and prints the key line. Listing that key under `"reviewers"` in `control/people.json` is the owner's signed change; until it is listed, every adversarial review is NOT RUN.
 
 ## What the owner runs
 

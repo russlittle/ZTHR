@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# The adversarial review seat, set up once, from Cloud Shell, by the project's owner:
+#
+#   cd ~/ZTHR && git pull && bash intent/tools/review-seat-setup.sh
+#
+# What it creates in the project (zthr-ai unless ZTHR_PROJECT says otherwise), each only if it is not there already:
+#
+#   1. APIs enabled: aiplatform, cloudbuild, cloudkms, iam, storage.
+#   2. Service account zthr-review-seat@<project>.iam.gserviceaccount.com, which the build runs as. Its roles, and no
+#      others: roles/aiplatform.user and roles/logging.logWriter on the project; roles/cloudkms.signer and
+#      roles/cloudkms.publicKeyViewer on the one key below; roles/storage.objectCreator on the evidence bucket.
+#   3. Cloud KMS key ring zthr-review (global) and key review-seat: asymmetric signing, EC_SIGN_ED25519, software
+#      protection. The private half never leaves KMS; only the service account above may sign with it.
+#   4. The evidence bucket (gs://zthr-ai-evidence unless ZTHR_EVIDENCE_BUCKET says otherwise), if it does not exist:
+#      uniform access, public access prevention enforced.
+#   5. Cloud Build trigger zthr-review-seat: every pull request into main (an outside contributor's waits for an owner's
+#      /gcbrun comment), running as the service account above, its steps inline from
+#      intent/tools/review-seat.cloudbuild.yaml as that file stands now, with the build log sent to the GitHub check.
+#
+# Then it calls the pinned model once, as you, to show the project can reach it (one short request, a fraction of a
+# cent), and prints the seat's public key. The last step is yours and is not done here: control/ is changed only by a
+# person, so add the printed key to control/people.json under "reviewers" in a signed commit. Until that key is listed
+# at the base, no adversarial review counts: the judge reads it as NOT RUN.
+#
+# Optional: ZTHR_PROJECT, ZTHR_EVIDENCE_BUCKET; ZTHR_REPOSITORY (a 2nd-gen repository resource) and ZTHR_REGION if
+# the GitHub connection is 2nd gen rather than the Cloud Build GitHub App. Safe to run again.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+PROJECT="${ZTHR_PROJECT:-zthr-ai}"
+BUCKET="${ZTHR_EVIDENCE_BUCKET:-gs://zthr-ai-evidence}"
+SA_NAME=zthr-review-seat
+SA="$SA_NAME@$PROJECT.iam.gserviceaccount.com"
+KEYRING=zthr-review
+KEY=review-seat
+KMS_LOC=global
+TRIGGER=zthr-review-seat
+CONFIG=intent/tools/review-seat.cloudbuild.yaml
+# The seat's pinned model, as intent/src/governance/review-seat.ts pins it (a test holds the two equal).
+MODEL=deepseek-ai/deepseek-v4.1-flash-maas
+
+say() { printf '\n== %s\n' "$*"; }
+# Node 22.18 or later reads the seat's TypeScript as it is.
+for f in /usr/local/nvm/nvm.sh "$HOME/.nvm/nvm.sh"; do [ -s "$f" ] && { set +u; source "$f"; nvm install 22 >/dev/null; nvm use 22 >/dev/null; set -u; break; }; done
+gcloud config set project "$PROJECT" >/dev/null
+
+say "1. APIs"
+gcloud services enable aiplatform.googleapis.com cloudbuild.googleapis.com cloudkms.googleapis.com iam.googleapis.com storage.googleapis.com --project "$PROJECT"
+
+say "2. Service account $SA"
+gcloud iam service-accounts describe "$SA" --project "$PROJECT" >/dev/null 2>&1 \
+  || gcloud iam service-accounts create "$SA_NAME" --project "$PROJECT" --display-name "ZTHR adversarial review seat" --description "Calls the pinned review model on Vertex and signs review records with one KMS key. Nothing else."
+for role in roles/aiplatform.user roles/logging.logWriter; do
+  gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role "$role" --condition=None --quiet >/dev/null
+  echo "  $role on the project"
+done
+
+say "3. Signing key $KEYRING/$KEY ($KMS_LOC)"
+gcloud kms keyrings describe "$KEYRING" --location "$KMS_LOC" --project "$PROJECT" >/dev/null 2>&1 \
+  || gcloud kms keyrings create "$KEYRING" --location "$KMS_LOC" --project "$PROJECT"
+gcloud kms keys describe "$KEY" --keyring "$KEYRING" --location "$KMS_LOC" --project "$PROJECT" >/dev/null 2>&1 \
+  || gcloud kms keys create "$KEY" --keyring "$KEYRING" --location "$KMS_LOC" --project "$PROJECT" --purpose asymmetric-signing --default-algorithm ec-sign-ed25519 --protection-level software
+for role in roles/cloudkms.signer roles/cloudkms.publicKeyViewer; do
+  gcloud kms keys add-iam-policy-binding "$KEY" --keyring "$KEYRING" --location "$KMS_LOC" --project "$PROJECT" --member "serviceAccount:$SA" --role "$role" >/dev/null
+  echo "  $role on $KEY only"
+done
+VERSION="projects/$PROJECT/locations/$KMS_LOC/keyRings/$KEYRING/cryptoKeys/$KEY/cryptoKeyVersions/1"
+
+say "4. Evidence bucket $BUCKET"
+gcloud storage buckets describe "$BUCKET" --project "$PROJECT" >/dev/null 2>&1 \
+  || gcloud storage buckets create "$BUCKET" --project "$PROJECT" --location us-central1 --uniform-bucket-level-access --public-access-prevention
+gcloud storage buckets add-iam-policy-binding "$BUCKET" --member "serviceAccount:$SA" --role roles/storage.objectCreator >/dev/null
+echo "  roles/storage.objectCreator on $BUCKET (create only: no overwrite, no delete)"
+
+say "5. Cloud Build trigger $TRIGGER"
+subs="_KMS_KEY=$VERSION,_EVIDENCE_BUCKET=$BUCKET"
+if gcloud builds triggers describe "$TRIGGER" --project "$PROJECT" ${ZTHR_REGION:+--region "$ZTHR_REGION"} >/dev/null 2>&1; then
+  echo "  $TRIGGER exists and is left as it is. To load a newer $CONFIG into it:"
+  echo "    gcloud builds triggers delete $TRIGGER --project $PROJECT${ZTHR_REGION:+ --region $ZTHR_REGION} && bash $0"
+else
+  where=(--repo-owner russlittle --repo-name ZTHR)
+  [ -n "${ZTHR_REPOSITORY:-}" ] && where=(--repository "$ZTHR_REPOSITORY" --region "${ZTHR_REGION:?set ZTHR_REGION for a 2nd-gen repository}")
+  gcloud builds triggers create github --project "$PROJECT" --name "$TRIGGER" "${where[@]}" \
+    --description "Adversarial review seat: $MODEL reviews each pull request into main, from the base's code; signed with Cloud KMS" \
+    --pull-request-pattern '^main$' --comment-control COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY \
+    --inline-config "$CONFIG" --substitutions "$subs" \
+    --service-account "projects/$PROJECT/serviceAccounts/$SA" --include-logs-with-status \
+    || { echo "The trigger was not created. If Cloud Build is not connected to russlittle/ZTHR, connect it once: https://console.cloud.google.com/cloud-build/triggers/connect?project=$PROJECT then run this again."; exit 1; }
+fi
+
+say "The pinned model, $MODEL"
+code=$(curl -s -o /tmp/zthr-seat-probe.json -w '%{http_code}' -X POST \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" -H 'Content-Type: application/json' \
+  "https://aiplatform.googleapis.com/v1/projects/$PROJECT/locations/global/endpoints/openapi/chat/completions" \
+  -d "{\"model\":\"$MODEL\",\"max_tokens\":8,\"messages\":[{\"role\":\"user\",\"content\":\"Reply OK.\"}]}" || echo 000)
+if [ "$code" = 200 ]; then
+  echo "  Reachable: Vertex answered with model $(sed -n 's/.*"model": *"\([^"]*\)".*/\1/p' /tmp/zthr-seat-probe.json | head -1)."
+else
+  echo "  Vertex answered $code: $(head -c 300 /tmp/zthr-seat-probe.json)"
+  echo "  Enable the model in Model Garden, then run this again: https://console.cloud.google.com/vertex-ai/publishers/deepseek-ai/model-garden/deepseek-v4.1-flash-maas?project=$PROJECT"
+fi
+
+say "The seat's public key"
+gcloud kms keys versions get-public-key 1 --key "$KEY" --keyring "$KEYRING" --location "$KMS_LOC" --project "$PROJECT" --output-file /tmp/zthr-review-seat.pem
+line=$(node intent/src/governance/review-seat.ts pubkey --pem /tmp/zthr-review-seat.pem)
+cat <<EOF
+
+Done. One step remains, and it is yours (control/ is changed only by a person, in a signed commit). Add this to
+control/people.json, beside "keys":
+
+  "reviewers": { "review-seat": ["$line"] }
+
+Until it is listed at the base, every adversarial review is NOT RUN. After it is, each pull request into main gets a
+zthr-review-seat check; its evidence is carried into the pull request with:
+
+  node intent/src/governance/review-seat.ts carry --sha <head commit>
+EOF
