@@ -10,7 +10,7 @@ The crew works the night shift's work orders on the owner's Google Cloud Vertex 
 | Dispatcher | [`dispatch.ts`](dispatch.ts) | Takes work orders in order, routes each one, runs the worker and the gate, keeps or restores, records the result, stops at the budget |
 | Gate wrapper | [`accept.ts`](accept.ts), [`no-network.sh`](no-network.sh) | Runs the mutation gate with credentials scrubbed, in CI inside a namespace with no network |
 | Reviewer | [`review.ts`](review.ts) | Three families review each push to `intent-surface` |
-| Adversarial seat | [`review-seat.ts`](../../intent/src/governance/review-seat.ts), [`kms.ts`](../../intent/src/governance/kms.ts), [`review-seat.cloudbuild.yaml`](../../intent/tools/review-seat.cloudbuild.yaml) | DeepSeek V4.1 Flash, pinned, tries to break each pull request into `main` on Cloud Build; every run is signed with Cloud KMS and kept by tree |
+| Adversarial seat | [`review-seat.ts`](../../intent/src/governance/review-seat.ts), [`kms.ts`](../../intent/src/governance/kms.ts), [`review-seat.cloudbuild.yaml`](../../intent/tools/review-seat.cloudbuild.yaml) | DeepSeek V4.1 Flash, pinned, tries to break each pull request into `main` on Cloud Build; every run is signed with Cloud KMS and kept by tree and by pull request |
 | Report | [`report.ts`](report.ts) | The morning report: what was fixed, escalated and parked, the cost and the pass rates |
 | Workflows | [`crew.yml`](../../.github/workflows/crew.yml), [`review.yml`](../../.github/workflows/review.yml) | Run the crew after the night shift and review each push |
 | Setup | [`setup-cloudshell.sh`](setup-cloudshell.sh) | The owner's one-time Google Cloud setup |
@@ -254,52 +254,107 @@ The reviewer runs from the base commit, so a change cannot approve itself. The o
 
 ### The adversarial seat
 
-One model, pinned, reviews every pull request into `main` on Google Cloud Build and tries to find what would fail. It is a different family from the one that builds the change, and it is denied everything a pull request could use to steer it. **It has not yet made a live call:** everything below is tested offline, against a labelled fixture of the documented API shapes, until the owner runs the setup.
+One model, pinned, reviews every pull request into `main` on Google Cloud Build and tries to find what would fail. It is a different family from every family that built or touched the change, and it is denied everything a pull request could use to steer it. **It has not yet made a live call:** everything below is tested offline, against a labelled fixture of the documented API shapes, until the owner runs the setup.
 
 | | |
 | --- | --- |
 | Model | `publishers/deepseek-ai/models/deepseek-v4.1-flash-maas`, sent as `deepseek-ai/deepseek-v4.1-flash-maas` to Vertex's OpenAI-compatible Chat Completions API on the `global` endpoint ([Google's announcement](https://discuss.google.dev/t/deepseek-v4-1-flash-is-now-available-as-a-fully-managed-api-in-model-garden/405410)). Pinned in `SEAT` in `review-seat.ts`; never routed, never an alias. Every call's record names what the provider reported it ran; a reply naming no model or another model is NOT RUN |
-| Reads | Every changed file, whole: the diff of each text file (a large `package-lock.json` as the complete list of packages added, removed or changed), each binary file by size and hash, and the commit messages; with `PAPER.md`, `intent/PAPER.md` and the nearest `intent.md` **as they stand at the base**. A change larger than one call is read in chunks, every chunk whole, one call each; a change larger than eight chunks is refused, never cut |
-| Denied | The change's files (Cloud Build deletes them unread and fetches into a bare repository), its git attributes and diff drivers (`--text`, no textconv, no external diff, no config or attributes file), its own reviewer (the seat's code comes from the base branch's tip), its own configuration (the build steps live in the trigger), a way out of its fence (the change is one JSON value in a fence named by a random nonce), the signing key (it never leaves Cloud KMS), and any change its own family built |
-| Replies | Per chunk: a verdict, at least three attacks it actually tried, and findings that each name a location, the expectation violated and support. An attack that broke the change, or any blocker, is a block |
-| NOT RUN | No pull request, a head that moved, a base with no seat, earlier runs of the tree that cannot be read, a model that refused or was not enabled, no response id, no model or another model reported, no finish reason or one other than `stop`, an unreadable reply, a pass with fewer than three attacks, any chunk not answered, a change too large, the seat's own family as builder, a record not signed, a pass the bucket did not keep. NOT RUN is never green |
+| Reads | The diff of every changed text file, whole, and the commit messages; with `PAPER.md`, `intent/PAPER.md` and the nearest `intent.md` **as they stand at the base**. A file holding a NUL byte is shown by size and hash only when its extension is on the base's binary list (images, PDF, fonts) and it is not a program or script; a program or script on that list is read whole; any other file holding a NUL byte is NOT RUN. A `package-lock.json` is shown as every package added, removed or changed, every field included, only when its bytes are exactly as npm writes them and every key outside `"packages"` is unchanged; otherwise it is read whole. A change larger than one call is read in chunks, every chunk whole, one call each; a change larger than eight chunks is refused, never cut |
+| Denied | The change's files (Cloud Build deletes them unread and fetches into a bare repository), its git attributes and diff drivers (`--text`, no textconv, no external diff, no config or attributes file), its own reviewer (the seat's code comes from the base branch's tip), its own configuration (the build steps live in the trigger), a way out of its fence (the change is one JSON value in a fence named by a random nonce), the signing key (it never leaves Cloud KMS, and every build step runs one image pinned by digest), and any change its own family built or touched (read from signed provenance, never from commit trailers) |
+| Replies | Per chunk: a verdict, at least three attacks it actually tried, and findings that each name a location, the expectation violated and support. An attack that broke the change, or any blocker, is a block. On a pull request that was blocked before, every earlier finding is answered `cleared`, `stands` or `elsewhere` |
+| NOT RUN | No pull request, a head that moved, a base with no seat, earlier runs of the tree or the pull request that cannot be read or do not verify, no signed provenance or the seat's own family in it, a model that refused or was not enabled, no response id, no model or another model reported, no finish reason or one other than `stop`, an unreadable reply, a pass with fewer than three attacks, any chunk not answered, a change too large, a record not signed, a record the bucket did not confirm, a run that lost its tree's sequence number to another. NOT RUN is never green |
 
 ```mermaid
 sequenceDiagram
   participant PR as pull request into main
-  participant CB as Cloud Build trigger zthr-review-seat (inline steps)
+  participant CB as Cloud Build trigger zthr-review-seat (inline steps, image by digest)
   participant S as review-seat.ts from the base tip
-  participant B as evidence bucket (create only)
+  participant B as review bucket (the seat's alone, retention locked)
   participant V as Vertex: deepseek-v4.1-flash-maas (global)
   participant K as Cloud KMS: review-seat (Ed25519)
   participant J as seatState, from the base
   PR->>CB: opened or pushed
   CB->>CB: delete /workspace unread; bare fetch of base tip and refs/pull/N/head; head must equal COMMIT_SHA
   CB->>S: run, as zthr-review-seat (token from the metadata server)
-  S->>B: earlier signed runs of this tree (unreadable: NOT RUN)
+  S->>B: earlier runs of this tree and this pull request, and the tree's provenance (unreadable or unverified: NOT RUN)
   alt a signed block for this tree exists
     S->>S: block, without asking the model
   else
-    S->>V: one call per chunk: standard and intent at the base, the change as fenced JSON
-    V-->>S: verdict, attacks, findings, response id, model, finish reason
+    S->>V: one call per chunk: standard and intent at the base; the change and the pull request's earlier findings as fenced JSON
+    V-->>S: verdict, attacks, findings, earlier findings cleared or standing, response id, model, finish reason
   end
-  S->>K: asymmetricSign over the SSHSIG blob (namespace zthr-review), with run id, sequence and earlier runs
-  S->>B: keep record and signature, ifGenerationMatch=0
-  S-->>CB: evidence at the end of the log (a pass only once kept)
-  CB-->>PR: check: green only for a signed, kept pass
+  S->>K: asymmetricSign over the SSHSIG blob (namespace zthr-review)
+  S->>B: keep as reviews/trees/TREE/SEQ, then reviews/prs/N/TREE-SEQ, create-only, retried until confirmed
+  S-->>CB: evidence at the end of the log, only once confirmed; no model text in the log
+  CB-->>PR: check: green only for a signed, confirmed pass
   J->>PR: every zthr-review-seat check run on the head
-  J->>J: key and pin at the base, exact tree; any signed block fails; latest run decides; a run with no result is NOT RUN
+  J->>J: reviewers.review-seat key and pin at the base, exact tree; any signed block fails; highest sequence decides
 ```
 
-`seatState(tree, base, runs)` reads every `zthr-review-seat` check run GitHub shows for the head (`fetchSeatRuns`), with the log Cloud Build sends. It counts a record only when it verifies against a key listed under `"reviewers"` in `control/people.json` **at the base**, names the model the base pins, and names the head's exact tree. Any signed block for that tree fails, in any run or in any run's record of earlier runs. Otherwise the latest run decides: a pass is pass and anything else is NOT RUN. A run still going, or one whose log holds no counting record, is NOT RUN, and so are check runs that could not be read. No required check calls `seatState` yet. The judge in the pinned-judge pull request is where it belongs: `verdicts['adversarial-review'] = seatState(tree, base, await fetchSeatRuns(repo, head)).state`, in its own commit.
+What the bucket holds, and what each record carries:
+
+```mermaid
+erDiagram
+  TREE_RUN ||--|| PR_RUN : "the same evidence block"
+  TREE_RUN ||--|| SEAT_RECORD : holds
+  SEAT_RECORD ||--o{ CALL : "one per chunk"
+  SEAT_RECORD ||--o{ FINDING : finds
+  SEAT_RECORD ||--o{ PRIOR : "earlier runs of the tree"
+  SEAT_RECORD ||--o{ EARLIER : "earlier findings of the pull request"
+  SEAT_RECORD }o--|| PROVENANCE : "families from"
+  TREE_RUN {
+    string name "reviews/trees/TREE/SEQ.adversarial, create-only"
+    string body "record and SSHSIG signature, one block"
+  }
+  PR_RUN {
+    string name "reviews/prs/N/TREE-SEQ.adversarial"
+  }
+  PROVENANCE {
+    string name "provenance/trees/TREE/..."
+    string signer "provenance.agent-ledger or provenance.admission at the base"
+    string builder "family, or null when unknown"
+    string touched "every family that touched the change"
+  }
+  SEAT_RECORD {
+    int version "3"
+    string tree
+    int pr
+    string verdict "pass, block or NOT RUN"
+    string builderFamilies
+    string context "earlier finding ids, and those cleared"
+  }
+  CALL {
+    string responseId
+    string model "as the provider reported it"
+    string finishReason "stop, or the call is NOT RUN"
+  }
+  FINDING {
+    string severity "blocker, major or minor"
+    string location
+    string expectation
+    string support
+  }
+  PRIOR {
+    int seq
+    string verdict
+  }
+  EARLIER {
+    string id "hash of the finding"
+    string run "the run that found it"
+  }
+```
+
+A signed block for a tree stands: a later run of that tree blocks without asking the model. A new tree of the same pull request, however small the edit, is reviewed with every earlier finding of the pull request in front of the model, and blocks until a review shows each one cleared and none standing. Two runs of one tree cannot both be its run 1: the object name holds only the tree and the sequence, and the second write is refused. A block or a pass the bucket does not confirm is NOT RUN and is not printed, so it cannot be shown anywhere and then forgotten.
+
+`seatState(tree, base, runs)` reads every `zthr-review-seat` check run GitHub shows for the head (`fetchSeatRuns`), with the log Cloud Build sends. It counts a record only when it verifies against a key listed as `reviewers["review-seat"]` in `control/people.json` **at the base** (no other name counts), names the model the base pins, and names the head's exact tree. Any signed block for that tree fails, in any run or in any run's record of earlier runs. Otherwise the run with the highest sequence decides: a pass is pass and anything else is NOT RUN. A run still going, or one whose log holds no counting record, is NOT RUN, and so are check runs that could not be read. No required check calls `seatState` yet. The judge in the pinned-judge pull request is where it belongs: `verdicts['adversarial-review'] = seatState(tree, base, await fetchSeatRuns(repo, head)).state`, in its own commit.
 
 **Setup, once, in Cloud Shell:** `bash intent/tools/review-seat-setup.sh`. It enables the APIs and creates the `zthr-review-seat` service account, with these roles and no others:
 
 - `roles/aiplatform.user` and `roles/logging.logWriter` on the project
 - `roles/cloudkms.signer` and `roles/cloudkms.publicKeyViewer` on the one key
-- `roles/storage.objectCreator` and `roles/storage.objectViewer` on the evidence bucket
+- `roles/storage.objectCreator` and `roles/storage.objectViewer` on the review bucket
 
-It also creates the `zthr-review/review-seat` Ed25519 signing key, the bucket if it is missing, and the trigger, or updates an existing trigger to the current steps. Then it calls the pinned model once to show it is reachable, and prints the key line. Listing that key under `"reviewers"` in `control/people.json` is the owner's signed change. Until it is listed, every adversarial review is NOT RUN.
+It also creates the `zthr-review/review-seat` Ed25519 signing key and the review bucket `gs://<project>-reviews`: the seat's alone, object versioning on, a retention policy (ten years unless `ZTHR_REVIEW_RETENTION` says otherwise) that it **locks**, which cannot be undone, and every other member's role on the bucket removed except the project's owners and viewers. It creates the trigger, or updates an existing trigger to the current steps. Then it calls the pinned model once to show it is reachable, and prints the key line. Two owner's changes remain, signed, in `control/people.json`: the seat's key as `reviewers["review-seat"]`, and the key that signs provenance statements as `provenance["agent-ledger"]`. Until both are listed, and provenance statements are kept for each tree, every adversarial review is NOT RUN.
 
 ## What the owner runs
 
