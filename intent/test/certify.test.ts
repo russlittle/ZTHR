@@ -9,6 +9,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { mutantKey, occurrenceKeys, rule, type Mutant, type Ruling, type Verdict } from '../../tools/mutation/lib.ts';
 import { blockHash, check, computeGaps, exportNames, exportSignatures, publicFunctions, writeGaps, type CertRecord, type Roots } from '../src/certify.ts';
 
 const INTENT = new URL('..', import.meta.url).pathname;
@@ -39,8 +40,34 @@ const certifier = run('claude-sonnet-4-5', 'cert-1');
 const ev = (text: string) => [{ kind: 'command', command: 'node --test blocks/demo/demo.test.ts', output: text }];
 const passed = (by = certifier) => ({ result: 'pass' as const, checkedBy: by, evidence: ev('ok') });
 
-/** A tree holding one block, its dependency, a catalogue, a floor, a mutation result and a record that certifies it. */
-function tree(): { roots: Roots; rec: CertRecord; save: (r?: CertRecord) => void } {
+const git = (root: string, ...args: string[]) => {
+  const r = spawnSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+};
+const commit = (root: string) => {
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'step');
+};
+const mutant = (line: number, lineText: string, replacement = '-'): Mutant => ({ id: String(line), line, column: 1, endLine: line, endColumn: 2, mutator: 'ArithmeticOperator', original: '+', replacement, lineText, prevText: '', nextText: '' });
+const ADD = mutant(4, 'export function add(a: number, b: number): number { return a + b; }');
+const TWICE = mutant(5, 'export const twice = (n: number): number => n * 2;', '/');
+/** A mutation result in the runner's shape: what was killed and what survived, on files with this hash. */
+const resultOf = (hash: string, killed: Mutant[], survivors: Mutant[]) => {
+  const mutants = killed.length + survivors.length;
+  return { block: 'demo', ranAt: '2026-12-01T00:00:00.000Z', mutants, killed: killed.length, timeout: 0, survived: survivors.length, noCoverage: 0, score: mutants ? Math.round((killed.length / mutants) * 10000) / 100 : 100, survivors, killedKeys: occurrenceKeys(killed), fingerprint: hash };
+};
+const ruling = (m: Mutant, by: string, judge: string, verdict: Verdict = 'equivalent'): Ruling => ({ block: 'demo', mutant: m, key: mutantKey(m), argument: 'no caller can tell', by, judge, verdict, status: rule(verdict, by, judge), at: '2026-12-01T00:00:00.000Z' });
+
+/** A git tree holding one block, its dependency, a catalogue, a committed mutation result and a record that certifies it. */
+interface Tree {
+  root: string;
+  roots: Roots;
+  rec: CertRecord;
+  save: (r?: CertRecord) => void;
+  /** Writes a mutation result and the matching record, and commits the tree. */
+  mutation: (result: ReturnType<typeof resultOf>, rulings?: Ruling[]) => void;
+}
+function tree(first: { killed: Mutant[]; survivors: Mutant[]; rulings?: Ruling[] } = { killed: [ADD, TWICE], survivors: [] }): Tree {
   const root = mkdtempSync(join(tmpdir(), 'zthr-certify-'));
   made.push(root);
   const intent = join(root, 'intent');
@@ -63,9 +90,13 @@ function tree(): { roots: Roots; rec: CertRecord; save: (r?: CertRecord) => void
     }),
   );
   writeFileSync(join(intent, 'catalog/top50.json'), JSON.stringify({ blocks: [{ name: 'Adding', gives: 'g', studentAdvocate: { coverage: 'yes', from: 'demo: adding' } }, { name: 'Haunting', gives: 'g', studentAdvocate: { coverage: 'yes', from: 'ghost: boo' } }] }));
-  writeFileSync(join(roots.control, 'mutation-floors.json'), JSON.stringify({ floors: { 'intent/blocks/demo/index.ts': 80 } }));
   const hash = blockHash(join(intent, 'blocks/demo'));
-  writeFileSync(join(intent, 'eval/mutation/demo.json'), JSON.stringify({ block: 'demo', score: 90, fingerprint: hash }));
+  const initial = resultOf(hash, first.killed, first.survivors);
+  writeFileSync(join(intent, 'eval/mutation/demo.json'), JSON.stringify(initial));
+  if (first.rulings) {
+    mkdirSync(join(intent, 'eval/mutation/equivalent'), { recursive: true });
+    writeFileSync(join(intent, 'eval/mutation/equivalent/demo.json'), JSON.stringify({ rulings: first.rulings }));
+  }
   const rec: CertRecord = {
     schema: 'zthr-block-cert/1',
     block: 'demo',
@@ -73,7 +104,7 @@ function tree(): { roots: Roots; rec: CertRecord; save: (r?: CertRecord) => void
     hash: { algorithm: 'sha256-tree/1', value: hash },
     authors: [author],
     criteria: { contract: passed(), primarySource: { result: 'not-applicable', reason: 'claims no standard', checkedBy: certifier, evidence: ev('none') }, testsProven: passed(), noHandRolling: passed(), licence: passed(), security: passed() },
-    mutation: { resultFile: 'eval/mutation/demo.json', score: 90, fingerprint: hash },
+    mutation: { resultFile: 'eval/mutation/demo.json', score: initial.score, fingerprint: hash },
     plants: FNS.map((fn) => ({ function: fn, defect: `off by one in ${fn}`, patch: '-a\n+b', designedBy: certifier, caught: true, evidence: ev('1 failing') })),
     reviewers: [
       { model: 'claude-sonnet-4-5', family: 'anthropic', runId: 'rev-a', verdict: 'pass', evidence: ev('pass') },
@@ -84,7 +115,19 @@ function tree(): { roots: Roots; rec: CertRecord; save: (r?: CertRecord) => void
   const save = (r: CertRecord = rec) => writeFileSync(join(intent, 'certification/records/demo.json'), JSON.stringify(r));
   save();
   writeGaps(roots);
-  return { roots, rec, save };
+  git(root, 'init', '-q');
+  commit(root);
+  const mutation = (result: ReturnType<typeof resultOf>, rulings?: Ruling[]) => {
+    writeFileSync(join(intent, 'eval/mutation/demo.json'), JSON.stringify(result));
+    if (rulings) {
+      mkdirSync(join(intent, 'eval/mutation/equivalent'), { recursive: true });
+      writeFileSync(join(intent, 'eval/mutation/equivalent/demo.json'), JSON.stringify({ rulings }));
+    }
+    rec.mutation = { resultFile: 'eval/mutation/demo.json', score: result.score, fingerprint: result.fingerprint };
+    save();
+    commit(root);
+  };
+  return { root, roots, rec, save, mutation };
 }
 
 const refused = (roots: Roots, why: RegExp) => {
@@ -183,28 +226,72 @@ test('planted: a planted defect designed by the author does not count', () => {
   refused(roots, /no caught planted defect, designed by a non-author/);
 });
 
-test('planted: a mutation score under the floor is refused', () => {
-  const { roots, rec, save } = tree();
-  writeFileSync(join(roots.intent, 'eval/mutation/demo.json'), JSON.stringify({ block: 'demo', score: 79.9, fingerprint: rec.hash.value }));
-  const r = clone(rec);
-  r.mutation.score = 79.9;
-  save(r);
-  refused(roots, /mutation score 79\.9 is under the floor of 80/);
+test('every surviving mutant covered by an accepted ruling passes the mutation criterion', () => {
+  const { roots } = tree({ killed: [ADD], survivors: [TWICE], rulings: [ruling(TWICE, 'claude-opus-4-5', 'deepseek-v4.1-flash')] });
+  assert.deepEqual(check(roots).refusals, []);
 });
 
-test('planted: a block with no floor is refused', () => {
-  const { roots } = tree();
-  writeFileSync(join(roots.control, 'mutation-floors.json'), JSON.stringify({ floors: {} }));
-  refused(roots, /no floor for intent\/blocks\/demo\/index\.ts/);
+test('planted: a surviving mutant with no ruling is refused', () => {
+  const { roots } = tree({ killed: [ADD], survivors: [TWICE] });
+  refused(roots, /1 surviving mutant\(s\) with no accepted ruling, first at line 5/);
 });
 
-test('planted: a mutation result taken on other files is refused', () => {
-  const { roots, rec, save } = tree();
-  writeFileSync(join(roots.intent, 'eval/mutation/demo.json'), JSON.stringify({ block: 'demo', score: 90, fingerprint: 'f'.repeat(64) }));
+test('planted: a ruling forged with a judge of the same family is refused', () => {
+  const { roots } = tree({ killed: [ADD], survivors: [TWICE], rulings: [{ ...ruling(TWICE, 'claude-opus-4-5', 'claude-sonnet-4-5'), status: 'equivalent' }] });
+  refused(roots, /a ruling marked equivalent that its mechanism would not accept/);
+});
+
+test('planted: a ruling edited after it was made is refused', () => {
+  const r = ruling(TWICE, 'claude-opus-4-5', 'deepseek-v4.1-flash');
+  const { roots } = tree({ killed: [ADD], survivors: [TWICE], rulings: [{ ...r, mutant: { ...r.mutant, replacement: '%' } }] });
+  refused(roots, /a ruling's key does not match its mutant/);
+});
+
+test('planted: a ruling changed in the tree but not committed is refused', () => {
+  const { roots } = tree({ killed: [ADD], survivors: [TWICE], rulings: [ruling(TWICE, 'claude-opus-4-5', 'deepseek-v4.1-flash')] });
+  const p = join(roots.intent, 'eval/mutation/equivalent/demo.json');
+  writeFileSync(p, `${readFileSync(p, 'utf8')}\n`);
+  refused(roots, /equivalent\/demo\.json differs from its committed version/);
+});
+
+test('planted: a mutant the last result killed that survives now breaks the ratchet', () => {
+  const { roots, rec, mutation } = tree({ killed: [ADD], survivors: [TWICE], rulings: [ruling(TWICE, 'claude-opus-4-5', 'deepseek-v4.1-flash'), ruling(ADD, 'claude-opus-4-5', 'deepseek-v4.1-flash')] });
+  mutation(resultOf(rec.hash.value, [], [ADD, TWICE]));
+  refused(roots, /the ratchet does not hold: killed-now-survives line 4/);
+});
+
+test('planted: a result whose score does not match its counts is refused', () => {
+  const { roots, rec, mutation } = tree({ killed: [ADD], survivors: [TWICE] });
+  mutation({ ...resultOf(rec.hash.value, [ADD], [TWICE]), score: 100 });
+  refused(roots, /the result states a score of 100; its counts give 50/);
+});
+
+test('planted: a result that drops survivors from its list is refused', () => {
+  const { roots, rec, mutation } = tree({ killed: [ADD], survivors: [TWICE] });
+  mutation({ ...resultOf(rec.hash.value, [ADD], [TWICE]), survivors: [] });
+  refused(roots, /lists 0 survivors for 1 undetected mutants/);
+});
+
+test('planted: a mutation result changed in the tree but not committed is refused', () => {
+  const { roots, rec } = tree();
+  writeFileSync(join(roots.intent, 'eval/mutation/demo.json'), JSON.stringify({ ...resultOf(rec.hash.value, [ADD, TWICE], []), ranAt: '2026-12-02T00:00:00.000Z' }));
+  refused(roots, /eval\/mutation\/demo\.json differs from its committed version/);
+});
+
+test('planted: a stale mutation result is refused', () => {
+  const { root, roots, rec, save } = tree();
+  writeFileSync(join(roots.intent, 'blocks/demo/notes.md'), 'more');
   const r = clone(rec);
-  r.mutation.fingerprint = 'f'.repeat(64);
+  r.hash.value = blockHash(join(roots.intent, 'blocks/demo'));
   save(r);
-  refused(roots, /mutation result was taken on other files/);
+  commit(root);
+  refused(roots, /the mutation result is stale: it was taken on other files/);
+});
+
+test('planted: a score under a person\'s floor is refused, even with every survivor ruled', () => {
+  const { roots } = tree({ killed: [ADD], survivors: [TWICE], rulings: [ruling(TWICE, 'claude-opus-4-5', 'deepseek-v4.1-flash')] });
+  writeFileSync(join(roots.control, 'mutation-floors.json'), JSON.stringify({ floors: { 'intent/blocks/demo/index.ts': 95 } }));
+  refused(roots, /mutation score 50 is under the floor of 95/);
 });
 
 test('planted: a record whose score differs from the result file is refused', () => {
@@ -212,7 +299,7 @@ test('planted: a record whose score differs from the result file is refused', ()
   const r = clone(rec);
   r.mutation.score = 99;
   save(r);
-  refused(roots, /record states a score of 99; the result file says 90/);
+  refused(roots, /record states a score of 99; the result file says 100/);
 });
 
 test('planted: a block changed after its record is refused as stale', () => {
@@ -290,14 +377,10 @@ test('planted: an undeclared block dependency is refused', () => {
 });
 
 test('planted: a third-party package not pinned in the lockfile is refused', () => {
-  const { roots, rec, save } = tree();
+  const { roots, rec, mutation } = tree();
   writeFileSync(join(roots.intent, 'blocks/demo/extra.ts'), "import { parse } from 'left-pad';\nexport const x = parse;\n");
-  const hash = blockHash(join(roots.intent, 'blocks/demo'));
-  writeFileSync(join(roots.intent, 'eval/mutation/demo.json'), JSON.stringify({ block: 'demo', score: 90, fingerprint: hash }));
-  const r = clone(rec);
-  r.hash.value = hash;
-  r.mutation.fingerprint = hash;
-  save(r);
+  rec.hash.value = blockHash(join(roots.intent, 'blocks/demo'));
+  mutation(resultOf(rec.hash.value, [ADD, TWICE], []));
   refused(roots, /not pinned in package-lock\.json: left-pad/);
 });
 

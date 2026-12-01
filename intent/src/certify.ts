@@ -9,6 +9,7 @@
  *   intent certify check [--json] [--write-gaps]
  *   intent certify exports <block>
  */
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -17,6 +18,7 @@ import ts from 'typescript';
 import { compile, type Validator } from '../blocks/json-schema/index.ts';
 import { Digest } from '../blocks/objects/index.ts';
 import { familyOfModel } from './agents/families.ts';
+import { compareResults, mutantKey, remaining, rule, type BlockResult, type Ruling } from '../../tools/mutation/lib.ts';
 
 export const STATES = ['certified', 'single-family', 'failed', 'unknown', 'no-code'] as const;
 export type State = (typeof STATES)[number];
@@ -264,15 +266,82 @@ export function disallowedLicences(dir: string): string[] {
   return [...bad].sort();
 }
 
-interface MutationResult {
-  score: number;
-  fingerprint?: string;
-}
+/** A person's floor for the block, when control/mutation-floors.json exists and names it; otherwise none applies. */
 export function mutationFloor(roots: Roots, block: string): number | null {
   const p = join(roots.control, 'mutation-floors.json');
   if (!existsSync(p)) return null;
   const v = (JSON.parse(readFileSync(p, 'utf8')) as { floors?: Record<string, unknown> }).floors?.[`intent/blocks/${block}/index.ts`];
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** A file's content at a commit, read from git in the intent folder; null when the commit does not hold it. */
+const gitShow = (roots: Roots, rev: string, rel: string): string | null => {
+  const r = spawnSync('git', ['-C', roots.intent, 'show', `${rev}:./${rel}`], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  return r.status === 0 ? r.stdout : null;
+};
+const gitLog = (roots: Roots, rel: string): string[] | null => {
+  const r = spawnSync('git', ['-C', roots.intent, 'log', '--format=%H', '--', rel], { encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : null;
+};
+
+/** A ruling counts only as its mechanism makes it: an equivalent verdict from a judge of another family, keyed to its own mutant. */
+export function rulingProblem(block: string, r: Ruling): string | null {
+  if (r.block !== block) return `a ruling for ${r.block} sits in ${block}'s rulings`;
+  if (r.key !== mutantKey(r.mutant)) return `a ruling's key does not match its mutant (line ${r.mutant?.line})`;
+  if (r.status === 'equivalent' && rule(r.verdict, r.by, r.judge) !== 'equivalent') return `a ruling marked equivalent that its mechanism would not accept (verdict ${r.verdict}, by ${r.by}, judge ${r.judge})`;
+  return null;
+}
+
+/**
+ * The mutation criterion: the committed result was taken on these files; every mutant is detected or every survivor
+ * has a ruling its mechanism accepts; no mutant the previous committed result killed survives now; and, where a
+ * person has set one, the score is at or above the floor.
+ */
+export function mutationFindings(roots: Roots, block: string, hash: string, stated: CertRecord['mutation'] | null): Finding[] {
+  const f: Finding[] = [];
+  const fail = (why: string) => f.push({ criterion: 'mutation', result: 'fail', why });
+  const unknown = (why: string) => f.push({ criterion: 'mutation', result: 'unknown', why });
+  const rel = `eval/mutation/${block}.json`;
+  const rulingsRel = `eval/mutation/equivalent/${block}.json`;
+  const path = join(roots.intent, rel);
+  if (!existsSync(path)) return [{ criterion: 'mutation', result: 'unknown', why: 'no mutation result' }];
+  const text = readFileSync(path, 'utf8');
+  const result = JSON.parse(text) as BlockResult;
+  const committed = gitShow(roots, 'HEAD', rel);
+  if (committed === null) unknown(`${rel} is not committed`);
+  else if (committed !== text) unknown(`${rel} differs from its committed version`);
+  if (result.fingerprint !== hash) unknown('the mutation result is stale: it was taken on other files');
+  if (stated) {
+    if (stated.resultFile !== rel) fail(`the record cites ${stated.resultFile}, not ${rel}`);
+    if (result.score !== stated.score) fail(`the record states a score of ${stated.score}; the result file says ${result.score}`);
+    if (stated.fingerprint !== result.fingerprint) fail('the record cites a different mutation fingerprint from the result file');
+  }
+
+  const rulingsPath = join(roots.intent, rulingsRel);
+  const rulingsText = existsSync(rulingsPath) ? readFileSync(rulingsPath, 'utf8') : null;
+  if (rulingsText !== null && gitShow(roots, 'HEAD', rulingsRel) !== rulingsText) unknown(`${rulingsRel} differs from its committed version`);
+  const rulings = rulingsText === null ? [] : ((JSON.parse(rulingsText) as { rulings?: Ruling[] }).rulings ?? []);
+  const bad = rulings.map((r) => rulingProblem(block, r)).filter((x): x is string => x !== null);
+  bad.forEach((why) => fail(`rulings: ${why}`));
+  const accepted = rulings.filter((r) => rulingProblem(block, r) === null);
+  const undetected = result.mutants - result.killed - result.timeout;
+  const computed = result.mutants === 0 ? 100 : Math.round(((result.killed + result.timeout) / result.mutants) * 10000) / 100;
+  if (result.score !== computed) fail(`the result states a score of ${result.score}; its counts give ${computed}`);
+  if (result.survivors.length !== undetected) fail(`the result lists ${result.survivors.length} survivors for ${undetected} undetected mutants`);
+  const left = remaining(result, accepted);
+  if (left.length) fail(`${left.length} surviving mutant(s) with no accepted ruling, first at line ${left[0]!.line}: ${left[0]!.mutator} ${JSON.stringify(left[0]!.original)} -> ${JSON.stringify(left[0]!.replacement)}`);
+
+  const history = gitLog(roots, rel);
+  if (history === null) unknown(`cannot read the history of ${rel}`);
+  else if (history.length > 1) {
+    const prevText = gitShow(roots, history[1]!, rel);
+    const prev = prevText === null ? undefined : (JSON.parse(prevText) as BlockResult);
+    for (const r of compareResults(prev, result)) fail(`the ratchet does not hold: ${r.kind} ${r.detail}`);
+  }
+
+  const floor = mutationFloor(roots, block);
+  if (floor !== null && result.score < floor) fail(`mutation score ${result.score} is under the floor of ${floor}`);
+  return f;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -336,19 +405,8 @@ export function judge(roots: Roots, entry: CatalogueBlock, dir: string, rec: Cer
   const lic = disallowedLicences(dir);
   if (lic.length) fail('licence', `licences not on the allowed list: ${lic.join(', ')}`);
 
-  // Mutation: a result on these files, at or above a person's floor.
-  const resultPath = join(roots.intent, 'eval', 'mutation', `${rec.block}.json`);
-  if (rec.mutation.resultFile !== `eval/mutation/${rec.block}.json`) fail('mutation', `the record cites ${rec.mutation.resultFile}, not eval/mutation/${rec.block}.json`);
-  const result = existsSync(resultPath) ? (JSON.parse(readFileSync(resultPath, 'utf8')) as MutationResult) : null;
-  const floor = mutationFloor(roots, rec.block);
-  if (!result) unknown('mutation', 'no mutation result');
-  else {
-    if (result.fingerprint !== hash) unknown('mutation', 'the mutation result was taken on other files');
-    if (result.score !== rec.mutation.score) fail('mutation', `the record states a score of ${rec.mutation.score}; the result file says ${result.score}`);
-    if (rec.mutation.fingerprint !== result.fingerprint) fail('mutation', 'the record cites a different mutation fingerprint from the result file');
-    if (floor === null) unknown('mutation', `no floor for intent/blocks/${rec.block}/index.ts in control/mutation-floors.json`);
-    else if (result.score < floor) fail('mutation', `mutation score ${result.score} is under the floor of ${floor}`);
-  }
+  // Mutation: the committed result on these files, every survivor ruled, the ratchet held.
+  f.push(...mutationFindings(roots, rec.block, hash, rec.mutation));
 
   // Planted defects: one caught per public function, designed by a run that did not author the block.
   const fns = publicFunctions(join(dir, 'index.ts'));
@@ -518,7 +576,8 @@ export function certifyCli(args: readonly string[], roots: Roots = defaultRoots(
       return 1;
     }
     const dir = codeDir(roots, entry)!;
-    console.log(JSON.stringify({ block: entry.name, hash: blockHash(dir), exports: exportSignatures(join(dir, 'index.ts')), publicFunctions: publicFunctions(join(dir, 'index.ts')), dependencies: dependencies(roots, dir, entry), floor: mutationFloor(roots, entry.name) }, null, 2));
+    const hash = blockHash(dir);
+    console.log(JSON.stringify({ block: entry.name, hash, exports: exportSignatures(join(dir, 'index.ts')), publicFunctions: publicFunctions(join(dir, 'index.ts')), dependencies: dependencies(roots, dir, entry), mutation: mutationFindings(roots, entry.name, hash, null), floor: mutationFloor(roots, entry.name) }, null, 2));
     return 0;
   }
   if (sub !== 'check') {

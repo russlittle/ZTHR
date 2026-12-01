@@ -21,7 +21,8 @@ flowchart LR
   Cert --> R2["Reviewer, family 2"]
   C & T & P & R1 & R2 --> Rec["Certification record<br/>certification/records/&lt;block&gt;.json"]
   M["Mutation result<br/>eval/mutation/&lt;block&gt;.json"] --> G
-  F["Floor<br/>control/mutation-floors.json"] --> G
+  Q["Rulings<br/>eval/mutation/equivalent/&lt;block&gt;.json"] --> G
+  H["Git history of the result<br/>(the ratchet)"] --> G
   Rec --> G{"Gauge<br/>intent certify check"}
   G --> S["Derived state:<br/>certified, single-family,<br/>failed, unknown, no-code"]
 ```
@@ -34,7 +35,7 @@ flowchart LR
 | Certifier | Drafts the contract, designs and runs the planted defects, dispatches the reviewers, writes the record | Changing the block's code or tests, this standard or the gauge |
 | Reviewer | Judges the criteria a machine cannot, with evidence | Having authored or certified the block |
 | Gauge | Recomputes hashes, exports, imports, mutation evidence and families; derives the state | Accepting a state it cannot derive |
-| Person | Sets mutation floors in `control/mutation-floors.json` | Nothing here; floors are person-only |
+| Person | May set a mutation floor in `control/mutation-floors.json`; none is needed to certify | Nothing here; floors are person-only |
 
 This standard, the record schema and the gauge are measures. They change only in their own commits, never in a commit
 that also changes a block or a record.
@@ -49,7 +50,7 @@ stateDiagram-v2
   [*] --> no_code: catalogue entry, no code at its home
   [*] --> unknown: code, no record
   unknown --> unknown: record stale, evidence missing,<br/>a review dispatched with no result
-  unknown --> failed: any criterion fails,<br/>a planted defect is not caught,<br/>mutation score under floor
+  unknown --> failed: any criterion fails,<br/>a planted defect is not caught,<br/>an unruled surviving mutant
   unknown --> single_family: every criterion passes,<br/>reviewers from one family
   unknown --> certified: every criterion passes,<br/>reviewers from two families
   certified --> unknown: any file in the block changes
@@ -89,7 +90,7 @@ flowchart TD
     X["Contract exports = code exports"]
     D["Block imports ⊆ declared requires"]
     L["Third-party imports pinned in the lockfile"]
-    MU["Mutation result on these files ≥ floor"]
+    MU["Committed mutation result on these files:<br/>every survivor ruled, ratchet held"]
     PL["A caught plant per public function,<br/>designed by a non-author run"]
     FA["Two families, derived from model ids,<br/>no reviewer an author"]
   end
@@ -136,10 +137,21 @@ where the standard publishes them.
 
 ### 3. Tests are proven
 
-- **Mutation.** The block's mutation result at `eval/mutation/<block>.json` was taken on the current files (its
-  fingerprint equals the block hash) and its score is at or above the block's floor in `control/mutation-floors.json`,
-  keyed by `intent/blocks/<block>/index.ts`. No result, a result on other files, or no floor is `unknown`. A score under
-  the floor is `fail`. The record's stated score must equal the result file's.
+- **Mutation.** Every mutant is detected, or every survivor is ruled equivalent by the rulings mechanism, on the
+  current files, and nothing the tests caught before escapes now. The gauge checks each part:
+
+  | Check | Not met |
+  | --- | --- |
+  | `eval/mutation/<block>.json` exists and equals its committed version | `unknown` |
+  | Its fingerprint equals the block hash (the result is fresh for these files) | `unknown` |
+  | Its score agrees with its own counts, and it lists every undetected mutant as a survivor | `fail` |
+  | The score is 100%, or every survivor has an accepted ruling in `eval/mutation/equivalent/<block>.json` | `fail` |
+  | Every ruling is as its mechanism (`tools/mutation/equivalent.ts`) makes it: keyed to its own mutant, and marked equivalent only for an equivalent verdict from a judge of another model family | `fail` |
+  | The rulings file, where there is one, equals its committed version | `unknown` |
+  | The ratchet holds: against the previous committed version of the result, the score has not dropped and no mutant it killed survives now | `fail` |
+  | Where `control/mutation-floors.json` exists and names `intent/blocks/<block>/index.ts`, the score is at or above it | `fail` |
+  | The record's stated score and fingerprint equal the result file's | `fail` |
+
 - **Planted defects.** For every public function, at least one defect designed by the certifier, not the author, is
   planted in the code and the block's tests are run against it. Every plant must be caught: the tests fail on the
   planted code and pass on the real code. A plant that is not caught is `fail`. A public function with no caught plant
