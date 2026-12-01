@@ -431,6 +431,8 @@ function ratchetLoosened(b: Record<string, unknown>, a: Record<string, unknown> 
 }
 
 /** The statements of a datum, by id: Class II may raise a statement's state; anything else about one is Class I. */
+const STATE_RANK: Record<string, number> = { open: 0, unread: 0, assumed: 1, default: 1, inherited: 1, provisional: 2, read: 2, answered: 3, confirmed: 4 };
+
 function statementProblems(before: unknown, after: unknown): string[] {
   if (!Array.isArray(before)) return same(before, after) ? [] : ['its statements changed'];
   if (!Array.isArray(after)) return ['its statements were removed'];
@@ -440,7 +442,16 @@ function statementProblems(before: unknown, after: unknown): string[] {
   for (const [i, x] of (before as Record<string, unknown>[]).entries()) {
     const y = now.get(key(x, i));
     if (!y) out.push(`statement ${key(x, i)} removed`);
-    else for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!same(x[k], y[k]) && k !== 'state') out.push(`statement ${key(x, i)}: its ${k} changed`);
+    else
+      for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
+        if (same(x[k], y[k])) continue;
+        // A statement's state may only rise, along a known order: lowered, or moved to a state the order does not
+        // know, it changes what the holder confirmed.
+        const rb = STATE_RANK[String(x[k])];
+        const ra = STATE_RANK[String(y[k])];
+        if (k === 'state' && rb !== undefined && ra !== undefined && ra > rb) continue;
+        out.push(`statement ${key(x, i)}: its ${k} ${k === 'state' ? `went from ${String(x[k])} to ${String(y[k])}` : 'changed'}`);
+      }
   }
   if (after.length > before.length) out.push(`${after.length - before.length} statement(s) added: new scope`);
   return out;
@@ -495,6 +506,9 @@ export function classIIProblems(repo: string, rev: string, parent: string | null
           const why = loosened(t, (ta as Record<string, unknown>[]).find((x) => x['balloon'] === t['balloon']));
           if (why) out.push(`${rel}: balloon ${String(t['balloon'])} ${why}`);
         }
+        const ids = (ta as Record<string, unknown>[]).map((x) => String(x['balloon']));
+        const twice = ids.filter((x, i) => ids.indexOf(x) !== i);
+        if (twice.length) out.push(`${rel}: balloon ${twice[0]} has more than one tolerance, so which one binds is not what the holder signed`);
         const fresh = (ta as Record<string, unknown>[]).filter((x) => !(tb as Record<string, unknown>[]).some((y) => y['balloon'] === x['balloon']));
         if (fresh.length) out.push(`${rel} adds ${fresh.length} tolerance(s): new scope`);
       } else if (f === 'ratchets.json') {

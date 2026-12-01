@@ -25,6 +25,9 @@ import { parseLog } from '../src/fixtures/record.ts';
 /** The required check that runs the judge from the base, by the name GitHub gives it. */
 export const PINNED_CHECK = 'Intent (pinned)';
 
+/** The branches the factory's pull requests go into: each must require the pinned judge. */
+export const FACTORY_BRANCHES = ['main', 'repair'];
+
 /** What genesis still lacks at a commit: each item a sentence; none means genesis is complete there. */
 export function genesisMissing(repo: string, rev = 'HEAD'): string[] {
   const missing: string[] = [];
@@ -55,7 +58,9 @@ export function genesisMissing(repo: string, rev = 'HEAD'): string[] {
   } catch {
     /* reported below */
   }
-  const taking = Object.entries(rules.branches ?? {}).filter(([, b]) => b.pull_request);
+  // The branches this factory's pull requests go into must be listed, whether or not the file lists them yet.
+  for (const b of FACTORY_BRANCHES) if (!(rules.branches ?? {})[b]) missing.push(`control/live-rules.json does not list ${b}, a branch this factory's pull requests go into, so nothing requires "${PINNED_CHECK}" there`);
+  const taking = Object.entries(rules.branches ?? {}).filter(([n, b]) => b.pull_request || FACTORY_BRANCHES.includes(n));
   const lacking = taking.filter(([, b]) => !(b.required_checks ?? []).some((c) => c.startsWith(PINNED_CHECK))).map(([n]) => n);
   if (!taking.length) missing.push(`control/live-rules.json names no branch that takes pull requests, so nothing requires "${PINNED_CHECK}"`);
   else if (lacking.length) missing.push(`control/live-rules.json does not require "${PINNED_CHECK}" on ${lacking.join(', ')}, so a change there can still edit the workflow that runs its judge`);

@@ -468,6 +468,7 @@ test('planted: genesis step 5 reads the required checks where live-rules.json ke
   r.commit('the live rules as they are', HOLDER);
   assert.ok(genesisMissing(r.dir).some((m) => m.includes(PINNED_CHECK)), 'not yet required');
   for (const b of Object.values(real.branches)) if (b.pull_request) b.required_checks.push(`${PINNED_CHECK} (app 15368)`);
+  real.branches['repair'] = { pull_request: true, required_checks: [`${PINNED_CHECK} (app 15368)`] };
   r.write({ 'control/live-rules.json': `${JSON.stringify(real, null, 1)}\n` });
   r.commit('the pinned judge required on every branch that takes pull requests', HOLDER);
   assert.ok(!genesisMissing(r.dir).some((m) => m.includes(PINNED_CHECK)), genesisMissing(r.dir).join('\n'));
