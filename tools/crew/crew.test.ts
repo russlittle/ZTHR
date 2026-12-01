@@ -496,6 +496,21 @@ test('one-shot completions: Claude by rawPredict with the Vertex anthropic_versi
   assert.equal(calls[1]!.body.model, 'google/gemini-3.5-flash-lite');
 });
 
+test('one-shot completions retry a rate limit, never call a host outside Vertex AI, and do not retry a request the provider rejects', async () => {
+  const R = router();
+  let calls = 0;
+  const limited = (async () => (++calls === 1 ? new Response('{"error":{"message":"slow down"}}', { status: 429 }) : Response.json({ id: 'chatcmpl-2', choices: [{ message: { content: 'ok' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }))) as unknown as typeof fetch;
+  assert.equal((await vertexComplete('proj-123', async () => 't', limited)(R.model('gemini-3.5-flash-lite'), 's', 'u')).text, 'ok');
+  assert.equal(calls, 2, 'the rate limit was retried');
+  calls = 0;
+  const counting = (async () => (calls++, Response.json({}))) as unknown as typeof fetch;
+  await assert.rejects(vertexComplete('proj-123', async () => 't', counting)({ ...R.model('gemini-3.5-flash-lite'), location: 'x' }, 's', 'u'), /refusing an endpoint outside Vertex AI/);
+  assert.equal(calls, 0, 'nothing was sent');
+  const rejecting = (async () => (calls++, new Response('{"error":{"message":"model not enabled"}}', { status: 404 }))) as unknown as typeof fetch;
+  await assert.rejects(vertexComplete('proj-123', async () => 't', rejecting)(R.model('claude-haiku-5-5'), 's', 'u'), /404.*model not enabled/);
+  assert.equal(calls, 1, 'a rejected request is not retried');
+});
+
 test('no task is handed out after the deadline', async () => {
   const { dir, queue } = crewRepo([task('kill-mutant', '1'), task('kill-mutant', '2', 2)]);
   let clock = new Date('2026-11-28T06:00:00Z');
