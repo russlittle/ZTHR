@@ -81,7 +81,7 @@ test('a scan killed mid-history leaves a temporary folder; the next scan removes
   assert.equal(existsSync(other), true);
 });
 
-test('planted: a shallow clone, or a machine with no room for the history, is NOT RUN, never a pass', async () => {
+test('planted: a key in the history is caught with no room on disk for it, and a shallow clone is NOT RUN, never a pass', async () => {
   // Round 4 (A): the history was written whole to a temporary file before it was read, and failed on a low-disk machine;
   // a shallow clone was scanned as if its few commits were the whole history.
   const { spawnSync } = await import('node:child_process');

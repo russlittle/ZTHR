@@ -4,8 +4,8 @@
  *
  *   node tools/secret-scan.ts            the working tree and the whole git history
  */
-import { execFileSync } from 'node:child_process';
-import { closeSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
@@ -74,42 +74,32 @@ export function scanRepo(root: string): Finding[] {
   sweepStale();
   const out: Finding[] = [];
   for (const f of files(root)) out.push(...scan(readFileSync(f, 'utf8'), relative(root, f)));
-  // The history is streamed through a temporary file and read in chunks: its patch text outgrows any in-memory buffer.
-  const tmp = mkdtempSync(join(tmpdir(), 'secret-scan-'));
-  const log = join(tmp, 'history.patch');
-  let fd = openSync(log, 'w');
-  try {
-    execFileSync('git', ['-C', root, 'log', '--all', '-p', '--no-color', '--no-renames', '--format=commit %H'], { stdio: ['ignore', fd, 'ignore'] });
-  } catch {
-    closeSync(fd);
-    rmSync(tmp, { recursive: true, force: true });
-    return [...out, { where: 'git history', line: 0, shape: 'history could not be read, so it was not checked' }];
+  // A history that is not all here cannot be cleared: NOT RUN, never a pass.
+  const shallow = spawnSync('git', ['-C', root, 'rev-parse', '--is-shallow-repository'], { encoding: 'utf8' });
+  if (shallow.status !== 0) return [...out, { where: 'git history', line: 0, shape: 'NOT RUN: the history could not be read, so it was not checked' }];
+  if (shallow.stdout.trim() === 'true') return [...out, { where: 'git history', line: 0, shape: 'NOT RUN: the clone is shallow, so the history before it was not checked' }];
+  // The history is read straight from git, a few hundred commits at a time, and nothing of it is written to disk: its
+  // patch text outgrows any buffer, and a machine low on disk must still be able to check it.
+  const all = spawnSync('git', ['-C', root, 'rev-list', '--all'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (all.status !== 0) return [...out, { where: 'git history', line: 0, shape: 'NOT RUN: the history could not be listed, so it was not checked' }];
+  const shas = all.stdout.split('\n').filter(Boolean);
+  for (let i = 0; i < shas.length; i += 200) {
+    const r = spawnSync('git', ['-C', root, 'show', '-p', '--no-color', '--no-renames', '--no-ext-diff', '--format=commit %H', ...shas.slice(i, i + 200)], { maxBuffer: 1024 * 1024 * 1024 });
+    if (r.status !== 0) return [...out, { where: 'git history', line: 0, shape: 'NOT RUN: part of the history could not be read, so it was not checked' }];
+    const text = new StringDecoder('utf8').end(r.stdout as Buffer);
+    let commit = '';
+    for (const line of text.split('\n')) {
+      if (line.startsWith('commit ')) commit = line.slice(7, 19);
+      else if (line.startsWith('+') && !line.startsWith('+++')) for (const f of scan(line.slice(1), `history ${commit}`)) out.push({ ...f, line: 0 });
+    }
   }
-  closeSync(fd);
-  let commit = '';
-  const take = (line: string) => {
-    if (line.startsWith('commit ')) commit = line.slice(7, 19);
-    else if (line.startsWith('+') && !line.startsWith('+++')) for (const f of scan(line.slice(1), `history ${commit}`)) out.push({ ...f, line: 0 });
-  };
-  fd = openSync(log, 'r');
-  const buf = Buffer.alloc(8 * 1024 * 1024);
-  const text = new StringDecoder('utf8');
-  let rest = '';
-  for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0; ) {
-    const lines = (rest + text.write(buf.subarray(0, n))).split('\n');
-    rest = lines.pop() ?? '';
-    lines.forEach(take);
-  }
-  rest += text.end();
-  if (rest) take(rest);
-  closeSync(fd);
-  rmSync(tmp, { recursive: true, force: true });
   return out;
 }
 
 if (import.meta.main) {
   const found = scanRepo(process.cwd());
-  for (const f of found) console.error(`FAIL ${f.where}${f.line ? `:${f.line}` : ''}: ${f.shape}`);
-  console.log(found.length ? `${found.length} secret-shaped values found; secrets belong in Secret Manager` : 'no secret-shaped values in the files or the history');
+  for (const f of found) console.error(`${f.shape.startsWith('NOT RUN') ? '' : 'FAIL '}${f.where}${f.line ? `:${f.line}` : ''}: ${f.shape}`);
+  const notRun = found.some((f) => f.shape.startsWith('NOT RUN'));
+  console.log(notRun ? 'secrets: NOT RUN (the history was not all checked)' : found.length ? `${found.length} secret-shaped values found; secrets belong in Secret Manager` : 'no secret-shaped values in the files or the history');
   process.exit(found.length ? 1 : 0);
 }
