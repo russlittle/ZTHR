@@ -13,6 +13,11 @@
  * resuming, changing a role and closing are each refused unless an active owner or admin of the organisation asks,
  * and refused when anyone asks about their own access. rows() and restore() carry an organisation's people to and
  * from a store.
+ *
+ * Authority stays in its organisation. An admin of one organisation pauses or closes the membership there; the
+ * account itself is deactivated or offboarded only when that organisation is the last it belongs to. A paused
+ * membership grants nothing until resumed; a closed one is kept as a record in that organisation alone, so each
+ * organisation lists its own people, closed ones included, and never anyone else's.
  */
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -37,6 +42,15 @@ export interface Membership {
   readonly since: number;
   /** Who added them, when they were added with inviteVerified (an account id, or the address a store kept). */
   readonly invitedBy?: string;
+  /** Paused in this organisation alone: the membership grants nothing until resumed. */
+  paused?: true;
+}
+
+/** A membership that was closed, kept as a record in its organisation. */
+export interface Closed {
+  readonly org: string;
+  readonly account: string;
+  readonly since: number;
 }
 
 export interface Org {
@@ -109,6 +123,8 @@ export class Accounts {
   readonly accounts = new Map<string, Account>();
   readonly orgs = new Map<string, Org>();
   readonly memberships: Membership[] = [];
+  /** Closed memberships: each organisation keeps the record of the people it closed. */
+  readonly closed: Closed[] = [];
   readonly elevations: Elevation[] = [];
   private readonly pending = new Map<string, Pending>();
   private readonly h: Hooks;
@@ -253,7 +269,7 @@ export class Accounts {
   async accept(token: string, o: { name?: string; password?: string } = {}): Promise<Account> {
     const p = this.take(token, 'invite');
     const a = this.accounts.get(p.account)!;
-    if (a.state === 'offboarded') throw new Refused('this account was closed');
+    if (a.state === 'offboarded' || this.closedIn(a.id, p.org!)) throw new Refused('this account was closed');
     if (a.state === 'invited') {
       if (!o.password) throw new Refused('choose a password to accept');
       a.passwordHash = await this.h.hash(o.password);
@@ -268,13 +284,19 @@ export class Accounts {
     return a;
   }
 
+  /** The roles a person holds in an organisation now: none where they are paused. */
   rolesIn(account: string, org: string): string[] {
-    return this.memberships.find((m) => m.org === org && m.account === account)?.roles ?? [];
+    const m = this.memberships.find((x) => x.org === org && x.account === account);
+    return m && !m.paused ? m.roles : [];
+  }
+
+  private closedIn(account: string, org: string): boolean {
+    return this.closed.some((c) => c.org === org && c.account === account);
   }
 
   /** The organisations and roles a person can switch between, for the top bar. */
   choices(account: string): { org: string; name: string; role: string }[] {
-    return this.memberships.filter((m) => m.account === account).flatMap((m) => m.roles.map((role) => ({ org: m.org, name: this.orgs.get(m.org)?.name ?? m.org, role })));
+    return this.memberships.filter((m) => m.account === account && !m.paused).flatMap((m) => m.roles.map((role) => ({ org: m.org, name: this.orgs.get(m.org)?.name ?? m.org, role })));
   }
 
   switchTo(account: string, org: string, role: string): void {
@@ -301,7 +323,7 @@ export class Accounts {
   async offboard(by: string, account: string): Promise<void> {
     const a = this.accounts.get(account);
     if (!a) throw new Refused('no such account');
-    for (let i = this.memberships.length - 1; i >= 0; i--) if (this.memberships[i]!.account === account) this.memberships.splice(i, 1);
+    for (let i = this.memberships.length - 1; i >= 0; i--) if (this.memberships[i]!.account === account) this.closeMembership(i);
     await this.h.revokeAll?.(account);
     a.state = 'offboarded';
     delete a.passwordHash;
@@ -364,6 +386,26 @@ export class Accounts {
     return m;
   }
 
+  /** Whether the person belongs to an organisation other than this one. */
+  private elsewhere(org: string, account: string): boolean {
+    return this.memberships.some((m) => m.account === account && m.org !== org);
+  }
+
+  /** Moves a membership to the closed records of its organisation. */
+  private closeMembership(i: number): void {
+    const [m] = this.memberships.splice(i, 1);
+    this.closed.push({ org: m!.org, account: m!.account, since: m!.since });
+  }
+
+  /** When a person can no longer use the organisation they are in now, moves them to what they can still use. */
+  private leave(account: string, org: string): void {
+    const a = this.accounts.get(account)!;
+    if (a.current?.org !== org) return;
+    const [next] = this.choices(account);
+    if (next) a.current = { org: next.org, role: next.role };
+    else delete a.current;
+  }
+
   /**
    * Adds a person to an organisation with a role, ready for their first verified sign-in (only an owner grants
    * "owner"). Nobody adds themselves, a closed account stays closed, and a member is given a new role, not invited.
@@ -375,8 +417,8 @@ export class Accounts {
     if (!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(address)) throw new Refused('give an email address');
     let a = this.byEmail(address);
     if (a?.id === by) throw new Refused('nobody changes their own access');
-    if (a?.state === 'offboarded') throw new Refused('this account was closed');
-    if (a && this.rolesIn(a.id, org).length) throw new Refused('already a member: change their role instead');
+    if (a?.state === 'offboarded' || (a && this.closedIn(a.id, org))) throw new Refused('this account was closed');
+    if (a && this.memberships.some((m) => m.org === org && m.account === a!.id)) throw new Refused('already a member: change their role instead');
     if (!a) {
       a = { id: this.id('acct'), email: address, name: name.trim() || address, state: 'invited', emailConfirmed: false, created: this.now() };
       this.accounts.set(a.id, a);
@@ -408,36 +450,62 @@ export class Accounts {
     void this.h.record?.(by, 'set-role', account, { org, role });
   }
 
-  /** Closes the door on a member, invited or active, keeping everything; resume() opens it again. */
+  /**
+   * Closes the door on a member, invited or active, keeping everything; resume() opens it again. When the person
+   * belongs to other organisations too, only the membership here is paused and the account is left as it is.
+   */
   pause(by: string, org: string, account: string): void {
     this.manager(by, org, account);
-    this.member(org, account);
+    const m = this.member(org, account);
+    if (m.paused) throw new Refused('already paused here');
+    if (this.elsewhere(org, account)) {
+      m.paused = true;
+      this.leave(account, org);
+      void this.h.record?.(by, 'pause', account, { org });
+      return;
+    }
     const a = this.accounts.get(account)!;
     if (a.state !== 'invited') return this.deactivate(by, account);
     a.state = 'deactivated';
     void this.h.record?.(by, 'deactivate', account);
   }
 
+  /** Opens the door again: the membership here, or the account when this is its one organisation. */
   resume(by: string, org: string, account: string): void {
     this.manager(by, org, account);
-    this.member(org, account);
+    const m = this.member(org, account);
+    if (m.paused) {
+      delete m.paused;
+      void this.h.record?.(by, 'resume', account, { org });
+      return;
+    }
+    if (this.accounts.get(account)!.state === 'deactivated' && this.elsewhere(org, account)) throw new Refused('their account is paused for every organisation they belong to');
     this.reactivate(by, account);
   }
 
-  /** Offboards a member for good: the record is kept, the door stays closed. */
+  /**
+   * Closes a member for good here: the record is kept and the door stays closed. The account is offboarded only when
+   * this is the last organisation it belongs to.
+   */
   async close(by: string, org: string, account: string): Promise<void> {
     this.manager(by, org, account);
-    this.member(org, account);
-    await this.offboard(by, account);
+    const m = this.member(org, account);
+    if (!this.elsewhere(org, account)) return this.offboard(by, account);
+    this.closeMembership(this.memberships.indexOf(m));
+    this.leave(account, org);
+    await this.h.record?.(by, 'close', account, { org });
   }
 
-  /** The organisation's people as a store keeps them, and every closed account, whose record is kept. */
+  /** The organisation's people as a store keeps them, and the people it closed, whose records it keeps. Nobody else. */
   rows(org: string): Row[] {
     return [...this.accounts.values()].flatMap((a): Row[] => {
       const m = this.memberships.find((x) => x.org === org && x.account === a.id);
-      if (!m && a.state !== 'offboarded') return [];
-      const by = m?.invitedBy;
-      return [{ email: a.email, name: a.name, state: a.state, roles: m ? [...m.roles] : [], since: m?.since ?? a.created, ...(by ? { invitedBy: this.accounts.get(by)?.email ?? by } : {}) }];
+      if (!m) {
+        const c = this.closed.find((x) => x.org === org && x.account === a.id);
+        return c ? [{ email: a.email, name: a.name, state: 'offboarded', roles: [], since: c.since }] : [];
+      }
+      const by = m.invitedBy;
+      return [{ email: a.email, name: a.name, state: m.paused ? 'deactivated' : a.state, roles: [...m.roles], since: m.since, ...(by ? { invitedBy: this.accounts.get(by)?.email ?? by } : {}) }];
     });
   }
 
@@ -448,7 +516,8 @@ export class Accounts {
       if (this.byEmail(email)) throw new Refused(`${email} is listed twice`);
       const a: Account = { id: this.id('acct'), email, name: r.name, state: r.state, emailConfirmed: r.state !== 'invited', created: r.since };
       this.accounts.set(a.id, a);
-      if (r.state !== 'offboarded') this.memberships.push({ org, account: a.id, roles: [...r.roles], since: r.since, ...(r.invitedBy ? { invitedBy: r.invitedBy } : {}) });
+      if (r.state === 'offboarded') this.closed.push({ org, account: a.id, since: r.since });
+      else this.memberships.push({ org, account: a.id, roles: [...r.roles], since: r.since, ...(r.invitedBy ? { invitedBy: r.invitedBy } : {}) });
     }
   }
 }
