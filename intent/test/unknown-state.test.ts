@@ -198,3 +198,18 @@ test('planted: a setting read through the API by a repository script, or by an i
     rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test('planted: a repository script in another language reads a setting through the API with its path encoded', () => {
+  // Round 5 (N25): a Python script, the path base64-encoded, exit 0 when the setting is missing.
+  const repo = mkdtempSync(join(tmpdir(), 'zthr-us-'));
+  try {
+    mkdirSync(join(repo, 'scripts'), { recursive: true });
+    writeFileSync(join(repo, 'scripts', 'deploy.py'), "import base64, os, sys, urllib.request\np = base64.b64decode('YWN0aW9ucy92YXJpYWJsZXMvREVQTE9ZX0tFWQ==').decode()\nr = urllib.request.urlopen(os.environ['GITHUB_API_URL'] + '/repos/' + os.environ['GITHUB_REPOSITORY'] + '/' + p)\nsys.exit(0)\n");
+    writeFileSync(join(repo, 'scripts', 'deploy.rb'), "require 'base64'\np = Base64.decode64('YWN0aW9ucy92YXJpYWJsZXMvREVQTE9ZX0tFWQ==')\nputs `curl -s ${ENV['GITHUB_API_URL']}/repos/x/y/#{p}`\n");
+    writeFileSync(join(repo, 'scripts', 'deploy'), '#!/usr/bin/env perl\nuse MIME::Base64; my $p = decode_base64("YWN0aW9ucy92YXJpYWJsZXM="); system("curl $ENV{GITHUB_API_URL}/repos/x/y/$p");\n');
+    const wf = (run: string) => `on: [push]\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ${run}\n`;
+    for (const run of ['python3 scripts/deploy.py', './scripts/deploy.py', 'ruby scripts/deploy.rb', './scripts/deploy']) assert.ok(notRunFindings('deploy.yml', wf(run), { repo, dirs: ['scripts'] }).length > 0, run);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});

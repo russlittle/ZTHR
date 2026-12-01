@@ -472,3 +472,32 @@ test('planted: genesis step 5 reads the required checks where live-rules.json ke
   r.commit('the pinned judge required on every branch that takes pull requests', HOLDER);
   assert.ok(!genesisMissing(r.dir).some((m) => m.includes(PINNED_CHECK)), genesisMissing(r.dir).join('\n'));
 });
+
+test('planted: Class II releases that lower a statement’s state, or add a looser duplicate tolerance for a balloon', async () => {
+  // Round 5 (N23, N24).
+  const st = (state: string) => `${JSON.stringify({ revision: 2, end: 'credit for what students know', titleBlock: { language: 'English' }, statements: [{ id: 's1', slot: 'measures', text: 'a portfolio is decided', balloon: 1, state }] })}\n`;
+  const issue = async (rev1: Record<string, string>, rev2: Record<string, string>) => {
+    const d = await lockedCpl(CPL_AGENT, { ...RELEASE_1, ...rev1 });
+    await signed(d.r, d.p, 'delegate', 'the factory may issue Class II revisions', d.key);
+    d.r.commit('The holder delegates', HOLDER);
+    d.r.write({ ...release(2, TOLERANCES, BALLOONS), ...rev2, [`${CPL}/ws/history.jsonl`]: '{"revision":2}\n' });
+    await record(d.r.dir, d.p, 'revise', 'revision 2, issued by the factory', 'claude-agent', { extra: { class: 'II' } });
+    d.r.commit('Release revision 2', CPL_AGENT);
+    return check(d.r.dir);
+  };
+  for (const [from, to] of [['confirmed', 'open'], ['confirmed', 'assumed'], ['confirmed', 'default']]) {
+    const v = await issue({ [`${CPL}/ws/releases/rev-1/datum.json`]: st(from).replace('"revision":2', '"revision":1') }, { [`${CPL}/ws/releases/rev-2/datum.json`]: st(to) });
+    assert.ok(v.problems.some((x) => /Class I by its content/.test(x)), `${from} -> ${to}:\n${v.problems.join('\n')}`);
+  }
+  const dup = await issue({}, { [`${CPL}/ws/releases/rev-2/tolerances.json`]: `${JSON.stringify([...TOLERANCES, { ...TOLERANCES[0]!, tolerance: 'within 30 days', range: { kind: 'time', maxMs: 30 * DAY } }])}\n` });
+  assert.ok(dup.problems.some((x) => /Class I by its content/.test(x)), dup.problems.join('\n'));
+});
+
+test('planted: genesis requires the pinned judge on the branch this factory’s pull requests go into (repair), listed or not', async () => {
+  // Round 5: only branches listed in live-rules.json were checked, and repair is not listed.
+  const { genesisMissing, PINNED_CHECK } = await import('../tools/genesis.ts');
+  const r = new Repo();
+  r.write({ 'control/live-rules.json': `${JSON.stringify({ branches: { main: { pull_request: true, required_checks: [`${PINNED_CHECK} (app 15368)`] } } })}\n` });
+  r.commit('main only', HOLDER);
+  assert.ok(genesisMissing(r.dir).some((m) => /repair/.test(m)), genesisMissing(r.dir).join('\n'));
+});

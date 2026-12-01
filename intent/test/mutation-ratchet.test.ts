@@ -158,3 +158,12 @@ test('planted: a ratchet run with NODE_OPTIONS that preloads code or never runs 
   };
   for (const where of ['step', 'job', 'workflow'] as const) assert.ok(caught(withEnv(where)), `${where} env`);
 });
+
+test('planted: a ratchet run after the environment that resolves it was changed: a PATH shim through GITHUB_PATH, BASH_ENV, LD_PRELOAD', () => {
+  // Round 5 (N26).
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', 'mkdir -p "$RUNNER_TEMP/shim"\necho "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"\nnode tools/mutation/ratchet.ts'))), 'GITHUB_PATH in the same step');
+  assert.ok(caught(RECORD(GOOD, '      - run: echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"\n')), 'GITHUB_PATH in an earlier step');
+  assert.ok(caught(RECORD(GOOD).replace('    runs-on: ubuntu-latest\n', '    runs-on: ubuntu-latest\n    env:\n      BASH_ENV: ./shim.sh\n')), 'BASH_ENV in the job');
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', 'LD_PRELOAD=./x.so node tools/mutation/ratchet.ts'))), 'LD_PRELOAD');
+  assert.ok(caught(RECORD(GOOD.replace('node tools/mutation/ratchet.ts', 'export PATH="$RUNNER_TEMP/shim:$PATH"\nnode tools/mutation/ratchet.ts'))), 'PATH exported');
+});
