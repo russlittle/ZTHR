@@ -7,9 +7,10 @@
  */
 import { createHash } from 'node:crypto';
 import { Devices, NotSignedIn } from '../../intent/blocks/devices/index.ts';
-import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, SHARE, UPDATE, checkPassword, hashPassword, type Grant } from '../../intent/blocks/grants/index.ts';
+import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, SHARE, UPDATE, checkPassword, type Grant } from '../../intent/blocks/grants/index.ts';
 import { Leases, memoryLeases } from '../../intent/blocks/leases/index.ts';
 import type { ObjectStore } from '../../intent/blocks/objects/index.ts';
+import { PasswordHasher } from '../../intent/blocks/password-hash/index.ts';
 import { sweep as plan, type Item, type Policy } from '../../intent/blocks/retention/index.ts';
 import { Exists, MissingParent, NotFound, Tree, steps, type Node } from '../../intent/blocks/tree/index.ts';
 import { checkName as safeName } from '../../intent/blocks/uploadsafe/index.ts';
@@ -60,7 +61,19 @@ export interface Options {
   readonly defaultQuota?: number | null;
   /** The largest chunk a client may send; Cloud Run's HTTP/1 limit is 32 MiB, so it runs with 30. */
   readonly maxChunk?: number;
+  /** How people's login passwords are hashed; by default scrypt at N=2^14, r=8, p=1. */
+  readonly passwords?: PasswordHasher;
 }
+
+/**
+ * Login passwords are scrypt at N=2^14, r=8, p=1 unless configured otherwise: the cost they were kept at before the
+ * password-hash block, so signing in takes what it took. Raising it later needs no flag day: each stored hash is
+ * replaced with one at the new cost the next time its person signs in.
+ */
+export const LOGIN_PASSWORDS = { algorithm: 'scrypt', scrypt: { ln: 14, r: 8, p: 1 } } as const;
+
+/** A password kept by the grants block's link-password hash, the form people's passwords had before. */
+const EARLIER = /^scrypt\$/;
 
 const DAY = 86_400_000;
 const FAVORITE = '{http://owncloud.org/ns}favorite';
@@ -73,6 +86,7 @@ export class Files {
   readonly leases: Leases;
   readonly grants: Grants;
   readonly devices: Devices;
+  readonly passwords: PasswordHasher;
   readonly now: () => number;
   private readonly o: Options;
   /** Bytes each person's old versions and trash take, kept up to date by every change to either. */
@@ -88,6 +102,7 @@ export class Files {
     this.leases = new Leases(memoryLeases(), { now: this.now });
     this.grants = new Grants(state.grants, { now: this.now });
     this.devices = new Devices(state.devices, { now: this.now });
+    this.passwords = o.passwords ?? new PasswordHasher(LOGIN_PASSWORDS);
     this.keptTotals = this.recountKept();
   }
 
@@ -114,7 +129,7 @@ export class Files {
     if (!/^[a-zA-Z0-9_.@-]{1,64}$/.test(id)) throw new Denied('a login name is 1 to 64 letters, digits, dots, dashes, underscores or @', 400);
     if (this.state.doc.people[id]) throw new Exists(id);
     if (password.length < 10) throw new Denied('a password needs at least 10 characters', 400);
-    const p: Person = { id, display: o.display ?? id, passwordHash: await hashPassword(password), quota: o.quota === undefined ? (this.o.defaultQuota ?? null) : o.quota, admin: !!o.admin, groups: o.groups ?? [], ...(o.email ? { email: o.email } : {}), created: this.now() };
+    const p: Person = { id, display: o.display ?? id, passwordHash: await this.passwords.hash(password), quota: o.quota === undefined ? (this.o.defaultQuota ?? null) : o.quota, admin: !!o.admin, groups: o.groups ?? [], ...(o.email ? { email: o.email } : {}), created: this.now() };
     this.state.doc.people[id] = p;
     this.state.mark('people', id);
     await this.tree.root(id);
@@ -144,7 +159,7 @@ export class Files {
     const p = this.state.doc.people[id];
     if (!p) throw new NotFound(id);
     if (password.length < 10) throw new Denied('a password needs at least 10 characters', 400);
-    const hash = await hashPassword(password);
+    const hash = await this.passwords.hash(password);
     const now = this.state.doc.people[id]!;
     this.state.doc.people[id] = { ...now, passwordHash: hash, epoch: (now.epoch ?? 0) + 1 };
     this.state.mark('people', id);
@@ -227,30 +242,32 @@ export class Files {
     if (node.owner === user && node.props?.[FAVORITE] !== undefined) await this.tree.setProps(node.owner, await this.tree.pathOf(node), {}, [FAVORITE]);
   }
 
-  /** A login name and either the person's password or one of their app passwords. */
   /**
-   * A login password is checked with a deliberately slow hash; a success is remembered for five minutes, keyed by a
-   * fast hash of the password and the stored hash, so a changed password or a removed person signs nothing in.
+   * A login name and either the person's password or one of their app passwords. The login password goes through the
+   * password-hash block every time: a login that does not exist, or a disabled one, is checked against nothing at the
+   * same cost, so how long a refusal takes does not tell which accounts exist. A hash in the earlier form is checked
+   * as it was made and replaced on that sign-in; a hash below the configured cost is replaced the same way.
    */
-  private readonly recent = new Map<string, number>();
-
   async signIn(user: string, password: string): Promise<{ person: Person; device?: number }> {
     const p = this.person(user);
-    if (!p) throw new NotSignedIn();
-    try {
-      const d = await this.devices.verify(user, password);
-      return { person: p, device: d.id };
-    } catch {
-      const key = createHash('sha256').update(`${user}\u0000${p.passwordHash}\u0000${password}`).digest('hex');
-      const until = this.recent.get(key);
-      if (until && until > this.now()) return { person: p };
-      if (await checkPassword(password, p.passwordHash)) {
-        if (this.recent.size > 10_000) this.recent.clear();
-        this.recent.set(key, this.now() + 5 * 60_000);
-        return { person: p };
-      }
-      throw new NotSignedIn();
+    if (p) {
+      const d = await this.devices.verify(user, password).catch(() => undefined);
+      if (d) return { person: p, device: d.id };
     }
+    let rehash: string | undefined;
+    if (p && EARLIER.test(p.passwordHash)) {
+      if (!(await checkPassword(password, p.passwordHash))) throw new NotSignedIn();
+      rehash = await this.passwords.hash(password);
+    } else {
+      const v = await this.passwords.verify(password, p?.passwordHash);
+      if (!v.ok || !p) throw new NotSignedIn();
+      rehash = v.rehash;
+    }
+    if (rehash) {
+      this.state.doc.people[user] = { ...this.state.doc.people[user]!, passwordHash: rehash };
+      this.state.mark('people', user);
+    }
+    return { person: this.state.doc.people[user]! };
   }
 
   // ---------------------------------------------------------------- space
