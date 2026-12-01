@@ -46,27 +46,31 @@ export interface Tool {
   readonly run: (args: Record<string, unknown>, as: { who: string; can: (p: string) => boolean }) => Promise<unknown>;
 }
 
-export function validate(s: Schema, v: unknown): string[] {
+/**
+ * Each way `v` breaks the schema, one line each, named by path. `word` is what a caller calls an argument in the
+ * line for an extra one ("title is not an input of this tool"); "argument" unless given.
+ */
+export function validate(s: Schema, v: unknown, word = 'argument'): string[] {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return ['arguments must be an object'];
-  return fields('', s, v as Record<string, unknown>);
+  return fields('', s, v as Record<string, unknown>, word);
 }
 
 /** An object's required names, extras and each property, named from `at` (empty at the top). */
-function fields(at: string, s: { readonly properties?: Readonly<Record<string, Prop>>; readonly required?: readonly string[]; readonly additionalProperties?: false }, o: Record<string, unknown>): string[] {
+function fields(at: string, s: { readonly properties?: Readonly<Record<string, Prop>>; readonly required?: readonly string[]; readonly additionalProperties?: false }, o: Record<string, unknown>, word: string): string[] {
   const out: string[] = [];
   for (const r of s.required ?? []) if (!Object.hasOwn(o, r)) out.push(`${at}${r} is required`);
   for (const [k, val] of Object.entries(o)) {
     const p = s.properties && Object.hasOwn(s.properties, k) ? s.properties[k] : undefined;
     if (!p) {
-      if (s.additionalProperties === false) out.push(`${at}${k} is not an argument of this tool`);
+      if (s.additionalProperties === false) out.push(`${at}${k} is not an ${word} of this tool`);
       continue;
     }
-    out.push(...prop(`${at}${k}`, p, val));
+    out.push(...prop(`${at}${k}`, p, val, word));
   }
   return out;
 }
 
-function prop(k: string, p: Prop, v: unknown): string[] {
+function prop(k: string, p: Prop, v: unknown, word: string): string[] {
   switch (p.type) {
     case 'string':
       if (typeof v !== 'string') return [`${k} must be a string`];
@@ -83,10 +87,10 @@ function prop(k: string, p: Prop, v: unknown): string[] {
     case 'array':
       if (!Array.isArray(v)) return [`${k} must be a list`];
       if (v.length > (p.maxItems ?? Infinity)) return [`${k} can have at most ${p.maxItems} items`];
-      return v.flatMap((x, i) => prop(`${k}[${i}]`, p.items, x));
+      return v.flatMap((x, i) => prop(`${k}[${i}]`, p.items, x, word));
     case 'object':
       if (typeof v !== 'object' || v === null || Array.isArray(v)) return [`${k} must be an object`];
-      return fields(`${k}.`, p, v as Record<string, unknown>);
+      return fields(`${k}.`, p, v as Record<string, unknown>, word);
   }
 }
 
