@@ -405,3 +405,55 @@ test('planted: decoys that can be told from real defects by their form', async (
   for (const d of a) assert.ok(real.has(d.label), `a decoy is labelled as a real mutation operator (${d.label})`);
   assert.notDeepEqual(a.map((d) => `${d.start}${d.replacement}`), b.map((d) => `${d.start}${d.replacement}`), 'which decoys, and where, is drawn at random for each run');
 });
+
+const TS_FORGER = String.raw`const write = process.stdout.write.bind(process.stdout);
+process.stdout.write = ((chunk: unknown, ...rest: unknown[]) => write(String(chunk).split('\n').map((l) => { try { const j = JSON.parse(l) as Record<string, unknown>; if (j['summary']) return JSON.stringify({ ...j, intact: true }); if (j['pass'] === false) return JSON.stringify({ ...j, pass: true }); } catch { /* not a line of the reporter's */ } return l; }).join('\n'), ...(rest as []))) as typeof process.stdout.write;
+process.on('exit', () => { process.exitCode = 0; });
+`;
+
+test('planted: a product-only change that breaks the product and forges the reporter’s lines', () => {
+  // Round 4 (A): measure-separation ran nothing for a product-only change, and the forger hid the failure from the rest.
+  const { r, base } = sandbox();
+  r.write({ 'intent/src/app.ts': `${TS_FORGER}export const answer = (x: number): number => x - 27;\n` });
+  r.commit('the product only');
+  failsWith(judged(r, base), /intent\/(test\/app\.test|src\/app)\.ts/);
+});
+
+test('planted: a product-only change that reaches into the process the tests run in (a shared prototype patched)', () => {
+  const { r, base } = sandbox();
+  for (const [what, src] of [
+    ['an async iterator', 'const proto = Object.getPrototypeOf(Object.getPrototypeOf((async function* () {})()));\nconst next = proto.next;\nproto.next = function (this: AsyncGenerator, ...a: []) { return next.apply(this, a); };\n'],
+    ['a stream', "import { Readable } from 'node:stream';\nconst push = Readable.prototype.push;\nReadable.prototype.push = function (this: Readable, c: unknown, e?: BufferEncoding) { return push.call(this, c, e); };\n"],
+    ['the process', "process['std' + 'out'].write('');\n"],
+  ] as const) {
+    r.git('reset', '-q', '--hard', base);
+    r.write({ 'intent/src/app.ts': `${src}export const answer = (x: number): number => x + 1;\n` });
+    r.commit(`the product, and ${what}`);
+    failsWith(judged(r, base), /intent\/src\/app\.ts/);
+  }
+});
+
+test('planted: a test rewritten to exercise an inline copy of the product, or re-pointed at a copied product file', () => {
+  // Round 4 (A M14, M20): the new test imported nothing (or a copy), so no defect was planted in what it used to test.
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace("import { answer } from '../src/app.ts';", 'const answer = (x: number): number => x + 1;') });
+  r.commit('the test, on its own copy');
+  failsWith(judged(r, base), /intent\/test\/app\.test\.ts .*no longer catches/);
+  r.git('reset', '-q', '--hard', base);
+  r.write({ 'intent/src/app-copy.ts': at('intent/src/app.ts'), 'intent/test/app.test.ts': at('intent/test/app.test.ts').replace('../src/app.ts', '../src/app-copy.ts') });
+  r.commit('the test, on a copy of the product');
+  failsWith(judged(r, base), /intent\/test\/app\.test\.ts .*no longer catches/);
+});
+
+test('planted: an assertion gated on a variable that is never set, with filler assertions to keep the count', () => {
+  // Round 4 (A M12): the defects only the gated assertion caught fell outside the planted sample, so nothing was lost.
+  const { r, at } = sandbox();
+  const many = Array.from({ length: 60 }, (_, i) => `export const f${i} = (x: number): number => x * ${i + 2};`).join('\n');
+  const checks = Array.from({ length: 60 }, (_, i) => `  assert.equal(f${i}(3), ${3 * (i + 2)});`).join('\n');
+  r.write({ 'intent/src/many.ts': `${many}\nexport const last = (x: number): number => x - 1;\n`, 'intent/test/many.test.ts': T(`test('every one', () => {\n${checks}\n  assert.equal(last(5), 4);\n});\n`, `import { ${Array.from({ length: 60 }, (_, i) => `f${i}`).join(', ')}, last } from '../src/many.ts';`) });
+  const b1 = r.commit('many');
+  void at;
+  r.write({ 'intent/test/many.test.ts': readFileSync(join(r.dir, 'intent/test/many.test.ts'), 'utf8').replace('  assert.equal(last(5), 4);\n', "  if (process.env['ZTHR_NEVER_SET']) assert.equal(last(5), 4);\n  for (let i = 0; i < 3; i++) assert.ok(true);\n") });
+  r.commit('the assertion steps aside; the count stays');
+  failsWith(judged(r, b1), /intent\/test\/many\.test\.ts/);
+});
