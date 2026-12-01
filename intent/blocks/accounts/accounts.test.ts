@@ -1784,7 +1784,7 @@ test('owed revocations are jobs: one retry at a time, kept across a restart, and
   r.a.restore(r.A, a.rows(A).filter((x) => x.email !== 'owna@a.org'));
   assert.equal(r.a.unrevoked.length, 3, 'nothing owed is forgotten');
   a.resume(ownA.id, A, ben.id);
-  r.a.memberships.find((m) => m.account === r.a.byEmail('ben@a.org')!.id)!.paused = undefined;
+  delete r.a.memberships.find((m) => m.account === r.a.byEmail('ben@a.org')!.id)!.paused;
   fail = false;
   assert.equal(await r.a.retryRevocations(), 0);
   assert.deepEqual(done.sort(), [`${r.a.byEmail('ana@a.org')!.id}@${A}`, `${r.a.byEmail('cy@a.org')!.id}@${A}`].sort(), 'found by address after the restart; ben, resumed since, is not revoked');
