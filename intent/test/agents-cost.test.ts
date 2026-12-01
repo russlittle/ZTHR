@@ -43,3 +43,13 @@ test('only today counts against the day; a case counts across days and months', 
   assert.equal(budgetState(l, 'k-1').caseOver, true);
   assert.equal(budgetState(l, 'k-2').spentCase, 0, 'another case has spent nothing');
 });
+
+test('each charge carries the prices it was made at, and is metered at them: cached input at the cached rate, past spend never re-priced', () => {
+  const l = ledgerOf(mkdtempSync(join(tmpdir(), 'zthr-cost-')), at('2026-11-30T10:00:00.000Z'), undefined);
+  const row = meter(l, 'reviewer', 'hydrogen', { in: 1_000_000, cachedIn: 1_000_000, out: 0 });
+  assert.deepEqual(row.price, PLAN.models['hydrogen']!.price, 'the plan’s prices at the time, kept with the charge');
+  assert.equal(budgetState(l).spentToday, 0.075, 'a million cached tokens at the cached rate of $0.075');
+  const old = { at: '2026-11-30T09:00:00.000Z', role: 'builder', model: 'deepseek-flash', in: 1_000_000, cachedIn: 0, out: 0, usd: 1, price: { in: 1, cachedIn: 0.1, out: 2 } };
+  writeFileSync(join(l.dir, 'spend.jsonl'), `${JSON.stringify(old)}\n`);
+  assert.equal(budgetState(l).spentToday, 1, 'charged at $1 a million then; today’s $0.30 does not change what was spent');
+});
