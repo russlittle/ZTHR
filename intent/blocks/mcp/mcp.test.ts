@@ -385,3 +385,9 @@ test('a tool that is not listed is left out of tools/list, and is still called b
   assert.deepEqual(names, ['shown', 'read_file']);
   assert.deepEqual((await s.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'whose', arguments: {} } }, reader))!.result, { content: [{ type: 'text', text: 'not yours: ask the reviewer' }], isError: false });
 });
+
+test('a caller can name what an argument is in the line for an extra one, at every depth', () => {
+  const s = { type: 'object' as const, properties: { o: { type: 'object' as const, properties: {}, additionalProperties: false as const }, l: { type: 'array' as const, items: { type: 'object' as const, properties: {}, additionalProperties: false as const } } }, additionalProperties: false as const };
+  assert.deepEqual(validate(s, { x: 1, o: { y: 1 }, l: [{ z: 1 }] }, 'input'), ['x is not an input of this tool', 'o.y is not an input of this tool', 'l[0].z is not an input of this tool']);
+  assert.deepEqual(validate(s, { x: 1 }), ['x is not an argument of this tool']);
+});
