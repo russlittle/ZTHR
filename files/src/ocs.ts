@@ -2,34 +2,34 @@
  * The OCS API Nextcloud's apps call alongside WebDAV: what the server can do, who is signed in and their space,
  * sharing, managing people (for admins), and app passwords. Version 1 answers 200 with the outcome in the body;
  * version 2 answers with the real HTTP status. JSON when asked for, XML otherwise.
+ *
+ * Sharing is the ocs-share-api block, over the grants block, with Files' view of each person's files as its
+ * environment. Every other endpoint here is Nextcloud's provisioning and capability wire, which no block answers.
+ * As in Nextcloud, every call but the public capabilities must carry `OCS-APIRequest: true`, so another site cannot
+ * make a signed-in browser call it.
  */
 import { createHash } from 'node:crypto';
-import { ALL, CREATE, READ, type Grant } from '../../intent/blocks/grants/index.ts';
-import { NotFound } from '../../intent/blocks/tree/index.ts';
-import { Denied, type Files } from './app.ts';
-import { fields, header, statusOf, type Reply, type Req } from './http.ts';
+import { ALL } from '../../intent/blocks/grants/index.ts';
+import { OcsShares, toXml, type Env, type Target } from '../../intent/blocks/ocs-share-api/index.ts';
+import { NotFound, type Node } from '../../intent/blocks/tree/index.ts';
+import type { Files } from './app.ts';
+import { fields, header, statusOf, text, type Reply, type Req } from './http.ts';
 import { mimeOf } from './mime.ts';
 
 export const VERSION = { major: 32, minor: 0, micro: 0, string: '32.0.0', edition: '', extendedSupport: false };
 
 type Data = unknown;
 
-function toXml(v: Data, tag: string): string {
-  if (Array.isArray(v)) return `<${tag}>${v.map((x) => toXml(x, 'element')).join('')}</${tag}>`;
-  if (v && typeof v === 'object') return `<${tag}>${Object.entries(v as Record<string, unknown>).map(([k, x]) => toXml(x, /^[a-zA-Z_][\w.-]*$/.test(k) ? k : 'element')).join('')}</${tag}>`;
-  if (v === null || v === undefined || v === '') return `<${tag}/>`;
-  return `<${tag}>${String(v).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]!)}</${tag}>`;
-}
-
+/** The envelope for the endpoints outside sharing; its XML is the ocs-share-api block's writer. */
 export function ocs(r: Req, v: 1 | 2, status: number, data: Data, message = ''): Reply {
   const ok = status >= 200 && status < 300;
-  const code = ok ? (v === 1 ? 100 : 200) : v === 1 ? ({ 400: 400, 401: 997, 403: 403, 404: 998 } as Record<number, number>)[status] ?? 996 : status;
+  const code = ok ? (v === 1 ? 100 : 200) : v === 1 ? ({ 400: 400, 401: 997, 403: 403, 404: 998, 412: 412 } as Record<number, number>)[status] ?? 996 : status;
   // Version 1 carries the paging fields, always empty; version 2 leaves them out, as Nextcloud does.
   const meta = { status: ok ? 'ok' : 'failure', statuscode: code, message: message || (ok ? 'OK' : ''), ...(v === 1 ? { totalitems: '', itemsperpage: '' } : {}) };
   const asJson = r.url.searchParams.get('format') === 'json' || (header(r, 'accept') ?? '').includes('application/json');
   const http = v === 1 ? (status === 401 ? 401 : 200) : status;
   if (asJson) return { status: http, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify({ ocs: { meta, data: ok ? data : [] } }) };
-  return { status: http, headers: { 'content-type': 'text/xml; charset=UTF-8' }, body: `<?xml version="1.0"?>\n<ocs>${toXml(meta, 'meta')}${toXml(ok ? data : [], 'data')}</ocs>\n` };
+  return { status: http, headers: { 'content-type': 'text/xml; charset=UTF-8' }, body: `${toXml({ ocs: { meta, data: ok ? data : [] } })}\n` };
 }
 
 /** The names Files refuses whatever their extension, as the upload-safety block's Windows rule does. */
@@ -86,66 +86,6 @@ export function capabilities(files: Files, signedIn = false) {
   };
 }
 
-const date = (ms: number | undefined) => (ms === undefined ? null : `${new Date(ms).toISOString().slice(0, 10)} 00:00:00`);
-
-/** A share as the API returns it, with paths as the person asking sees them. */
-async function shareJson(files: Files, g: Grant, viewer: string, origin: string) {
-  const node = await files.tree.get(g.resource);
-  const owner = node ? node.owner : g.by;
-  const path = node ? await files.tree.pathOf(node) : '/';
-  const parent = node?.parent ?? null;
-  const viewPath = viewer === owner ? path : `/${node?.name ?? ''}`;
-  return {
-    id: String(g.id),
-    share_type: g.kind === 'person' ? 0 : g.kind === 'group' ? 1 : 3,
-    uid_owner: g.by,
-    displayname_owner: files.person(g.by)?.display ?? g.by,
-    permissions: g.permissions,
-    can_edit: g.by === viewer,
-    can_delete: g.by === viewer || g.to === viewer,
-    stime: Math.floor(g.created / 1000),
-    parent: null,
-    expiration: date(g.expires),
-    token: g.token ?? null,
-    uid_file_owner: owner,
-    note: g.note ?? '',
-    label: g.label ?? '',
-    displayname_file_owner: files.person(owner)?.display ?? owner,
-    path: viewPath,
-    item_type: g.resourceKind,
-    mimetype: g.resourceKind === 'folder' ? 'httpd/unix-directory' : mimeOf(node?.name ?? ''),
-    has_preview: false,
-    item_size: node?.size ?? 0,
-    item_mtime: node?.mtime ?? 0,
-    // What the person asking may do on the item itself; a file is never created in, so it never has create.
-    item_permissions: node ? (await files.permsOn(viewer, node)) & (node.kind === 'file' ? ~CREATE : ALL) : 0,
-    // The owner sees it in their own tree; anyone it is shared with sees it as the root of a shared mount.
-    'is-mount-root': viewer !== owner,
-    'mount-type': viewer === owner ? '' : 'shared',
-    storage_id: `home::${owner}`,
-    storage: 1,
-    item_source: g.resource,
-    file_source: g.resource,
-    file_parent: parent,
-    file_target: `/${node?.name ?? ''}`,
-    share_with: g.kind === 'link' ? (g.passwordHash ? '***redacted***' : null) : (g.to ?? null),
-    share_with_displayname: g.kind === 'link' ? '(Shared link)' : g.kind === 'person' ? (files.person(g.to ?? '')?.display ?? g.to) : g.to,
-    password: g.passwordHash ? '***redacted***' : null,
-    send_password_by_talk: false,
-    url: g.token ? `${origin}/s/${g.token}` : undefined,
-    mail_send: 0,
-    hide_download: 0,
-    attributes: null,
-  };
-}
-
-const dateMs = (s: string | undefined) => {
-  if (!s) return undefined;
-  const t = Date.parse(s.length === 10 ? `${s}T23:59:59Z` : s);
-  if (Number.isNaN(t)) throw new SyntaxError(`"${s}" is not a date`);
-  return t;
-};
-
 export async function ocsRoute(files: Files, r: Req, v: 1 | 2, rest: string, origin: string): Promise<Reply> {
   const me = r.person;
   try {
@@ -157,6 +97,9 @@ export async function ocsRoute(files: Files, r: Req, v: 1 | 2, rest: string, ori
       return { ...out, headers: { ...(out.headers ?? {}), etag } };
     }
     if (!me) return ocs(r, v, 401, [], 'sign in first');
+    if (rest.startsWith('/apps/files_sharing/api/v1/shares')) return await shares(files, r, v, rest, origin);
+    // Nextcloud's check against cross-site requests: a page on another site cannot set this header.
+    if (header(r, 'ocs-apirequest') !== 'true') return ocs(r, v, 412, [], 'CSRF check failed: the OCS-APIRequest header is required');
     if (rest === '/cloud/user' && r.method === 'GET') return ocs(r, v, 200, await userJson(files, me.id));
     if (rest.startsWith('/cloud/users')) return await provisioning(files, r, v, rest.slice('/cloud/users'.length));
     if (rest === '/cloud/groups' && r.method === 'GET') {
@@ -179,7 +122,6 @@ export async function ocsRoute(files: Files, r: Req, v: 1 | 2, rest: string, ori
       const ppl = files.people().filter((p) => p.id !== me.id && (p.id.toLowerCase().includes(q) || p.display.toLowerCase().includes(q))).slice(0, 25);
       return ocs(r, v, 200, { exact: { users: [], groups: [], remotes: [] }, users: ppl.map((p) => ({ label: p.display, value: { shareType: 0, shareWith: p.id } })), groups: [], remotes: [] });
     }
-    if (rest.startsWith('/apps/files_sharing/api/v1/shares')) return await shares(files, r, v, rest.slice('/apps/files_sharing/api/v1/shares'.length), origin);
     return ocs(r, v, 404, [], 'no such endpoint');
   } catch (e) {
     const s = statusOf(e);
@@ -300,60 +242,60 @@ export function quotaBytes(s: string): number | null {
   return Math.round(Number(m[1]) * mult);
 }
 
+/** Where an item sits in a person's own view: their own path, or under the name it is mounted at for them. */
+async function viewPath(files: Files, viewer: string, node: Node): Promise<string> {
+  const full = await files.tree.pathOf(node);
+  if (node.owner === viewer) return full;
+  for (const m of await files.mounts(viewer)) {
+    const base = await files.tree.pathOf(m.node);
+    if (full === base || full.startsWith(`${base}/`)) return `/${m.name}${full.slice(base.length)}`;
+  }
+  return `/${node.name}`;
+}
+
+/** Files' view of people and their files, as the ocs-share-api block asks for it. */
+export function shareEnv(files: Files): Env {
+  const target = async (node: Node, path: string): Promise<Target> => ({ id: node.id, kind: node.kind, path, owner: node.owner, mimetype: node.kind === 'folder' ? 'httpd/unix-directory' : (node.mime ?? mimeOf(node.name)), size: node.size, mtime: node.mtime, parent: node.parent });
+  // An item whose owner is gone or disabled is not there to share, as its public links stop working too.
+  const live = async (id: number) => {
+    const n = await files.tree.get(id);
+    return n && files.person(n.owner) ? n : undefined;
+  };
+  return {
+    find: async (user, path) => {
+      const p = path.normalize('NFC');
+      const { node } = await files.resolve(user, p);
+      return node && files.person(node.owner) ? target(node, p) : undefined;
+    },
+    byId: async (id, viewer) => {
+      const n = await live(id);
+      return n && target(n, viewer === undefined ? await files.tree.pathOf(n) : await viewPath(files, viewer, n));
+    },
+    permissionsOf: async (user, id) => {
+      const n = await live(id);
+      return n ? files.permsOn(user, n) : 0;
+    },
+    children: async (id) => {
+      const n = await live(id);
+      return n ? (await files.tree.list(n)).map((c) => c.id) : [];
+    },
+    userExists: async (id) => !!files.person(id),
+    groupExists: async (id) => files.people().some((p) => !p.disabled && p.groups.includes(id)),
+    groupsOf: async (id) => files.person(id)?.groups ?? [],
+    displayName: async (id) => files.state.doc.people[id]?.display ?? id,
+  };
+}
+
+/** The sharing API, answered by the ocs-share-api block for the signed-in person. */
 async function shares(files: Files, r: Req, v: 1 | 2, rest: string, origin: string): Promise<Reply> {
-  const me = r.person!;
-  const id = rest.split('/').filter(Boolean)[0];
-  if (!id) {
-    if (r.method === 'GET') {
-      const q = r.url.searchParams;
-      let list: Grant[];
-      if (q.get('shared_with_me') === 'true') list = await files.sharesWith(me.id);
-      else {
-        list = await files.sharesBy(me.id);
-        const path = q.get('path');
-        if (path) {
-          const { node } = await files.resolve(me.id, path);
-          if (!node) throw new NotFound(path);
-          const kids = q.get('subfiles') === 'true' ? new Set((await files.tree.list(node)).map((n) => n.id)) : new Set([node.id]);
-          // Others' shares on the same items are listed only to whoever owns them, as Nextcloud does.
-          list = (await files.grants.live((g) => kids.has(g.resource))).filter((g) => g.by === me.id || (q.get('reshares') === 'true' && node.owner === me.id));
-        }
-      }
-      return ocs(r, v, 200, await Promise.all(list.map((g) => shareJson(files, g, me.id, origin))));
-    }
-    if (r.method === 'POST') {
-      const f = await fields(r);
-      const type = Number(f['shareType']);
-      const kind = type === 0 ? 'person' : type === 1 ? 'group' : type === 3 ? 'link' : null;
-      if (!kind) return ocs(r, v, 400, [], 'shares are with a person (0), a group (1) or by link (3)');
-      const exp = dateMs(f['expireDate']);
-      const g = await files.share(me.id, f['path'] ?? '', { kind, ...(f['shareWith'] ? { to: f['shareWith'] } : {}), ...(f['permissions'] ? { permissions: Number(f['permissions']) } : kind === 'link' ? { permissions: READ } : {}), ...(f['password'] ? { password: f['password'] } : {}), ...(exp !== undefined ? { expires: exp } : {}), ...(f['note'] ? { note: f['note'] } : {}), ...(f['label'] ? { label: f['label'] } : {}) });
-      return ocs(r, v, 200, await shareJson(files, g, me.id, origin));
-    }
-    return ocs(r, v, 405, [], 'not allowed');
-  }
-  const g = await files.grants.get(Number(id));
-  const node = g ? await files.tree.get(g.resource) : undefined;
-  const mine = g && (g.by === me.id || node?.owner === me.id);
-  const toMe = g && (g.to === me.id || (g.kind === 'group' && !!g.to && me.groups.includes(g.to)));
-  if (!g || (!mine && !toMe)) return ocs(r, v, 404, [], 'no such share');
-  if (r.method === 'GET') return ocs(r, v, 200, [await shareJson(files, g, me.id, origin)]);
-  if (r.method === 'DELETE') {
-    if (mine) await files.grants.revoke(g.id, g.by);
-    else if (g.kind === 'person') await files.state.grants.delete(g.id);
-    else throw new Denied('a group share cannot be left by one member');
-    return ocs(r, v, 200, []);
-  }
-  if (r.method === 'PUT') {
-    if (!mine) return ocs(r, v, 403, [], 'only whoever shared it changes a share');
-    const f = await fields(r);
-    // What the giver may give is what they have on the node now, never more; the owner's path means nothing in a
-    // resharer's view, so it is worked out from the node and the grants that reach them.
-    if (!node) return ocs(r, v, 404, [], 'what was shared is gone');
-    const has = await files.permsOn(g.by, node);
-    const exp = f['expireDate'] === '' ? null : dateMs(f['expireDate']);
-    const next = await files.grants.update(g.id, g.by, has, { ...(f['permissions'] ? { permissions: Number(f['permissions']) } : {}), ...(f['password'] !== undefined ? { password: f['password'] === '' ? null : f['password'] } : {}), ...(exp !== undefined ? { expires: exp } : {}), ...(f['note'] !== undefined ? { note: f['note'] } : {}), ...(f['label'] !== undefined ? { label: f['label'] } : {}) });
-    return ocs(r, v, 200, await shareJson(files, next, me.id, origin));
-  }
-  return ocs(r, v, 405, [], 'not allowed');
+  const api = new OcsShares(files.grants, shareEnv(files), { baseUrl: origin, now: files.now });
+  const out = await api.handle({
+    method: r.method,
+    path: `/ocs/v${v}.php${rest}`,
+    query: Object.fromEntries(r.url.searchParams),
+    ...(r.method === 'GET' || r.method === 'HEAD' ? {} : { body: await text(r) }),
+    headers: r.headers,
+    user: r.person!.id,
+  });
+  return out;
 }
