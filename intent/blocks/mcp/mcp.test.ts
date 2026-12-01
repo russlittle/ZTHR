@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BoundedLog, PROTOCOL, Server, validate, type CallLog, type Tool } from './index.ts';
+import { BoundedLog, PROTOCOL, Server, ToolError, validate, type CallLog, type Resource, type Tool } from './index.ts';
 
 const files = new Map([['/a.txt', 'hello']]);
 const tools: Tool[] = [
@@ -284,4 +284,104 @@ test('a successful call is logged as ok, with the time it was made and who made 
   const s = new Server({ name: 'f', version: '1' }, tools, () => new Date('2026-11-26T01:02:03Z'));
   await s.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read_file', arguments: { path: '/a.txt' } } }, reader);
   assert.deepEqual(s.log, [{ at: '2026-11-26T01:02:03.000Z', who: 'agent-for-ana', tool: 'read_file', ok: true, outcome: 'ok' }]);
+});
+
+test('a nested object is checked for being an object, its required names, its extras and each property, named by its path', () => {
+  const s = { type: 'object' as const, properties: {
+    reading: { type: 'object' as const },
+    finding: { type: 'object' as const, properties: { what: { type: 'string' as const, maxLength: 3 }, line: { type: 'integer' as const, minimum: 1 } }, required: ['what'], additionalProperties: false as const },
+    open: { type: 'object' as const, properties: { a: { type: 'boolean' as const } } },
+    findings: { type: 'array' as const, items: { type: 'object' as const, properties: { what: { type: 'string' as const } }, required: ['what'] } },
+  } };
+  assert.deepEqual(validate(s, { reading: { anything: [1, { x: null }] } }), [], 'an object with no properties listed takes any object');
+  for (const v of [null, [], 'x', 5, true]) assert.deepEqual(validate(s, { reading: v }), ['reading must be an object'], JSON.stringify(v));
+  assert.deepEqual(validate(s, { finding: { line: 0, extra: 1 } }), ['finding.what is required', 'finding.line must be between 1 and ∞', 'finding.extra is not an argument of this tool']);
+  assert.deepEqual(validate(s, { finding: { what: 'long' } }), ['finding.what can be at most 3 characters']);
+  assert.deepEqual(validate(s, { finding: JSON.parse('{"what":"a","__proto__":1,"toString":2}') }), ['finding.__proto__ is not an argument of this tool', 'finding.toString is not an argument of this tool']);
+  assert.deepEqual(validate(s, { open: { a: 'yes', b: 1 } }), ['open.a must be true or false'], 'extras are allowed unless refused');
+  assert.deepEqual(validate(s, { findings: [{ what: 'x' }, {}, 3] }), ['findings[1].what is required', 'findings[2] must be an object']);
+  assert.deepEqual(validate({ type: 'object', properties: { o: { type: 'object', required: ['k'] } } }, { o: {} }), ['o.k is required'], 'required names hold even with no properties listed');
+});
+
+const guide: Resource = { uri: 'srv://guide', name: 'guide', title: 'The guide', mimeType: 'text/markdown', description: 'Read it first.', read: () => `# Guide ${reads++}` };
+let reads = 0;
+
+test('a server with resources lists them, reads them fresh each time, and says it has them', async () => {
+  const notes: Resource = { uri: 'srv://notes', name: 'notes', mimeType: 'application/json', read: () => '{}' };
+  const s = new Server({ name: 'f', version: '1', title: 'F' }, tools, undefined, {}, { resources: [guide, notes], instructions: 'Read srv://guide first.' });
+  const init = (await s.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, reader))!.result;
+  assert.deepEqual(init, { protocolVersion: PROTOCOL, capabilities: { tools: { listChanged: false }, resources: { listChanged: false } }, serverInfo: { name: 'f', version: '1', title: 'F' }, instructions: 'Read srv://guide first.' });
+  assert.deepEqual((await s.handle({ jsonrpc: '2.0', id: 2, method: 'resources/list' }, reader))!.result, { resources: [{ uri: 'srv://guide', name: 'guide', title: 'The guide', mimeType: 'text/markdown', description: 'Read it first.' }, { uri: 'srv://notes', name: 'notes', mimeType: 'application/json' }] });
+  reads = 0;
+  assert.deepEqual(await s.handle({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: 'srv://guide' } }, reader), { jsonrpc: '2.0', id: 3, result: { contents: [{ uri: 'srv://guide', mimeType: 'text/markdown', text: '# Guide 0' }] } });
+  assert.equal(((await s.handle({ jsonrpc: '2.0', id: 4, method: 'resources/read', params: { uri: 'srv://guide' } }, reader))!.result as { contents: { text: string }[] }).contents[0]!.text, '# Guide 1');
+  assert.deepEqual(await s.handle({ jsonrpc: '2.0', id: 5, method: 'resources/read', params: { uri: 'srv://none' } }, reader), { jsonrpc: '2.0', id: 5, error: { code: -32002, message: 'no resource srv://none' } });
+  assert.deepEqual((await s.handle({ jsonrpc: '2.0', id: 6, method: 'resources/read', params: { uri: 'x'.repeat(300) } }, reader))!.error!.message, `no resource ${'x'.repeat(200)}`);
+  assert.deepEqual((await s.handle({ jsonrpc: '2.0', id: 7, method: 'resources/read' }, reader))!.error, { code: -32002, message: 'no resource undefined' });
+  assert.throws(() => new Server({ name: 'f', version: '1' }, tools, undefined, {}, { resources: [guide, { ...notes, uri: 'srv://guide' }] }), /srv:\/\/guide: a resource is offered twice/);
+});
+
+test('a server without resources has no resource methods and does not claim them; without instructions it gives none', async () => {
+  const s = new Server({ name: 'f', version: '1' }, tools, undefined, {}, { resources: [] });
+  const init = (await s.handle({ jsonrpc: '2.0', id: 1, method: 'initialize' }, reader))!.result as Record<string, unknown>;
+  assert.deepEqual(init.capabilities, { tools: { listChanged: false } });
+  assert.equal('instructions' in init, false);
+  assert.deepEqual((await s.handle({ jsonrpc: '2.0', id: 2, method: 'resources/list' }, reader))!.error, { code: -32601, message: 'no method resources/list' });
+  assert.deepEqual((await s.handle({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: 'srv://guide' } }, reader))!.error, { code: -32601, message: 'no method resources/read' });
+  assert.deepEqual(await s.handle({ jsonrpc: '2.0', id: 4, method: 'prompts/list' }, reader), { jsonrpc: '2.0', id: 4, error: { code: -32601, message: 'no method prompts/list' } });
+  assert.equal('instructions' in ((await new Server({ name: 'f', version: '1' }, tools, undefined, {}, { instructions: '' }).handle({ jsonrpc: '2.0', id: 1, method: 'initialize' }, reader))!.result as object), false);
+});
+
+test('the protocol answered is the one the client asked for when the server speaks it, otherwise the server’s first', async () => {
+  const s = new Server({ name: 'f', version: '1' }, tools, undefined, {}, { protocols: ['2026-07-28', '2025-06-18'] });
+  const v = async (asked: unknown) => ((await s.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: asked } }, reader))!.result as { protocolVersion: string }).protocolVersion;
+  assert.equal(await v('2025-06-18'), '2025-06-18');
+  assert.equal(await v('2026-07-28'), '2026-07-28');
+  assert.equal(await v('2024-11-05'), '2026-07-28');
+  assert.equal(await v(undefined), '2026-07-28');
+  assert.equal(await v(['2025-06-18']), '2026-07-28', 'only a version itself is matched');
+  const plain = new Server({ name: 'f', version: '1' }, tools);
+  assert.equal(((await plain.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2026-07-28' } }, reader))!.result as { protocolVersion: string }).protocolVersion, PROTOCOL);
+  assert.throws(() => new Server({ name: 'f', version: '1' }, tools, undefined, {}, { protocols: [] }), /at least one protocol version/);
+});
+
+test('a tool says whether it is destructive, idempotent or reaches outside, when it knows', async () => {
+  const t = (o: Partial<Tool>): Tool => ({ name: 'x', title: 'X', description: 'x', inputSchema: { type: 'object', properties: {} }, run: async () => 1, ...o });
+  const ann = async (o: Partial<Tool>) => (((await new Server({ name: 'f', version: '1' }, [t(o)]).handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, reader))!.result as { tools: { annotations: unknown }[] }).tools[0]!.annotations);
+  assert.deepEqual(await ann({}), { readOnlyHint: false, destructiveHint: true });
+  assert.deepEqual(await ann({ destructive: false, idempotent: false, openWorld: false }), { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
+  assert.deepEqual(await ann({ readOnly: true, destructive: true, idempotent: true, openWorld: true }), { readOnlyHint: true, destructiveHint: true, idempotentHint: true, openWorldHint: true });
+});
+
+test('a tool can refuse with a body the agent reads as structured content; any other failure has none', async () => {
+  const refusing = (e: unknown): Tool => ({ name: 'r', title: 'R', description: 'r', inputSchema: { type: 'object', properties: {} }, run: async () => { throw e; } });
+  const call = async (e: unknown) => (await new Server({ name: 'f', version: '1' }, [refusing(e)], () => new Date('2026-11-30T00:00:00Z')).handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'r', arguments: {} } }, reader))!.result;
+  const body = { refused: 'not yours', instead: 'ask the owner' };
+  assert.deepEqual(await call(new ToolError('{"refused":"not yours"}', body)), { content: [{ type: 'text', text: '{"refused":"not yours"}' }], structuredContent: body, isError: true });
+  assert.deepEqual(await call(new ToolError('plain')), { content: [{ type: 'text', text: 'plain' }], isError: true });
+  assert.deepEqual(await call(Object.assign(new Error('other'), { structured: body })), { content: [{ type: 'text', text: 'other' }], isError: true });
+  const e = new ToolError('m', body);
+  assert.ok(e instanceof Error);
+  assert.equal(e.name, 'ToolError');
+  assert.equal(e.message, 'm');
+  const s = new Server({ name: 'f', version: '1' }, [refusing(e)], () => new Date('2026-11-30T00:00:00Z'));
+  await s.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'r', arguments: {} } }, reader);
+  assert.deepEqual(s.log, [{ at: '2026-11-30T00:00:00.000Z', who: 'agent-for-ana', tool: 'r', ok: false, outcome: 'error', error: 'm' }]);
+});
+
+test('a call naming a tool by something that is not a name finds no tool', async () => {
+  const s = new Server({ name: 'f', version: '1' }, tools);
+  for (const name of [5, null, ['read_file'], { toString: () => 'read_file' }]) {
+    const r = await s.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { path: '/a.txt' } } }, reader);
+    assert.equal(r!.error!.code, -32602, String(name));
+  }
+});
+
+test('a tool that is not listed is left out of tools/list, and is still called by name', async () => {
+  const hidden: Tool = { name: 'whose', title: 'Whose', description: 'says whose it is', listed: false, inputSchema: { type: 'object', properties: {} }, run: async () => 'not yours: ask the reviewer' };
+  const shown: Tool = { ...hidden, name: 'shown', listed: true };
+  const s = new Server({ name: 'f', version: '1' }, [hidden, shown, tools[0]!]);
+  const names = ((await s.handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, reader))!.result as { tools: { name: string }[] }).tools.map((t) => t.name);
+  assert.deepEqual(names, ['shown', 'read_file']);
+  assert.deepEqual((await s.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'whose', arguments: {} } }, reader))!.result, { content: [{ type: 'text', text: 'not yours: ask the reviewer' }], isError: false });
 });
