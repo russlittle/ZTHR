@@ -84,3 +84,20 @@ test('a sender takes back an earlier correction by choosing the recommendation a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('an untouched item with no recommendation is unanswered, never an answer, whatever the page shows', () => {
+  const words: Item = { id: 'w', kind: 'text', label: 'Office', why: 'Names.' };
+  const long: Item = { id: 'l', kind: 'longtext', label: 'More', why: 'More.' };
+  const many: Item = { id: 'm', kind: 'choices', label: 'Languages', why: 'Words.', options: ['English', 'Spanish'] };
+  for (const i of [words, long]) {
+    assert.deepEqual(pageReply(i, { value: '' }), { state: 'default' }, i.kind);
+    assert.deepEqual(pageReply(i, { value: '   ', chosen: false }), { state: 'default' }, i.kind);
+    assert.deepEqual(pageReply(i, { value: 'typed by no one' }), { state: 'default' }, i.kind);
+    assert.deepEqual(pageReply(i, { value: 'COAR', chosen: true }), { state: 'given', value: 'COAR' }, i.kind);
+    assert.deepEqual(pageReply(i, { value: '', note: 'see the bursar' }), { state: 'given', value: '', note: 'see the bursar' }, i.kind);
+  }
+  assert.deepEqual(pageReply(many, { value: [] }), { state: 'default' });
+  assert.deepEqual(pageReply(many, { value: ['English'] }), { state: 'default' });
+  assert.deepEqual(pageReply(many, { value: ['English'], chosen: true }), { state: 'given', value: ['English'] });
+  assert.deepEqual(pageReply(many, { value: [], chosen: true }), { state: 'given', value: [] });
+});
