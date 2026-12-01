@@ -17,6 +17,10 @@
  *   intent station --workspace dir --out dir [--revision n] [--signed sig.json] [--measurement-only]
  *   intent floor ship-check --into dir      exit 0 only for a build from a released, signed setup, every order accepted
  *
+ * Block certification, held to certification/STANDARD.md (see src/certify.ts):
+ *   intent certify check [--json] [--write-gaps]   derive every block's state; refuse records that claim more
+ *   intent certify exports <block>                 the exports and public functions a certifier must cover
+ *
  * For the agents that run the factory, see src/agents/cli.ts:
  *   intent agents serve|guide|tools|proposals|sign|decline|verify ...
  */
@@ -37,6 +41,10 @@ if (cmd === 'agents') {
   // The server runs until its client closes standard input.
   if (code < 0) await new Promise<void>((done) => process.stdin.on('end', done));
   process.exit(Math.max(code, 0));
+}
+if (cmd === 'certify') {
+  const { certifyCli } = await import('./certify.ts');
+  process.exit(certifyCli(rest));
 }
 if (cmd === 'intake') {
   const { intakeCli } = await import('./intake-cli.ts');
