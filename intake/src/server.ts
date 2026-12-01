@@ -6,7 +6,8 @@
  *   POST /v1/<form>/files?item=<id>&name=<file name>   the bytes as the body; answers the key and what it found
  *   POST /v1/<form>/submit                             the reply as JSON; answers when it was received
  *   GET  /health                                       readiness of every store, and the revision (not /healthz, which
- *                                                      Cloud Run keeps for itself); 503 when a store does not answer
+ *                                                      Cloud Run keeps for itself); 503 when a store does not answer,
+ *                                                      naming the store, with the reason in the log; limited per address
  *
  * Every file is checked before a byte is kept: the name (uploadsafe), the kind the item asks for, the size, what
  * its first bytes really are (a program is refused whatever it is called), and, where its text can be read
@@ -126,8 +127,12 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
     try {
       const url = new URL(req.url ?? '/', 'http://intake');
       if (req.method === 'GET' && url.pathname === '/health') {
+        limiter.take(address(req));
         const r = await readiness(checks);
-        return send(r.status === 'down' ? 503 : 200, { ...r, revision: o.revision ?? 'unknown' });
+        const failed = r.checks.filter((c) => !c.ok);
+        if (failed.length) log.warn('intake: a store is not ready', { checks: failed });
+        // Which store, and whether it answered; why it did not is for the log, not for anyone who asks.
+        return send(r.status === 'down' ? 503 : 200, { status: r.status, checks: r.checks.map((c) => ({ name: c.name, ok: c.ok, ms: c.ms })), revision: o.revision ?? 'unknown' });
       }
       if (req.method === 'OPTIONS') {
         if (asked.action !== 'preflight') return send(403, { error: 'this page may not send here' });

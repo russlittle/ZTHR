@@ -56,11 +56,13 @@ export interface Settings {
   readonly revision: string;
 }
 
-/** The settings, checked together, so one start shows everything wrong. */
+/** The settings, checked together, so one start shows everything wrong, the rule that joins two of them included. */
 export async function settings(env: Readonly<Record<string, string | undefined>>, production: boolean): Promise<Settings> {
-  const v = await load(SETTINGS, env, { get: async () => undefined }, { production });
+  const joined = env['INTAKE_STORE']?.trim() === 'gcs' && !env['INTAKE_BUCKET']?.trim() ? ['INTAKE_BUCKET is needed with INTAKE_STORE=gcs'] : [];
+  const v = await load(SETTINGS, env, { get: async () => undefined }, { production }).catch((e: unknown) => {
+    throw e instanceof Unsafe ? new Unsafe([...e.problems, ...joined]) : e;
+  });
+  if (joined.length) throw new Unsafe(joined);
   const store = v['INTAKE_STORE'] as Settings['store'];
-  // The one rule that joins two settings.
-  if (store === 'gcs' && v['INTAKE_BUCKET'] === undefined) throw new Unsafe(['INTAKE_BUCKET is needed with INTAKE_STORE=gcs']);
   return { store, bucket: v['INTAKE_BUCKET'] as string | undefined, dir: String(v['INTAKE_DIR']), origins: v['INTAKE_ORIGINS'] as readonly string[], proxyHops: Number(v['INTAKE_PROXY_HOPS']), port: Number(v['PORT']), revision: String(v['K_REVISION']) };
 }
