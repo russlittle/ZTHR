@@ -13,7 +13,9 @@
  * Regular expressions are refused when they could backtrack catastrophically (nested quantifiers, lookarounds,
  * back-references) or are long. Every decision carries its reasons and a log entry; a bounded decision log keeps the
  * recent ones, with the query string never recorded; explain() shows every rule and why it did or did not match.
- * clientIp() picks the real client address from X-Forwarded-For by skipping only the proxies you trust.
+ * clientIp() picks the real client address from X-Forwarded-For by skipping only the proxies you trust, and
+ * clientIpByHops() by counting the proxies in front when they cannot be named; neither believes an entry that is not
+ * an IP address.
  * Out of scope: authenticating anyone (sessions, oidc), the HTTP plumbing of the forward-auth call, and rate limiting.
  */
 
@@ -224,6 +226,19 @@ export function clientIp(forwardedFor: string | undefined, connecting: string, t
     if (!trusted(ip)) return ip;
   }
   return chain[0] && ipParse(chain[0]) ? chain[0] : connecting;
+}
+
+/**
+ * The client address when the proxies in front are known by count rather than by address (Cloud Run's front end,
+ * say): each appends the address it saw, so the client's is that many entries from the right of X-Forwarded-For.
+ * Believed only when it is an IP address; otherwise, and with no proxy or too few entries, the connecting address.
+ */
+export function clientIpByHops(forwardedFor: string | undefined, connecting: string, hops: number): string {
+  if (!Number.isInteger(hops) || hops < 0) throw new AccessPolicyError('hops is a whole number, 0 or more');
+  if (hops === 0) return connecting;
+  const chain = (forwardedFor ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const ip = chain[chain.length - hops];
+  return ip !== undefined && ipParse(ip) ? ip : connecting;
 }
 
 function globToMatch(pattern: string): (s: string) => boolean {
