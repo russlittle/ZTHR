@@ -1195,7 +1195,7 @@
       "name": "mcp",
       "purpose": "Agent tools over the Model Context Protocol: a JSON-RPC 2.0 handler with initialize, tools/list and tools/call, schema-checked arguments with nested objects, per-person permissions, read-only, destructive, idempotent and open-world hints, structured refusals, resources, instructions, the client's protocol version when spoken, and a call log",
       "requires": [],
-      "tests": 30,
+      "tests": 31,
       "home": "intent/blocks/mcp",
       "answers": [
         "agent tools over the Model Context Protocol",
@@ -2324,13 +2324,13 @@
     },
     {
       "name": "llm-provider",
-      "purpose": "One request shape over model vendors: streaming, tool calls, structured output with repair, retries and fallbacks, a twin, and cost records",
+      "purpose": "One request shape over model vendors: streaming, tool calls, structured output with repair, the first JSON object in a prose reply, retries and fallbacks, a twin, and cost records",
       "requires": [
         "resilience",
         "costmeter",
         "json-schema"
       ],
-      "tests": 30,
+      "tests": 77,
       "home": "intent/blocks/llm-provider",
       "answers": [
         "call AI models from any vendor through one interface, with fallbacks and cost records",

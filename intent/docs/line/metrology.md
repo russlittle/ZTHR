@@ -231,7 +231,7 @@ The 306 blocks calibrated so far, of 317:
 | `json-schema` | not certified: 302 planted defects not rejected, and not ruled equivalent | 87.2% | 302 | 0 | 2026-11-29 |
 | `wiki-pages` | not certified: 258 planted defects not rejected, and not ruled equivalent | 71.6% | 258 | 0 | 2026-11-29 |
 | `multipart-parse` | not certified: 272 planted defects not rejected, and not ruled equivalent | 72.3% | 272 | 0 | 2026-11-29 |
-| `llm-provider` | not certified: 196 planted defects not rejected, and not ruled equivalent | 90.6% | 196 | 0 | 2026-11-29 |
+| `llm-provider` | not certified: 196 planted defects not rejected, and not ruled equivalent | 90.7% | 196 | 0 | 2026-12-01 |
 | `agent-loop` | not certified: 123 planted defects not rejected, and not ruled equivalent | 75.9% | 123 | 0 | 2026-11-29 |
 | `jsonpath` | not certified: 785 planted defects not rejected, and not ruled equivalent | 72.1% | 785 | 0 | 2026-11-29 |
 | `entity-registry` | not certified: 42 planted defects not rejected, and not ruled equivalent | 95.9% | 42 | 0 | 2026-11-29 |

@@ -253,7 +253,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 15 with no s
 | `library-scan` | 73.8% | none | 233 | 0 |
 | `lifecycle-hooks` | 81.3% | none | 97 | 0 |
 | `link-preview` | 71.4% | none | 327 | 0 |
-| `llm-provider` | 90.6% | none | 196 | 0 |
+| `llm-provider` | 90.7% | none | 196 | 0 |
 | `loadsoak` | 93.6% | none | 19 | 0 |
 | `log-shipping` | 74.3% | none | 136 | 0 |
 | `login-flows` | 77.7% | none | 189 | 0 |
@@ -426,7 +426,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 15 with no s
 
 ### The crew
 
-The crew's router (the router block, the same one this page reads) staffs every task with the cheapest model proven good enough for its kind. A model is trusted for a kind once five or more attempts give a Wilson lower bound of 50% on its pass rate there, and ruled out for that kind once the upper bound falls below it; until then it is explored, least tried first. A task that fails twice at a tier moves a tier up; past the top tier it goes to a person, in the morning report. A task the day's budget cannot cover waits for the next shift: nothing is skipped.
+The router block, over the price table the crew routes by, staffs every task with the cheapest model proven good enough for its kind. A model is proven for a kind by its measured pass rate there; a model not yet measured is tried on trial; a model below the bar is left out for that kind. A task that fails moves a tier up; past the top tier it goes to a person, in the morning report. A task the day's budget cannot cover waits for the next shift: nothing is skipped.
 
 ```mermaid
 flowchart LR
@@ -442,7 +442,7 @@ flowchart LR
   w -.->|over the day’s budget: held for the next shift| t
 ```
 
-The router reads a dated price table: Google Cloud Vertex AI, global endpoint, list prices, USD per 1M tokens, as listed on 2026-11-27. It is re-read and re-dated when the list changes, never assumed current.
+The router reads a dated price table: Google Cloud Vertex AI, global endpoint, list prices read from https://cloud.google.com/model-garden/partner-models/pricing and https://cloud.google.com/vertex-ai/generative-ai/pricing, USD per 1M tokens, as listed on 2026-11-27. It is re-read and re-dated when the list changes, never assumed current.
 
 | Model | Tier | Family | Input | Output | A typical `fix-bug` task |
 | --- | --- | --- | --- | --- | --- |
@@ -466,7 +466,7 @@ Pass rates per model per kind, from every settled task:
 
 | Model | Pass rate |
 | --- | --- |
-| No shift has run yet: every model starts out being explored | not measured |
+| No shift has run yet: every model starts on trial | not measured |
 
 ### Where the crew runs
 
