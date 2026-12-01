@@ -2,10 +2,10 @@
  * The whole suite, sealed (test-run.ts): every test file the repository tracks, found by name, never by a script the
  * change can edit, each run in-process from the folder of its nearest package.json, several at once.
  */
-import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { git, isShallow, revParse } from './git.ts';
+import { git, isShallow, revParse, tempWorktree } from './git.ts';
 import { importGraph, testsReaching } from './strength.ts';
 import { holds, runTestFileAsync, type FileRun } from './test-run.ts';
 
@@ -53,10 +53,11 @@ export function suiteProblems(head: ReadonlyMap<string, FileRun>, base: Readonly
       notes.push(`${f}: does not load, at the base either`);
       continue;
     }
-    if (!r.sealed) problems.push(`${f}: the run was not sealed (the reporter's own count is missing, or node:assert or the test API was replaced)`);
+    if (!r.sealed) problems.push(`${f}: the run was not sealed (${r.tampered ?? "the run's own signed count is missing, or node:assert or the test API was replaced"})`);
     else if (r.timedOut) problems.push(`${f}: timed out`);
     else if (r.crashed) problems.push(`${f}: does not load`);
     else if (r.failed) problems.push(`${f}: fails ${r.failures.slice(0, 3).map((t) => `“${t}”`).join(', ')}`);
+    else if (r.exit !== 0) problems.push(`${f}: exited ${r.exit} with every signed event a pass`);
     else if (r.ran === 0 && !(b && b.ran === 0)) problems.push(`${f}: runs no test`);
     if (!b || !holds(b)) continue;
     if (r.ran < b.ran) problems.push(`${f}: runs ${r.ran} test(s) where the base ran ${b.ran}`);
@@ -65,20 +66,8 @@ export function suiteProblems(head: ReadonlyMap<string, FileRun>, base: Readonly
   return { problems, notes };
 }
 
-/** A checkout of `rev` beside the repository, with the intent's dependencies linked in. */
-function worktree(repo: string, rev: string, nodeModules: string | null): { dir: string; done: () => void } | null {
-  const tmp = mkdtempSync(join(tmpdir(), 'zthr-suite-'));
-  const dir = join(tmp, 'tree');
-  if (git(repo, ['worktree', 'add', '-q', '--detach', dir, rev]) === null) return null;
-  if (nodeModules && existsSync(nodeModules) && existsSync(join(dir, 'intent')) && !existsSync(join(dir, 'intent', 'node_modules'))) symlinkSync(nodeModules, join(dir, 'intent', 'node_modules'));
-  return {
-    dir,
-    done: () => {
-      git(repo, ['worktree', 'remove', '--force', dir]);
-      rmSync(tmp, { recursive: true, force: true });
-    },
-  };
-}
+/** A checkout of `rev` beside the repository, with the intent's dependencies linked in, removed however the run ends. */
+const worktree = (repo: string, rev: string, nodeModules: string | null) => tempWorktree(repo, rev, nodeModules, 'zthr-suite-');
 
 export interface SuiteVerdict {
   readonly state: 'pass' | 'fail' | 'not run';

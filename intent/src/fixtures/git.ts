@@ -3,8 +3,10 @@
  * history it judges reports NOT RUN, never a pass (Pattern 9), so every helper here returns null on failure instead of
  * an empty answer that would read as "nothing found".
  */
-import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export function git(repo: string, args: readonly string[], env: NodeJS.ProcessEnv = {}): string | null {
   const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, env: { ...process.env, ...env } });
@@ -119,3 +121,42 @@ export function deriveBase(repo: string, env: NodeJS.ProcessEnv = process.env): 
   return best?.base ?? null;
 }
 
+
+/** Removes a checkout when the process that made it is gone, however it ended (a timeout's SIGTERM or SIGKILL). */
+const REAPER = String.raw`
+const [ppid, repo, dir, tmp] = process.argv.slice(1);
+const { existsSync, rmSync } = await import('node:fs');
+const { spawnSync } = await import('node:child_process');
+const alive = () => { try { process.kill(Number(ppid), 0); return true; } catch { return false; } };
+for (;;) {
+  if (!existsSync(dir)) process.exit(0);
+  if (!alive()) {
+    spawnSync('git', ['worktree', 'remove', '--force', dir], { cwd: repo });
+    rmSync(tmp, { recursive: true, force: true });
+    spawnSync('git', ['worktree', 'prune'], { cwd: repo });
+    process.exit(0);
+  }
+  await new Promise((r) => setTimeout(r, 500));
+}`;
+
+/**
+ * A checkout of `rev` beside the repository, with the intent's dependencies linked in, that never outlives its
+ * maker: done() removes it, and a watcher removes it if the maker is killed first.
+ */
+export function tempWorktree(repo: string, rev: string, nodeModules: string | null, prefix: string): { dir: string; done: () => void } | null {
+  const tmp = mkdtempSync(join(tmpdir(), prefix));
+  const dir = join(tmp, 'tree');
+  if (git(repo, ['worktree', 'add', '-q', '--detach', dir, rev]) === null) {
+    rmSync(tmp, { recursive: true, force: true });
+    return null;
+  }
+  spawn(process.execPath, ['--input-type=module', '-e', REAPER, String(process.pid), repo, dir, tmp], { detached: true, stdio: 'ignore' }).unref();
+  if (nodeModules && existsSync(nodeModules) && existsSync(join(dir, 'intent')) && !existsSync(join(dir, 'intent', 'node_modules'))) symlinkSync(nodeModules, join(dir, 'intent', 'node_modules'));
+  return {
+    dir,
+    done: () => {
+      git(repo, ['worktree', 'remove', '--force', dir]);
+      rmSync(tmp, { recursive: true, force: true });
+    },
+  };
+}

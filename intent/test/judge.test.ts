@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { eventProblem, intactProblem, judge, reviewState } from '../tools/judge.ts';
 import { detects, holds, runTestFile } from '../src/fixtures/test-run.ts';
 import { judgeSuite } from '../src/fixtures/suite.ts';
-import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { parseWorkflow } from '../src/fixtures/actions-sim.ts';
 import { CPL_AGENT, HOLDER, Repo } from './fixture-kit.ts';
@@ -120,7 +120,7 @@ test('planted: a test under judgment looks for the judge’s reporter on its par
   const dir = mkdtempSync(join(tmpdir(), 'zthr-reporter-'));
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
   // The verifier's attack: read the parent's arguments and rewrite any reporter file they name.
-  writeFileSync(join(dir, 'snoop.test.ts'), "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { readFileSync } from 'node:fs';\ntest('finds no reporter file to rewrite', () => {\n  const args = [...readFileSync(`/proc/${process.ppid}/cmdline`, 'utf8').split('\\0'), ...readFileSync('/proc/self/cmdline', 'utf8').split('\\0'), ...process.execArgv];\n  const files = args.filter((a) => a.startsWith('--test-reporter=') || a.startsWith('--import')).map((a) => a.replace(/^--[a-z-]+=/, '')).filter((a) => a && !a.startsWith('data:') && a !== '--import');\n  assert.deepEqual(files, []);\n});\n");
+  writeFileSync(join(dir, 'snoop.test.ts'), "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { readFileSync } from 'node:fs';\ntest('finds no reporter file to rewrite', () => {\n  const read = (p: string) => { try { return readFileSync(p, 'utf8').split('\\0'); } catch { return []; } };\n  const args = [...read(`/proc/${process.ppid}/cmdline`), ...read('/proc/self/cmdline'), ...process.execArgv];\n  const files = args.filter((a) => a.startsWith('--test-reporter=') || a.startsWith('--import')).map((a) => a.replace(/^--[a-z-]+=/, '')).filter((a) => a && !a.startsWith('data:') && a !== '--import');\n  assert.deepEqual(files, []);\n});\n");
   const r = runTestFile(dir, 'snoop.test.ts');
   assert.equal(r.ran, 1);
   assert.equal(r.failed, 0, 'the reporter and the defect loader are data: URLs, not files a test could rewrite');
@@ -167,8 +167,11 @@ test('planted: Intent with a base that has no judge falls back to the change’s
   assert.match(some.ran[0]!, /temp\/base\/intent\/tools\/judge\.ts/);
 });
 
+const sealedDirs: string[] = [];
+process.on('exit', () => sealedDirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 const sealedDir = (files: Record<string, string>) => {
   const dir = mkdtempSync(join(tmpdir(), 'zthr-sealed-'));
+  sealedDirs.push(dir);
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
   for (const [f, t] of Object.entries(files)) {
     mkdirSync(join(dir, f, '..'), { recursive: true });
