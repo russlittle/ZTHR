@@ -20,7 +20,10 @@ export { deriveBase };
 import { authorizationIn } from '../src/fixtures/intent-lock.ts';
 import { reviewState } from '../src/fixtures/reviews.ts';
 import { added, isCode } from '../src/fixtures/capability.ts';
-import { challengeTest, importGraph, priorProofs, replay, testsReaching, testSupport, type TestChallenge } from '../src/fixtures/strength.ts';
+import { challengeNewTest, challengeTest, importGraph, priorProofs, replay, testsReaching, testSupport, type TestChallenge } from '../src/fixtures/strength.ts';
+import { apply, mutants, sample } from '../src/fixtures/mutate.ts';
+import { detects, runMany, unknown } from '../src/fixtures/test-run.ts';
+import { readFileSync } from 'node:fs';
 import { foldersOf } from './unknown-state.ts';
 
 const needsText = (p: string) => isTest(p) || p === 'intent/tools/gates.ts' || /^intent\/eval\/mutation\/[^/]+\.json$/.test(p) || /(^|\/)package\.json$/.test(p) || isRunConfig(p);
@@ -92,6 +95,64 @@ export function intentBound(repo: string, base: string, test: string): string | 
   }
   return null;
 }
+
+/** The lines of `path` the change added or rewrote, by number at the head. */
+function changedLines(repo: string, base: string, head: string, path: string): Set<number> {
+  const out = new Set<number>();
+  for (const m of (git(repo, ['diff', '-U0', '--no-ext-diff', base, head, '--', path]) ?? '').matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const start = Number(m[1]);
+    const n = m[2] === undefined ? 1 : Number(m[2]);
+    for (let i = 0; i < n; i++) out.add(start + i);
+  }
+  return out;
+}
+
+/**
+ * Defects planted in the changed lines of each changed product file (a random sample of at most 24 per file, run
+ * several at once), against every test of the head that reaches the file: one that no test catches, or a changed file
+ * no test reaches, is a problem. A planted run that timed out or could not be believed is NOT RUN.
+ */
+export function changedLinesProblems(repo: string, base: string, head: string, tree: string, files: readonly string[]): string[] {
+  if (!files.length) return [];
+  const problems: string[] = [];
+  const graph = importGraph(repo, head);
+  for (const f of files) {
+    const lines = changedLines(repo, base, head, f);
+    if (!lines.size || !existsSyncSafe(join(tree, f))) continue;
+    const text = readFileSync(join(tree, f), 'utf8');
+    const lineOf = (pos: number) => text.slice(0, pos).split('\n').length;
+    const ms = sample(mutants(text, f).filter((m) => m.behavioural && lines.has(lineOf(m.start))), 24);
+    if (!ms.length) continue;
+    const tests = testsReaching(repo, head, [f], graph).filter((t) => !t.includes('/fixtures/') || t.endsWith('.test.ts'));
+    if (!tests.length) {
+      problems.push(`${f}: changed product code that no test reaches, so no defect planted in it could be caught`);
+      continue;
+    }
+    const place = (t: string) => (t.startsWith('intent/') ? { cwd: join(tree, 'intent'), file: t.slice('intent/'.length) } : { cwd: tree, file: t });
+    const target = join(tree, f);
+    const jobs = ms.flatMap((m) => tests.map((t) => ({ ...place(t), timeoutMs: 120_000, planted: { file: target, source: apply(text, m) } })));
+    const runs = runMany(jobs);
+    let unsure = 0;
+    const survivors: string[] = [];
+    for (const [i, m] of ms.entries()) {
+      const mine = runs.slice(i * tests.length, (i + 1) * tests.length);
+      if (mine.some(detects)) continue;
+      if (mine.some(unknown)) unsure++;
+      else survivors.push(`line ${lineOf(m.start)} (${m.label})`);
+    }
+    if (survivors.length) problems.push(`${f}: ${survivors.length} of ${ms.length} defect(s) planted in its changed lines survive every test that reaches it: ${survivors.slice(0, 4).join(', ')}`);
+    else if (unsure) problems.push(`NOT RUN: ${f}: ${unsure} planted run(s) in its changed lines timed out or could not be believed`);
+  }
+  return problems;
+}
+
+const existsSyncSafe = (p: string) => {
+  try {
+    return readFileSync(p) !== null;
+  } catch {
+    return false;
+  }
+};
 
 /** Trailers the change's commits carry, by key: each value as written. */
 function trailers(repo: string, base: string, head: string, key: string): string[] {
@@ -231,7 +292,8 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
   }
   const challenges: TestChallenge[] = [];
   const affected = j.support.length ? testsReaching(repo, mb, j.support, graph).filter((t) => !j.tests.includes(t)) : [];
-  if (o.execute !== false && (j.controlTouched || j.tests.length || (j.kinds.product.length && o.replayProduct !== false))) {
+  const newTests = changes.filter((c) => c.status === 'A' && /\.test\.(ts|mts|mjs|js)$/.test(c.path) && classify(c.path, o.cp ?? controlPlane(repo)) === 'test').map((c) => c.path);
+  if (o.execute !== false && (j.controlTouched || j.tests.length || j.kinds.product.length || newTests.length)) {
     const wt = checkout(repo, h, o.nodeModules ?? null);
     if (!wt) return { state: 'not run', problems: [...problems, 'NOT RUN: the head could not be checked out to run the governed path'], judgement: j };
     try {
@@ -269,6 +331,18 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
           }
         }
       }
+      // Tests the change adds: each must catch a defect planted in what it imports, and fail on no decoy.
+      for (const t of newTests) {
+        const inIntent = t.startsWith('intent/');
+        const c = challengeNewTest(inIntent ? join(wt.dir, 'intent') : wt.dir, inIntent ? t.slice('intent/'.length) : t, { support: new Set(j.support.map((p) => (inIntent ? p.replace(/^intent\//, '') : p))) });
+        challenges.push({ ...c, path: t });
+        if (c.verdict === 'weaker') problems.push(`weakens a measure: ${t} (a new test) ${c.why.join('; ')}`);
+        else if (c.verdict === 'red') problems.push(`${t}: ${c.why.join('; ')}`);
+        else if (c.verdict === 'not run') problems.push(`NOT RUN: ${t}: ${c.why.join('; ')}`);
+      }
+      // The changed product code, scored: a defect planted in a changed line must be caught by a test that reaches it.
+      // A product that only recognises its test's inputs leaves defects there that nothing catches.
+      problems.push(...changedLinesProblems(repo, mb, h, wt.dir, j.kinds.product.filter((p) => /\.(ts|mts|js|mjs)$/.test(p) && !p.endsWith('.d.ts'))));
       // Workflows that changed: their old commands fail in turn.
       const dirs = foldersOf(wt.dir);
       for (const w of j.workflows) {

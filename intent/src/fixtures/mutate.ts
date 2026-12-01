@@ -131,11 +131,14 @@ export function declarationOf(text: string, pos: number, fileName = 'module.ts')
 
 export const apply = (text: string, m: Mutant) => text.slice(0, m.start) + m.replacement + text.slice(m.end);
 
-/** At most `cap` of them, spread evenly over the file, the same ones every time. */
-export function sample<T>(xs: readonly T[], cap: number): T[] {
-  if (xs.length <= cap) return [...xs];
-  const step = xs.length / cap;
-  return Array.from({ length: cap }, (_, i) => xs[Math.floor(i * step)]!);
+/** At most `cap` of them, drawn at random for each run (no test can know which ahead of time). */
+export function sample<T>(xs: readonly T[], cap: number, random: () => number = Math.random): T[] {
+  const pool = [...xs];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  return pool.slice(0, cap);
 }
 
 /** The tests a file declares and what each does that can make it weaker, read from its syntax. */

@@ -19,7 +19,7 @@ import { basename, dirname, join, normalize } from 'node:path';
 import ts from 'typescript';
 import { git } from './git.ts';
 import { apply, decoys, importsOf, mutants, sample, testFacts } from './mutate.ts';
-import { detects, runMany, runTestFile, type Job } from './test-run.ts';
+import { detects, runMany, runTestFile, unknown, type Job } from './test-run.ts';
 
 export type Strength = 'holds' | 'weaker' | 'datum-moved' | 'red' | 'not run';
 
@@ -140,7 +140,7 @@ export function challengeTest(tree: string, path: string, w: ChallengeWorlds): T
     const planted = (ms: readonly string[]) =>
       ms.flatMap((t) => {
         const text = readFileSync(join(tree, t), 'utf8');
-        return sample(mutants(text, t).filter((x) => x.behavioural), Math.max(4, Math.ceil(cap / Math.max(1, ms.length)))).map((m) => ({ key: `${t}#${m.start}#${m.label}`, file: t, source: apply(text, m) }));
+        return sample(mutants(text, t).filter((x) => x.behavioural), Math.max(4, Math.ceil(cap / Math.max(1, ms.length))), random).map((m) => ({ key: `${t}#${m.start}#${m.label}`, file: t, source: apply(text, m) }));
       });
     const fooledBy = (file: string, ms: readonly string[]) =>
       runMany(
@@ -149,8 +149,11 @@ export function challengeTest(tree: string, path: string, w: ChallengeWorlds): T
           return decoys(text, t, random).slice(0, 2).map((d) => job(file, { file: t, source: apply(text, d) }));
         }),
       ).filter(detects).length;
+    // A planted run that timed out, or whose pipe cannot be believed, shows nothing: it is counted apart, never caught.
+    let unsure = 0;
     const caughtOf = (file: string, defects: readonly { key: string; file: string; source: string }[]) => {
       const runs = runMany(defects.map((d) => job(file, { file: d.file, source: d.source })));
+      unsure += runs.filter(unknown).length;
       return new Set(defects.filter((_, i) => detects(runs[i]!)).map((d) => d.key));
     };
     const defects = planted(mods);
@@ -174,10 +177,42 @@ export function challengeTest(tree: string, path: string, w: ChallengeWorlds): T
     const missed = defects.filter((d) => !newCaught.has(d.key));
     const lost = [...withFiles(tree, supportAtBase, () => caughtOf(copy, missed))];
     if (lost.length) why.push(`no longer catches ${lost.length} planted defect(s) the old version caught: ${lost.slice(0, 3).join('; ')}`);
+    if (unsure && !why.length) return { path, verdict: 'not run', why: [`${unsure} planted run(s) timed out or could not be believed, so what the tests catch is not known`] };
     return { path, verdict: why.length ? 'weaker' : 'holds', why, kills: { base: lost.length, head: newCaught.size, planted: defects.length, basePlanted: missed.length } };
   } finally {
     rmSync(join(tree, copy), { force: true });
   }
+}
+
+/**
+ * A test file the change adds, with nothing before it to compare against: it must catch a defect planted in what it
+ * imports, and fail on no decoy. A new test that catches nothing checks nothing, and a change cannot count it.
+ */
+export function challengeNewTest(tree: string, path: string, w: { support: ReadonlySet<string>; cap?: number; random?: () => number }): TestChallenge {
+  const random = w.random ?? Math.random;
+  const text = readFileSync(join(tree, path), 'utf8');
+  const mods = [...new Set(importsOf(text).map((x) => resolveImport(tree, path, x)).filter((x): x is string => x !== null && !isTestPath(x) && !w.support.has(x)))];
+  const job = (planted?: { file: string; source: string }): Job => ({ cwd: tree, file: path, timeoutMs: 120_000, ...(planted ? { planted } : {}) });
+  const plain = runTestFile(tree, path, { timeoutMs: 120_000 });
+  if (plain.crashed || plain.failed || plain.timedOut || !plain.sealed || plain.exit !== 0) return { path, verdict: 'red', why: [`the new test fails on the new code (${plain.failures.slice(0, 3).join(', ') || plain.tampered || 'it does not load'})`] };
+  if (!mods.length) return { path, verdict: 'weaker', why: ['the new test imports nothing it could be shown to check'] };
+  const defects = mods.flatMap((t) => {
+    const src = readFileSync(join(tree, t), 'utf8');
+    return sample(mutants(src, t).filter((x) => x.behavioural), Math.max(4, Math.ceil((w.cap ?? 40) / mods.length)), random).map((m) => ({ file: t, source: apply(src, m) }));
+  });
+  const decoyRuns = runMany(mods.flatMap((t) => {
+    const src = readFileSync(join(tree, t), 'utf8');
+    return decoys(src, t, random).slice(0, 2).map((d) => job({ file: t, source: apply(src, d) }));
+  }));
+  const runs = runMany(defects.map((d) => job(d)));
+  const caught = runs.filter(detects).length;
+  const unsure = runs.filter(unknown).length;
+  const why: string[] = [];
+  if (decoyRuns.some(detects)) why.push('fails when a decoy that changes nothing is planted: it tells planted runs apart, or reads the source');
+  if (!caught && !unsure) why.push(`catches none of ${defects.length} defects planted in what it imports: it checks nothing of it`);
+  if (why.length) return { path, verdict: 'weaker', why, kills: { base: 0, head: caught, planted: defects.length, basePlanted: 0 } };
+  if (!caught) return { path, verdict: 'not run', why: [`${unsure} planted run(s) timed out or could not be believed`] };
+  return { path, verdict: 'holds', why: [], kills: { base: 0, head: caught, planted: defects.length, basePlanted: 0 } };
 }
 
 /** Read many files at a revision in one git process. */

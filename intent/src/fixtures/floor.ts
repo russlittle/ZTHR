@@ -54,7 +54,7 @@ import { classify, controlPlane } from './control-plane.ts';
 import { citation, intentHash, products } from './intent-lock.ts';
 import { verify as verifySsh, type PublicKey } from '../governance/sshsig.ts';
 import { apply, decoys, declarationOf, mutants, sample } from './mutate.ts';
-import { detects, runMany } from './test-run.ts';
+import { detects, runMany, unknown } from './test-run.ts';
 import { auditOf, parseLog, verifyEntries, type Entry } from './record.ts';
 
 export interface Order {
@@ -271,6 +271,8 @@ export async function work(order: Order, o: FloorOptions): Promise<FloorVerdict>
     let caught = 0;
     // Every planted defect against every test, several runs at once.
     const all2 = runMany(tried.flatMap((m) => jobs(apply(text, m))));
+    const unsure = all2.filter(unknown).length;
+    if (unsure) why.push(`${file}: ${unsure} planted run(s) timed out or could not be believed, so what the ${what} catch is not known (NOT RUN)`);
     for (const [k, m] of tried.entries()) {
       const runs = all2.slice(k * own.tests.length, (k + 1) * own.tests.length);
       if (runs.some(detects)) {
