@@ -260,7 +260,7 @@ export function reaches(text: string, fileName = 'module.ts'): Reach[] {
       if (ts.isIdentifier(target) && isGlobal(target) && !inMain(n)) add(n, `an assignment to ${target.text}, which the file never declares`);
       if (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) {
         const r = rootOf(target);
-        const envWrite = ts.isIdentifier(r) && r.text === 'process' && ts.getTextOfNode?.(target).startsWith('process.env');
+        const envWrite = ts.isIdentifier(r) && r.text === 'process' && target.getText(sf).startsWith('process.env');
         if (ts.isIdentifier(r) && ((builtin(r) && !envWrite) || imported.has(r.text)) && !inMain(n)) add(n, `an assignment to a member of ${r.text}`);
       }
     }
