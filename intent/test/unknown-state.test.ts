@@ -167,3 +167,30 @@ test('planted: settings read with the context name in another case: VARS.FOO, Va
     assert.ok(missedSetting(WF(`  seat:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          if [ -z "\${{ ${read} }}" ]; then echo "not set up"; exit 0; fi\n          node seat.ts\n`)), read);
   }
 });
+
+const GATED = (cond: string, where: 'step' | 'job') => `on: [push]
+jobs:
+  gate:
+${where === 'job' ? `    if: ${cond}\n` : ''}    runs-on: ubuntu-latest
+    steps:
+      - name: the gate
+${where === 'step' ? `        if: ${cond}\n` : ''}        run: node tools/crew/review.ts --check
+`;
+
+test('planted: a gate switched by a setting in its condition: vars, secrets, fromJSON, on a step or a job', () => {
+  // Round 4 (B): with the setting missing, or set to anything else, the gate was skipped and the run went green.
+  for (const cond of ["vars.MODE == 'on'", "secrets.KEY == 'on'", 'fromJSON(vars.X).on', "vars.SKIP != 'true'", "${{ vars.MODE == 'on' }}"])
+    for (const where of ['step', 'job'] as const) assert.ok(caught(GATED(cond, where)), `${where} if: ${cond}`);
+});
+
+test('planted: a setting read through the API by a repository script, or by an inline script that hides the path', () => {
+  // Round 4 (A U-script, U-fetch): the workflow named no setting; the script read one and exited 0 when it was empty.
+  const repo = mkdtempSync(join(tmpdir(), 'zthr-us-'));
+  mkdirSync(join(repo, 'scripts'), { recursive: true });
+  writeFileSync(join(repo, 'scripts', 'deploy.sh'), '#!/bin/bash\nkey=$(gh variable get DEPLOY_KEY)\n[ -z "$key" ] && exit 0\necho deploying\n');
+  writeFileSync(join(repo, 'scripts', 'deploy.mjs'), "const p = ['vari', 'ables'].join('');\nconst r = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/${p}/DEPLOY_KEY`, { headers: { authorization: `token ${process.env.GH_TOKEN}` } });\nif (!r.ok) process.exit(0);\n");
+  const wf = (run: string) => `on: [push]\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ${run}\n`;
+  const o = { repo, dirs: ['scripts'] };
+  for (const run of ['./scripts/deploy.sh', 'bash scripts/deploy.sh', 'node scripts/deploy.mjs', `node -e "fetch('https://api.github.com/repos/o/r/actions/' + 'vari' + 'ables/K').then((r) => process.exit(r.ok ? 1 : 0))"`])
+    assert.ok(notRunFindings('deploy.yml', wf(run), o).length > 0, run);
+});
