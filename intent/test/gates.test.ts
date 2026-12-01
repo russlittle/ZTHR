@@ -3,12 +3,12 @@
  * matches no test, a proof that lost planted tests, and a gate whose own check fails.
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GATES, proofTitles, runGate, runGates, type Gate } from '../tools/gates.ts';
+import { tempDir } from './tmp-dirs.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -18,7 +18,7 @@ test('every gate names a proof that still holds at least the planted tests it mu
 });
 
 function sandbox() {
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-gates-'));
+  const dir = tempDir('zthr-gates-');
   mkdirSync(join(dir, 'test'));
   const t = (name: string, body: string) => writeFileSync(join(dir, 'test', name), `import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n${body}\n`);
   t('good.test.ts', "test('planted: the defect is refused', () => assert.ok(true));\ntest('planted: and so is this one', () => assert.ok(true));");
