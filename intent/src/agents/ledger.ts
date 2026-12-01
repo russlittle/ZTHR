@@ -387,8 +387,10 @@ export interface ReviewEvidence {
   readonly model: string;
   /** The provider's id for the response that carried the verdict. */
   readonly response: string;
-  /** The git tree of the change's commit, as the API read it. */
+  /** The git tree of the change's commit, as the API read it; for a certification review, the block's record hash. */
   readonly tree: string;
+  /** Set only by cert_review_submit: the review is of one block, over its record hash, not of a change's git tree. */
+  readonly subject?: 'block';
 }
 
 export interface ReviewRecord {

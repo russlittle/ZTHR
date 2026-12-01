@@ -31,6 +31,8 @@ export interface Mutant {
   /** The trimmed lines directly before and after; part of the identity. */
   prevText?: string;
   nextText?: string;
+  /** The file it was cut from, relative to intent/, when a block's mutants come from more than one file. */
+  file?: string;
 }
 
 export interface BlockResult {
@@ -124,37 +126,45 @@ interface RawMutant {
   location: { start: { line: number; column: number }; end: { line: number; column: number } };
 }
 
-/** Turns a Stryker JSON report (one mutated file) into the per-block result. `source` overrides the report's copy. */
+/**
+ * Turns a Stryker JSON report into the per-block result. A report of one file gives mutants as before; a report of
+ * several (a packaged block mutated across its source files) gives each mutant its file. `source` overrides the
+ * report's copy of a one-file report.
+ */
 export function parseStryker(report: { files: Record<string, { mutants: RawMutant[]; source?: string }> }, block: string, ranAt: string, source?: string): BlockResult {
-  const file = Object.values(report.files)[0];
-  if (!file) throw new Error(`report for ${block} has no files`);
-  const text = source ?? file.source ?? '';
-  const lines = text.split('\n');
+  const entries = Object.entries(report.files);
+  if (!entries.length) throw new Error(`report for ${block} has no files`);
+  const many = entries.length > 1;
   const c = { Killed: 0, Timeout: 0, Survived: 0, NoCoverage: 0 } as Record<string, number>;
   const survivors: Mutant[] = [];
   const detected: Mutant[] = [];
-  for (const m of file.mutants) {
-    if (!(m.status in c)) continue; // CompileError, RuntimeError, Ignored are not part of the score
-    c[m.status]!++;
-    const s = m.location.start;
-    const e = m.location.end;
-    const mu: Mutant = {
-      id: m.id,
-      line: s.line,
-      column: s.column,
-      endLine: e.line,
-      endColumn: e.column,
-      mutator: m.mutatorName,
-      original: sliceSource(lines, s.line, s.column, e.line, e.column),
-      replacement: m.replacement ?? '',
-      lineText: (lines[s.line - 1] ?? '').trim(),
-      prevText: (lines[s.line - 2] ?? '').trim(),
-      nextText: (lines[s.line] ?? '').trim(),
-    };
-    if (m.status === 'Survived' || m.status === 'NoCoverage') survivors.push(mu);
-    else detected.push(mu);
+  for (const [name, file] of entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const text = (many ? undefined : source) ?? file.source ?? '';
+    const lines = text.split('\n');
+    for (const m of file.mutants) {
+      if (!(m.status in c)) continue; // CompileError, RuntimeError, Ignored are not part of the score
+      c[m.status]!++;
+      const s = m.location.start;
+      const e = m.location.end;
+      const mu: Mutant = {
+        id: m.id,
+        line: s.line,
+        column: s.column,
+        endLine: e.line,
+        endColumn: e.column,
+        mutator: m.mutatorName,
+        original: sliceSource(lines, s.line, s.column, e.line, e.column),
+        replacement: m.replacement ?? '',
+        lineText: (lines[s.line - 1] ?? '').trim(),
+        prevText: (lines[s.line - 2] ?? '').trim(),
+        nextText: (lines[s.line] ?? '').trim(),
+        ...(many ? { file: name.split('\\').join('/').replace(/^.*?(?=(?:blocks|library)\/)/, '') } : {}),
+      };
+      if (m.status === 'Survived' || m.status === 'NoCoverage') survivors.push(mu);
+      else detected.push(mu);
+    }
   }
-  survivors.sort((a, b) => a.line - b.line || a.column - b.column || Number(a.id) - Number(b.id));
+  survivors.sort((a, b) => (a.file ?? '').localeCompare(b.file ?? '') || a.line - b.line || a.column - b.column || Number(a.id) - Number(b.id));
   const total = c.Killed! + c.Timeout! + c.Survived! + c.NoCoverage!;
   return {
     block,
@@ -395,11 +405,56 @@ export const sha = (s: string) => createHash('sha1').update(s).digest('hex');
 export const rel = (p: string) => relative(ROOT, resolve(p));
 export const resultPath = (b: string) => join(RESULTS, `${b}.json`);
 export const rulingsPath = (b: string) => join(RESULTS, 'equivalent', `${b}.json`);
-export const blockSrc = (b: string) => join(INTENT, 'blocks', b, 'index.ts');
+/**
+ * Where a block the mutation loop runs on lives, by its mutation id: `<name>` for intent/blocks/<name>, and
+ * `library.<name>` for the reference-library package intent/library/packages/<name>. Paths are relative to intent/.
+ */
+export interface MutationHome {
+  readonly id: string;
+  /** The block's folder. */
+  readonly dir: string;
+  /** The files Stryker mutates. */
+  readonly mutate: readonly string[];
+  /** The command that runs the block's tests from intent/. */
+  readonly command: string;
+}
+export const LIBRARY_PREFIX = 'library.';
+/** The vitest settings that resolve each @zthr/<name> to its package, so a library package's tests run from intent/. */
+export const LIBRARY_TESTS_CONFIG = 'tools/library-tests.config.ts';
+export const mutationIdOf = (home: string): string => {
+  const h = home.replace(/^intent\//, '');
+  const lib = /^library\/packages\/([a-z0-9-]+)$/.exec(h);
+  if (lib) return `${LIBRARY_PREFIX}${lib[1]}`;
+  const b = /^blocks\/([a-z0-9-]+)$/.exec(h);
+  if (b) return b[1]!;
+  throw new Error(`${home} is not a block home the mutation loop runs on`);
+};
+const sourceFiles = (intent: string, dir: string): string[] => {
+  const out: string[] = [];
+  const walk = (d: string) => {
+    if (!existsSync(join(intent, d))) return;
+    for (const name of readdirSync(join(intent, d)).sort()) {
+      const p = `${d}/${name}`;
+      if (statSync(join(intent, p)).isDirectory()) walk(p);
+      else if (/\.ts$/.test(name) && !/\.(test|spec)\.ts$/.test(name) && !/\.d\.ts$/.test(name)) out.push(p);
+    }
+  };
+  walk(dir);
+  return out;
+};
+export function mutationHome(id: string, intent = INTENT): MutationHome {
+  if (id.startsWith(LIBRARY_PREFIX)) {
+    const name = id.slice(LIBRARY_PREFIX.length);
+    const dir = `library/packages/${name}`;
+    return { id, dir, mutate: sourceFiles(intent, `${dir}/src`), command: `node_modules/.bin/vitest run --config ${LIBRARY_TESTS_CONFIG} ${dir}` };
+  }
+  return { id, dir: `blocks/${id}`, mutate: [`blocks/${id}/index.ts`], command: `node --test blocks/${id}/${id}.test.ts` };
+}
+export const blockSrc = (b: string) => join(INTENT, mutationHome(b).mutate[0] ?? `blocks/${b}/index.ts`);
 
 /** Hash of the names and contents of every file in a block's folder: the code under gauge and the tests that gauge it. */
-export function fingerprint(block: string, root = join(INTENT, 'blocks')): string {
-  const dir = join(root, block);
+export function fingerprint(block: string, root?: string): string {
+  const dir = root ? join(root, block) : join(INTENT, mutationHome(block).dir);
   const h = createHash('sha256');
   const walk = (d: string) => {
     for (const name of readdirSync(d).sort()) {
@@ -462,17 +517,19 @@ export function touchedSince(baseline: Record<string, string>): string[] {
 }
 
 export function strykerConfig(block: string, o: { out: string; tmp: string; mutate?: string; incrementalFile?: string }): Record<string, unknown> {
+  const home = mutationHome(block);
+  const library = block.startsWith(LIBRARY_PREFIX);
   return {
     testRunner: 'command',
-    commandRunner: { command: `node --test blocks/${block}/${block}.test.ts` },
-    mutate: [o.mutate ?? `blocks/${block}/index.ts`],
+    commandRunner: { command: home.command },
+    mutate: o.mutate ? [o.mutate] : [...home.mutate],
     coverageAnalysis: 'off',
     reporters: ['json'],
     jsonReporter: { fileName: o.out },
     tempDirName: o.tmp,
     concurrency: Number(process.env.MUTATION_CONCURRENCY ?? 2),
     timeoutMS: 20000,
-    ignorePatterns: ['node_modules', 'docs', 'site', 'studio', 'eval', 'lexicon', 'library'],
+    ignorePatterns: ['node_modules', 'docs', 'site', 'studio', 'eval', 'lexicon', ...(library ? [] : ['library'])],
     disableTypeChecks: true,
     logLevel: 'error',
     ...(o.incrementalFile ? { incremental: true, incrementalFile: o.incrementalFile } : {}),
@@ -508,7 +565,7 @@ export function runTests(block: string, file = `blocks/${block}/${block}.test.ts
 
 export function rangeSpec(block: string, m: Mutant): string {
   // the mutate range is 0-based in columns, Stryker's report is 1-based
-  return `blocks/${block}/index.ts:${m.line}:${m.column - 1}-${m.endLine}:${m.endColumn - 1}`;
+  return `${m.file ?? mutationHome(block).mutate[0]}:${m.line}:${m.column - 1}-${m.endLine}:${m.endColumn - 1}`;
 }
 
 /** A work order's file belongs to a block only by its exact name: pdf's orders are not pdf-sign's or pdf-forms'. */
