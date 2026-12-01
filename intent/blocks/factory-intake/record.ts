@@ -3,8 +3,8 @@
  * the source; the walk takes a person's name for a statement from it alone, and only after checking that it still
  * describes the source and the replies it was written from:
  *
- * - the hash of the source's exact text, of its content, and of the content of every line it attributes, so an edited
- *   or inserted line is caught. Content is the text with each kept sender's "Name <email>" where it names who said
+ * - the hash of the source's exact text (kept as evidence), of its content, and of the content of every line it
+ *   attributes, so an edited or inserted line is caught. Content is the text with each kept sender's "Name <email>" where it names who said
  *   something, and "confirmed by Name", masked: those words are never read as attribution, so rewriting them changes
  *   nothing the walk reads, and who said what still comes from the record. A person asked stays part of the content;
  * - the hash of the kept replies (submissions.json), and for every name, the kept reply it came from, so a name can
@@ -67,7 +67,7 @@ function senders(kept: string): Person[] | null {
   try {
     list = JSON.parse(kept);
   } catch {
-    return null;
+    // Not JSON: not a list of replies.
   }
   if (!Array.isArray(list)) return null;
   const out: Person[] = [];
@@ -83,7 +83,8 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The text with each sender's name masked where it says who said something (see the module comment). */
 export function content(text: string, from: readonly Person[]): string {
-  const people = [...new Map(from.map((p) => [`${oneLine(p.name)} <${oneLine(p.email)}>`, p])).values()].sort((a, b) => b.name.length - a.name.length);
+  // Longest name first, so a name inside a longer one is never masked in place of it.
+  const people = [...from].sort((a, b) => b.name.length - a.name.length);
   let out = text;
   for (const p of people) out = out.replace(new RegExp(`(?<!asked of |To be sent by )${escape(oneLine(p.name))} <${escape(oneLine(p.email))}>`, 'g'), '\u0000');
   for (const p of people) out = out.replaceAll(`confirmed by ${oneLine(p.name)}`, 'confirmed by \u0000');
@@ -142,7 +143,7 @@ export function readRecord(raw: unknown, source: string, text: string | undefine
   const from = kept === undefined || hash(kept) !== r.replies ? null : senders(kept);
   if (!from) return { refused: 'the replies its record was written from are not the ones kept beside it' };
   // The exact text may differ only in the names masked from its content, which the walk never reads as attribution.
-  if (text === undefined || (hash(text) !== r.sha256 && hash(content(text, from)) !== r.content)) return { refused: 'it has been changed since the apply step wrote it and its record' };
+  if (text === undefined || hash(content(text, from)) !== r.content) return { refused: 'it has been changed since the apply step wrote it and its record' };
   const names = from.map((p) => p.name);
   const out: Record<string, readonly Attributed[]> = {};
   for (const [n, l] of Object.entries(lines)) {
