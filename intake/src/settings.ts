@@ -43,6 +43,7 @@ export const SETTINGS: readonly Setting[] = [
     },
   },
   { name: 'INTAKE_PROXY_HOPS', kind: 'number', description: 'Proxies in front whose X-Forwarded-For entry is trusted: 1 on Cloud Run', default: '1', check: wholeNumber },
+  { name: 'K_REVISION', kind: 'text', description: 'The revision serving; Cloud Run sets it, and /health reports it', default: 'local' },
 ];
 
 export interface Settings {
@@ -52,6 +53,7 @@ export interface Settings {
   readonly origins: readonly string[];
   readonly proxyHops: number;
   readonly port: number;
+  readonly revision: string;
 }
 
 /** The settings, checked together, so one start shows everything wrong. */
@@ -60,5 +62,5 @@ export async function settings(env: Readonly<Record<string, string | undefined>>
   const store = v['INTAKE_STORE'] as Settings['store'];
   // The one rule that joins two settings.
   if (store === 'gcs' && v['INTAKE_BUCKET'] === undefined) throw new Unsafe(['INTAKE_BUCKET is needed with INTAKE_STORE=gcs']);
-  return { store, bucket: v['INTAKE_BUCKET'] as string | undefined, dir: String(v['INTAKE_DIR']), origins: v['INTAKE_ORIGINS'] as readonly string[], proxyHops: Number(v['INTAKE_PROXY_HOPS']), port: Number(v['PORT']) };
+  return { store, bucket: v['INTAKE_BUCKET'] as string | undefined, dir: String(v['INTAKE_DIR']), origins: v['INTAKE_ORIGINS'] as readonly string[], proxyHops: Number(v['INTAKE_PROXY_HOPS']), port: Number(v['PORT']), revision: String(v['K_REVISION']) };
 }

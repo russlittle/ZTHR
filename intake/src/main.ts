@@ -14,6 +14,7 @@ import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { checkIntake, type IntakeDef } from '../../intent/blocks/factory-intake/index.ts';
 import { diskObjects, type ObjectStore } from '../../intent/blocks/objects/index.ts';
+import { Drain } from '../../intent/blocks/health/index.ts';
 import { Logger } from '../../intent/blocks/observe/index.ts';
 import { gcsObjects } from '../../files/src/gcs.ts';
 import { handler, type FormStores } from './server.ts';
@@ -33,4 +34,14 @@ for (const p of readdirSync(walks)) {
   if (problems.length) throw new Error(`${f} is not ready: ${problems.join('; ')}`);
   forms.set(def.id, { def, files: store(`${def.id}/files/`), replies: store(`${def.id}/replies/`) });
 }
-createServer(handler({ forms, origins: s.origins, proxyHops: s.proxyHops, log })).listen(s.port, () => log.info(`intake receiving ${[...forms.keys()].join(', ')} on ${s.port} for ${s.origins.join(', ')}`, { forms: [...forms.keys()], store: s.store }));
+const drain = new Drain();
+const server = createServer(handler({ forms, origins: s.origins, proxyHops: s.proxyHops, log, drain, revision: s.revision }));
+server.listen(s.port, () => log.info(`intake receiving ${[...forms.keys()].join(', ')} on ${s.port} for ${s.origins.join(', ')}`, { forms: [...forms.keys()], store: s.store, revision: s.revision }));
+// Cloud Run sends SIGTERM and allows ten seconds: stop taking work, let what is in flight finish, then stop.
+process.once('SIGTERM', () => {
+  void drain.stop(8000).then((cut) => {
+    log.info('intake stopping', { cutOff: cut });
+    server.close();
+    process.exit(0);
+  });
+});

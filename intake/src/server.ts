@@ -5,7 +5,8 @@
  *
  *   POST /v1/<form>/files?item=<id>&name=<file name>   the bytes as the body; answers the key and what it found
  *   POST /v1/<form>/submit                             the reply as JSON; answers when it was received
- *   GET  /health                                       {"ok": true} (not /healthz, which Cloud Run keeps for itself)
+ *   GET  /health                                       readiness of every store, and the revision (not /healthz, which
+ *                                                      Cloud Run keeps for itself); 503 when a store does not answer
  *
  * Every file is checked before a byte is kept: the name (uploadsafe), the kind the item asks for, the size, what
  * its first bytes really are (a program is refused whatever it is called), and, where its text can be read
@@ -17,9 +18,9 @@
  * for an API (secheaders); an unexpected failure is logged as one structured, redacted line with the request's
  * trace (observe), and the sender is told nothing more than that it failed.
  */
-import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Cors } from '../../intent/blocks/cors-cookies/index.ts';
+import { Drain, readiness, ShuttingDown, type Check } from '../../intent/blocks/health/index.ts';
 import { checkSubmission, delegations, type IntakeDef, type Submission } from '../../intent/blocks/factory-intake/index.ts';
 import type { ObjectStore } from '../../intent/blocks/objects/index.ts';
 import { Logger, withTrace } from '../../intent/blocks/observe/index.ts';
@@ -49,6 +50,10 @@ export interface Options {
   readonly now?: () => number;
   /** Where unexpected failures are written; one JSON line each, to standard output by default. */
   readonly log?: Logger;
+  /** Tracks requests in flight, so a shutdown stops taking work and lets them finish (the health block). */
+  readonly drain?: Drain;
+  /** The revision serving, reported by /health. */
+  readonly revision?: string;
 }
 
 /**
@@ -98,6 +103,11 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
   const formBytes = o.formBytes ?? 2 * 1024 ** 3;
   const hops = o.proxyHops ?? 1;
   const log = o.log ?? new Logger();
+  const drain = o.drain ?? new Drain();
+  // Ready when every store this receiver keeps things in answers: asking the size of an object it never wrote does.
+  const checks: Check[] = [...o.forms.values()].flatMap((f) =>
+    (['files', 'replies'] as const).map((k) => ({ name: `${f.def.id} ${k}`, critical: true, run: async () => void (await f[k].size('ready-check')) })),
+  );
   const cors = new Cors({ origins: o.origins, allowedHeaders: ['content-type', 'x-confirm-no-student-details'] });
 
   const address = (req: IncomingMessage) => {
@@ -115,7 +125,10 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
     };
     try {
       const url = new URL(req.url ?? '/', 'http://intake');
-      if (req.method === 'GET' && url.pathname === '/health') return send(200, { ok: true });
+      if (req.method === 'GET' && url.pathname === '/health') {
+        const r = await readiness(checks);
+        return send(r.status === 'down' ? 503 : 200, { ...r, revision: o.revision ?? 'unknown' });
+      }
       if (req.method === 'OPTIONS') {
         if (asked.action !== 'preflight') return send(403, { error: 'this page may not send here' });
         res.writeHead(204, { ...SECURITY, ...asked.headers }).end();
@@ -148,9 +161,9 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
         if (signs?.flagged && !confirmed) throw new Refused(422, 'this file may hold student details', { signs: signs.signs });
         const total = (used.get(def.id) ?? 0) + bytes.length;
         if (total > formBytes) throw new Refused(507, 'this page has received all it can hold; please email the rest');
-        const kept = await form.files.put(bytes, { maxBytes: def.limits.fileBytes });
+        const kept = await form.files.put(bytes, { algos: ['SHA256'], maxBytes: def.limits.fileBytes });
         used.set(def.id, total);
-        return send(201, { key: kept.key, item: item.id, name, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), type: f.actual ?? 'text/plain', checked: text !== null, ...(signs?.flagged ? { signs: signs.signs, confirmed: true } : {}) });
+        return send(201, { key: kept.key, item: item.id, name, size: bytes.length, sha256: kept.checksums.find((c) => c.startsWith('SHA256:'))!.slice('SHA256:'.length), type: f.actual ?? 'text/plain', checked: text !== null, ...(signs?.flagged ? { signs: signs.signs, confirmed: true } : {}) });
       }
 
       const raw = await body(req, 1024 * 1024);
@@ -181,6 +194,11 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
 
   return async (req, res) => {
     const parent = req.headers.traceparent;
-    await withTrace({ name: 'intake', ...(typeof parent === 'string' ? { traceparent: parent } : {}) }, () => answer(req, res));
+    try {
+      await drain.track(() => withTrace({ name: 'intake', ...(typeof parent === 'string' ? { traceparent: parent } : {}) }, () => answer(req, res)));
+    } catch (e) {
+      if (!(e instanceof ShuttingDown)) throw e;
+      res.writeHead(503, { ...SECURITY, 'content-type': 'application/json; charset=utf-8', 'retry-after': '5' }).end(JSON.stringify({ error: e.message }));
+    }
   };
 }
