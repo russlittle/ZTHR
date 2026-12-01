@@ -4,13 +4,14 @@
  * response id and the token counts the cost is worked out from.
  *
  * The call itself is the llm-provider block's: its Messages and Chat Completions adapters, and its client's
- * deadline, retries with backoff (rate limits and server errors) and breaker. What is here is Vertex's: the
- * transport sends only to Vertex AI hosts, with the run's access token, and a Messages call goes to rawPredict with
- * the model in the URL and Vertex's anthropic_version in the body.
+ * deadline, retries with backoff (rate limits and server errors) and breaker; the sending is the outbound block's
+ * door, whose allow-list holds the Vertex AI hosts and nothing else. What is here is Vertex's: the run's access
+ * token, and a Messages call moved to rawPredict with the model in the URL and Vertex's anthropic_version in the body.
  */
 import type { Model } from '../../intent/blocks/router/index.ts';
-import { anthropicAdapter, LlmClient, openAiAdapter, ProviderError, type Transport } from '../../intent/blocks/llm-provider/index.ts';
-import { anthropicUrl, openapiBase, vertexHostAllowed } from './lib.ts';
+import { anthropicAdapter, firstJsonObject, LlmClient, openAiAdapter, ProviderError, type Transport } from '../../intent/blocks/llm-provider/index.ts';
+import { door, EgressRefused } from '../../intent/blocks/outbound/index.ts';
+import { anthropicUrl, openapiBase, VERTEX_HOSTS } from './lib.ts';
 
 export interface Completion {
   text: string;
@@ -26,11 +27,15 @@ export type Complete = (m: Model, system: string, user: string, maxTokens?: numb
 /** Vertex's Messages API: the model in the rawPredict URL, not in the body; Vertex's version instead of the header. */
 const VERTEX_ANTHROPIC_VERSION = 'vertex-2023-10-16';
 
+/** The outbound door the crew's model calls go through: POST to Vertex AI hosts only, https, no internal names. */
+export const vertexDoor = (f: typeof fetch) => door({ allow: Object.fromEntries(VERTEX_HOSTS.map((h) => [h, { purposes: ['model.call'], methods: ['POST'] }])), fetch: f, defaultMaxBytes: 50_000_000, defaultTimeoutMs: 300_000 });
+
 /**
- * Sends llm-provider's requests to Vertex. A Messages request is moved to the model's rawPredict URL. Anything bound
- * for a host outside Vertex AI is refused before it leaves, and the refusal is not retried.
+ * Sends llm-provider's requests to Vertex through the outbound block's door. A Messages request is moved to the
+ * model's rawPredict URL. Anything the door refuses never leaves, and the refusal is not retried.
  */
 function vertexTransport(f: typeof fetch, project: string, location: string, token: () => Promise<string>): Transport {
+  const egress = vertexDoor(f);
   return async (r) => {
     let url = r.url;
     let body = r.body;
@@ -40,9 +45,14 @@ function vertexTransport(f: typeof fetch, project: string, location: string, tok
       delete j['model'];
       body = JSON.stringify({ anthropic_version: VERTEX_ANTHROPIC_VERSION, ...j });
     }
-    if (!vertexHostAllowed(url)) throw new ProviderError('bad_request', `refusing an endpoint outside Vertex AI: ${url}`);
-    const res = await f(url, { method: 'POST', headers: { authorization: `Bearer ${await token()}`, 'content-type': 'application/json' }, body, ...(r.signal ? { signal: r.signal } : {}) });
-    return { status: res.status, headers: Object.fromEntries([...res.headers].map(([k, v]) => [k.toLowerCase(), v])), body: await res.text() };
+    let res;
+    try {
+      res = await egress.request({ purpose: 'model.call', url, method: 'POST', headers: { authorization: `Bearer ${await token()}`, 'content-type': 'application/json' }, body });
+    } catch (e) {
+      if (e instanceof EgressRefused) throw new ProviderError('bad_request', `refusing an endpoint outside Vertex AI: ${url} (${e.reason})`);
+      throw e;
+    }
+    return { status: res.status, headers: res.headers, body: res.text() };
   };
 }
 
@@ -61,24 +71,5 @@ export function vertexComplete(project: string, token: () => Promise<string>, f:
   };
 }
 
-/**
- * The first JSON object in a model's reply, fenced or not; undefined if there is none that parses. Kept beside
- * llm-provider's extractJson, which reads only a reply that is all JSON or a fenced block: reviewers and judges
- * answer in prose with the object somewhere inside, and their verdicts are read from it as they are.
- */
-export function firstJson(text: string): Record<string, unknown> | undefined {
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text)?.[1];
-  for (const candidate of [fenced, text]) {
-    if (!candidate) continue;
-    const start = candidate.indexOf('{');
-    for (let end = candidate.lastIndexOf('}'); start >= 0 && end > start; end = candidate.lastIndexOf('}', end - 1)) {
-      try {
-        const v = JSON.parse(candidate.slice(start, end + 1)) as unknown;
-        if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
-      } catch {
-        // try a shorter span
-      }
-    }
-  }
-  return undefined;
-}
+/** The first JSON object in a model's reply, fenced or not: llm-provider's firstJsonObject. */
+export const firstJson = firstJsonObject;
