@@ -133,7 +133,7 @@ export const FACTS: Record<string, () => string> = {
   'standards.summary': () => `${PLANT.length} functions: ${PLANT.filter((x) => x.standing === 'built and proven').length} built and proven, ${PLANT.filter((x) => x.standing === 'partial').length} partial, ${PLANT.filter((x) => x.standing === 'missing').length} missing`,
   'crew.models': () => String(MODELS.filter((m) => !m.price.retired).length),
   'crew.checked': () => PRICES.checked,
-  'crew.where': () => 'Google Cloud Vertex AI, global endpoint, list prices',
+  'crew.where': () => `Google Cloud Vertex AI, ${(PRICES as unknown as { endpoint: string }).endpoint} endpoint, list prices read from ${[...new Set(MODELS.map((m) => m.price.source))].join(' and ')}`,
   'catalog.parts': () => n(parts),
   'catalog.groups': () => String(Object.keys(catalog.groups).length),
   'catalog.minimum': () => String(catalog.minimum),
@@ -233,7 +233,7 @@ export const TABLES: Record<string, () => string> = {
   'plant-map': () => table(['Plant function', 'Method or standard', 'In the software factory', 'Where it stands', 'Evidence'], PLANT.map((x) => [x.plant, x.standard, x.factory, x.standing, x.evidence])),
   'night-rates': () => {
     const p = performance(night);
-    return p.length ? table(['Model', 'Kind', 'Attempts', 'Accepted', 'Pass rate'], p.map((r) => [r.model, `\`${r.kind}\``, r.attempts, r.accepted, pct(r.accepted, r.attempts)])) : table(['Model', 'Pass rate'], [['No shift has run yet: every model starts out being explored', 'not measured']]);
+    return p.length ? table(['Model', 'Kind', 'Attempts', 'Accepted', 'Pass rate'], p.map((r) => [r.model, `\`${r.kind}\``, r.attempts, r.accepted, pct(r.accepted, r.attempts)])) : table(['Model', 'Pass rate'], [['No shift has run yet: every model starts on trial', 'not measured']]);
   },
   'blocks-here': () => table(['Block', 'What it holds', 'Tests'], ownBlocks.map((b) => [`[${b.name}](${b.name}/index.ts)`, b.purpose, b.tests ?? 0])),
   compounding: () => table(['Area', 'What it adds that every later product inherits', 'Fixtures', 'In all, so far'], COMPOUND.map((c, i) => [area(c.area).label, c.adds, c.count || 'none', n(cumulative[i]!)])),

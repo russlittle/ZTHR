@@ -3,7 +3,6 @@
  * score. Read from the records the crew and the mutation runs write; a record that is not there is reported as not
  * there, never filled in. "No shift has run yet" is a reading, not an error.
  */
-import { POLICY } from '../../blocks/router/index.ts';
 import { BAR, KINDS, MODELS, PRICES, STATIONS, kind as kindOf, model, standing, type Model, type Perf, type PriceTable, type Station, type TaskKind } from './crew.ts';
 import { lamp } from './missionViews.ts';
 import { esc } from './views.ts';
@@ -228,11 +227,11 @@ export function crewTable(n: Night): string {
     ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Pass rate per model per kind"><table class="gtable"><thead><tr><th scope="col">Model</th><th scope="col">Kind</th><th scope="col" class="num">Attempts</th><th scope="col" class="num">Accepted</th><th scope="col">Pass rate</th><th scope="col" class="num">Spent</th></tr></thead><tbody>${perf
         .map((p) => {
           const s = standing(perf, p.model, p.kind);
-          return `<tr><th scope="row">${esc(model(p.model)?.id ?? p.model)}</th><td><code>${p.kind}</code></td><td class="num">${p.attempts}</td><td class="num">${p.accepted}</td><td>${lamp(s === 'trusted' ? 'pass' : s === 'ruled-out' ? 'fail' : 'not measured', s)}${pc(p.accepted, p.attempts)} <span class="small muted">${s}</span></td><td class="num">${money(p.usd)}</td></tr>`;
+          return `<tr><th scope="row">${esc(model(p.model)?.name ?? p.model)}</th><td><code>${p.kind}</code></td><td class="num">${p.attempts}</td><td class="num">${p.accepted}</td><td>${lamp(s === 'proven' ? 'pass' : s === 'below the bar' ? 'fail' : 'not measured', s)}${pc(p.accepted, p.attempts)} <span class="small muted">${s}</span></td><td class="num">${money(p.usd)}</td></tr>`;
         })
         .join('')}</tbody></table></div>`
-    : '<p class="muted">No task has been settled yet, so no model has a pass rate. Every model starts out being explored.</p>';
-  return `${stats}${rates}<p class="small muted">The router is the one the crew runs. A model is trusted for a kind once ${BAR.attempts} or more attempts give a Wilson lower bound of ${Math.round(BAR.lower * 100)}% or better on its pass rate, and ruled out once the upper bound falls below it. Each task goes to the cheapest trusted model at its level, or the least tried while none is trusted; a cheaper untrusted model is explored ${Math.round(POLICY.explore * 100)}% of the time. A task moves up a level after ${POLICY.failuresPerLevel} failures, goes to a person past judgment, and what the day's budget cannot cover waits for the next shift.</p>`;
+    : '<p class="muted">No task has been settled yet, so no model has a pass rate. Every model starts on trial.</p>';
+  return `${stats}${rates}<p class="small muted">The router block chooses, over the price table the crew routes by. A model is proven for a kind once ${BAR.attempts} or more attempts give a Wilson lower bound of ${Math.round(BAR.lower * 100)}% or better on its pass rate, and below the bar once the bound rules it out or fewer than ${Math.round(BAR.rate * 100)}% of ${BAR.attempts} or more attempts were accepted. Each task goes to the cheapest proven model allowed to take it at its tier, or the cheapest on trial while none is proven; a failed task moves a tier up, past the top it goes to a person, and what the day's budget cannot cover waits for the next shift.</p>`;
 }
 
 export function priceTable(t: PriceTable = PRICES, ms: readonly Model[] = MODELS): string {

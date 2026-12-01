@@ -59,7 +59,7 @@ Scores per block, from metrology's certificates ({{night.scored}}):
 
 ### The crew
 
-A router staffs every task with the cheapest model proven good enough for its kind. A model is proven for a kind by its measured pass rate there; a model not yet measured is tried on trial; a model below the bar is left out for that kind. A task that fails moves a tier up; past the top tier it goes to a person, in the morning report. A task the day's budget cannot cover waits for the next shift: nothing is skipped.
+The router block, over the price table the crew routes by, staffs every task with the cheapest model proven good enough for its kind. A model is proven for a kind by its measured pass rate there; a model not yet measured is tried on trial; a model below the bar is left out for that kind. A task that fails moves a tier up; past the top tier it goes to a person, in the morning report. A task the day's budget cannot cover waits for the next shift: nothing is skipped.
 
 {{diagram:crew-routing}}
 

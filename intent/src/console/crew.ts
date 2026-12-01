@@ -53,11 +53,18 @@ export const KINDS: readonly KindSpec[] = [
 /** The price table the crew routes by: the same file tools/crew reads. */
 export const PRICES = table as unknown as PriceTable;
 
+/** A crew model as the console shows it: the router's model, by its key, at its lowest tier. */
+export interface CrewModel extends Model {
+  readonly key: string;
+  readonly name: string;
+  readonly tier: Tier;
+}
+
 /** The crew's models, each joined to its price. */
-export const MODELS: readonly Model[] = models(PRICES);
+export const MODELS: readonly CrewModel[] = models(PRICES).map((m) => ({ ...m, key: m.id, name: m.id, tier: m.levels[0]! }));
 
 export const kind = (k: TaskKind) => KINDS.find((x) => x.key === k)!;
-export const model = (id: string): Model | undefined => MODELS.find((m) => m.id === id);
+export const model = (key: string): CrewModel | undefined => MODELS.find((m) => m.key === key);
 
 /** Dollars for one request on a model, by the router's own cost: the long-context tier and regional premium applied. */
 export const usd = (m: Model, tokens: { in: number; out: number }): number => cost(m, { inputTokens: tokens.in, outputTokens: tokens.out }, { regionalMultiplier: PRICES.regionalMultiplier });
@@ -71,8 +78,14 @@ export interface Perf {
   readonly usd: number;
 }
 
-/** The router's bar: trusted once the Wilson lower bound of the pass rate clears it after enough attempts. */
-export const BAR = { attempts: POLICY.minAttempts, lower: POLICY.bar } as const;
+/**
+ * The bar. A model is proven for a kind when the router trusts it (the Wilson lower bound of its pass rate clears
+ * the router's bar after enough attempts). It is below the bar when the router rules it out, or when after as many
+ * attempts fewer than four in five were accepted: a fix the gates reject most of the time is not worth a trial.
+ */
+export const BAR = { attempts: POLICY.minAttempts, rate: 0.8, lower: POLICY.bar } as const;
+
+export type CrewStanding = 'proven' | 'on trial' | 'below the bar';
 
 /** Perf rows as the router's results: one scored result per attempt, the accepted ones passing. */
 export const results = (perf: readonly Perf[]): Result[] =>
@@ -81,56 +94,64 @@ export const results = (perf: readonly Perf[]): Result[] =>
 /** The router over the perf rows. Exploration is off: the console says what the router would choose, not a draw. */
 const routerOf = (perf: readonly Perf[]) => new Router(PRICES, results(perf), { now: new Date(), random: () => 1 });
 
-/** A model's standing for a kind, by the router's rule. */
-export function standing(perf: readonly Perf[], id: string, k: TaskKind): Standing {
-  const m = model(id);
-  return m ? routerOf(perf).standing(m, k).standing : 'exploring';
+const WORDS: Record<Standing, CrewStanding> = { trusted: 'proven', exploring: 'on trial', 'ruled-out': 'below the bar' };
+
+/** A model's standing for a kind: the router's, and below the bar on the rate as well. */
+export function standing(perf: readonly Perf[], key: string, k: TaskKind): CrewStanding {
+  const m = model(key);
+  const r = perf.find((p) => p.model === key && p.kind === k);
+  if (r && r.attempts >= BAR.attempts && r.accepted / r.attempts < BAR.rate) return 'below the bar';
+  return m ? WORDS[routerOf(perf).standing(m, k).standing] : 'on trial';
 }
 
 export interface RouteAsk {
   readonly kind: TaskKind;
   readonly perf?: readonly Perf[];
-  /** Models already tried on this task and failed: each counts as a failure, and the router passes them over. */
+  /** Models already tried on this task and failed: the next try goes a tier above the highest of them. */
   readonly failed?: readonly string[];
-  /** Families that may not take it: the author's, for a check. */
+  /** Families that may not take it: the author's, for a check or a ruling. */
   readonly notFamilies?: readonly string[];
   readonly spentToday?: number;
   readonly dailyUSD?: number;
+  /** When a different family is required and no model of one sits at the kind's tier, take the highest tier that has one. */
+  readonly fallDown?: boolean;
 }
 
 export type Route =
-  | { readonly to: 'model'; readonly model: Model; readonly standing: Exclude<Standing, 'ruled-out'>; readonly estimate: number; readonly why: string }
+  | { readonly to: 'model'; readonly model: CrewModel; readonly standing: Exclude<CrewStanding, 'below the bar'>; readonly estimate: number; readonly why: string }
   | { readonly to: 'held'; readonly why: string }
   | { readonly to: 'person'; readonly why: string };
 
 const estimateOf = (k: KindSpec) => ({ inputTokens: k.tokens.in, outputTokens: k.tokens.out });
-const budgetLeft = (ask: RouteAsk) => (ask.dailyUSD === undefined ? Number.POSITIVE_INFINITY : ask.dailyUSD - (ask.spentToday ?? 0));
-
-const WHY = { trusted: 'the cheapest model trusted for this kind', explore: 'a cheaper model being explored', 'not-yet-proven': 'no model is trusted for this kind at this level yet; the least tried, cheapest first' } as const;
-
-/** The router's choice as the console shows it: a model, held for the next shift's budget, or a person. */
-function shown(c: ReturnType<Router['choose']>): Route {
-  if (!c.stop) return { to: 'model', model: c.model, standing: c.standing as Exclude<Standing, 'ruled-out'>, estimate: c.estCostUsd, why: WHY[c.why] };
-  return c.reason === 'budget' ? { to: 'held', why: `${c.detail}: it waits for the next shift` } : { to: 'person', why: c.detail };
-}
+const WHY = { trusted: 'the cheapest proven for this kind', explore: 'a cheaper model being tried', 'not-yet-proven': 'no model is proven for this kind at this tier yet; the cheapest is on trial' } as const;
 
 /**
- * The router's choice for a task, as tools/crew makes it: the task's level from its failures (and never below the
- * kind's lowest tier), the cheapest trusted model there, the least tried while none is trusted, a level up when every
- * model at a level is ruled out, a person past judgment, and nothing the day's budget cannot cover.
+ * The cheapest model allowed to take the task that is proven good enough for it, chosen by the router block at the
+ * task's tier: the kind's lowest tier, or one above the highest tier a model that failed it sits at. Failing any
+ * proven, the cheapest on trial, so the table fills. Models below the bar, and those that failed it, are passed over.
+ * Past the top tier, or with no model of an allowed family left, it goes to a person. A task the day's budget cannot
+ * cover waits for the next shift: nothing is skipped.
  */
 export function route(ask: RouteAsk): Route {
   const k = kind(ask.kind);
-  const r = routerOf(ask.perf ?? []);
-  const failed = ask.failed ?? [];
-  const byFailures = r.levelFor(failed.length);
-  if (!byFailures) return shown(r.choose(k.key, estimateOf(k), budgetLeft(ask), { failures: failed.length }));
-  const level = TIERS[Math.max(TIERS.indexOf(byFailures), TIERS.indexOf(k.from))]!;
-  return shown(r.choose(k.key, estimateOf(k), budgetLeft(ask), { failures: failed.length, level, avoid: failed, ...(ask.notFamilies ? { excludeFamilies: ask.notFamilies } : {}) }));
+  const perf = ask.perf ?? [];
+  const failed = (ask.failed ?? []).map(model).filter((m): m is CrewModel => !!m);
+  const floor = Math.max(TIERS.indexOf(k.from), ...failed.map((m) => TIERS.indexOf(m.tier) + 1));
+  if (floor >= TIERS.length) return { to: 'person', why: `tried at every tier up to ${TIERS.at(-1)} and not accepted` };
+  const r = routerOf(perf);
+  const avoid = [...failed.map((m) => m.key), ...MODELS.filter((m) => standing(perf, m.key, k.key) === 'below the bar').map((m) => m.key)];
+  const left = ask.dailyUSD === undefined ? Number.POSITIVE_INFINITY : ask.dailyUSD - (ask.spentToday ?? 0);
+  const at = (level: Tier) => r.choose(k.key, estimateOf(k), left, { level, avoid, ...(ask.notFamilies ? { excludeFamilies: ask.notFamilies } : {}) });
+  let c = at(TIERS[floor]!);
+  for (let down = floor - 1; c.stop && c.reason === 'no-model' && ask.fallDown && !failed.length && down >= 0; down--) c = at(TIERS[down]!);
+  if (!c.stop && avoid.includes(c.model.id)) return { to: 'person', why: `no model left at the ${TIERS[floor]} tier or above that has not failed it or fallen below the bar` };
+  if (!c.stop) return { to: 'model', model: model(c.model.id)!, standing: c.standing === 'trusted' ? 'proven' : 'on trial', estimate: c.estCostUsd, why: WHY[c.why] };
+  if (c.reason === 'budget') return { to: 'held', why: `the day's budget of $${(ask.dailyUSD ?? 0).toFixed(2)} cannot cover it; it waits for the next shift` };
+  return { to: 'person', why: c.detail };
 }
 
 /** The independent check on a fix: a model of another family than the one that made it. */
 export const checker = (fixer: string, perf: readonly Perf[] = []): Route => route({ kind: 'check', perf, notFamilies: [model(fixer)?.family ?? ''] });
 
-/** The judge of an equivalence or a dismissal: the router's judge, the cheapest at any level of another family. */
-export const judge = (claimant: string, perf: readonly Perf[] = []): Route => shown(routerOf(perf).chooseJudge(model(claimant)?.family ?? 'unknown', estimateOf(kind('rule')), Number.POSITIVE_INFINITY, 'rule'));
+/** The judge of an equivalence or a dismissal: the judgment tier when its family differs, otherwise the highest tier of another family. */
+export const judge = (claimant: string, perf: readonly Perf[] = []): Route => route({ kind: 'rule', perf, notFamilies: [model(claimant)?.family ?? ''], fallDown: true });
