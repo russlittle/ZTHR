@@ -164,8 +164,43 @@ test('an unsafe-value message that quotes a secret does not reach the error', as
   const problems = await problemsOf(load(decl, {}, envSecrets({ K: 'sk_zzz_value' }), { production: true }));
   assert.equal(problems.length, 1);
   assert.ok(!problems[0]!.includes('sk_zzz_value'));
+  assert.equal(problems[0], 'K is not safe for production', 'it still names the setting and says why');
 });
 
 test('a required setting that is only spaces is missing', async () => {
   assert.deepEqual(await problemsOf(one({ kind: 'text', required: true, description: 'must be there' }, '   ')), ['X is required: must be there']);
+});
+
+test('a check every value must meet, in every environment, after its kind is read', async () => {
+  const calls: string[] = [];
+  const decl: Setting[] = [
+    { name: 'MODE', kind: 'text', description: 'd', default: 'fast', check: (v) => (calls.push(v), ['fast', 'safe'].includes(v) ? null : `must be fast or safe, not "${v}"`) },
+    { name: 'HOPS', kind: 'number', description: 'd', default: '1', check: (v) => (Number.isInteger(Number(v)) && Number(v) >= 0 ? null : 'must be a whole number, 0 or more'), unsafeInProduction: () => 'is never safe' },
+  ];
+  assert.deepEqual(await load(decl, { MODE: 'safe' }, envSecrets({}), { production: false }), { MODE: 'safe', HOPS: 1 });
+  await assert.rejects(load(decl, { MODE: 'slow', HOPS: '-1' }, envSecrets({}), { production: false }), (e: Unsafe) => {
+    assert.deepEqual(e.problems, ['MODE must be fast or safe, not "slow"', 'HOPS must be a whole number, 0 or more']);
+    return true;
+  });
+  await assert.rejects(load(decl, { HOPS: '1.5' }, envSecrets({}), { production: true }), (e: Unsafe) => {
+    assert.deepEqual(e.problems, ['HOPS must be a whole number, 0 or more'], 'a value that fails its check is not also judged for production');
+    return true;
+  });
+  calls.length = 0;
+  await assert.rejects(load(decl, { MODE: 'safe', HOPS: 'one' }, envSecrets({}), { production: false }), (e: Unsafe) => {
+    assert.deepEqual(e.problems, ['HOPS must be a number, not "one"'], 'the kind is read first');
+    return true;
+  });
+  assert.deepEqual(calls, ['safe']);
+});
+
+test('a check message that quotes a secret does not reach the error', async () => {
+  const decl: Setting[] = [
+    { name: 'K', kind: 'text', description: 'd', secret: true, check: (v) => `is too short (${v})` },
+    { name: 'L', kind: 'text', description: 'd', secret: true, check: () => 'is too short' },
+  ];
+  await assert.rejects(load(decl, {}, envSecrets({ K: 'abc', L: 'xyz' }), { production: false }), (e: Unsafe) => {
+    assert.deepEqual(e.problems, ['K is not in the expected form', 'L is too short']);
+    return true;
+  });
 });
