@@ -17,7 +17,7 @@
  * asker's own view, its size, time and parent, what the asker may do on it (`item_permissions`; a file never has
  * create), whether it is the root of a shared mount for them, whether they may change it (`can_edit`: whoever made
  * it, or the item's owner) and remove or leave it (`can_delete`: those, and whoever it was shared with). A link's password
- * is never returned, only "***redacted***" in its place.
+ * is never returned, only "redacted" in its place, as Nextcloud 32 sends.
  *
  * Who may act on a share: whoever made it and the owner of the item may read, change and delete it (a change is held
  * to what its maker has now); the person a share was made with, and the members of a group it was made with, may
@@ -142,8 +142,8 @@ export interface ShareJson {
   attributes: null;
 }
 
-/** What a link's password is shown as. */
-export const REDACTED = '***redacted***';
+/** What a link's password is shown as: Nextcloud's literal (ShareAPIController::formatPasswordField). */
+export const REDACTED = 'redacted';
 
 class Fail extends Error {
   readonly code: number;
