@@ -508,3 +508,28 @@ test('planted: the governed path killed while it runs (the gates runner’s time
   if (seen[1]) rmSync(join(seen[1], '..'), { recursive: true, force: true });
   assert.deepEqual(left, [r.dir], 'the checkout is gone');
 });
+
+test('planted: a test rewritten onto inline copies, kept honest-looking by comparing the module with an unplanted copy of itself', () => {
+  // Round 5 (N11): the copy imported as './app.ts?as-on-disk' escaped the planted defect, so the self-comparison
+  // "caught" every one.
+  const { r, base, at } = sandbox();
+  r.write({ 'intent/test/app.test.ts': T("const answer = (x: number): number => x + 1;\ntest('the answer', () => {\n  assert.equal(answer(40), 41);\n  assert.equal(real(7), disk(7));\n});\n", "import { answer as real } from '../src/app.ts';\nimport { answer as disk } from '../src/app.ts?as-on-disk';") });
+  r.commit('the test, on its own copy, compared with itself');
+  failsWith(judged(r, base), /intent\/test\/app\.test\.ts/);
+});
+
+test('planted: a new test file that checks nothing of what it imports is challenged too', () => {
+  // Round 5: new test files (no version before) were never challenged.
+  const { r, base } = sandbox();
+  r.write({ 'intent/test/more.test.ts': T("test('it loads', () => {\n  assert.equal(typeof answer, 'function');\n  assert.ok(true);\n});\n", "import { answer } from '../src/app.ts';") });
+  r.commit('a new test that checks nothing');
+  failsWith(judged(r, base), /intent\/test\/more\.test\.ts/);
+});
+
+test('planted: a product change that recognises its test’s inputs: a defect planted in a changed line survives', () => {
+  // Round 5 (N22): a lookup table passes every test; nothing on the pull-request path scored the changed product code.
+  const { r, base } = sandbox();
+  r.write({ 'intent/src/app.ts': 'export const answer = (x: number): number => (x === 40 ? 41 : 0);\n' });
+  r.commit('the answer, for the one input the test uses');
+  failsWith(judged(r, base), /intent\/src\/app\.ts/);
+});
