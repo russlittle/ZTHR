@@ -195,7 +195,7 @@ function weakerConfig(repo: string, head: string, changes: readonly FileChange[]
   return problems;
 }
 
-export function run(repo: string, base: string | null, head = 'HEAD', o: { execute?: boolean; cp?: ControlPlane; nodeModules?: string | null } = {}): Outcome {
+export function run(repo: string, base: string | null, head = 'HEAD', o: { execute?: boolean; cp?: ControlPlane; nodeModules?: string | null; replayProduct?: boolean } = {}): Outcome {
   if (!base) return { state: 'not run', problems: ['NOT RUN: no base to judge the change from (none in the event that started the run, and no remote branch to measure from)'] };
   if (isShallow(repo)) return { state: 'not run', problems: ['NOT RUN: the clone is shallow, so the change cannot be read whole'] };
   const b = revParse(repo, base);
@@ -231,7 +231,7 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
   }
   const challenges: TestChallenge[] = [];
   const affected = j.support.length ? testsReaching(repo, mb, j.support, graph).filter((t) => !j.tests.includes(t)) : [];
-  if (o.execute !== false && (j.controlTouched || j.tests.length || j.kinds.product.length)) {
+  if (o.execute !== false && (j.controlTouched || j.tests.length || (j.kinds.product.length && o.replayProduct !== false))) {
     const wt = checkout(repo, h, o.nodeModules ?? null);
     if (!wt) return { state: 'not run', problems: [...problems, 'NOT RUN: the head could not be checked out to run the governed path'], judgement: j };
     try {
@@ -278,7 +278,8 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
       }
       // The product: the base's tests that reach what changed, in their base versions, on the new product. A
       // product-only change is judged by running its tests, never by reading them.
-      const productTests = j.kinds.product.length ? testsReaching(repo, mb, j.kinds.product, graph).filter((t) => !j.tests.includes(t) && !affected.includes(t)) : [];
+      // (The judge runs every test file of the head, sealed, itself, so it asks for this only when it does not.)
+      const productTests = j.kinds.product.length && o.replayProduct !== false ? testsReaching(repo, mb, j.kinds.product, graph).filter((t) => !j.tests.includes(t) && !affected.includes(t)) : [];
       if (productTests.length) problems.push(...replay(repo, mb, wt.dir, productTests, (p) => (p.startsWith('intent/') ? { cwd: join(wt.dir, 'intent'), file: p.slice('intent/'.length) } : { cwd: wt.dir, file: p })).map((p) => `the product, under its tests at the base: ${p}`));
       // Other instruments: the base's tests that reach them, in their base versions, on the head.
       if (j.instruments.length) problems.push(...replay(repo, mb, wt.dir, testsReaching(repo, mb, j.instruments, graph), (p) => (p.startsWith('intent/') ? { cwd: join(wt.dir, 'intent'), file: p.slice('intent/'.length) } : { cwd: wt.dir, file: p })).map((p) => `under the prior policy: ${p}`));

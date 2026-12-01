@@ -184,6 +184,8 @@ test('planted: a test that encodes the intent needs the holder’s authorization
   const key = testKey();
   const s = sandbox();
   const P = 'intent/factory/walks/app';
+  // The intent's own test is the only test of the answer here, so what moves is that test alone.
+  s.r.remove('intent/test/app.test.ts');
   s.r.write({ [`${P}/intent.md`]: 'The answer is one more than what you give it.\n', [`${P}/tests/answer.test.ts`]: T("test('one more', () => assert.equal(answer(40), 41));\n", "import { answer } from '../../../../src/app.ts';"), 'control/people.json': `${JSON.stringify({ people: ['holder'], keys: { holder: [key.line] } })}\n` });
   const p = () => products(s.r.dir).find((x) => x.dir === P)!;
   await record(s.r.dir, p(), 'lock', 'released', 'holder@example.invalid');
@@ -495,7 +497,12 @@ test('planted: the governed path killed while it runs (the gates runner’s time
   const closed = new Promise((done) => c.on('close', done));
   c.kill('SIGTERM');
   await closed;
-  const left = trees();
+  // The checkout goes as soon as its maker does: allow the watcher a moment to see it.
+  let left = trees();
+  for (let i = 0; i < 300 && left.length > 1; i++) {
+    await new Promise((done) => setTimeout(done, 100));
+    left = trees();
+  }
   // Whatever the outcome, this test removes what it made.
   for (const t of left.slice(1)) r.git('worktree', 'remove', '--force', t);
   if (seen[1]) rmSync(join(seen[1], '..'), { recursive: true, force: true });

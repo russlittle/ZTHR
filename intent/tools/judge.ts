@@ -86,7 +86,8 @@ export async function judge(tree: string, nodeModules: string | null, say: (s: s
   const lock = await check(tree, { base });
   verdicts['intent-lock'] = lock.state;
   for (const p of lock.problems) say(`  intent-lock: ${p}`);
-  const sep = run(tree, base, 'HEAD', { nodeModules });
+  // The product's tests are run below, every one, sealed: the governed path need not run them twice.
+  const sep = run(tree, base, 'HEAD', { nodeModules, replayProduct: false });
   verdicts['measure-separation'] = sep.state;
   for (const p of sep.problems) say(`  measure-separation: ${p}`);
   const suite = await judgeSuite(tree, base, 'HEAD', { nodeModules });

@@ -242,7 +242,8 @@ export function testSupport(g: ImportGraph): Set<string> {
 /** Tests that reach any of `changed` through their imports, or that name one of them (data read from disk). */
 export function testsReaching(repo: string, base: string, changed: readonly string[], g: ImportGraph = importGraph(repo, base)): string[] {
   const target = new Set(changed);
-  const names = changed.map((c) => basename(c)).filter((n) => n.length > 3);
+  // A file a test reads by name: its own name, or, for a name many folders share (index.ts), its folder and name.
+  const names = changed.map((c) => (/^(index|main|lib|types|utils?|mod)\.[a-z]+$/.test(basename(c)) ? c.split('/').slice(-2).join('/') : basename(c))).filter((n) => n.length > 3);
   const memo = new Map<string, boolean>();
   const reaches = (p: string, seen: Set<string>): boolean => {
     if (target.has(p)) return true;
