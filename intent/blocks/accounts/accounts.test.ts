@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Queue } from '../jobs/index.ts';
-import { Accounts, Refused } from './index.ts';
+import { Accounts, REVOKE as REVOKE_KIND, Refused } from './index.ts';
 
 const setup = () => {
   let t = 0;
@@ -1838,4 +1838,89 @@ test('a deactivated account holds no roles anywhere and is offered no choice', a
   assert.throws(() => a.switchTo(adm.id, A, 'admin'), /do not hold that role/);
   a.reactivate('platform', adm.id);
   assert.deepEqual(a.rolesIn(adm.id, A), ['admin']);
+});
+
+test('an owed revocation is one job per person and organisation, on the block\'s clock, and the rest of the queue is left alone', async () => {
+  let fail = true;
+  const revoked: string[] = [];
+  const all: string[] = [];
+  const { a, ownA, ownB, A, B, joined, tick } = await world({
+    revokeIn: async (x, org) => (fail ? Promise.reject(new Error('down')) : void revoked.push(`${x}@${org}`)),
+    revokeAll: async (x) => (fail ? Promise.reject(new Error('down')) : void all.push(x)),
+  });
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  await joined(ownB.id, B, 'ana@a.org');
+  tick(500);
+  await assert.rejects(a.pause(ownB.id, B, ana.id));
+  const [job] = [...a.jobs.jobs.values()];
+  assert.deepEqual(job!.payload, { account: ana.id, email: 'ana@a.org', org: B });
+  assert.equal(job!.key, `${ana.id}@${B}`);
+  assert.equal(job!.created, 1_500, 'on the block\'s clock');
+  a.resume(ownB.id, B, ana.id);
+  await assert.rejects(a.pause(ownB.id, B, ana.id));
+  assert.equal(a.jobs.jobs.size, 1, 'the same person and organisation owed twice is one job');
+  // Closing one of two accepted memberships revokes nothing outside memberships.
+  await assert.rejects(a.close(ownA.id, A, ana.id));
+  assert.deepEqual(a.unrevoked.map((x) => x.org), [B, A], 'A\'s close is owed for A alone');
+  const ben = await joined(ownA.id, A, 'ben@a.org');
+  await assert.rejects(a.close(ownA.id, A, ben.id));
+  const benAll = [...a.jobs.jobs.values()].find((j) => j.key === `${ben.id}@*`)!;
+  assert.deepEqual(benAll.payload, { account: ben.id, email: 'ben@a.org' }, 'everything outside memberships names no organisation');
+  // Another kind of job on the queue is neither counted, hurried nor replayed.
+  const later = a.jobs.enqueue('other', {}, { runAt: 9e15 });
+  const dead = a.jobs.enqueue('orphan', {});
+  await a.jobs.tick();
+  assert.equal(dead.state, 'dead');
+  a.jobs.cancel(a.jobs.enqueue(REVOKE_KIND, { account: ben.id, email: 'ben@a.org' }).id);
+  assert.equal(a.unrevoked.length, 4, 'only revocations still owed are counted');
+  fail = false;
+  // The address changed since: the job still finds them by id.
+  ana.email = 'ana.new@a.org';
+  assert.equal(await a.retryRevocations(), 0);
+  assert.deepEqual(revoked.sort(), [`${ana.id}@${A}`, `${ana.id}@${B}`, `${ben.id}@${A}`].sort(), 'ana is still paused in B, and closed in A');
+  assert.deepEqual(all, [ben.id]);
+  assert.equal(later.state, 'waiting');
+  assert.equal(later.runAt, 9e15);
+  assert.equal(dead.state, 'dead');
+});
+
+test('owed revocations survive a restart into a process with no revocation hooks: nothing to call, nothing left owed', async () => {
+  const q = new Queue();
+  const { a, ownA, A, joined } = await world({ revokeIn: async () => Promise.reject(new Error('down')), revokeAll: async () => Promise.reject(new Error('down')) }, q);
+  const ana = await joined(ownA.id, A, 'ana@a.org');
+  await assert.rejects(a.close(ownA.id, A, ana.id));
+  assert.equal(a.unrevoked.length, 2);
+  const b = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org', jobs: q });
+  b.restore(A, a.rows(A));
+  assert.equal(await b.retryRevocations(), 0);
+});
+
+test('platform calls refuse an account that is not there, and work without the audit hook', async () => {
+  const { a } = await world();
+  assert.throws(() => a.revokePlatform('platform', 'acct_nobody'), refused('they have no platform standing'));
+  const b = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org' });
+  b.restore('org', [{ email: 'adm@example.org', name: 'A', state: 'active', roles: ['admin'], since: 0 }, { email: 'p@example.org', name: 'P', state: 'active', roles: ['member'], since: 0 }]);
+  const p = b.byEmail('p@example.org')!;
+  await b.close(b.byEmail('adm@example.org')!.id, 'org', p.id);
+  b.restoreAccess('platform', p.id);
+  assert.equal(b.admit(p.id), p);
+});
+
+test('an offer whose sender\'s address is not known here is not taken', () => {
+  const b = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org' });
+  b.restore('org', [{ email: 'p@example.org', name: 'P', state: 'invited', roles: ['member'], since: 0, invitedBy: 'gone@example.org' }]);
+  b.signInVerified('p@example.org', true);
+  assert.throws(() => b.join(b.byEmail('p@example.org')!.id, 'org'), refused('whoever invited you can no longer do so; ask for a new invitation'));
+});
+
+test('a revocation owed in one organisation is owed while that membership is paused, whatever the person holds elsewhere', async () => {
+  let fail = true;
+  const revoked: string[] = [];
+  const { a, ownA, ownB, A, B, joined } = await world({ revokeIn: async (x, org) => (fail ? Promise.reject(new Error('down')) : void revoked.push(`${x}@${org}`)) });
+  const cy = await joined(ownA.id, A, 'cy@a.org');
+  await joined(ownB.id, B, 'cy@a.org');
+  await assert.rejects(a.pause(ownB.id, B, cy.id));
+  fail = false;
+  assert.equal(await a.retryRevocations(), 0);
+  assert.deepEqual(revoked, [`${cy.id}@${B}`], 'live in A, paused in B: B\'s is still revoked');
 });
