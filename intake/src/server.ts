@@ -20,6 +20,7 @@
  * trace (observe), and the sender is told nothing more than that it failed.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { clientIpByHops } from '../../intent/blocks/access-policy/index.ts';
 import { Cors } from '../../intent/blocks/cors-cookies/index.ts';
 import { Drain, readiness, ShuttingDown, type Check } from '../../intent/blocks/health/index.ts';
 import { checkSubmission, delegations, type IntakeDef, type Submission } from '../../intent/blocks/factory-intake/index.ts';
@@ -27,6 +28,7 @@ import type { ObjectStore } from '../../intent/blocks/objects/index.ts';
 import { Logger, withTrace } from '../../intent/blocks/observe/index.ts';
 import { Limited, Limiter } from '../../intent/blocks/ratelimit/index.ts';
 import { headers as securityHeaders } from '../../intent/blocks/secheaders/index.ts';
+import { QuotaExceeded, Quotas } from '../../intent/blocks/tenant-model/index.ts';
 import { read as readText } from '../../intent/blocks/textfile/index.ts';
 import { checkName, checkSize, inspect, screen, Unsafe } from '../../intent/blocks/uploadsafe/index.ts';
 
@@ -100,7 +102,6 @@ function textOf(bytes: Uint8Array): string | null {
 export function handler(o: Options): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const now = o.now ?? Date.now;
   const limiter = new Limiter(o.rate ?? { burst: 60, perSecond: 1 }, { now, what: 'too many requests from this address' });
-  const used = new Map<string, number>();
   const formBytes = o.formBytes ?? 2 * 1024 ** 3;
   const hops = o.proxyHops ?? 1;
   const log = o.log ?? new Logger();
@@ -111,13 +112,11 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
   );
   const cors = new Cors({ origins: o.origins, allowedHeaders: ['content-type', 'x-confirm-no-student-details'] });
 
-  const address = (req: IncomingMessage) => {
-    const xff = String(req.headers['x-forwarded-for'] ?? '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return (hops > 0 ? xff[xff.length - hops] : undefined) ?? req.socket.remoteAddress ?? 'unknown';
-  };
+  // The client is the entry the proxies in front vouch for, when it is an address (access-policy).
+  const address = (req: IncomingMessage) => clientIpByHops(String(req.headers['x-forwarded-for'] ?? ''), req.socket.remoteAddress ?? 'unknown', hops);
+  // Each form's byte allowance, reserved before a file is kept and given back if keeping it fails (tenant-model).
+  const quotas = new Quotas([{ name: 'intake-form', limits: { bytes: formBytes } }]);
+  for (const id of o.forms.keys()) quotas.assign(id, 'intake-form');
 
   const answer = async (req: IncomingMessage, res: ServerResponse) => {
     const asked = cors.check({ method: req.method ?? 'GET', headers: Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : v])) });
@@ -164,10 +163,15 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
         const signs = text === null ? null : screen(text);
         const confirmed = String(req.headers['x-confirm-no-student-details'] ?? '') === 'yes';
         if (signs?.flagged && !confirmed) throw new Refused(422, 'this file may hold student details', { signs: signs.signs });
-        const total = (used.get(def.id) ?? 0) + bytes.length;
-        if (total > formBytes) throw new Refused(507, 'this page has received all it can hold; please email the rest');
-        const kept = await form.files.put(bytes, { algos: ['SHA256'], maxBytes: def.limits.fileBytes });
-        used.set(def.id, total);
+        try {
+          if (bytes.length) quotas.reserve(def.id, 'bytes', bytes.length);
+        } catch (e) {
+          throw e instanceof QuotaExceeded ? new Refused(507, 'this page has received all it can hold; please email the rest') : e;
+        }
+        const kept = await form.files.put(bytes, { algos: ['SHA256'], maxBytes: def.limits.fileBytes }).catch((e: unknown) => {
+          if (bytes.length) quotas.release(def.id, 'bytes', bytes.length);
+          throw e;
+        });
         return send(201, { key: kept.key, item: item.id, name, size: bytes.length, sha256: kept.checksums.find((c) => c.startsWith('SHA256:'))!.slice('SHA256:'.length), type: f.actual ?? 'text/plain', checked: text !== null, ...(signs?.flagged ? { signs: signs.signs, confirmed: true } : {}) });
       }
 
