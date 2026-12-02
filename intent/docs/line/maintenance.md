@@ -335,7 +335,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 15 with no s
 | `retention` | 96.0% | none | 5 | 0 |
 | `rich-text-collab` | 73.3% | none | 103 | 0 |
 | `rich-text-doc` | 68.8% | none | 874 | 0 |
-| `router` | 88.3% | none | 64 | 0 |
+| `router` | 89.5% | none | 59 | 0 |
 | `s3-api` | 96.4% | none | 61 | 0 |
 | `saml` | 98.3% | none | 15 | 0 |
 | `sbom` | 89.1% | none | 165 | 0 |

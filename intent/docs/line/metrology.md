@@ -160,7 +160,7 @@ The 306 blocks calibrated so far, of 317:
 | `factoryreports` | not certified: 6 planted defects not rejected, and not ruled equivalent | 99.3% | 6 | 0 | 2026-11-29 |
 | `walkthrough` | not certified: 12 planted defects not rejected, and not ruled equivalent | 93.9% | 12 | 0 | 2026-11-29 |
 | `speech` | not certified: 74 planted defects not rejected, and not ruled equivalent | 93.5% | 74 | 0 | 2026-11-29 |
-| `router` | not certified: 64 planted defects not rejected, and not ruled equivalent | 88.3% | 64 | 0 | 2026-11-29 |
+| `router` | not certified: 59 planted defects not rejected, and not ruled equivalent | 89.5% | 59 | 0 | 2026-12-01 |
 | `node-registry` | not certified: 104 planted defects not rejected, and not ruled equivalent | 80.4% | 104 | 0 | 2026-11-29 |
 | `execution-log` | not certified: 47 planted defects not rejected, and not ruled equivalent | 84.6% | 47 | 0 | 2026-11-29 |
 | `trigger-polling` | not certified: 64 planted defects not rejected, and not ruled equivalent | 77.4% | 64 | 0 | 2026-11-29 |
