@@ -1,11 +1,13 @@
-name: Certify
+﻿name: Certify
 
-# Block certification, judged by the gauge as it stands on the protected branch, so a change cannot rewrite the rule
-# that judges it. The full history is fetched: the gauge reads the trusted base (the merge-base of the head with
-# origin/main), every committed version of the mutation results and the review ledgers, and the commits that touched
-# each block. Signatures are checked against control/people.json at that base; no secret is used.
+# Block certification, judged by the gauge as it stands on the protected branch. The judge is the BASE's code only:
+# the workflow is the base's (pull_request_target runs the workflow file from the base branch, never the PR's), the
+# gauge and its dependencies are checked out from the base SHA, and the head is only ever DATA: checked out beside it,
+# never installed, never executed, with hooks off and replace refs ignored. There is no fallback to the head's gauge:
+# if the base has none, the job fails (unknown is not a pass) and the gauge is introduced by a merge the holder signs.
+# The trusted ref is the base SHA, fixed here from the event, not read from the head or from a branch name.
 on:
-  pull_request:
+  pull_request_target:
   push:
     branches: [main]
 
@@ -16,25 +18,48 @@ jobs:
   certify:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      GIT_NO_REPLACE_OBJECTS: '1'
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.hooksPath
+      GIT_CONFIG_VALUE_0: /dev/null
+      NPM_CONFIG_IGNORE_SCRIPTS: 'true'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The trusted base (a SHA, from the event)
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request_target" ]; then
+            echo "sha=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: The base's gauge and lockfile (trusted code)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ steps.base.outputs.sha }}
+          path: base
           fetch-depth: 0
+          persist-credentials: false
+      - name: The head, as data only (nothing in it is run)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.base.outputs.head }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - name: The head's dependencies
-        working-directory: intent
-        run: npm ci
-      - name: Certification, judged by the base's gauge
+      - name: The base has a gauge
         run: |
-          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-          BASE=$(git merge-base HEAD refs/remotes/origin/main)
-          JUDGE=intent/src/cli.ts
-          if git cat-file -e "$BASE:intent/src/certify.ts" 2>/dev/null; then
-            git worktree add --detach /tmp/judge "$BASE" >/dev/null
-            ln -s "$PWD/intent/node_modules" /tmp/judge/intent/node_modules
-            JUDGE=/tmp/judge/intent/src/cli.ts
-            echo "judging with the gauge as it stood at ${BASE:0:12}"
-          fi
-          node "$JUDGE" certify check --intent "$PWD/intent" --base "$BASE" --trusted-ref refs/remotes/origin/main
+          test -f base/intent/src/certify.ts || { echo "::error::the base at ${{ steps.base.outputs.sha }} has no certification gauge, so this change cannot be judged by one: it is NOT a pass. The gauge is introduced by a merge the holder signs."; exit 1; }
+      - name: The base's dependencies, from the base's lockfile, with no lifecycle scripts
+        working-directory: base/intent
+        run: npm ci --ignore-scripts
+      - name: Certification of the head, judged by the base's gauge
+        run: |
+          git -C head config core.hooksPath /dev/null
+          git -C head fetch --no-tags origin "+${{ steps.base.outputs.sha }}:refs/trusted/base" || true
+          node base/intent/src/cli.ts certify check --intent "$PWD/head/intent" --base "${{ steps.base.outputs.sha }}" --trusted-ref "${{ steps.base.outputs.sha }}"

@@ -33,7 +33,8 @@ import { catalogue, certChange, closureHash, codeDir } from '../certify.ts';
 import { CERT_NAMESPACE, certReviewMessage, repoId, reviewHash, type CertSigner } from './cert-signer.ts';
 import { realpathSync } from 'node:fs';
 import { relative as relativePath } from 'node:path';
-import { armor, parseKey, signedData, unarmor } from '../governance/sshsig.ts';
+import { parseKey, signedData, unarmor } from '../governance/sshsig.ts';
+import { armor } from './armor.ts';
 import {
   append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, openChange, propose, proposals, readLines, tickets,
   type CheckRun, type DeployRecord, type Ledger, type ReviewEvidence, type ReviewRecord, type Session, type TicketEvent,
