@@ -202,6 +202,8 @@ export const failuresOf = (results: readonly Result[], task: string): number => 
 export interface Policy {
   /** The Wilson lower bound a model must clear to be trusted. */
   readonly bar: number;
+  /** Minimum raw pass rate a model must clear to be trusted (main's 80% bar). */
+  readonly rate?: number;
   /** Scored attempts before a model can be trusted or ruled out. */
   readonly minAttempts: number;
   /** Share of choices that explore a cheaper model not yet trusted, when a trusted one exists. */
@@ -213,7 +215,7 @@ export interface Policy {
   readonly inputShare: number;
 }
 
-export const POLICY: Policy = { bar: 0.5, minAttempts: 5, explore: 0.1, failuresPerLevel: 2, z: 1.96, inputShare: 0.85 };
+export const POLICY: Policy = { bar: 0.5, rate: 0.8, minAttempts: 5, explore: 0.1, failuresPerLevel: 2, z: 1.96, inputShare: 0.85 };
 
 export type Standing = 'trusted' | 'exploring' | 'ruled-out';
 
@@ -306,7 +308,7 @@ export class Router {
   standing(m: Model, kind: string): { standing: Standing; stat: Stat; lower: number } {
     const stat = statOf(this.stats, m.id, kind);
     const w = wilson(stat.passes, stat.attempts, this.policy.z);
-    if (stat.attempts >= this.policy.minAttempts && w.lower >= this.policy.bar) return { standing: 'trusted', stat, lower: w.lower };
+    if (stat.attempts >= this.policy.minAttempts && w.lower >= this.policy.bar && stat.passes / stat.attempts >= (this.policy.rate ?? 0)) return { standing: 'trusted', stat, lower: w.lower };
     if (stat.attempts >= this.policy.minAttempts && w.upper < this.policy.bar) return { standing: 'ruled-out', stat, lower: w.lower };
     return { standing: 'exploring', stat, lower: w.lower };
   }

@@ -104,7 +104,8 @@ export async function wake(c: Context, key: string, f: Fetch, env: Env): Promise
       last = res;
       const u = res.usage;
       const cached = u.cacheReadTokens ?? 0;
-      if (u.inputTokens + cached + u.outputTokens > 0) usd += meter(c.ledger, role, key, { in: u.inputTokens + cached, cachedIn: cached, out: u.outputTokens }).usd;
+      const cacheWrite = u.cacheWriteTokens ?? 0;
+      if (u.inputTokens + cached + cacheWrite + u.outputTokens > 0) usd += meter(c.ledger, role, key, { in: u.inputTokens + cached + cacheWrite, cachedIn: cached, cacheWrite, out: u.outputTokens }).usd;
       return res;
     },
   };

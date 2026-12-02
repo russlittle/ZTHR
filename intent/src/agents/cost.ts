@@ -25,7 +25,7 @@ export interface ModelSpec {
   readonly model: string;
   readonly region?: string;
   readonly family: string;
-  readonly price: { readonly in: number; readonly cachedIn: number; readonly out: number };
+  readonly price: { readonly in: number; readonly cachedIn: number; readonly cacheWriteIn?: number; readonly out: number };
   readonly for: string;
 }
 
@@ -46,17 +46,18 @@ export function seatModels(role: Role, notFamilies: readonly string[] = [], p: P
 export interface Usage {
   readonly in: number;
   readonly cachedIn?: number;
+  readonly cacheWrite?: number;
   readonly out: number;
 }
 
 /** A model's prices as llm-provider prices a call: cached input as a multiple of the input price. */
-export const modelInfo = (key: string, m: ModelSpec): ModelInfo => ({ id: key, inputPerMTok: m.price.in, outputPerMTok: m.price.out, cacheReadMultiple: m.price.in ? m.price.cachedIn / m.price.in : 0 });
+export const modelInfo = (key: string, m: ModelSpec): ModelInfo => ({ id: key, inputPerMTok: m.price.in, outputPerMTok: m.price.out, cacheReadMultiple: m.price.in ? m.price.cachedIn / m.price.in : 0, cacheWriteMultiple: m.price.in ? (m.price.cacheWriteIn ?? m.price.in) / m.price.in : 0 });
 
 /** Dollars for one call: llm-provider's cost, with the cached part of the input at the cached rate. */
-export const dollars = (m: ModelSpec, u: Usage): number => costOf(modelInfo(m.model, m), { inputTokens: u.in - (u.cachedIn ?? 0), outputTokens: u.out, cacheReadTokens: u.cachedIn ?? 0 });
+export const dollars = (m: ModelSpec, u: Usage): number => costOf(modelInfo(m.model, m), { inputTokens: u.in - (u.cachedIn ?? 0) - (u.cacheWrite ?? 0), outputTokens: u.out, cacheReadTokens: u.cachedIn ?? 0, cacheWriteTokens: u.cacheWrite ?? 0 });
 
 /** The meter for one part of a charge at the prices it was made at. */
-const meterOf = (r: Spend & { price: ModelSpec['price'] }, part: 'input' | 'cached' | 'output') => `${r.model}@${r.price.in}/${r.price.cachedIn}/${r.price.out}.${part}`;
+const meterOf = (r: Spend & { price: ModelSpec['price'] }, part: 'input' | 'cached' | 'cacheWrite' | 'output') => `${r.model}@${r.price.in}/${r.price.cachedIn}/${r.price.cacheWriteIn ?? r.price.in}/${r.price.out}.${part}`;
 
 /**
  * The meter's rate card for these spend lines: each line is priced at the prices recorded with it, never at today's,
@@ -70,6 +71,7 @@ export const rates = (rows: readonly Spend[]): Rate[] => [
       ? [
           { meter: meterOf({ ...r, price: r.price }, 'input'), unit: 'token', microCentsPerUnit: r.price.in * 100 },
           { meter: meterOf({ ...r, price: r.price }, 'cached'), unit: 'token', microCentsPerUnit: r.price.cachedIn * 100 },
+          { meter: meterOf({ ...r, price: r.price }, 'cacheWrite'), unit: 'token', microCentsPerUnit: (r.price.cacheWriteIn ?? r.price.in) * 100 },
           { meter: meterOf({ ...r, price: r.price }, 'output'), unit: 'token', microCentsPerUnit: r.price.out * 100 },
         ]
       : [],
@@ -81,9 +83,11 @@ const uses = (r: Spend): Use[] => {
   const base = { feature: r.role, tenant: r.case ?? '', at: r.at };
   if (!r.price) return [{ ...base, meter: 'recorded', units: r.usd }];
   const priced = { ...r, price: r.price };
+  const cw = r.cacheWrite ?? 0;
   return [
-    { ...base, meter: meterOf(priced, 'input'), units: r.in - r.cachedIn },
+    { ...base, meter: meterOf(priced, 'input'), units: r.in - r.cachedIn - cw },
     { ...base, meter: meterOf(priced, 'cached'), units: r.cachedIn },
+    ...(cw ? [{ ...base, meter: meterOf(priced, 'cacheWrite'), units: cw }] : []),
     { ...base, meter: meterOf(priced, 'output'), units: r.out },
   ];
 };
@@ -104,6 +108,7 @@ export interface Spend {
   readonly model: string;
   readonly in: number;
   readonly cachedIn: number;
+  readonly cacheWrite?: number;
   readonly out: number;
   readonly usd: number;
   /** The prices the call was charged at, per million tokens, as the plan gave them when it was made. */
@@ -113,7 +118,8 @@ export interface Spend {
 
 export function meter(l: Ledger, role: Role, key: string, u: Usage, kase?: string, p: Plan = PLAN): Spend {
   const m = p.models[key]!;
-  const row: Spend = { at: l.now(), role, model: key, in: u.in, cachedIn: u.cachedIn ?? 0, out: u.out, usd: Number(dollars(m, u).toFixed(6)), price: { ...m.price }, ...(kase ? { case: kase } : {}) };
+  const cw = u.cacheWrite ?? 0;
+  const row: Spend = { at: l.now(), role, model: key, in: u.in, cachedIn: u.cachedIn ?? 0, ...(cw ? { cacheWrite: cw } : {}), out: u.out, usd: Number(dollars(m, u).toFixed(6)), price: { ...m.price }, ...(kase ? { case: kase } : {}) };
   append(l, 'spend.jsonl', row);
   return row;
 }
