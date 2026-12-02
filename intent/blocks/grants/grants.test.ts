@@ -516,3 +516,10 @@ test('a fresh link with one attempt allowed still takes its first password', asy
   await assert.rejects(g.open(l.token!, 'wrong one'), /password is wrong/);
   await assert.rejects(g.open(l.token!, 'correct horse'), Throttled);
 });
+
+test('link passwords follow password-policy when configured', async () => {
+  const { g } = setup({ passwordPolicy: { minLength: 10, maxLength: 64, minScore: 3, blockContext: true, blockBreached: false, historySize: 0 } });
+  await assert.rejects(g.create({ ...folder, kind: 'link', password: 'password12' }), Refused, 'weak password refused by password-policy');
+  const ok = await g.create({ ...folder, kind: 'link', password: 'Correct-Horse-99!' });
+  assert.ok(ok.passwordHash);
+});
