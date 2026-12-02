@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DAV, parseXml } from '../dav/index.ts';
+import { DAV, el, parseXml } from '../dav/index.ts';
 import type { El } from '../dav/index.ts';
 import { Tree, memoryNodes } from '../tree/index.ts';
 import { CS, OC, WebdavProps, hrefFor, like, relPath } from './index.ts';
@@ -432,7 +432,7 @@ test('El type is exported by dav for callers who read request bodies', () => {
 test('extension hooks (#70): resolve, children, extraProps, onProppatch, and onTransfer delegate to a host', async () => {
   const moved: string[] = [];
   const { tree: t, dav } = mk({
-    extraProps: async (n) => new Map([['{http://owncloud.org/ns}permissions', { ns: 'http://owncloud.org/ns', name: 'permissions', children: ['RGDNVW'] } as never]]),
+    extraProps: async (n) => new Map([['{http://owncloud.org/ns}permissions', el('http://owncloud.org/ns', 'permissions', 'RGDNVW')]]),
     onTransfer: async (m, _ctx, from, to) => {
       moved.push(`${m}:${from}->${to}`);
       return { status: 201, headers: { 'oc-fileid': '00000001' }, body: '' };
@@ -444,5 +444,5 @@ test('extension hooks (#70): resolve, children, extraProps, onProppatch, and onT
   assert.match(pf.body, /RGDNVW/);
   const mv = await dav.move({ owner: 'ana', base: '/dav/ana' }, '/a.txt', { destination: '/dav/ana/b.txt', host: 'localhost' });
   assert.equal(mv.status, 201);
-  assert.deepEqual(moved, ['MOVE:a.txt->b.txt']);
+  assert.deepEqual(moved, ['MOVE:/a.txt->/b.txt']);
 });

@@ -65,6 +65,14 @@ export interface Options {
   /** Most resources a PROPFIND or SEARCH will visit. */
   readonly maxResources?: number;
   readonly maxResults?: number;
+  readonly prefixes?: Record<string, string>;
+  readonly allpropKeys?: readonly string[];
+  readonly resolve?: (ctx: Context, path: string) => Promise<Node | undefined>;
+  readonly children?: (ctx: Context, node: Node, path: string) => Promise<readonly { name: string; node: Node }[]>;
+  readonly extraProps?: (node: Node, ctx: Context, path: string) => Promise<Map<string, Out | null>> | Map<string, Out | null>;
+  readonly onProppatch?: (ctx: Context, path: string, node: Node, ops: readonly { op: 'set' | 'remove'; ns: string; name: string; value: string }[]) => Promise<DavResponse>;
+  readonly onTransfer?: (method: 'COPY' | 'MOVE', ctx: Context, from: string, to: string, o: { overwrite?: string | null | undefined; depth?: string | null | undefined }) => Promise<DavResponse>;
+  readonly error?: (status: number, message: string) => DavResponse;
 }
 
 export const OC = 'http://owncloud.org/ns';
@@ -92,11 +100,28 @@ type Status = 200 | 403 | 404 | 409 | 424 | 507;
 
 export class WebdavProps {
   private readonly tree: Tree;
-  private readonly o: Required<Pick<Options, 'allowInfinity' | 'maxDeadProps' | 'maxPropValue' | 'maxResources' | 'maxResults'>> & Pick<Options, 'quota'>;
+  private readonly o: Required<Pick<Options, 'allowInfinity' | 'maxDeadProps' | 'maxPropValue' | 'maxResources' | 'maxResults'>> & Pick<Options, 'quota' | 'prefixes' | 'allpropKeys' | 'resolve' | 'children' | 'extraProps' | 'onProppatch' | 'onTransfer' | 'error'>;
 
   constructor(tree: Tree, o: Options = {}) {
     this.tree = tree;
     this.o = { allowInfinity: false, maxDeadProps: 100, maxPropValue: 4096, maxResources: 10_000, maxResults: 1000, ...o };
+  }
+
+  private prefixes(): Record<string, string> {
+    return this.o.prefixes ?? PREFIXES;
+  }
+
+  private err(status: number, message: string): DavResponse {
+    return this.o.error ? this.o.error(status, message) : plain(status, message);
+  }
+
+  private resolveNode(ctx: Context, path: string): Promise<Node | undefined> {
+    return this.o.resolve ? this.o.resolve(ctx, path) : this.tree.resolve(ctx.owner, path);
+  }
+
+  private async listChildren(ctx: Context, node: Node, path: string): Promise<readonly { name: string; node: Node }[]> {
+    if (this.o.children) return this.o.children(ctx, node, path);
+    return (await this.tree.list(node)).map((c) => ({ name: c.name, node: c }));
   }
 
   private async limit(owner: string): Promise<number | undefined> {
@@ -125,7 +150,7 @@ export class WebdavProps {
     return m;
   }
 
-  private async extensionProps(n: Node, ctx: Context): Promise<Map<string, Out>> {
+  private async extensionProps(n: Node, ctx: Context, path: string): Promise<Map<string, Out>> {
     const m = new Map<string, Out>();
     const folder = n.kind === 'folder';
     if (folder) {
@@ -137,6 +162,12 @@ export class WebdavProps {
     m.set(k(OC, 'fileid'), el(OC, 'fileid', String(n.id)));
     m.set(k(OC, 'size'), el(OC, 'size', String(n.size)));
     if (n.checksums?.length) m.set(k(OC, 'checksums'), el(OC, 'checksums', [el(OC, 'checksum', n.checksums.join(' '))]));
+    if (this.o.extraProps) {
+      for (const [key, val] of await this.o.extraProps(n, ctx, path)) {
+        if (val === null) m.delete(key);
+        else m.set(key, val);
+      }
+    }
     return m;
   }
 
@@ -149,20 +180,26 @@ export class WebdavProps {
     return m;
   }
 
-  private async select(n: Node, ctx: Context, req: PropRequest): Promise<{ status: number; props: Out[] }[]> {
+  private async select(n: Node, path: string, ctx: Context, req: PropRequest): Promise<{ status: number; props: Out[] }[]> {
     const live = await this.liveProps(n, ctx);
     const dead = this.dead(n);
-    if (req.kind === 'allprop') return [{ status: 200, props: [...live.values(), ...dead.values()] }];
+    if (req.kind === 'allprop') {
+      if (this.o.allpropKeys) {
+        const ext = await this.extensionProps(n, ctx, path);
+        return [{ status: 200, props: this.o.allpropKeys.map((key) => ext.get(key) ?? live.get(key) ?? dead.get(key)).filter((x): x is Out => !!x) }];
+      }
+      return [{ status: 200, props: [...live.values(), ...dead.values()] }];
+    }
     if (req.kind === 'propname') {
-      const names = [...live.values(), ...dead.values(), ...(await this.extensionProps(n, ctx)).values()];
+      const names = [...live.values(), ...dead.values(), ...(await this.extensionProps(n, ctx, path)).values()];
       return [{ status: 200, props: names.map((p) => el(p.ns, p.name)) }];
     }
-    const ext = await this.extensionProps(n, ctx);
+    const ext = await this.extensionProps(n, ctx, path);
     const found: Out[] = [];
     const missing: Out[] = [];
     for (const p of req.props) {
       const key = k(p.ns, p.name);
-      const v = live.get(key) ?? ext.get(key) ?? dead.get(key);
+      const v = ext.get(key) ?? live.get(key) ?? dead.get(key);
       if (v) found.push(v);
       else missing.push(el(p.ns, p.name));
     }
@@ -181,27 +218,29 @@ export class WebdavProps {
     try {
       req = propfindRequest(o.body ?? '');
     } catch (e) {
-      if (e instanceof BadXml) return plain(400, e.message);
+      if (e instanceof BadXml) return this.err(400, e.message);
       throw e;
     }
     const d = parseDepth(o.depth, 'infinity');
-    if (d === 'infinity' && !this.o.allowInfinity) return xmlResponse(403, errorBody('propfind-finite-depth'));
+    if (d === 'infinity' && !this.o.allowInfinity) {
+      return this.o.error ? this.o.error(403, 'depth infinity is not allowed; ask one level at a time') : xmlResponse(403, errorBody('propfind-finite-depth'));
+    }
     let node: Node | undefined;
     try {
-      node = await this.tree.resolve(ctx.owner, path);
+      node = await this.resolveNode(ctx, path);
     } catch (e) {
-      if (e instanceof InvalidName) return plain(400, e.message);
+      if (e instanceof InvalidName) return this.err(400, e.message);
       throw e;
     }
-    if (!node) return plain(404, 'not found');
+    if (!node) return this.err(404, 'not found');
     const rows: { n: Node; path: string }[] = [{ n: node, path }];
     const walk = async (n: Node, p: string, level: number) => {
       if (n.kind !== 'folder' || (d !== 'infinity' && level >= d)) return;
-      for (const c of await this.tree.list(n)) {
+      for (const c of await this.listChildren(ctx, n, p)) {
         if (rows.length >= this.o.maxResources) throw new DavPropsError(403, 'too many resources for one PROPFIND');
         const cp = `${p.replace(/\/+$/, '')}/${c.name}`;
-        rows.push({ n: c, path: cp });
-        await walk(c, cp, level + 1);
+        rows.push({ n: c.node, path: cp });
+        await walk(c.node, cp, level + 1);
       }
     };
     try {
@@ -211,8 +250,8 @@ export class WebdavProps {
       throw e;
     }
     const out: Out[] = [];
-    for (const r of rows) out.push(this.response(hrefFor(ctx.base, r.path, r.n.kind === 'folder'), await this.select(r.n, ctx, req)));
-    return xmlResponse(207, writeXml(el(DAV, 'multistatus', out), PREFIXES));
+    for (const r of rows) out.push(this.response(hrefFor(ctx.base, r.path.replace(/\/+$/, '') || '/', r.n.kind === 'folder'), await this.select(r.n, r.path, ctx, req)));
+    return xmlResponse(207, writeXml(el(DAV, 'multistatus', out), this.prefixes()));
   }
 
   // --- PROPPATCH --------------------------------------------------------------------------------------------
@@ -223,11 +262,21 @@ export class WebdavProps {
       root = parseXml(body);
       if (root.ns !== DAV || root.name !== 'propertyupdate') throw new BadXml('the body is not a propertyupdate');
     } catch (e) {
-      if (e instanceof BadXml) return plain(400, e.message);
+      if (e instanceof BadXml) return this.err(400, e.message);
       throw e;
     }
-    const node = await this.tree.resolve(ctx.owner, path).catch(() => undefined);
-    if (!node) return plain(404, 'not found');
+    const node = await this.resolveNode(ctx, path).catch(() => undefined);
+    if (!node) return this.err(404, 'not found');
+    if (this.o.onProppatch) {
+      const parsed: { op: 'set' | 'remove'; ns: string; name: string; value: string }[] = [];
+      for (const group of root.children) {
+        if (group.ns !== DAV || (group.name !== 'set' && group.name !== 'remove')) continue;
+        for (const prop of group.children.filter((c) => c.ns === DAV && c.name === 'prop')) {
+          for (const p of prop.children) parsed.push({ op: group.name, ns: p.ns, name: p.name, value: group.name === 'set' ? p.text : '' });
+        }
+      }
+      return this.o.onProppatch(ctx, path, node, parsed);
+    }
     type Op = { op: 'set' | 'remove'; ns: string; name: string; value: string; status: Status };
     const ops: Op[] = [];
     for (const group of root.children) {
@@ -237,14 +286,14 @@ export class WebdavProps {
           let status: Status = 200;
           const key = k(p.ns, p.name);
           if (p.ns === '' || !isQName(p.name) || p.ns.length > 255 || p.name.length > 100) status = 409;
-          else if ((await this.liveProps(node, ctx)).has(key) || (await this.extensionProps(node, ctx)).has(key) || p.ns === DAV) status = 403;
+          else if ((await this.liveProps(node, ctx)).has(key) || (await this.extensionProps(node, ctx, path)).has(key) || p.ns === DAV) status = 403;
           else if (group.name === 'set' && p.children.length > 0) status = 409;
           else if (group.name === 'set' && p.text.length > this.o.maxPropValue) status = 409;
           ops.push({ op: group.name, ns: p.ns, name: p.name, value: group.name === 'set' ? p.text : '', status });
         }
       }
     }
-    if (ops.length === 0) return plain(400, 'the propertyupdate changes nothing');
+    if (ops.length === 0) return this.err(400, 'the propertyupdate changes nothing');
     // net result, in document order, to check the count limit
     const final = new Map(Object.entries(node.props ?? {}));
     for (const o of ops) {
@@ -271,14 +320,15 @@ export class WebdavProps {
     }
     const href = hrefFor(ctx.base, path, node.kind === 'folder');
     const res = el(DAV, 'multistatus', [el(DAV, 'response', [el(DAV, 'href', href), ...[...groups].map(([status, props]) => el(DAV, 'propstat', [el(DAV, 'prop', props), el(DAV, 'status', statusLine(status))]))])]);
-    return xmlResponse(207, writeXml(res, PREFIXES));
+    return xmlResponse(207, writeXml(res, this.prefixes()));
   }
 
   // --- COPY and MOVE ----------------------------------------------------------------------------------------
 
   private async transfer(method: 'COPY' | 'MOVE', ctx: Context, path: string, o: { destination?: string | null; host?: string; overwrite?: string | null; depth?: string | null }): Promise<DavResponse> {
     const dst = destination(o.destination, o.host ?? 'localhost', ctx.base);
-    if (dst === null) return plain(400, 'the Destination header is missing or not under this resource tree');
+    if (dst === null) return this.err(400, 'the Destination header is missing or not under this resource tree');
+    if (this.o.onTransfer) return this.o.onTransfer(method, ctx, path, dst, { overwrite: o.overwrite, depth: o.depth });
     const d = parseDepth(o.depth, 'infinity');
     if (method === 'MOVE' && d !== 'infinity') return plain(400, 'MOVE on a collection acts with Depth infinity');
     if (method === 'COPY' && d === 1) return plain(400, 'COPY accepts Depth 0 or infinity');
@@ -334,7 +384,7 @@ export class WebdavProps {
     try {
       root = parseXml(body);
     } catch (e) {
-      if (e instanceof BadXml) return plain(400, e.message);
+      if (e instanceof BadXml) return this.err(400, e.message);
       throw e;
     }
     try {
@@ -404,9 +454,9 @@ export class WebdavProps {
     const truncated = hits.length > cap;
     hits = hits.slice(0, cap);
     const out: Out[] = [];
-    for (const r of hits) out.push(this.response(hrefFor(ctx.base, r.path, r.n.kind === 'folder'), await this.select(r.n, ctx, req)));
+    for (const r of hits) out.push(this.response(hrefFor(ctx.base, r.path, r.n.kind === 'folder'), await this.select(r.n, r.path, ctx, req)));
     if (truncated) out.push(el(DAV, 'response', [el(DAV, 'href', hrefFor(ctx.base, scopePath, true)), el(DAV, 'status', statusLine(507))]));
-    return xmlResponse(207, writeXml(el(DAV, 'multistatus', out), PREFIXES));
+    return xmlResponse(207, writeXml(el(DAV, 'multistatus', out), this.prefixes()));
   }
 }
 
