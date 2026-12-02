@@ -244,7 +244,7 @@ export interface ImportGraph {
 
 /** Every module of the repository at a revision, and the relative imports of each, read by TypeScript's parser. */
 export function importGraph(repo: string, rev: string): ImportGraph {
-  const files = (git(repo, ['ls-tree', '-r', '--name-only', rev, '--', 'intent/src', 'intent/test', 'intent/tools', 'intent/blocks', 'tools']) ?? '').split('\n').filter((p) => /\.(ts|mts|mjs|js)$/.test(p) && !p.includes('node_modules'));
+  const files = (git(repo, ['ls-tree', '-r', '--name-only', rev, '--', 'intent/src', 'intent/test', 'intent/tools', 'intent/blocks', 'intent/factory', 'tools']) ?? '').split('\n').filter((p) => /\.(ts|mts|mjs|js)$/.test(p) && !p.includes('node_modules'));
   const texts = blobsAt(repo, rev, files);
   const have = new Set(files);
   const res = (from: string, spec: string) => {

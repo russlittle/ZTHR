@@ -388,8 +388,10 @@ export function run(repo: string, base: string | null, head = 'HEAD', o: { execu
       wt.done();
     }
   }
+  // A defect found is a fail whatever else could not be run: an unknown must never hide it.
+  const failed = problems.some((p) => !p.startsWith('NOT RUN'));
   const notRun = problems.some((p) => p.startsWith('NOT RUN'));
-  return { state: notRun ? 'not run' : problems.length ? 'fail' : 'pass', problems, judgement: j, challenges };
+  return { state: failed ? 'fail' : notRun ? 'not run' : 'pass', problems, judgement: j, challenges };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
