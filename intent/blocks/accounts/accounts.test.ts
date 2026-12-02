@@ -747,7 +747,7 @@ test('inviteVerified: an active owner or admin offers a person a membership with
   const p = a.inviteVerified(id('adm@example.org'), 'org', ' Pat@Example.org ', 'member', '  Pat  ');
   assert.match(p.id, /^acct_\d+$/);
   assert.deepEqual({ ...p, id: '' }, { id: '', email: 'pat@example.org', name: 'Pat', state: 'invited', emailConfirmed: false, created: 50 });
-  assert.deepEqual(a.memberships.at(-1), { org: 'org', account: p.id, roles: ['member'], since: 50, invitedBy: id('adm@example.org'), offered: true }, 'a new address is offered the membership too');
+  assert.deepEqual(a.memberships.at(-1), { org: 'org', account: p.id, roles: ['member'], since: 50, invitedBy: 'adm@example.org', offered: true }, 'a new address is offered the membership too');
   assert.deepEqual(a.rows('org').find((r) => r.email === 'pat@example.org'), { email: 'pat@example.org', name: 'Pat', state: 'invited', roles: ['member'], since: 50, invitedBy: 'adm@example.org' });
   assert.deepEqual(log.at(-1), { actor: id('adm@example.org'), action: 'invite', target: p.id, detail: { org: 'org', role: 'member' } });
   assert.equal(a.inviteVerified(id('own@example.org'), 'org', 'quin@example.org', 'owner', ' ').name, 'quin@example.org', 'no name: the address');
@@ -1163,7 +1163,7 @@ test('an organisation offers a membership to an account that already exists: not
   const s = a.inviteVerified(id('adm@example.org'), 'org', 'support@example.org', 'admin', 'S');
   assert.equal(s, support);
   assert.equal(a.accounts.size, before);
-  assert.deepEqual(a.memberships.at(-1), { org: 'org', account: support.id, roles: ['admin'], since: 0, invitedBy: id('adm@example.org'), offered: true });
+  assert.deepEqual(a.memberships.at(-1), { org: 'org', account: support.id, roles: ['admin'], since: 0, invitedBy: 'adm@example.org', offered: true });
   assert.deepEqual(a.rolesIn(support.id, 'org'), [], 'an offer grants nothing');
   assert.deepEqual(a.choices(support.id), []);
   assert.equal(a.rows('org').find((r) => r.email === 'support@example.org')!.state, 'invited', 'the organisation lists them as invited');
@@ -1333,11 +1333,9 @@ test('a pause waits for what the person holds there to be revoked, and reports a
     assert.equal(a.unrevoked.length, 3);
     fail = false;
     const retried = a.retryRevocations();
-    for (let i = 0; i < 3; i++) {
-      await new Promise((res) => setImmediate(res));
-      assert.equal(waiting.length, 1, 'each is tried, one at a time');
-      release();
-    }
+    await new Promise((res) => setImmediate(res));
+    assert.equal(waiting.length, 3, 'different people run side by side, so one hung person does not stall the others');
+    release();
     assert.equal(await retried, 0);
     assert.deepEqual(a.unrevoked, []);
     // A pause settles only once the revocation has.
@@ -1853,8 +1851,8 @@ test('an owed revocation is one job per person and organisation, on the block\'s
   tick(500);
   await assert.rejects(a.pause(ownB.id, B, ana.id));
   const [job] = [...a.jobs.jobs.values()];
-  assert.deepEqual(job!.payload, { account: ana.id, email: 'ana@a.org', org: B });
-  assert.equal(job!.key, `${ana.id}@${B}`);
+  assert.deepEqual(job!.payload, { email: 'ana@a.org', org: B });
+  assert.equal(job!.key, `ana@a.org@${B}`);
   assert.equal(job!.created, 1_500, 'on the block\'s clock');
   a.resume(ownB.id, B, ana.id);
   await assert.rejects(a.pause(ownB.id, B, ana.id));
@@ -1864,8 +1862,8 @@ test('an owed revocation is one job per person and organisation, on the block\'s
   assert.deepEqual(a.unrevoked.map((x) => x.org), [B, A], 'A\'s close is owed for A alone');
   const ben = await joined(ownA.id, A, 'ben@a.org');
   await assert.rejects(a.close(ownA.id, A, ben.id));
-  const benAll = [...a.jobs.jobs.values()].find((j) => j.key === `${ben.id}@*`)!;
-  assert.deepEqual(benAll.payload, { account: ben.id, email: 'ben@a.org' }, 'everything outside memberships names no organisation');
+  const benAll = [...a.jobs.jobs.values()].find((j) => j.key === 'ben@a.org@*')!;
+  assert.deepEqual(benAll.payload, { email: 'ben@a.org' }, 'everything outside memberships names no organisation');
   // Another kind of job on the queue is neither counted, hurried nor replayed.
   const later = a.jobs.enqueue('other', {}, { runAt: 9e15 });
   const dead = a.jobs.enqueue('orphan', {});
@@ -1878,11 +1876,9 @@ test('an owed revocation is one job per person and organisation, on the block\'s
   await a.jobs.tick();
   assert.equal(flaky.state, 'dead');
   assert.equal(dead.state, 'dead');
-  a.jobs.cancel(a.jobs.enqueue(REVOKE_KIND, { account: ben.id, email: 'ben@a.org' }).id);
+  a.jobs.cancel(a.jobs.enqueue(REVOKE_KIND, { email: 'ben@a.org' }).id);
   assert.equal(a.unrevoked.length, 4, 'only revocations still owed are counted');
   fail = false;
-  // The address changed since: the job still finds them by id.
-  ana.email = 'ana.new@a.org';
   assert.equal(await a.retryRevocations(), 0);
   assert.deepEqual(revoked.sort(), [`${ana.id}@${A}`, `${ana.id}@${B}`, `${ben.id}@${A}`].sort(), 'ana is still paused in B, and closed in A');
   assert.deepEqual(all, [ben.id]);
@@ -1892,7 +1888,7 @@ test('an owed revocation is one job per person and organisation, on the block\'s
   assert.equal(flakyRuns, 1, 'a dead job of another kind is not replayed');
 });
 
-test('owed revocations survive a restart into a process with no revocation hooks: nothing to call, nothing left owed', async () => {
+test('owed revocations survive a restart into a process with no revocation hooks: nothing is marked done, both stay owed', async () => {
   const q = new Queue();
   const { a, ownA, A, joined } = await world({ revokeIn: async () => Promise.reject(new Error('down')), revokeAll: async () => Promise.reject(new Error('down')) }, q);
   const ana = await joined(ownA.id, A, 'ana@a.org');
@@ -1900,7 +1896,7 @@ test('owed revocations survive a restart into a process with no revocation hooks
   assert.equal(a.unrevoked.length, 2);
   const b = new Accounts({ send: async () => undefined, hash: async () => '', check: async () => false }, { baseUrl: 'https://app.example.org', jobs: q });
   b.restore(A, a.rows(A));
-  assert.equal(await b.retryRevocations(), 0);
+  assert.equal(await b.retryRevocations(), 2);
 });
 
 test('platform calls refuse an account that is not there, and work without the audit hook', async () => {

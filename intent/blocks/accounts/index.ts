@@ -67,8 +67,7 @@
  *   ELEVATION { string kind string by string as string org number until }
  * ```
  */
-import { createHash } from 'node:crypto';
-import { randomId } from '../crypto/index.ts';
+import { createHash, randomBytes } from 'node:crypto';
 import { parseAddress } from '../email-address/index.ts';
 import { Queue } from '../jobs/index.ts';
 
@@ -261,7 +260,7 @@ export class Accounts {
       if (!(x.org === undefined ? this.h.revokeAll : this.h.revokeIn)) throw new Error('there is no revocation hook here; the revocation stays owed');
       await this.attempt(a, x.org);
     });
-    this.dummy = h.hash(randomId(18));
+    this.dummy = h.hash(randomBytes(18).toString('base64url'));
     // Awaited at sign-in, where a failure surfaces; never an unhandled rejection meanwhile.
     this.dummy.catch(() => undefined);
   }
@@ -289,7 +288,7 @@ export class Accounts {
 
   private async link(purpose: Pending['purpose'], account: Account, ttlMs: number, extra: Partial<Pending> = {}): Promise<string> {
     if (this.now() - this.lastSweep >= 60_000) this.sweep();
-    const token = randomId(24);
+    const token = randomBytes(24).toString('base64url');
     this.pending.set(sha(token), { purpose, account: account.id, expires: this.now() + ttlMs, ...extra });
     const link = `${this.base}/${purpose}/${token}`;
     await this.h.send(account.email, purpose, link);
