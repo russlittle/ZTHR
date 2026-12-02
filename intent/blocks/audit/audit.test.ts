@@ -235,3 +235,19 @@ test('a writer that lost once is chained after the entry that won, with the same
   assert.deepEqual(s.entries.map((e) => e.target), ['first', 'second']);
   assert.equal(await a.verify(), null);
 });
+
+test('a store without a conditional append: the entry written is the one returned, an append that fails is not swallowed, and nothing is offered twice', async () => {
+  const s = memoryAudit();
+  const plain: AuditStore = { last: s.last, append: s.append, range: s.range };
+  const a = new Audit(plain, { now: () => new Date('2026-11-26T12:00:00Z') });
+  const first = await a.record({ actor: 'a', action: 'create', target: 'x' });
+  const second = await a.record({ actor: 'a', action: 'update', target: 'x' });
+  assert.equal(first.n, 1);
+  assert.equal(second.n, 2);
+  assert.equal(second.prev, first.hash, 'chained to the entry before');
+  assert.deepEqual(await plain.last(), second, 'the returned entry is exactly the stored head');
+  let appends = 0;
+  const failing: AuditStore = { ...plain, append: async () => { appends++; throw new Error('disk full'); } };
+  await assert.rejects(new Audit(failing).record({ actor: 'a', action: 'update', target: 'x' }), /disk full/);
+  assert.equal(appends, 1, 'a failed append is not retried');
+});
