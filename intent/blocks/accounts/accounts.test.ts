@@ -1324,11 +1324,11 @@ test('a pause waits for what the person holds there to be revoked, and reports a
     const [p, q, r] = ['p', 'q', 'r'].map((x) => a.byEmail(`${x}@example.org`)!.id) as [string, string, string];
     await assert.rejects(a.pause(adm, 'org', p), (e: unknown) => e instanceof Error && !(e instanceof Refused) && e.message === 'the pause is made, but ending what they hold there failed; retryRevocations() tries again' && (e.cause as Error).message === 'session store down');
     assert.deepEqual(a.rolesIn(p, 'org'), [], 'the pause stands: closed, not open');
-    assert.deepEqual(a.unrevoked, [{ account: p, org: 'org' }], 'kept to try again');
+    assert.deepEqual(a.unrevoked, [{ email: 'p@example.org', org: 'org' }], 'kept to try again, by address');
     void a.pause(adm, 'org', q);
     await assert.rejects(a.close(adm, 'org', r), /the close is made, but ending what they hold there failed/);
     await new Promise((res) => setImmediate(res));
-    assert.deepEqual(a.unrevoked.map((x) => x.account), [p, q, r], 'a pause nobody waited for is kept as well');
+    assert.deepEqual(a.unrevoked.map((x) => x.email), ['p@example.org', 'q@example.org', 'r@example.org'], 'a pause nobody waited for is kept as well');
     assert.equal(await a.retryRevocations(), 3, 'still failing');
     assert.equal(a.unrevoked.length, 3);
     fail = false;
@@ -1485,7 +1485,7 @@ test('an offer is withdrawn only for that person in that organisation; anyone el
   b.inviteVerified(adm, 'org', 's@example.org', 'member', 'S');
   b.join(s.id, 'org');
   assert.deepEqual(b.rolesIn(s.id, 'org'), ['member'], 'accepted without the audit hook');
-  b.unrevoked.push({ account: s.id, org: 'org' });
+  assert.deepEqual(b.unrevoked, [], 'no hook, so nothing was ever owed (the list is read from the jobs, not pushed to)');
   assert.equal(await b.retryRevocations(), 0, 'with no revocation hook there is nothing to fail');
 });
 
@@ -1700,7 +1700,7 @@ test('the last accepted membership closing revokes what they were given outside 
   const ana = await joined(ownA.id, A, 'ana@a.org');
   a.inviteVerified(ownB.id, B, 'ana@a.org', 'member', 'Ana');
   await assert.rejects(a.close(ownA.id, A, ana.id), (e: unknown) => e instanceof Error && (e.cause as Error).message === 'keys store down');
-  assert.deepEqual(a.unrevoked, [{ account: ana.id }], 'owed, with no organisation: everything outside memberships');
+  assert.deepEqual(a.unrevoked, [{ email: 'ana@a.org' }], 'owed, with no organisation: everything outside memberships');
   fail = false;
   assert.equal(await a.retryRevocations(), 0);
   assert.deepEqual(all, [ana.id]);
