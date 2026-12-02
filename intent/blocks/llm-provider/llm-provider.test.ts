@@ -1567,3 +1567,11 @@ test('firstJsonObject: the first object in prose, preferring a fenced block, the
   assert.deepEqual(Object.keys(safe), ['a']);
   assert.equal(({} as Record<string, unknown>)['polluted'], undefined);
 });
+
+test('firstJsonObject stays linear on adversarial braces (many } or many {)', () => {
+  const t0 = performance.now();
+  assert.equal(firstJsonObject(`{"a":${'}'.repeat(40_000)}`), undefined);
+  assert.deepEqual(firstJsonObject(`${'{'.repeat(20_000)}{"b":2}`), { b: 2 });
+  const ms = performance.now() - t0;
+  assert.ok(ms < 250, `expected linear time (< 250 ms), took ${ms.toFixed(1)} ms`);
+});

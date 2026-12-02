@@ -53,3 +53,10 @@ test('each charge carries the prices it was made at, and is metered at them: cac
   writeFileSync(join(l.dir, 'spend.jsonl'), `${JSON.stringify(old)}\n`);
   assert.equal(budgetState(l).spentToday, 1, 'charged at $1 a million then; today’s $0.30 does not change what was spent');
 });
+
+test('dollars prices cacheWrite tokens at cacheWriteIn when present', () => {
+  const m = { provider: 'vertex' as const, model: 'test-model', family: 'test', for: 'test', price: { in: 4.0, cachedIn: 0.4, cacheWriteIn: 5.0, out: 20.0 } };
+  const usd = dollars(m as Parameters<typeof dollars>[0], { in: 1_000_000, cachedIn: 200_000, cacheWrite: 100_000, out: 0 } as Parameters<typeof dollars>[1]);
+  // non-cached: 700k @ 4.0 = 2.80; cacheRead: 200k @ 0.4 = 0.08; cacheWrite: 100k @ 5.0 = 0.50 -> 3.38
+  assert.ok(Math.abs(usd - 3.38) < 1e-6, `expected 3.38, got ${usd}`);
+});

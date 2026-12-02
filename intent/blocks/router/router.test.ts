@@ -274,3 +274,14 @@ test('a model that failed this task is passed over while its level has another, 
   assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { failures: 5, avoid: ['claude-opus-5-5'] })).model.id, 'claude-opus-5-5', 'judgment has only Opus');
   assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { avoid: ['nothing-like-it'] })).model.id, 'gpt-oss-120b');
 });
+
+test('stricter 80% bar: 15 of 20 (75%, Wilson lower > 0.5) is not trusted; 16 of 20 (80%) is', () => {
+  const R = router();
+  const m = R.model('claude-haiku-5-5')!;
+  const stats15 = Array.from({ length: 20 }, (_, i) => r(m.id, 'k', i < 15));
+  const R15 = router(stats15);
+  assert.notEqual(R15.standing(m, 'k').standing, 'trusted', '75% must not clear the 80% bar');
+  const stats16 = Array.from({ length: 20 }, (_, i) => r(m.id, 'k', i < 16));
+  const R16 = router(stats16);
+  assert.equal(R16.standing(m, 'k').standing, 'trusted', '80% with Wilson lower >= 0.5 is trusted');
+});
