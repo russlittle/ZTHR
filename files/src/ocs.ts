@@ -10,6 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 import { ALL } from '../../intent/blocks/grants/index.ts';
+import { evaluatePreconditions } from '../../intent/blocks/http-cache/index.ts';
 import { OcsShares, toXml, type Env, type Target } from '../../intent/blocks/ocs-share-api/index.ts';
 import { NotFound, type Node } from '../../intent/blocks/tree/index.ts';
 import type { Files } from './app.ts';
@@ -93,7 +94,7 @@ export async function ocsRoute(files: Files, r: Req, v: 1 | 2, rest: string, ori
       // An etag over the answer, as Nextcloud sends, so an app can ask again with If-None-Match and get a 304.
       const out = ocs(r, v, 200, capabilities(files, !!me));
       const etag = `"${createHash('md5').update(String(out.body)).digest('hex')}"`;
-      if (header(r, 'if-none-match') === etag) return { status: 304, headers: { etag } };
+      if (evaluatePreconditions(r.method, r.headers, { exists: true, etag }).status === 304) return { status: 304, headers: { etag } };
       return { ...out, headers: { ...(out.headers ?? {}), etag } };
     }
     if (!me) return ocs(r, v, 401, [], 'sign in first');

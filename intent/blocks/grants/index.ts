@@ -7,6 +7,7 @@
  * group grant for herself alone, and it goes on for the rest of the group.
  */
 import { randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { evaluate, type Policy as PasswordPolicy } from '../password-policy/index.ts';
 import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -116,6 +117,7 @@ export interface GrantsOptions {
   /** A password a link must have, when the deployment requires one. */
   readonly requireLinkPassword?: boolean;
   readonly minPasswordLength?: number;
+  readonly passwordPolicy?: PasswordPolicy;
 }
 
 export interface EffectiveOptions {
@@ -163,7 +165,13 @@ export class Grants {
       if (this.o.requireLinkPassword) throw new Refused('a link needs a password here');
       return undefined;
     }
-    if (pw.length < (this.o.minPasswordLength ?? 8)) throw new Refused(`a link password needs at least ${this.o.minPasswordLength ?? 8} characters`);
+    const min = this.o.minPasswordLength ?? 8;
+    const policy: PasswordPolicy = this.o.passwordPolicy ?? { minLength: min, maxLength: 256, minScore: 0, blockContext: false, blockBreached: false, historySize: 0 };
+    const v = evaluate(pw, { policy });
+    if (!v.ok) {
+      if (!this.o.passwordPolicy && pw.length < min) throw new Refused(`a link password needs at least ${min} characters`);
+      throw new Refused(v.problems.join(' '));
+    }
     return hashPassword(pw);
   }
 

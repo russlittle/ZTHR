@@ -11,6 +11,7 @@ import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, SHARE, UPDATE, checkPasswo
 import { Leases, memoryLeases } from '../../intent/blocks/leases/index.ts';
 import type { ObjectStore } from '../../intent/blocks/objects/index.ts';
 import { PasswordHasher } from '../../intent/blocks/password-hash/index.ts';
+import { evaluatePreconditions } from '../../intent/blocks/http-cache/index.ts';
 import { evaluate, type Policy as PasswordPolicy } from '../../intent/blocks/password-policy/index.ts';
 import { sweep as plan, type Item, type Policy } from '../../intent/blocks/retention/index.ts';
 import { Sessions } from '../../intent/blocks/sessions/index.ts';
@@ -111,7 +112,14 @@ export class Files {
     this.tree = new Tree(state.nodes, { now: () => Math.floor(this.now() / 1000) });
     this.uploads = new Uploads(objects, state.sessions, { now: this.now, free: (u) => this.room(u), rules: { ...NEXTCLOUD_RULES, maxBytes: o.maxChunk ?? NEXTCLOUD_RULES.maxBytes } });
     this.leases = new Leases(memoryLeases(), { now: this.now });
-    this.grants = new Grants(state.grants, { now: this.now });
+    const grants = new Grants(state.grants, { now: this.now, passwordPolicy: LOGIN_PASSWORD_POLICY });
+    const revoke = grants.revoke.bind(grants);
+    const leave = grants.leave.bind(grants);
+    const update = grants.update.bind(grants);
+    grants.revoke = async (id, by) => { await revoke(id, by); await this.pruneDeadLinks(); };
+    grants.leave = async (id, person, groups) => { await leave(id, person, groups); await this.pruneDeadLinks(); };
+    grants.update = async (id, by, giverHas, change) => { const out = await update(id, by, giverHas, change); await this.pruneDeadLinks(); return out; };
+    this.grants = grants;
     this.devices = new Devices(state.devices, { now: this.now });
     this.passwords = o.passwords ?? new PasswordHasher(LOGIN_PASSWORDS);
     this.sessions = new Sessions({ now: this.now });
@@ -530,8 +538,13 @@ export class Files {
     try {
       this.safe(path);
       if (before?.kind === 'folder') throw new Exists(path);
-      if (o.ifNoneMatch === '*' && before) throw new PreconditionFailed('the file exists');
-      if (o.ifMatch && (!before || (o.ifMatch !== '*' && o.ifMatch.replace(/"/g, '') !== before.etag))) throw new PreconditionFailed('the file changed since you last read it');
+      if (o.ifMatch != null || o.ifNoneMatch != null) {
+        const cond = evaluatePreconditions('PUT', {
+          ...(o.ifMatch != null ? { 'if-match': o.ifMatch } : {}),
+          ...(o.ifNoneMatch != null ? { 'if-none-match': o.ifNoneMatch } : {}),
+        }, { exists: !!before, ...(before ? { etag: `"${before.etag}"` } : {}) });
+        if (cond.status === 412) throw new PreconditionFailed(cond.decidedBy === 'if-none-match' ? 'the file exists' : 'the file changed since you last read it');
+      }
       if (before) this.need(w, UPDATE, 'change this file');
       else this.need(await this.parentWhere(user, path), CREATE, 'add files');
       await this.checkLock(w, user, o.tokens ?? []);
@@ -833,8 +846,20 @@ export class Files {
    * it. A link a person made of something shared with them stops when that share is taken back or left, as a reshare
    * to a person or group does through permsOn. (Nextcloud instead hands such links to the owner.)
    */
+  /** Permanently ends any public link whose maker or owner can no longer sustain it, so re-granting never revives it. */
+  async pruneDeadLinks(): Promise<void> {
+    for (const g of await this.grants.live((x) => x.kind === 'link')) {
+      const node = await this.tree.get(g.resource);
+      if (!node || !this.person(node.owner) || ((await this.permsOn(g.by, node)) & READ) === 0) {
+        await this.state.grants.delete(g.id);
+      }
+    }
+  }
+
   async linkLive(g: Grant, node: Node): Promise<boolean> {
-    return !!this.person(node.owner) && ((await this.permsOn(g.by, node)) & READ) !== 0;
+    const ok = !!this.person(node.owner) && ((await this.permsOn(g.by, node)) & READ) !== 0;
+    if (!ok && g.kind === 'link') await this.state.grants.delete(g.id);
+    return ok;
   }
 
   /**
