@@ -1,0 +1,178 @@
+name: Heavy checks
+
+# Base-owned heavy verification (#75): shards the full suite, runs gates, and runs Stryker.
+# Follows the PR 48 / PR 57 rule: runs from the base workflow (pull_request_target / workflow_dispatch),
+# installs base dependencies with --ignore-scripts, disables git hooks and replace refs, treats head as data,
+# and uploads verifiable artifacts for independent verifiers.
+on:
+  pull_request_target:
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: Commit SHA to check (defaults to github.sha)
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  GIT_NO_REPLACE_OBJECTS: '1'
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.hooksPath
+  GIT_CONFIG_VALUE_0: /dev/null
+  NPM_CONFIG_IGNORE_SCRIPTS: 'true'
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Resolve base and head SHAs
+        id: refs
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request_target" ]; then
+            echo "base=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "base=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ inputs.target_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.refs.outputs.base }}
+          path: base
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.refs.outputs.head }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Base dependencies (no lifecycle scripts)
+        working-directory: base/intent
+        run: npm ci --ignore-scripts
+      - name: Run sharded suite (shard ${{ matrix.shard }}/4)
+        working-directory: head/intent
+        run: |
+          ln -sfn "$PWD/../../base/intent/node_modules" node_modules
+          node -e "
+            const fs = require('node:fs'), path = require('node:path');
+            function walk(d){ return fs.existsSync(d) ? fs.readdirSync(d,{withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(path.join(d,e.name)) : [path.join(d,e.name)]) : []; }
+            const all = [...walk('test'), ...walk('blocks')].filter(f => f.endsWith('.test.ts')).sort();
+            const s = ${{ matrix.shard }} - 1;
+            fs.writeFileSync('shard.list', all.filter((_, i) => i % 4 === s).join('
+'));
+          "
+          xargs -a shard.list node --test --test-reporter=tap | tee "../../suite-shard-${{ matrix.shard }}.tap"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heavy-suite-shard-${{ matrix.shard }}
+          path: suite-shard-${{ matrix.shard }}.tap
+
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Resolve base and head SHAs
+        id: refs
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request_target" ]; then
+            echo "base=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "base=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ inputs.target_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.refs.outputs.base }}
+          path: base
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.refs.outputs.head }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Base dependencies (no lifecycle scripts)
+        working-directory: base/intent
+        run: npm ci --ignore-scripts
+      - name: Run base gates and typecheck
+        run: |
+          ln -sfn "$PWD/base/intent/node_modules" head/intent/node_modules
+          node --prefix base/intent -e "process.exit(0)"
+          (cd head/intent && ../../base/intent/node_modules/.bin/tsc --noEmit) | tee gates.log
+          (cd base/intent && node tools/gates.ts) | tee -a gates.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heavy-gates
+          path: gates.log
+
+  stryker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Resolve base and head SHAs
+        id: refs
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request_target" ]; then
+            echo "base=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "base=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ inputs.target_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.refs.outputs.base }}
+          path: base
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.refs.outputs.head }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Base dependencies and pinned Stryker (no lifecycle scripts)
+        working-directory: base/intent
+        run: |
+          npm ci --ignore-scripts
+          npm install --no-save --no-package-lock --ignore-scripts --prefix .. @stryker-mutator/core@9.6.1 typescript@5.9.3
+      - name: Run Stryker on changed blocks
+        run: |
+          ln -sfn "$PWD/base/intent/node_modules" head/intent/node_modules
+          ln -sfn "$PWD/base/node_modules" head/node_modules
+          cd head
+          CHANGED=$(git diff --name-only "${{ steps.refs.outputs.base }}" "${{ steps.refs.outputs.head }}" -- intent/blocks/ | cut -d/ -f3 | sort -u | tr '
+' ' ')
+          echo "Changed blocks: $CHANGED"
+          if [ -n "$CHANGED" ]; then
+            node ../base/tools/mutation/run.ts $CHANGED | tee ../stryker.log
+          else
+            echo "No blocks changed" | tee ../stryker.log
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heavy-stryker
+          path: |
+            stryker.log
+            head/intent/eval/mutation/*.json
