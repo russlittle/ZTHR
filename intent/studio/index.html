@@ -78,8 +78,8 @@ main.desk { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr
 .col-work { grid-area: work; } .sheet { grid-area: sheet; }
 .col-work > .panel { margin-bottom: 0; }
 .col-work > .panel.off { display: none; }
-/* On a laptop the column stays beside the schematic as you read it; a long job scrolls inside it, never the page. */
-@media (min-width: 961px) and (min-height: 600px) { .col-work { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 10px; } }
+/* One vertical scroll per view: the work column sits beside the schematic without its own inner vertical scroll. */
+@media (min-width: 961px) and (min-height: 600px) { .col-work { position: sticky; top: 10px; border-radius: 10px; } }
 /* The schematic tab gives the sheet the whole desk. */
 body[data-tab=sheet] main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sheet"; }
 body[data-tab=sheet] .col-work { display: none; }
@@ -307,8 +307,23 @@ footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; m
 .lg { width: 22px; height: 12px; border: 1.5px solid var(--ink); border-radius: 2px; }
 .lg.dashed { border-style: dashed; border-color: var(--blue); }
 .lg.dotted { border-style: dotted; }
-.canvas { overflow: auto; max-height: 78vh; border: 1px solid var(--rule); border-radius: 2px; background-color: var(--sheet); background-image: linear-gradient(color-mix(in srgb, var(--blue) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--blue) 7%, transparent) 1px, transparent 1px); background-size: 24px 24px; overscroll-behavior: contain; }
-.canvas svg { display: block; height: auto; }
+.canvas { overflow-x: clip; overflow-y: visible; max-width: 100%; border: 1px solid var(--rule); border-radius: 2px; background-color: var(--sheet); background-image: linear-gradient(color-mix(in srgb, var(--blue) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--blue) 7%, transparent) 1px, transparent 1px); background-size: 24px 24px; }
+.canvas svg { display: block; width: 100%; max-width: 100%; height: auto; }
+.drawing-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 10px; border-top: 1px solid var(--rule); font: 500 11.5px/1.3 var(--letter); color: var(--muted); background: color-mix(in srgb, var(--board) 35%, var(--sheet)); }
+.rel-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+.rel-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.rel-tabs .btn[aria-pressed=true] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.rel-matrix { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.rel-matrix th, .rel-matrix td { border: 1px solid var(--rule); padding: 4px 6px; text-align: left; overflow-wrap: anywhere; }
+.rel-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.rel-list li { border: 1px solid var(--rule); border-radius: 4px; padding: 8px 12px; background: var(--sheet); }
+.rel-modal { width: min(96vw, 1320px); max-width: 96vw; max-height: 92vh; border: 2px solid var(--ink); border-radius: 6px; background: var(--sheet); color: var(--ink); padding: 14px 18px; }
+.rel-modal::backdrop { background: rgba(0, 0, 0, .55); }
+.rel-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.assumptions-review { margin: 14px 0; padding: 12px 14px; border: 1.5px solid var(--blue); border-radius: 6px; background: color-mix(in srgb, var(--blue) 5%, var(--sheet)); }
+.assumptions { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.assumptions li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.assumptions .a-acts { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .map, .erd { font-family: var(--body); color: var(--ink); }
 .lane-label { font: 600 17px var(--letter); fill: var(--ink); }
 .lane-q { font: 13px var(--body); fill: var(--muted); }
@@ -432,7 +447,7 @@ footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; m
 .pv-file { border: 1px solid var(--ink); border-radius: 3px; min-width: 0; }
 .pv-file-head { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--ink); background: color-mix(in srgb, var(--ink) 5%, var(--sheet)); }
 .pv-path { font: 600 14px ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
-.pv-file pre { margin: 0; padding: 10px 12px; max-height: 62vh; overflow: auto; font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.pv-file pre { margin: 0; padding: 10px 12px; overflow-x: clip; font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
 .pv-file pre .ln { position: sticky; left: 0; }
 .ln { display: inline-block; width: 3.2em; color: var(--muted); user-select: none; text-align: right; margin-right: 1em; }
 

@@ -20,7 +20,7 @@ test('#66 CSS: one vertical scroll per view and no horizontal scroll at any widt
 
 test('#66 relationship chart: tiny drawing footer, 3 swappable views, and full-screen modal', async () => {
   const views = await import('../src/studio/views.ts') as Record<string, unknown>;
-  const p = prepare('My app\n\nPeople:\n- Members\n\nOutcome:\n- Sign in\n');
+  const p = prepare({ files: [{ path: 'intent.md', text: 'My app\n\nPeople:\n- Members\n\nOutcome:\n- Sign in\n' }] });
   const g = graph(p);
   const es = entities(g, {
     sources: 1, readings: 0, families: [], revisions: 0, files: 1,
@@ -47,7 +47,7 @@ test('#66 relationship chart: tiny drawing footer, 3 swappable views, and full-s
 test('#66 Sign tab: Take it marks assumption and Sign tab has confirm-or-reject list', () => {
   const app = readFileSync(join(ROOT, 'src/studio/app.ts'), 'utf8');
   // Take it and Take it for all must mark state.unsure as true
-  assert.match(app, /data-take[\s\S]{0,400}state\.unsure\[[^\]]+\]\s*=\s*true/);
+  assert.match(app, /t\.dataset\['take'\][\s\S]{0,400}state\.unsure\[[^\]]+\]\s*=\s*true/);
   assert.match(app, /takeAll[\s\S]{0,400}state\.unsure\[q\.id\]\s*=\s*true/);
   // Sign tab must render confirm-or-reject buttons for assumptions
   assert.match(app, /data-confirm-assumption/);
