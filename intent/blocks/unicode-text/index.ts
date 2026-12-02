@@ -13,6 +13,7 @@
  */
 
 import { JOINS_AFTER, JOINS_BEFORE, REORDERED, TRANSPARENT, UNICODE_VERSION, VIRAMA, VOWEL_DEPENDENT, type Ranges } from './joining.ts';
+import { CONFUSABLE_ENTRIES, SCRIPT_EXTENSIONS } from './ucd-data.ts';
 
 export class BadText extends Error {
   constructor(why: string) {
@@ -150,10 +151,30 @@ const CHINESE = new Set(['Latin', 'Han', 'Bopomofo']);
 const KOREAN = new Set(['Latin', 'Han', 'Hangul']);
 
 /** UTS #39 "highly restrictive": one script, or Latin with one of the CJK combinations. */
+function scxOf(cp: number): readonly string[] | null {
+  let lo = 0, hi = SCRIPT_EXTENSIONS.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [a, b, sc] = SCRIPT_EXTENSIONS[mid]!;
+    if (cp < a) hi = mid - 1;
+    else if (cp > b) lo = mid + 1;
+    else return sc;
+  }
+  return null;
+}
+
+/** UTS #39 "highly restrictive" with Script_Extensions: one script (or allowed CJK set) covers every character. */
 export function isMixedScript(s: string): boolean {
-  const sc = scriptsOf(s);
-  if (sc.length <= 1) return false;
-  return ![JAPANESE, CHINESE, KOREAN].some((allowed) => sc.every((x) => allowed.has(x)));
+  const sets: (readonly string[])[] = [];
+  for (const ch of new Set(guard(s))) {
+    const ext = scxOf(ch.codePointAt(0)!);
+    if (ext) { sets.push(ext); continue; }
+    const sc = scriptOf(ch);
+    if (sc !== 'Common') sets.push([sc]);
+  }
+  if (sets.length <= 1) return false;
+  if (sets[0]!.some((x) => sets.every((st) => st.includes(x)))) return false;
+  return ![JAPANESE, CHINESE, KOREAN].some((allowed) => sets.every((st) => st.some((x) => allowed.has(x))));
 }
 
 // ---------------------------------------------------------------- confusables
@@ -170,7 +191,8 @@ const PAIRS: readonly [string, string][] = [
   // Digits and letters that look alike in many fonts
   ['0', 'O'], ['I', 'l'], ['1', 'l'], ['|', 'l'],
 ];
-const MAP = new Map(PAIRS);
+const MAP = new Map<string, string>(CONFUSABLE_ENTRIES.map(([cp, tgt]) => [String.fromCodePoint(cp), tgt]));
+for (const [k, v] of PAIRS) MAP.set(k, v);
 // A letter that imitates a letter which itself imitates another (Cyrillic І for I for l) goes straight to the last one.
 for (const [k, v] of MAP) MAP.set(k, MAP.get(v) ?? v);
 const SEQUENCES: readonly [string, string][] = [['rn', 'm'], ['vv', 'w'], ['cl', 'd']];
@@ -252,6 +274,7 @@ const within = (r: Ranges, c: number): boolean => {
 
 /** Every recommended emoji (RGI_Emoji, UTS #51: ZWJ sequences, keycaps, flags, tag sequences), with the v flag. */
 const EMOJI = new RegExp('\\p{RGI_Emoji}', 'gv');
+const EMOJI_ZWJ = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)+/gu;
 const ZWNJ = 0x200c;
 const ZWJ = 0x200d;
 const isLetter = (c: number | undefined) => c !== undefined && /\p{L}/u.test(String.fromCodePoint(c));
@@ -303,6 +326,9 @@ function problemWith(cps: readonly number[], k: number): Omit<TextProblem, 'at' 
   if ((c === ZWNJ || c === ZWJ) && joinerNeeded(cps, k)) return null;
   // A text or emoji presentation selector right after a character that has both looks.
   if ((c === 0xfe0e || c === 0xfe0f) && k > 0 && /\p{Emoji}/u.test(String.fromCodePoint(cps[k - 1]!))) return null;
+  // IVS (U+E0100..U+E01EF) after a Han ideograph, and Mongolian FVS (U+180B..U+180D, U+180F) after Mongolian.
+  if (c >= 0xe0100 && c <= 0xe01ef && k > 0 && /\p{Unified_Ideograph}/u.test(String.fromCodePoint(cps[k - 1]!))) return null;
+  if ((c === 0x180b || c === 0x180c || c === 0x180d || c === 0x180f) && k > 0 && /\p{Script=Mongolian}/u.test(String.fromCodePoint(cps[k - 1]!))) return null;
   const invisible = { code: 'invisible' as const, message: `this has an invisible character ${at}; please type it again without it` };
   if (/[\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(ch)) return invisible;
   // A part of an emoji that is a mark (the keycap), on its own; a character standing for an object that is not there;
@@ -332,6 +358,7 @@ export function textProblems(s: string): TextProblem[] {
   const text = String(s);
   const inEmoji = new Set<number>();
   for (const m of text.matchAll(EMOJI)) for (let i = m.index; i < m.index + m[0].length; i++) inEmoji.add(i);
+  for (const m of text.matchAll(EMOJI_ZWJ)) for (let i = m.index; i < m.index + m[0].length; i++) inEmoji.add(i);
   const cps: number[] = [];
   const units: number[] = [];
   for (let i = 0; i < text.length; ) {

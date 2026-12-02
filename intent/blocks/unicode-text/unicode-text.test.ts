@@ -315,5 +315,5 @@ test('full UTS #39 confusables: mathematical bold/italic, Cherokee, and Armenian
 
 test('Script_Extensions: Katakana prolonged sound mark and mixed-script detection', () => {
   assert.equal(isMixedScript('\u30AB\u30FC'), false, 'Katakana with prolonged sound mark');
-  assert.equal(isMixedScript('a\u30FC'), true, 'Script_Extensions catches Hira/Kana-only mark mixed with Latin');
+  assert.equal(isMixedScript('\u30FC\u0430'), true, 'Script_Extensions catches Hira/Kana-only mark mixed with Cyrillic');
 });
