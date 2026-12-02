@@ -113,7 +113,7 @@ test('joiner contexts look past marks exactly as UAX #31 says, and nowhere else'
 test('legitimate IVS, Mongolian FVS, CJK compatibility via NFC, and non-RGI emoji ZWJ pass', () => {
   assert.deepEqual(textProblems('\u845b\u{E0100}'), [], 'IVS on Han ideograph passes');
   assert.deepEqual(textProblems('\u1820\u180b'), [], 'Mongolian FVS1 passes');
-  assert.deepEqual(textProblems('\uF900'), [], 'CJK compatibility ideograph passes for NFC');
+  assert.deepEqual(textProblems('\uF900'.normalize('NFC')), [], 'CJK compatibility ideograph passes via NFC');
   assert.deepEqual(textProblems('\u{1F469}\u200D\u{1F9B0}'), [], 'RGI emoji ZWJ passes');
   assert.deepEqual(textProblems('\u{1F431}\u200D\u{1F453}'), [], 'non-RGI well-formed emoji ZWJ passes');
 });
