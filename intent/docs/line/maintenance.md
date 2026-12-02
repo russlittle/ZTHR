@@ -131,13 +131,13 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `argon2id` | 88.5% | none | 87 | 0 |
 | `ask` | 98.2% | none | 16 | 0 |
 | `asn1-der` | 96.3% | none | 50 | 0 |
-| `assignment-rules` | 82.8% | none | 67 | 0 |
+| `assignment-rules` | 83.1% | none | 66 | 0 |
 | `audio-tags` | 94.7% | none | 127 | 0 |
 | `audit` | 100.0% | none | 0 | 0 |
 | `automation-engine` | 64.2% | none | 762 | 0 |
 | `avatars` | 72.3% | none | 167 | 0 |
 | `backups` | 79.3% | none | 33 | 0 |
-| `block-markup` | 74.9% | none | 181 | 0 |
+| `block-markup` | 77.2% | none | 165 | 0 |
 | `blurhash` | 87.3% | none | 102 | 0 |
 | `booking` | 84.2% | none | 43 | 0 |
 | `bounce-classify` | 95.9% | none | 27 | 0 |
@@ -222,7 +222,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `history` | 81.6% | none | 18 | 0 |
 | `hls-dash` | 79.8% | none | 336 | 0 |
 | `hooks` | 83.4% | none | 89 | 0 |
-| `html-parse` | 70.0% | none | 567 | 0 |
+| `html-parse` | 74.4% | none | 485 | 0 |
 | `html-sanitize` | 90.7% | none | 126 | 0 |
 | `http-cache` | 79.6% | none | 241 | 0 |
 | `http-signatures` | 97.7% | none | 43 | 0 |
@@ -346,7 +346,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `semver` | 96.3% | none | 36 | 0 |
 | `sequences` | 74.7% | none | 188 | 0 |
 | `session-replay-plan` | 93.3% | none | 85 | 0 |
-| `sessions` | 98.3% | none | 5 | 0 |
+| `sessions` | 98.0% | none | 6 | 0 |
 | `shortcodes` | 77.4% | none | 165 | 0 |
 | `signature-capture` | 73.5% | none | 160 | 0 |
 | `signing-keys` | 80.6% | none | 69 | 0 |
