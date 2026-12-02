@@ -32,8 +32,7 @@ test('heavy-checks.yml (#75): base-owned, shards suite, runs gates and Stryker, 
   assert.ok(doc.jobs.stryker, 'must define stryker job');
 
   for (const [name, job] of Object.entries(doc.jobs)) {
-    const runs = job.steps.map((s) => s.run ?? '').join('
-');
+    const runs = job.steps.map((s) => s.run ?? '').join('\n');
     assert.match(runs, /npm ci --ignore-scripts/, `${name}: must install from base lockfile with --ignore-scripts`);
     assert.ok(job.steps.some((s) => (s.uses ?? '').startsWith('actions/upload-artifact@')), `${name}: must upload artifacts for verifiers`);
   }
