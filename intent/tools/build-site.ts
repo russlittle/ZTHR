@@ -68,6 +68,7 @@ const browserCrypto: Plugin = {
   name: 'node-crypto-for-the-browser',
   setup(b) {
     b.onResolve({ filter: /^node:crypto$/ }, () => ({ path: join(HERE, 'src/browser/node-crypto.ts') }));
+    b.onResolve({ filter: /^node:async_hooks$/ }, () => ({ path: join(HERE, 'src/browser/node-async-hooks.ts') }));
   },
 };
 async function bundle(entry: string, out: string) {

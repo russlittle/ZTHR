@@ -89,3 +89,25 @@ export function createHash(algorithm: string) {
   };
   return hash;
 }
+
+export function hkdfSync(_digest: string, ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, keylen: number): ArrayBuffer {
+  const hmac = (k: Uint8Array, d: Uint8Array) => {
+    const key = k.length > 64 ? sha256(k) : k;
+    const ipad = new Uint8Array(64 + d.length), opad = new Uint8Array(64 + 32);
+    ipad.fill(0x36, 0, 64); opad.fill(0x5c, 0, 64);
+    for (let i = 0; i < key.length; i++) { ipad[i]! ^= key[i]!; opad[i]! ^= key[i]!; }
+    ipad.set(d, 64); opad.set(sha256(ipad), 64);
+    return sha256(opad);
+  };
+  const prk = hmac(salt.length ? salt : new Uint8Array(32), ikm);
+  const out = new Uint8Array(keylen);
+  let prev = new Uint8Array(0), off = 0;
+  for (let i = 1; off < keylen; i++) {
+    const inp = new Uint8Array(prev.length + info.length + 1);
+    inp.set(prev); inp.set(info, prev.length); inp[inp.length - 1] = i;
+    prev = new Uint8Array(hmac(prk, inp));
+    out.set(prev.subarray(0, Math.min(prev.length, keylen - off)), off);
+    off += prev.length;
+  }
+  return out.buffer;
+}
