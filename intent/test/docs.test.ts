@@ -35,8 +35,8 @@ test('the renderer escapes what it is given', () => {
 test('catalogue README (#71): covered by plan() and matches catalog/groups.json and catalog/catalog.json', () => {
   assert.ok(plan().some((x) => x.path === 'catalog/README.md'), 'catalog/README.md must be in docs plan()');
   const readme = readFileSync(here('catalog/README.md'), 'utf8');
-  assert.match(readme, /219 parts to build/, 'must match current groups.json part total');
-  assert.match(readme, /329 (?:parts|blocks) already in the library/, 'must match current catalog.json library count');
+  assert.match(readme, /(?:<!-- fact:catalog\.parts -->)?219(?:<!-- \/fact -->)? parts to build/, 'must match current groups.json part total');
+  assert.match(readme, /(?:<!-- fact:catalog\.library -->)?329(?:<!-- \/fact -->)? (?:parts|blocks) already in the library/, 'must match current catalog.json library count');
   assert.match(readme, /\| Data \| 34 \|/, 'must match Data group count');
   assert.match(readme, /\| Work and integrations \| 38 \|/, 'must match Work and integrations group count');
 });
