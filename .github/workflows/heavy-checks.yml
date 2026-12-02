@@ -68,8 +68,7 @@ jobs:
             function walk(d){ return fs.existsSync(d) ? fs.readdirSync(d,{withFileTypes:true}).flatMap(e => e.isDirectory() ? walk(path.join(d,e.name)) : [path.join(d,e.name)]) : []; }
             const all = [...walk('test'), ...walk('blocks')].filter(f => f.endsWith('.test.ts')).sort();
             const s = ${{ matrix.shard }} - 1;
-            fs.writeFileSync('shard.list', all.filter((_, i) => i % 4 === s).join('
-'));
+            fs.writeFileSync('shard.list', all.filter((_, i) => i % 4 === s).join('\n'));
           "
           xargs -a shard.list node --test --test-reporter=tap | tee "../../suite-shard-${{ matrix.shard }}.tap"
       - uses: actions/upload-artifact@v4
@@ -161,8 +160,7 @@ jobs:
           ln -sfn "$PWD/base/intent/node_modules" head/intent/node_modules
           ln -sfn "$PWD/base/node_modules" head/node_modules
           cd head
-          CHANGED=$(git diff --name-only "${{ steps.refs.outputs.base }}" "${{ steps.refs.outputs.head }}" -- intent/blocks/ | cut -d/ -f3 | sort -u | tr '
-' ' ')
+          CHANGED=$(git diff --name-only "${{ steps.refs.outputs.base }}" "${{ steps.refs.outputs.head }}" -- intent/blocks/ | cut -d/ -f3 | sort -u | tr '\n' ' ')
           echo "Changed blocks: $CHANGED"
           if [ -n "$CHANGED" ]; then
             node ../base/tools/mutation/run.ts $CHANGED | tee ../stryker.log
