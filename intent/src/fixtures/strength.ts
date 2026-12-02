@@ -268,7 +268,11 @@ export function testSupport(g: ImportGraph): Set<string> {
   const byTests = new Set<string>();
   const byOthers = new Set<string>();
   const testy = (p: string) => isTestPath(p) || /(^|\/)(test|tests|__tests__)\//.test(p);
-  for (const [p, ds] of g.deps) for (const d of ds) (testy(p) ? byTests : byOthers).add(d);
+  // The intent's own tests (intent/factory) grade the product itself: what they import is the product, never support.
+  for (const [p, ds] of g.deps) {
+    if (p.startsWith('intent/factory/')) continue;
+    for (const d of ds) (testy(p) ? byTests : byOthers).add(d);
+  }
   const tests = g.files.filter(isTestPath);
   const subject = (d: string) => tests.some((t) => stem(t) === stem(d) || (basename(d).startsWith('index.') && dirname(t) === dirname(d)) || (stem(t) === basename(dirname(d)) && basename(d).startsWith('index.')));
   return new Set([...byTests].filter((d) => !byOthers.has(d) && !isTestPath(d) && (testy(d) || !subject(d))));
