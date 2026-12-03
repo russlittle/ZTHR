@@ -1,0 +1,17 @@
+{
+  "repo_name": "community-hobby-tracker",
+  "prod_loc": 14800,
+  "routes": 28,
+  "ui_screens": 14,
+  "db_models": 11,
+  "batch_jobs": 2,
+  "external_dependencies": ["SMTP (Email)", "OAuth (Identity)", "Webhook Sync"],
+  "defect_signals": {
+    "silent_exception_swallows": 14,
+    "float_currency_drifts": 6,
+    "hardcoded_secrets": 1
+  },
+  "inbound_license_alerts": [],
+  "has_mutation_testing": false,
+  "has_e2e_journeys": false
+}

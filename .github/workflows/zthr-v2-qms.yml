@@ -1,0 +1,32 @@
+name: ZTHR v2.0 QMS Gates
+
+on:
+  pull_request:
+  push:
+    branches: [main, main-reset]
+
+permissions:
+  contents: read
+
+jobs:
+  qms-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate canonical ecosystem registry (B4, B7)
+        run: python3 registry/validate_ecosystem.py
+      - name: Validate manuscript freshness and pattern citations (B4, B14)
+        run: python3 scripts/check_manuscript_links.py
+      - name: Run economics-estimator unit tests (B3, B8)
+        run: python3 blocks/economics-estimator/test_estimator.py
+      - name: Smoke-test brownfield-advisor CLI
+        run: python3 tools/brownfield-advisor/adapter.py tools/brownfield-advisor/sample_topology.json
+      - name: Run plant-papers and /papers/ site regression tests
+        working-directory: intent
+        run: node --test test/plant-papers.test.ts
