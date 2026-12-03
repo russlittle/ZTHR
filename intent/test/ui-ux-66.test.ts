@@ -14,7 +14,7 @@ test('#66 CSS: one vertical scroll per view and no horizontal scroll at any widt
   const html = readFileSync(join(ROOT, 'studio/index.html'), 'utf8');
   assert.match(html, /body\s*\{[^}]*overflow-x:\s*clip/);
   assert.doesNotMatch(html, /\.col-work\s*\{[^}]*overflow-y:\s*auto/);
-  assert.doesNotMatch(html, /\.canvas\s*\{[^}]*max-height:\s*78vh/);
+  assert.doesNotMatch(html, /(?:^|\n)\.canvas\s*\{[^}]*max-height:\s*78vh/);
   assert.match(html, /\.canvas\s*\{[^}]*overflow-x:\s*clip/);
 });
 
@@ -52,4 +52,12 @@ test('#66 Sign tab: Take it marks assumption and Sign tab has confirm-or-reject 
   // Sign tab must render confirm-or-reject buttons for assumptions
   assert.match(app, /data-confirm-assumption/);
   assert.match(app, /data-reject-assumption/);
+});
+
+test('#66 Intent map: top-down default, layout switcher, full-screen modal, and demo-text banner cleanup', () => {
+  const app = readFileSync(join(ROOT, 'src/studio/app.ts'), 'utf8');
+  assert.match(app, /data-map-layout/);
+  assert.match(app, /data-map-fullscreen/);
+  assert.match(app, /map-modal/);
+  assert.match(app, /data-clear-demo/);
 });

@@ -88,6 +88,8 @@ interface State {
   zoom: number;
   wide: boolean;
   buildFilter: Source | 'all';
+  /** Intent map layout: top-down by default so it is never half cut off, with wide and compact options. */
+  mapLayout?: 'topdown' | 'wide' | 'compact';
   /** Which relationship view is shown (diagram, matrix, or connections list). */
   relView?: RelViewMode;
   /** The record open on the Information view. */
@@ -245,6 +247,27 @@ function isSigned(p: Prepared): boolean {
 function render(fromAnswer = false) {
   prepared = compute();
   const has = !!state.words.trim();
+  const wordsEl = document.getElementById('words') as HTMLTextAreaElement | null;
+  if (wordsEl) {
+    wordsEl.placeholder = has || state.releases.length ? '' : 'Describe what you want in plain words, or try an example below.';
+  }
+  const exBtn = document.getElementById('example');
+  if (exBtn) {
+    exBtn.classList.toggle('primary', !has);
+    exBtn.classList.toggle('quiet', has);
+  }
+  const wordsBox = document.getElementById('words-box');
+  if (wordsBox) {
+    let banner = wordsBox.querySelector<HTMLElement>('.demo-banner');
+    if (has && untouchedExample(state)) {
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.className = 'demo-banner';
+        banner.innerHTML = '<span>Showing demo text (an untouched example).</span><button type="button" class="btn quiet small" data-clear-demo>Clear demo text</button>';
+        wordsEl?.parentElement?.insertBefore(banner, wordsEl);
+      }
+    } else banner?.remove();
+  }
   document.body.classList.toggle('has-words', has);
   lastGraph = graph(prepared);
   lastManifest = manifest(prepared);
@@ -442,6 +465,27 @@ function renderSteps(p: Prepared) {
   document.body.dataset['step'] = String(i + 1);
   document.body.dataset['view'] = state.view;
   const has = !!state.words.trim();
+  const wordsEl = document.getElementById('words') as HTMLTextAreaElement | null;
+  if (wordsEl) {
+    wordsEl.placeholder = has || state.releases.length ? '' : 'Describe what you want in plain words, or try an example below.';
+  }
+  const exBtn = document.getElementById('example');
+  if (exBtn) {
+    exBtn.classList.toggle('primary', !has);
+    exBtn.classList.toggle('quiet', has);
+  }
+  const wordsBox = document.getElementById('words-box');
+  if (wordsBox) {
+    let banner = wordsBox.querySelector<HTMLElement>('.demo-banner');
+    if (has && untouchedExample(state)) {
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.className = 'demo-banner';
+        banner.innerHTML = '<span>Showing demo text (an untouched example).</span><button type="button" class="btn quiet small" data-clear-demo>Clear demo text</button>';
+        wordsEl?.parentElement?.insertBefore(banner, wordsEl);
+      }
+    } else banner?.remove();
+  }
   const signed = isSigned(p);
   const released = s === 'released';
   if (!tab || (!has && tab !== 'words' && DEPT === 'intent')) tab = stageTab(p, s, signed);
@@ -907,8 +951,19 @@ function viewBody(p: Prepared, parts: string): string {
   const zoom = `${wide}<div class="zoom" role="group" aria-label="Zoom"><button type="button" class="btn quiet" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" class="btn quiet" data-zoom="0" aria-label="Fit to width, or full size">Fit</button><button type="button" class="btn quiet" data-zoom="1" aria-label="Zoom in">+</button></div>`;
   switch (state.view) {
     case 'map': {
+      const layout = state.mapLayout ?? 'topdown';
+      const vertical = layout !== 'wide';
+      const expanded = layout === 'compact' ? new Set<string>() : new Set(state.expanded);
+      const layoutTabs = ([
+        ['topdown', 'Top-down'],
+        ['wide', 'Wide'],
+        ['compact', 'Compact'],
+      ] as const)
+        .map(([k, label]) => `<button type="button" class="btn quiet small" data-map-layout="${k}" aria-pressed="${layout === k}">${label}</button>`)
+        .join('');
+      const mapBar = `<div class="rel-bar"><div class="rel-tabs" role="group" aria-label="Schematic layout">${layoutTabs}</div><button type="button" class="btn quiet small" data-map-fullscreen>Full screen</button></div>`;
       const legend = `<ul class="legend" aria-label="Key"><li><span class="lg solid"></span>yours</li><li><span class="lg dashed"></span>read from your words</li><li><span class="lg dotted"></span>a default</li><li><svg width="26" height="14" aria-hidden="true"><path class="cloud" d="M2 12a4 4 0 0 1 4-8a5 5 0 0 1 9 0a4 4 0 0 1 9 4"/></svg>open question</li><li><span class="mini-balloon">7</span>balloon</li>${['gauge', 'forbidden', 'ratchet', 'scenario', 'control'].map((k) => `<li>${icon(k)}${k === 'gauge' ? 'journey' : k === 'forbidden' ? 'never' : k}</li>`).join('')}</ul>`;
-      return `<div class="view-bar"><p class="view-lede">${narrow() ? 'Read down for how, up for why. Tap any box to see where it came from and what checks it.' : 'Read right to left for how, left to right for why. Select any box to see where it came from and what checks it; hover to trace its lines.'}</p>${zoom}</div>${legend}<div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${intentMap(g, { expanded: new Set(state.expanded), focus: null, vertical: narrow() })}</div>`;
+      return `<div class="view-bar"><p class="view-lede">${vertical ? 'Read down for how, up for why. Tap any box to see where it came from and what checks it.' : 'Read right to left for how, left to right for why. Select any box to see where it came from and what checks it; hover to trace its lines.'}</p>${zoom}</div>${mapBar}${legend}<div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${intentMap(g, { expanded, focus: null, vertical })}</div><dialog class="rel-modal" id="map-modal" aria-label="Intent map full screen"><div class="rel-modal-head"><strong>Intent map</strong><button type="button" class="btn quiet small" data-map-close>Close</button></div><div id="map-modal-body"></div></dialog>`;
     }
     case 'structure': {
       const valid = state.readings.filter((r) => checkReading(r).ok) as { family: string }[];
@@ -1631,9 +1686,42 @@ function wire() {
     }
   });
   const onPick = (e: Event) => {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-not-quite], [data-node], [data-entity], [data-view], [data-file], [data-zoom], [data-journey], [data-add-first], [data-filter], [data-answer], [data-wide], [data-src], [data-baseline], [data-add-words], [data-record], [data-provided-remove], [data-comp-add], [data-rel-view], [data-rel-fullscreen], [data-rel-close]');
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-not-quite], [data-node], [data-entity], [data-view], [data-file], [data-zoom], [data-journey], [data-add-first], [data-filter], [data-answer], [data-wide], [data-src], [data-baseline], [data-add-words], [data-record], [data-provided-remove], [data-comp-add], [data-rel-view], [data-rel-fullscreen], [data-rel-close], [data-map-layout], [data-map-fullscreen], [data-map-close], [data-clear-demo]');
     if (!t || !prepared) return;
     const d = t.dataset;
+    if (d['clearDemo'] !== undefined) {
+      state.words = '';
+      state.readings = [];
+      state.answers = {};
+      state.unsure = {};
+      state.asked = {};
+      state.skipped = [];
+      state.signed = null;
+      scheduleSave();
+      render();
+      ($('words') as HTMLTextAreaElement).focus();
+      return;
+    }
+    if (d['mapLayout'] !== undefined) {
+      state.mapLayout = d['mapLayout'] as 'topdown' | 'wide' | 'compact';
+      scheduleSave();
+      render();
+      return;
+    }
+    if (d['mapFullscreen'] !== undefined) {
+      const modal = document.getElementById('map-modal') as HTMLDialogElement | null;
+      const body = document.getElementById('map-modal-body');
+      const src = document.querySelector('#view .canvas');
+      if (modal && body && src) {
+        body.innerHTML = src.outerHTML;
+        modal.showModal?.();
+      }
+      return;
+    }
+    if (d['mapClose'] !== undefined) {
+      (document.getElementById('map-modal') as HTMLDialogElement | null)?.close?.();
+      return;
+    }
     if (d['relView'] !== undefined) {
       state.relView = d['relView'] as RelViewMode;
       scheduleSave();
@@ -1772,6 +1860,9 @@ function wire() {
     }
   };
   $('sheet').addEventListener('click', onPick);
+  $('words-box')?.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-clear-demo]')) onPick(e);
+  });
   $('sheet').addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
     if (t.dataset['tune']) {
