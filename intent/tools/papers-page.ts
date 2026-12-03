@@ -26,7 +26,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'the-line',
     group: 'Roll-up',
-    title: 'The Line',
+    title: 'The Line — How the Factory Fits Together',
     pdf: 'the-line.pdf',
     route: '/line/',
     owns: 'End-to-end separation of duties across 13 plant areas in 5 groups',
@@ -38,7 +38,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'mission-control',
     group: 'Front Office',
-    title: 'Mission Control',
+    title: 'Mission Control — Priorities, Budgets & Approvals',
     pdf: 'mission-control.pdf',
     route: '/mission',
     owns: 'Priorities, human approvals, stop-the-line, and spend ceilings',
@@ -50,7 +50,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'product-lines',
     group: 'Front Office',
-    title: 'Product Lines',
+    title: 'Product Lines — Shared Family Rules & Defaults',
     pdf: 'product-lines.pdf',
     route: '/lines',
     owns: 'Shared family decisions, inherited baselines, and line-level defaults',
@@ -62,7 +62,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'intent-as-the-datum',
     group: 'Front Office',
-    title: 'Intent as the Datum',
+    title: 'Intent as the Datum — Signed Plain-English Blueprint',
     pdf: 'intent-as-the-datum.pdf',
     route: '/intent',
     owns: 'Capturing rough human words into a numbered, signed schematic',
@@ -74,7 +74,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'engineering',
     group: 'Engineering',
-    title: 'Engineering',
+    title: 'Product Engineering — Data, Compliance & Parts List',
     pdf: 'engineering.pdf',
     route: '/engineering',
     owns: 'Product specification, data schema, compliance mapping, and BOM',
@@ -86,7 +86,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'manufacturing-engineering',
     group: 'Engineering',
-    title: 'Manufacturing Engineering',
+    title: 'Manufacturing Engineering — Locked Checks Before Building',
     pdf: 'manufacturing-engineering.pdf',
     route: '/process',
     owns: 'Routing, falsification-proven gates, branch checks, and measurement setup',
@@ -98,7 +98,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'factory',
     group: 'The Line',
-    title: 'Factory Floor',
+    title: 'Factory Floor — Building From Certified Parts',
     pdf: 'factory.pdf',
     route: '/factory',
     owns: 'Work order execution, role-by-denial isolation, and cost-capped repair loops',
@@ -110,7 +110,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'qa',
     group: 'The Line',
-    title: 'QA',
+    title: 'QA — Independent Testing & Quality Ratchets',
     pdf: 'qa.pdf',
     route: '/qa',
     owns: 'End-to-end journey walks, mutation-proven gauges, and monotonic ratchets',
@@ -122,7 +122,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'rework',
     group: 'The Line',
-    title: 'Rework',
+    title: 'Rework — Fixing Failed Builds With Proof',
     pdf: 'rework.pdf',
     route: '/rework',
     owns: 'Evidence-backed returns, failing-test-first fixes, and full re-inspection',
@@ -134,7 +134,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'shipping',
     group: 'The Line',
-    title: 'Shipping',
+    title: 'Shipping — Staged Rollouts & Delivery Receipts',
     pdf: 'shipping.pdf',
     route: '/shipping',
     owns: 'Signed release packaging, staged rollout gates, and one-step rollback',
@@ -146,7 +146,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'fleet',
     group: 'Field',
-    title: 'Fleet',
+    title: 'Fleet — Live App Telemetry & Rollbacks',
     pdf: 'fleet.pdf',
     route: '/fleet',
     owns: 'Installed base telemetry, error budgets, and incident-to-ratchet feedback',
@@ -158,7 +158,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'maintenance',
     group: 'Support',
-    title: 'Maintenance',
+    title: 'Maintenance — Night-Shift Sweeps & Morning Reports',
     pdf: 'maintenance.pdf',
     route: '/maintenance',
     owns: 'Nightly tag queue, crew routing by measured pass rates, and morning reports',
@@ -170,7 +170,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'metrology',
     group: 'Support',
-    title: 'Metrology',
+    title: 'Metrology — Calibration Lab Proving Tests Work',
     pdf: 'metrology.pdf',
     route: '/metrology',
     owns: 'Reference measures, gauge certification, plant control charts, and claims audit',
@@ -182,7 +182,7 @@ export const PAPERS: readonly PaperSpec[] = [
   {
     id: 'deployment-engineering',
     group: 'Support',
-    title: 'Deployment Engineering',
+    title: 'Deployment Engineering — Cloud Runways & Key Isolation',
     pdf: 'deployment-engineering.pdf',
     route: '/deployment',
     owns: 'Environments as code, human-approved deploys, OTA channels, and monitoring',
