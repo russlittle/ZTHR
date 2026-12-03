@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { PAPERS, renderPapersPage } from '../tools/papers-page.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const INTENT = join(HERE, '..');
@@ -32,7 +33,25 @@ test('plant papers PDF package is present in intent/papers/pdf and docs/papers a
   }
   const buildSite = readFileSync(join(INTENT, 'tools', 'build-site.ts'), 'utf8');
   assert.match(buildSite, /papers\/pdf/);
+  assert.match(buildSite, /renderPapersPage/);
   const home = readFileSync(join(ROOT, 'docs', 'index.html'), 'utf8');
   assert.match(home, /href="\/papers\/"/);
   assert.match(home, /href="\/plant"/);
+});
+
+test('interactive /papers/ page has all 14 areas, 3 depth levels (TL;DR/ELI5, Dev Level, Full Patterns), flow SVG, and no horizontal overflow', () => {
+  assert.equal(PAPERS.length, 14);
+  const html = renderPapersPage();
+  assert.equal(html, readFileSync(join(ROOT, 'docs', 'papers', 'index.html'), 'utf8'), 'docs/papers/index.html must match renderPapersPage()');
+  assert.match(html, /overflow-x:\s*clip/);
+  assert.match(html, /prefers-reduced-motion:\s*reduce/);
+  assert.match(html, /<svg viewBox=/);
+  assert.match(html, /data-global-depth="tldr"/);
+  assert.match(html, /data-global-depth="dev"/);
+  assert.match(html, /data-global-depth="patterns"/);
+  for (const p of PAPERS) {
+    assert.match(html, new RegExp(`id="${p.id}"`));
+    assert.match(html, new RegExp(`href="${p.pdf}"`));
+    assert.ok(p.tldr.length > 20 && p.dev.length > 20 && p.patterns.length > 20, `${p.id} depths must be non-empty`);
+  }
 });

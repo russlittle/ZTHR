@@ -32,6 +32,7 @@ import { AREAS, area, standingOf, type AreaKey } from '../src/console/plant-mode
 import { evidenceFor, stateLine, standingPanel } from './area-pages.ts';
 import { plantFacts } from './plant-facts.ts';
 import { plantPage } from './plant-page.ts';
+import { renderPapersPage } from './papers-page.ts';
 import { sitePages } from './docs.ts';
 import { readNight } from './night.ts';
 import { intakePage } from './intake-page.ts';
@@ -168,5 +169,6 @@ if (existsSync(pdfDir)) {
   const outPapers = join(OUT, 'papers');
   mkdirSync(outPapers, { recursive: true });
   for (const f of readdirSync(pdfDir)) copyFileSync(join(pdfDir, f), join(outPapers, f));
+  writeFileSync(join(outPapers, 'index.html'), renderPapersPage());
 }
 console.log(`built ${PAGES.map((x) => `/${x}`).join(', ')}, /line, /plant and /papers into ${OUT}${GATED ? ', behind Google sign-in by invitation' : ', open'}`);
