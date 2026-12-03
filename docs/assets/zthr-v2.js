@@ -89,7 +89,7 @@ function openPatternModal(pid) {
   document.getElementById("mPat").textContent = p.pattern;
   const copyBtn = document.getElementById("mCopy");
   copyBtn.textContent = "Copy Citation";
-  copyBtn.dataset.cite = `ZTHR-QMS-2.0 · ${p.id} ${p.name} (${p.volume})`;
+  copyBtn.dataset.cite = `ZTHR 2.0 · ${p.id} ${p.name} (${p.volume})`;
 
   const rolesEl = document.getElementById("mRoles");
   rolesEl.innerHTML = p.roles.map((r) => `<span class="tag tag-muted">${escHtml(r)}</span>`).join("");
