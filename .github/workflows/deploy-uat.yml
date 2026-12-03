@@ -1,0 +1,74 @@
+name: Deploy UAT Preview to Firebase Hosting
+
+on:
+  push:
+    branches: [uat]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-uat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pull live reference site from running Advocate app
+        run: |
+          set -euo pipefail
+          APP=https://advocate-fsy7whk33q-uc.a.run.app
+          UA='zthr-factory (+https://zthr.ai)'
+          if ! curl -sSf -m 60 -A "$UA" -o stamp.json "$APP/_publish/stamp.json"; then
+            echo "::warning::App did not serve reference build; keeping repository copy."
+            exit 0
+          fi
+          curl -sSf -m 60 -A "$UA" -o parts.txt "$APP/_publish/parts.txt"
+          curl -sSf -m 60 -A "$UA" -o parts.sha256 "$APP/_publish/parts.sha256"
+          while read -r part; do curl -sSf -m 300 -A "$UA" -o "$part" "$APP/_publish/$part"; done < parts.txt
+          sha256sum -c parts.sha256
+          commit=$(python3 -c "import json;print(json.load(open('stamp.json'))['commit'])")
+          cat $(cat parts.txt) | tar -xzf -
+          rm -rf docs/reference docs/reference.html docs/advocate.html docs/advocate-preview.html
+          mv site-static docs/reference
+          mv site-static.entry.html docs/reference.html
+          mv site-static.advocate.html docs/advocate.html
+          rm -f docs/reference/advocate-preview.html
+          mkdir -p docs/reference/factory
+          python3 -c "import json,sys,datetime;json.dump({'schema':'zthr-delivery/1','commit':sys.argv[1],'verifiedAt':datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'served':sys.argv[2]},open('docs/reference/factory/delivery.json','w'))" "$commit" "$APP"
+          rm -f reference.tgz.part-* parts.txt parts.sha256 stamp.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build factory consoles, /plant, /line, and /papers
+        working-directory: intent
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Verify links and CSP (linkcheck.py)
+        run: python3 -I tools/linkcheck.py .
+
+      - name: Verify ZTHR-QMS-2.0 gates
+        run: |
+          python3 registry/validate_ecosystem.py
+          python3 scripts/check_manuscript_links.py
+          python3 blocks/economics-estimator/test_estimator.py
+
+      - name: Deploy UAT preview channel to Firebase Hosting
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SA" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set."
+            exit 1
+          fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@13 hosting:channel:deploy uat --expires 14d --project zthr-ai --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
