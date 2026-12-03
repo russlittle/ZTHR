@@ -24,7 +24,7 @@ ZTHR puts quality into the **environment around the AI** instead of relying on m
 ## Live Evidence, Reference App & Tools
 
 - **Web Front Door:** [zthr.ai](https://zthr.ai) (UAT preview: [zthr-ai--uat-iwz8px42.web.app](https://zthr-ai--uat-iwz8px42.web.app))
-- **Live Reference App & Evidence:** **Student Advocate** (`Apache-2.0`) — [reference.zthr.ai](https://reference.zthr.ai) · [Evidence Map](docs/reference.html) · [Live App](docs/advocate.html) · [`reference-implementation` branch](https://github.com/russlittle/ZTHR/tree/reference-implementation)
+- **Live Reference App & Evidence:** **Student Advocate** (`FSL-1.1-ALv2`, Apache-2.0 in 2 years) — [reference.zthr.ai](https://reference.zthr.ai) · [Evidence Map](docs/reference.html) · [Live App](docs/advocate.html) · [`reference-implementation` branch](https://github.com/russlittle/ZTHR/tree/reference-implementation)
 - **Intent Studio (`/intent`):** Captures plain-English requirements into a numbered, signed schematic (`intent/studio/`).
 - **The Factory (`/plant`):** Tracks every station from Front Office and Engineering through Floor Build, QA, Rework, Metrology, Shipping, Fleet, and Night-Shift Maintenance (`intent/site/plant.html`).
 - **14 Plant-Area Papers:** Illustrated PDF handbooks and interactive 3-depth guides at [zthr.ai/papers/](https://zthr.ai/papers/) (`intent/papers/pdf/` & `docs/papers/`).
@@ -84,4 +84,4 @@ Jigs, gauges, and datums are not only metaphors borrowed for software here. ZTHR
 
 Little, R. (2026). *ZTHR: Zero Trust – High Reliability* (Version 2.0 / Series Anchor). Zenodo. https://doi.org/10.5281/zenodo.23826734 (see [CITATION.cff](CITATION.cff)).
 
-© 2026 Russ Little. Documentation, papers, and site content are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); reference implementation blocks and software components carry their respective repository licenses (`Apache-2.0` / `FSL-1.1-ALv2`).
+© 2026 Russ Little. Documentation, papers, and site content are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); software components and blocks use [`FSL-1.1-ALv2`](https://fsl.software/) (converts to `Apache-2.0` after 2 years).
