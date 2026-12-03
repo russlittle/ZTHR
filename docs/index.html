@@ -1,288 +1,323 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZTHR — Zero Trust, High Reliability | Manufacturing Quality System for AI-Built Software</title>
-  <meta name="description" content="ZTHR-QMS-2.0: 114 canonical patterns across 4 volumes, 4 typed seams, 8 closed loops, Brownfield Economics Estimator, and live Student Advocate reference proof." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ZTHR — Zero Trust, High Reliability | AI Software Factory</title>
+  <meta name="description" content="AI writes code fast, but who makes sure it works? Start with the plain-English guide to ZTHR, see the live Student Advocate app, or explore all 114 patterns." />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112..125,500..800&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" />
   <style>
     :root {
-      --bg: #0a0d12;
-      --bg-elev: #11161f;
-      --bg-card: #161d29;
-      --bg-hover: #1c2535;
-      --border: #253145;
-      --border-hi: #3d5070;
-      --text: #e8eef7;
-      --muted: #96a7bf;
-      --accent: #f59e0b;
-      --accent-soft: rgba(245, 158, 11, 0.14);
-      --cyan: #38bdf8;
-      --cyan-soft: rgba(56, 189, 248, 0.12);
-      --green: #22c55e;
-      --green-soft: rgba(34, 197, 94, 0.12);
-      --red: #ef4444;
-      --grid: rgba(56, 189, 248, 0.045);
-      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --display: "Archivo", system-ui, -apple-system, Segoe UI, sans-serif;
-      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --paper: #eef1f4;
+      --sheet: #f8fafb;
+      --sheet-2: #ffffff;
+      --ink: #16202b;
+      --ink-2: #4a5866;
+      --rule: #c9d1d9;
+      --rule-strong: #8b98a5;
+      --layout: #2f3fa8;
+      --layout-soft: rgba(47, 63, 168, 0.09);
+      --go: #1d6f42;
+      --go-soft: rgba(29, 111, 66, 0.1);
+      --nogo: #b23a2e;
+      --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+      --font-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --measure: 64ch;
     }
-    [data-theme="blueprint"] {
-      --bg: #eef4fb;
-      --bg-elev: #ffffff;
-      --bg-card: #f6f9fe;
-      --bg-hover: #eaf2fc;
-      --border: #c1d3eb;
-      --border-hi: #5c84c2;
-      --text: #0d213f;
-      --muted: #466085;
-      --accent: #0f52ba;
-      --accent-soft: rgba(15, 82, 186, 0.1);
-      --cyan: #0284c7;
-      --cyan-soft: rgba(2, 132, 199, 0.1);
-      --green: #15803d;
-      --green-soft: rgba(21, 128, 61, 0.1);
-      --red: #b91c1c;
-      --grid: rgba(15, 82, 186, 0.065);
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --paper: #0f141a; --sheet: #151c24; --sheet-2: #1b242e;
+        --ink: #e4eaf1; --ink-2: #9baab9; --rule: #27323f; --rule-strong: #49596b;
+        --layout: #8f9cff; --layout-soft: rgba(143, 156, 255, 0.13);
+        --go: #5cc58a; --go-soft: rgba(92, 197, 138, 0.12); --nogo: #f07a6c;
+        color-scheme: dark;
+      }
     }
+    :root[data-theme="dark"] {
+      --paper: #0f141a; --sheet: #151c24; --sheet-2: #1b242e;
+      --ink: #e4eaf1; --ink-2: #9baab9; --rule: #27323f; --rule-strong: #49596b;
+      --layout: #8f9cff; --layout-soft: rgba(143, 156, 255, 0.13);
+      --go: #5cc58a; --go-soft: rgba(92, 197, 138, 0.12); --nogo: #f07a6c;
+      color-scheme: dark;
+    }
+    :root[data-theme="blueprint"] {
+      --paper: #eef1f4; --sheet: #f8fafb; --sheet-2: #ffffff;
+      --ink: #16202b; --ink-2: #4a5866; --rule: #c9d1d9; --rule-strong: #8b98a5;
+      --layout: #2f3fa8; --layout-soft: rgba(47, 63, 168, 0.09);
+      --go: #1d6f42; --go-soft: rgba(29, 111, 66, 0.1); --nogo: #b23a2e;
+      color-scheme: light;
+    }
+
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; overflow-x: clip; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { animation: none !important; transition: none !important; }
+    }
     body {
-      margin: 0;
-      overflow-x: clip;
-      font-family: var(--sans);
-      color: var(--text);
-      background-color: var(--bg);
-      background-image:
-        linear-gradient(to right, var(--grid) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
-      background-size: 28px 28px;
-      line-height: 1.58;
+      margin: 0; overflow-x: clip; background: var(--paper); color: var(--ink);
+      font-family: var(--font-body); font-size: 17px; line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
     }
-    a { color: var(--cyan); text-decoration: none; }
+    a { color: var(--layout); text-underline-offset: 3px; text-decoration: none; }
     a:hover { text-decoration: underline; }
-    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .mono { font-family: var(--mono); }
+    :focus-visible { outline: 2px solid var(--layout); outline-offset: 2px; }
+    .mono, code { font-family: var(--font-mono); }
     .skip-link {
       position: absolute; left: -9999px; top: 8px; z-index: 100;
-      padding: 8px 14px; background: var(--accent); color: #0b0e12; font-weight: 700; border-radius: 4px;
+      padding: 8px 14px; background: var(--ink); color: var(--sheet); font-family: var(--font-mono); font-size: 13px;
     }
     .skip-link:focus { left: 12px; }
 
-    /* Greenfield Single-Row Navigation */
     header {
       position: sticky; top: 0; z-index: 40;
-      background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--paper) 94%, transparent);
+      backdrop-filter: blur(8px); border-bottom: 1px solid var(--rule);
     }
     .nav-wrap {
-      max-width: 1240px; margin: 0 auto; padding: 12px 20px;
+      max-width: 1080px; margin: 0 auto; padding: 12px 24px;
       display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 800; letter-spacing: 0.04em; }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: var(--font-display); font-stretch: 118%; font-weight: 700; font-size: 1rem; color: var(--ink);
+    }
+    .brand:hover { text-decoration: none; }
     .brand-mark {
-      padding: 4px 8px; border: 1px solid var(--accent); color: var(--accent);
-      font-family: var(--mono); font-size: 0.82rem; background: var(--accent-soft); border-radius: 3px;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      padding: 2px 7px; border: 1px solid var(--layout); color: var(--layout);
+      background: var(--layout-soft); border-radius: 3px;
     }
     nav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    .nav-btn, .btn {
-      background: transparent; color: var(--text); border: 1px solid transparent;
-      padding: 7px 12px; border-radius: 4px; cursor: pointer; font-size: 0.87rem; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s, border-color 0.15s, color 0.15s;
-    }
-    .nav-btn:hover, .nav-btn.active { border-color: var(--border-hi); background: var(--bg-card); color: var(--accent); }
-    .btn-primary { background: var(--accent); color: #0b0e12; border-color: var(--accent); }
-    .btn-primary:hover { filter: brightness(1.06); text-decoration: none; }
-    [data-theme="blueprint"] .btn-primary { color: #ffffff; }
-    .btn-outline { border: 1px solid var(--border-hi); background: var(--bg-card); color: var(--text); }
-    .btn-outline:hover { border-color: var(--accent); background: var(--bg-hover); text-decoration: none; }
-    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    .nav-link { font-family: var(--font-mono); font-size: 13px; color: var(--ink-2); padding: 6px 10px; border-radius: 4px; }
+    .nav-link:hover { color: var(--layout); background: var(--layout-soft); text-decoration: none; }
 
-    main { max-width: 1240px; margin: 0 auto; padding: 28px 20px 84px; }
-    .section { display: none; }
-    .section.active { display: block; }
-
-    /* Hero & Title Block */
-    .hero {
-      display: grid; grid-template-columns: 1.5fr 1fr; gap: 22px;
-      padding: 28px; border: 1px solid var(--border); background: var(--bg-elev);
-      border-radius: 6px; margin-bottom: 20px;
+    .btn {
+      font-family: var(--font-mono); font-size: 13px; font-weight: 500;
+      padding: 8px 14px; border-radius: 5px; cursor: pointer;
+      border: 1px solid transparent; background: transparent; color: var(--ink);
+      display: inline-flex; align-items: center; gap: 6px;
     }
-    @media (max-width: 900px) { .hero { grid-template-columns: 1fr; padding: 20px; } }
-    .kicker { font-family: var(--mono); font-size: 0.77rem; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; }
-    h1 { font-family: var(--display); margin: 8px 0 12px; font-size: clamp(1.7rem, 3vw, 2.45rem); line-height: 1.13; }
-    h2 { font-family: var(--display); margin: 32px 0 12px; font-size: 1.35rem; border-bottom: 1px solid var(--border); padding-bottom: 7px; }
-    h3 { font-family: var(--display); margin: 0 0 8px; font-size: 1.03rem; }
-    .lead { color: var(--muted); max-width: 66ch; margin: 0 0 18px; }
+    .btn-primary { background: var(--layout); color: #ffffff; border-color: var(--layout); }
+    :root[data-theme="dark"] .btn-primary,
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn-primary { color: #0f141a; font-weight: 600; } }
+    .btn-primary:hover { filter: brightness(1.07); text-decoration: none; }
+    .btn-outline { border-color: var(--rule-strong); background: var(--sheet); color: var(--ink); }
+    .btn-outline:hover { border-color: var(--layout); color: var(--layout); text-decoration: none; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 96px; }
+    .sheet-section { margin-bottom: 68px; scroll-margin-top: 76px; }
+    .eyebrow {
+      font-family: var(--font-mono); font-size: 12px; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--ink-2); display: block; margin-bottom: 8px;
+    }
+    h1, h2, h3 {
+      font-family: var(--font-display); font-stretch: 116%; line-height: 1.15;
+      letter-spacing: -0.02em; margin: 0 0 12px; text-wrap: balance;
+    }
+    h1 { font-size: clamp(2rem, 4vw, 3rem); }
+    h2 { font-size: clamp(1.45rem, 2.5vw, 1.95rem); }
+    h3 { font-size: 1.08rem; }
+    .lead { color: var(--ink-2); max-width: var(--measure); margin: 0 0 24px; font-size: 1.1rem; }
+
+    /* Hero: 3/4 Plain-English Intro + 1/4 Compact Spec Card */
+    .hero-grid {
+      display: grid; grid-template-columns: 3fr 1fr; gap: 24px; align-items: start;
+      margin-bottom: 32px;
+    }
+    @media (max-width: 860px) { .hero-grid { grid-template-columns: 1fr; } }
+    .hero-main {
+      background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 36px 34px;
+    }
+    @media (max-width: 640px) { .hero-main { padding: 24px 18px; } }
     .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
-    .title-block {
-      border: 1px solid var(--border-hi); background: var(--bg-card); padding: 14px; border-radius: 4px;
-      font-family: var(--mono); font-size: 0.78rem; display: grid; gap: 8px; align-content: start;
+    .spec-card {
+      background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 16px;
+      font-family: var(--font-mono); font-size: 12px;
     }
-    .tb-row { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border); padding-bottom: 5px; gap: 10px; }
-    .tb-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .tb-lbl { color: var(--muted); }
+    .spec-head {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2);
+      border-bottom: 1px solid var(--rule); padding-bottom: 8px; margin-bottom: 10px;
+    }
+    .spec-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--rule); }
+    .spec-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .spec-k { color: var(--ink-2); }
+    .spec-v { color: var(--ink); font-weight: 600; text-align: right; }
 
-    /* 60-Second Onboarding Strip */
-    .onboard-strip {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px;
+    /* Start Here 3-Path Strip */
+    .start-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 64px;
     }
-    @media (max-width: 820px) { .onboard-strip { grid-template-columns: 1fr; } }
-    .onboard-step {
-      border: 1px solid var(--border); background: var(--bg-elev); padding: 14px 16px; border-radius: 4px;
-      display: grid; gap: 4px;
+    @media (max-width: 780px) { .start-strip { grid-template-columns: 1fr; } }
+    .start-card {
+      background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 18px 20px;
+      display: flex; flex-direction: column; gap: 6px;
     }
-    .onboard-num { font-family: var(--mono); font-size: 0.74rem; color: var(--cyan); font-weight: 600; }
+    .start-card:hover { border-color: var(--layout); }
+    .start-card p { margin: 0 0 8px; font-size: 0.94rem; color: var(--ink-2); }
+    .start-card a, .start-card button { align-self: flex-start; margin-top: auto; }
 
-    /* Cards & Grids */
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-    .card {
-      border: 1px solid var(--border); background: var(--bg-elev); padding: 16px; border-radius: 5px;
+    /* Depth Switcher Bar */
+    .depth-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      margin-bottom: 20px; padding: 12px 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px;
     }
-    .card-click { cursor: pointer; transition: border-color 0.15s ease, transform 0.15s ease; }
-    .card-click:hover { border-color: var(--accent); transform: translateY(-1px); }
-    .tag {
-      display: inline-block; font-family: var(--mono); font-size: 0.74rem; padding: 2px 7px;
-      border: 1px solid var(--border-hi); border-radius: 3px; color: var(--accent); background: var(--accent-soft);
-    }
-    .tag-cyan { color: var(--cyan); background: var(--cyan-soft); border-color: color-mix(in srgb, var(--cyan) 45%, transparent); }
-    .tag-green { color: var(--green); background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
-    .tag-muted { color: var(--muted); background: var(--bg-card); border-color: var(--border); }
-    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .depth-pills { display: flex; gap: 6px; flex-wrap: wrap; }
 
-    /* Plant Schematic + Signal Flow Animation */
-    .schematic-box { border: 1px solid var(--border); background: var(--bg-elev); padding: 16px; border-radius: 5px; }
-    .schematic-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    /* 4-Step Story */
+    .thread-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+      background: var(--rule); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; margin-bottom: 22px;
+    }
+    @media (max-width: 900px) { .thread-row { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 540px) { .thread-row { grid-template-columns: 1fr; } }
+    .step-cell {
+      background: var(--sheet); padding: 20px 18px; cursor: pointer;
+      display: flex; flex-direction: column; gap: 8px; border-top: 3px solid transparent;
+    }
+    .step-cell:hover { background: var(--sheet-2); }
+    .step-cell.active { background: var(--sheet-2); border-top-color: var(--layout); }
+    .step-num { font-family: var(--font-mono); font-size: 11px; color: var(--layout); font-weight: 600; }
+    .step-cell p { margin: 0; font-size: 0.93rem; color: var(--ink-2); line-height: 1.5; }
+    [data-depth-only] { display: none; }
+    body[data-depth="eli5"] [data-depth-only~="eli5"] { display: block; }
+    body[data-depth="dev"] [data-depth-only~="dev"] { display: block; }
+    body[data-depth="full"] [data-depth-only~="full"] { display: block; }
+
+    /* Drawing Frame */
+    .drawing-frame { background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 22px; }
+    .drawing-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
     .svg-scroll { overflow-x: auto; }
-    .flow-pulse { stroke-dasharray: 8 6; animation: zthrFlow 1.8s linear infinite; }
+    .flow-pulse { stroke-dasharray: 8 6; animation: zthrFlow 2s linear infinite; }
     @keyframes zthrFlow { to { stroke-dashoffset: -28; } }
-    @media (prefers-reduced-motion: reduce) {
-      .flow-pulse { animation: none; }
-      .card-click:hover { transform: none; }
-    }
     .topdown-grid { display: none; gap: 10px; }
     .topdown-grid.active { display: grid; }
     .topdown-stage {
-      border: 1px solid var(--border-hi); background: var(--bg-card); padding: 12px 14px; border-radius: 4px;
-      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; cursor: pointer;
+      border: 1px solid var(--rule); background: var(--sheet-2); padding: 14px 16px; border-radius: 4px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer;
     }
-    .topdown-stage:hover { border-color: var(--accent); }
+    .inspector {
+      margin-top: 16px; padding: 14px 18px; border-left: 3px solid var(--layout);
+      background: var(--sheet-2); font-size: 0.95rem; border-radius: 0 4px 4px 0;
+    }
+    details.appendix { margin-top: 16px; border-top: 1px solid var(--rule); padding-top: 12px; }
+    details.appendix summary { cursor: pointer; font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
     .loop-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .loop-chip {
-      font-family: var(--mono); font-size: 0.76rem; padding: 6px 10px; cursor: pointer;
-      border: 1px solid var(--border); background: var(--bg-card); color: var(--text); border-radius: 4px;
+      font-family: var(--mono); font-size: 12px; padding: 5px 10px; cursor: pointer;
+      border: 1px solid var(--rule); background: var(--sheet-2); color: var(--ink); border-radius: 4px;
     }
-    .loop-chip.active, .loop-chip:hover { border-color: var(--accent); color: var(--accent); }
-    .inspector {
-      margin-top: 14px; padding: 14px; border: 1px solid var(--border-hi); background: var(--bg-card);
-      font-size: 0.9rem; border-radius: 4px;
-    }
+    .loop-chip.active, .loop-chip:hover { border-color: var(--layout); color: var(--layout); }
 
-    /* Reference Advocate & Factory Bridge */
-    .ref-bridge {
-      display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px;
-      border: 1px solid var(--border-hi); background: linear-gradient(135deg, var(--bg-elev), var(--bg-card));
-      padding: 20px; border-radius: 6px; margin-top: 14px;
+    /* Reference App */
+    .ref-sheet {
+      background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 28px;
+      display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start;
     }
-    @media (max-width: 860px) { .ref-bridge { grid-template-columns: 1fr; } }
+    @media (max-width: 820px) { .ref-sheet { grid-template-columns: 1fr; padding: 22px 18px; } }
+    .proof-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .proof-list li { padding: 11px 14px; border: 1px solid var(--rule); background: var(--sheet-2); border-radius: 4px; font-size: 0.92rem; }
 
-    /* Cost Bar & Readiness Meter */
-    .bar-wrap { display: grid; gap: 8px; margin: 12px 0; }
-    .bar-row { display: grid; grid-template-columns: 135px 1fr 78px; gap: 8px; align-items: center; font-family: var(--mono); font-size: 0.76rem; }
-    .bar-track { height: 10px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 99px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.25s ease; }
+    /* Workbench */
+    .wb-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; border-bottom: 1px solid var(--rule); padding-bottom: 12px; }
+    .wb-pane { display: none; }
+    .wb-pane.active { display: block; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .card { border: 1px solid var(--rule); background: var(--sheet); padding: 18px; border-radius: 5px; }
+    .card-click { cursor: pointer; }
+    .card-click:hover { border-color: var(--layout); background: var(--sheet-2); }
+    .tag {
+      display: inline-block; font-family: var(--font-mono); font-size: 11px; padding: 2px 7px;
+      border: 1px solid var(--layout); border-radius: 3px; color: var(--layout); background: var(--layout-soft);
+    }
+    .tag-green { color: var(--go); background: var(--go-soft); border-color: color-mix(in srgb, var(--go) 45%, transparent); }
+    .tag-muted { color: var(--ink-2); background: var(--sheet-2); border-color: var(--rule); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+    input, select {
+      background: var(--sheet-2); color: var(--ink); border: 1px solid var(--rule-strong);
+      padding: 8px 10px; border-radius: 4px; font-family: var(--font-mono); font-size: 13px;
+    }
+    label.field { display: grid; gap: 4px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
     .bf-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 620px) {
-      .bf-inputs { grid-template-columns: 1fr; }
-      .bar-row { grid-template-columns: 105px 1fr 64px; font-size: 0.72rem; }
-    }
+    @media (max-width: 620px) { .bf-inputs { grid-template-columns: 1fr; } }
 
-    /* Tables */
+    .bar-wrap { display: grid; gap: 8px; margin: 12px 0; }
+    .bar-row { display: grid; grid-template-columns: 130px 1fr 76px; gap: 8px; align-items: center; font-family: var(--font-mono); font-size: 12px; }
+    @media (max-width: 620px) { .bar-row { grid-template-columns: 100px 1fr 64px; font-size: 11px; } }
+    .bar-track { height: 9px; background: var(--paper); border: 1px solid var(--rule); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--layout); border-radius: 99px; }
+
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; background: var(--bg-elev); }
-    th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; vertical-align: top; }
-    th { background: var(--bg-card); font-family: var(--mono); font-size: 0.77rem; color: var(--muted); text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; background: var(--sheet); }
+    th, td { border: 1px solid var(--rule); padding: 9px 11px; text-align: left; vertical-align: top; }
+    th { background: var(--sheet-2); font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); text-transform: uppercase; }
 
-    /* Filters & Inputs */
-    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
-    input, select, textarea {
-      background: var(--bg-card); color: var(--text); border: 1px solid var(--border-hi);
-      padding: 8px 10px; border-radius: 4px; font-family: inherit; font-size: 0.88rem;
-    }
-    label.field { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); }
-    .subtabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-
-    /* Modals */
     dialog {
-      max-width: 760px; width: 92vw; background: var(--bg-elev); color: var(--text);
-      border: 1px solid var(--accent); border-radius: 6px; padding: 20px;
+      max-width: 740px; width: 92vw; background: var(--sheet); color: var(--ink);
+      border: 1px solid var(--rule-strong); border-radius: 6px; padding: 22px;
     }
-    dialog.modal-wide { max-width: 1140px; width: 95vw; }
-    dialog::backdrop { background: rgba(0, 0, 0, 0.76); }
+    dialog.modal-wide { max-width: 1080px; width: 95vw; }
+    dialog::backdrop { background: rgba(10, 14, 20, 0.72); }
 
-    /* Plant Guide Chat Drawer */
     .guide-fab {
       position: fixed; right: 20px; bottom: 20px; z-index: 50;
-      padding: 11px 16px; border-radius: 999px; font-weight: 700; cursor: pointer;
-      background: var(--accent); color: #0b0e12; border: none; box-shadow: 0 8px 24px rgba(0,0,0,0.38);
+      padding: 10px 16px; border-radius: 999px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; cursor: pointer;
+      background: var(--layout); color: #ffffff; border: none; box-shadow: 0 8px 24px rgba(0,0,0,0.28);
     }
-    [data-theme="blueprint"] .guide-fab { color: #ffffff; }
     .drawer {
       position: fixed; top: 0; right: -450px; width: min(440px, 100vw); height: 100vh; z-index: 60;
-      background: var(--bg-elev); border-left: 1px solid var(--border-hi);
+      background: var(--sheet); border-left: 1px solid var(--rule-strong);
       display: flex; flex-direction: column; transition: right 0.2s ease;
     }
     .drawer.open { right: 0; }
-    .drawer-head { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-    .drawer-meter { padding: 8px 16px; background: var(--bg-card); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 0.75rem; color: var(--muted); display: flex; justify-content: space-between; }
-    .drawer-starters { padding: 8px 14px; border-bottom: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; }
+    .drawer-head { padding: 14px 16px; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: center; }
+    .drawer-meter { padding: 8px 16px; background: var(--sheet-2); border-bottom: 1px solid var(--rule); font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); display: flex; justify-content: space-between; }
+    .drawer-starters { padding: 8px 14px; border-bottom: 1px solid var(--rule); display: flex; gap: 6px; flex-wrap: wrap; }
     .drawer-body { flex: 1; overflow-y: auto; padding: 14px; display: grid; gap: 10px; align-content: start; }
-    .msg { padding: 10px 12px; border-radius: 4px; font-size: 0.88rem; border: 1px solid var(--border); }
-    .msg-user { background: var(--accent-soft); border-color: var(--accent); justify-self: end; max-width: 88%; }
-    .msg-bot { background: var(--bg-card); max-width: 96%; }
-    .msg details { margin-top: 6px; font-family: var(--mono); font-size: 0.74rem; color: var(--muted); }
-    .drawer-foot { padding: 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+    .msg { padding: 10px 12px; border-radius: 4px; font-size: 0.92rem; border: 1px solid var(--rule); }
+    .msg-user { background: var(--layout-soft); border-color: var(--layout); justify-self: end; max-width: 88%; }
+    .msg-bot { background: var(--sheet-2); max-width: 96%; }
+    .msg details { margin-top: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
+    .drawer-foot { padding: 12px; border-top: 1px solid var(--rule); display: flex; gap: 8px; }
     .drawer-foot input { flex: 1; }
 
-    /* Quiet Archive Footer */
     footer {
-      border-top: 1px solid var(--border); background: var(--bg-elev); padding: 28px 20px;
-      color: var(--muted); font-size: 0.84rem;
+      border-top: 1px solid var(--rule); background: var(--sheet); padding: 30px 24px;
+      color: var(--ink-2); font-size: 0.9rem;
     }
-    .footer-grid { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 20px; }
+    .footer-grid { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 24px; }
     @media (max-width: 800px) { .footer-grid { grid-template-columns: 1fr; } }
     .alert-banner {
-      padding: 12px 14px; border: 1px solid var(--red); background: rgba(239, 68, 68, 0.1);
-      margin-bottom: 16px; font-size: 0.88rem; display: none; border-radius: 4px;
+      padding: 12px 14px; border: 1px solid var(--nogo); background: rgba(178, 58, 46, 0.1);
+      margin-bottom: 16px; font-size: 0.9rem; display: none; border-radius: 4px;
     }
   </style>
 </head>
-<body>
+<body data-depth="eli5">
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <header>
     <div class="nav-wrap">
-      <div class="brand">
-        <span class="brand-mark">ZTHR-QMS-2.0</span>
+      <a class="brand" href="#start">
+        <span class="brand-mark">ZTHR</span>
         <span>Zero Trust, High Reliability</span>
-      </div>
+      </a>
       <nav aria-label="Primary Navigation">
-        <button class="nav-btn active" data-view="l0" aria-current="page" type="button">Plant Map (L0)</button>
-        <button class="nav-btn" data-view="l1" type="button">By Department (L1)</button>
-        <button class="nav-btn" data-view="brownfield" type="button">Brownfield Estimator</button>
-        <button class="nav-btn" data-view="l2" type="button">114-Pattern Canon (L2)</button>
-        <button class="btn btn-outline btn-sm" id="themeBtn" type="button">Blueprint Mode</button>
-        <button class="btn btn-primary btn-sm" id="openGuideTop" type="button">Ask Plant Guide</button>
+        <a class="nav-link" href="#start-here">Start Here</a>
+        <a class="nav-link" href="#how-it-works">How It Works</a>
+        <a class="nav-link" href="#reference-proof">Live Example</a>
+        <a class="nav-link" href="/papers/">Docs &amp; Papers</a>
+        <a class="nav-link" href="#workbench" data-open-wb="patterns">All Patterns</a>
+        <button class="btn btn-outline btn-sm" id="themeBtn" type="button">Theme</button>
+        <button class="btn btn-primary btn-sm" id="openGuideTop" type="button">Help &amp; Q&amp;A</button>
       </nav>
     </div>
   </header>
@@ -290,252 +325,233 @@
   <main id="main-content">
     <div id="loadError" class="alert-banner" role="alert"></div>
 
-    <!-- ==================== L0: TOP-LEVEL OVERVIEW ==================== -->
-    <section id="view-l0" class="section active">
-      <div class="hero">
-        <div>
-          <div class="kicker">Manufacturing Quality System for AI-Built Software</div>
-          <h1>AI made code cheap. Assurance, calibration, and ownership did not change.</h1>
-          <p class="lead">
-            ZTHR replaces craft-era manual diff review with governed jigs, falsification-proven gauges,
-            separate Metrology calibration, wired UAT commissioning, and fleet-wide Service Bulletins—spanning
-            <strong>114 orthogonal patterns</strong> across four interlocked volumes.
-          </p>
-          <div class="hero-actions">
-            <button class="btn btn-primary" data-jump="brownfield" type="button">Estimate a Brownfield Rebuild</button>
-            <button class="btn btn-outline" data-jump="l1" type="button">Explore by Department (L1)</button>
-            <button class="btn btn-outline" data-jump="l2" type="button">Browse All 114 Patterns (L2)</button>
-            <a class="btn btn-outline" href="/papers/">14 Plant Area PDFs</a>
-          </div>
-        </div>
-        <div class="title-block" aria-label="Engineering Title Block">
-          <div class="tb-row"><span class="tb-lbl">SPECIFICATION</span><span>ZTHR-QMS-2.0</span></div>
-          <div class="tb-row"><span class="tb-lbl">CANONICAL REGISTRY</span><span id="tbCounts">Loading...</span></div>
-          <div class="tb-row"><span class="tb-lbl">REGISTRY SHA-256</span><span id="tbSha">Loading...</span></div>
-          <div class="tb-row"><span class="tb-lbl">ARTIFACTS / SEAMS</span><span>4 Typed Seams · 8 Closed Loops</span></div>
-          <div class="tb-row"><span class="tb-lbl">LIVE PLANT</span><span><a href="/plant">/plant</a> · <a href="/line/">/line/</a> · <a href="/intent">/intent</a></span></div>
-          <div class="tb-row"><span class="tb-lbl">CORE AXIOM</span><span>Nothing passes because it says so</span></div>
+    <!-- ==================== HERO (3/4 PLAIN ENGLISH + 1/4 SPEC CARD) ==================== -->
+    <section id="start" class="hero-grid">
+      <div class="hero-main">
+        <span class="eyebrow">Plain-English Guide to AI-Built Software</span>
+        <h1>AI writes code in seconds. ZTHR is how you trust it.</h1>
+        <p class="lead">
+          When AI writes thousands of lines of code, no human can read it all carefully enough to catch every hidden bug.
+          Instead of asking people to review code line by line, ZTHR builds a <strong>software factory</strong> around the AI that checks every piece automatically before anything goes live.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#start-here">Start Here (2-Min Guide) &darr;</a>
+          <a class="btn btn-outline" href="#reference-proof">See a Real App Built With It &rarr;</a>
+          <a class="btn btn-outline" href="/papers/">Read the 14 Area Guides</a>
         </div>
       </div>
 
-      <div class="onboard-strip" aria-label="60-second orientation">
-        <div class="onboard-step">
-          <span class="onboard-num">01 · TL;DR / ELI5</span>
-          <strong>Why a Factory QMS?</strong>
-          <span style="font-size:0.86rem;color:var(--muted);">Code is cheap; trust is scarce. Every requirement becomes a numbered balloon verified end-to-end before shipping.</span>
+      <aside class="spec-card" aria-label="Specification Title Block">
+        <div class="spec-head">Drawing Title Block</div>
+        <div class="spec-row"><span class="spec-k">Edition</span><span class="spec-v">ZTHR 2.0</span></div>
+        <div class="spec-row"><span class="spec-k">Patterns</span><span class="spec-v" id="tbCounts">114 Rules</span></div>
+        <div class="spec-row"><span class="spec-k">Area Docs</span><span class="spec-v"><a href="/papers/">14 PDFs</a></span></div>
+        <div class="spec-row"><span class="spec-k">Live Proof</span><span class="spec-v"><a href="/reference.html">Advocate</a></span></div>
+        <div class="spec-row"><span class="spec-k">Plant Status</span><span class="spec-v"><a href="/plant">/plant</a></span></div>
+        <div class="spec-row"><span class="spec-k">SHA-256</span><span class="spec-v" id="tbSha">...</span></div>
+      </aside>
+    </section>
+
+    <!-- ==================== START HERE: 3 CLEAR PATHS ==================== -->
+    <section id="start-here" class="sheet-section">
+      <span class="eyebrow">Start Here · Pick What You Need</span>
+      <h2>New to ZTHR? Start with one of these three paths.</h2>
+      <div class="start-strip">
+        <div class="start-card">
+          <span class="step-num">01 · NEW HERE</span>
+          <h3>Understand the idea in 2 minutes</h3>
+          <p>Read the 4 simple steps below in plain English—no engineering background required.</p>
+          <a class="btn btn-outline btn-sm" href="#how-it-works">Read the 4 Steps &darr;</a>
         </div>
-        <div class="onboard-step">
-          <span class="onboard-num">02 · LIVE PROOF</span>
-          <strong>Inspect the Reference App</strong>
-          <span style="font-size:0.86rem;color:var(--muted);">See Student Advocate running live in production with signed intent, mutation checks, and delivery evidence.</span>
+        <div class="start-card">
+          <span class="step-num">02 · SEE PROOF</span>
+          <h3>Try the live Reference App</h3>
+          <p>See Student Advocate running in production with its real test results and build evidence.</p>
+          <a class="btn btn-outline btn-sm" href="#reference-proof">Inspect Live App &rarr;</a>
         </div>
-        <div class="onboard-step">
-          <span class="onboard-num">03 · HANDS-ON</span>
-          <strong>Price or Audit Your Repo</strong>
-          <span style="font-size:0.86rem;color:var(--muted);">Use the zero-cost Brownfield Estimator or 3-Minute Leak Check to see exact rebuild compute and risk gaps.</span>
+        <div class="start-card">
+          <span class="step-num">03 · EVALUATE OR BUILD</span>
+          <h3>Price a project or browse docs</h3>
+          <p>Check what it costs to rebuild an existing app, or read the 14 illustrated area papers.</p>
+          <a class="btn btn-outline btn-sm" href="#workbench" data-open-wb="estimator">Open Cost Estimator &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CHAPTER 1: 4 STEPS WITH DEPTH SWITCHER ==================== -->
+    <section id="how-it-works" class="sheet-section">
+      <span class="eyebrow">How It Works · 4 Steps From Idea to Live Software</span>
+      <h2>The same four steps, at the depth you want</h2>
+
+      <div class="depth-bar">
+        <span style="font-size:0.94rem;"><strong>Reading Depth:</strong> Choose plain English, developer details, or the full pattern spec.</span>
+        <div class="depth-pills" role="group" aria-label="Reading depth">
+          <button class="btn btn-primary btn-sm depth-btn" data-depth="eli5" type="button">Plain English (ELI5)</button>
+          <button class="btn btn-outline btn-sm depth-btn" data-depth="dev" type="button">Developer</button>
+          <button class="btn btn-outline btn-sm depth-btn" data-depth="full" type="button">Full Reference (114)</button>
         </div>
       </div>
 
-      <h2>1. Four-Stage Plant Schematic &amp; Eight Closed Loops</h2>
-      <div class="schematic-box">
-        <div class="schematic-head">
-          <div class="mono" style="font-size:0.8rem;color:var(--muted);">Click any stage seam or closed loop to inspect authority, trigger, and exit gate.</div>
+      <div class="thread-row" id="threadCards">
+        <div class="step-cell active" data-seam="SEAM-1" tabindex="0" role="button">
+          <span class="step-num">STEP 1 · PLAN &amp; BUDGET</span>
+          <h3>Free Like a Puppy</h3>
+          <p data-depth-only="eli5">AI code is cheap to create, like a free puppy—you still pay to feed and care for it. Set a monthly budget and check legal licenses first.</p>
+          <p data-depth-only="dev">Charter the job, cap monthly AI/infra unit meters, run C16 license gates, and size human exception desks before building.</p>
+          <p data-depth-only="full">ZTHR I (C1–C27): Charter, C4 unit meters, C6 step-function walls, C7 Plant P&amp;L, C16 license gate, C23 Promise Ledger.</p>
+        </div>
+        <div class="step-cell" data-seam="SEAM-2" tabindex="0" role="button">
+          <span class="step-num">STEP 2 · AGREE ON "DONE"</span>
+          <h3>Intent as the Datum</h3>
+          <p data-depth-only="eli5">Before any code is written, turn your request into a numbered checklist and sign off on it—like a blueprint before building a house.</p>
+          <p data-depth-only="dev">Convert rough words into numbered balloons, resolve edge-case ambiguities up front, and lock a signed, hashed specification.</p>
+          <p data-depth-only="full">ZTHR II (I1–I28): Verbatim intent (I1), two-family parse (I2), scoped signatures (I16), dual-run parity (I24), hashed datum (I27).</p>
+        </div>
+        <div class="step-cell" data-seam="SEAM-3" tabindex="0" role="button">
+          <span class="step-num">STEP 3 · BUILD &amp; CHECK</span>
+          <h3>The Fixture Inversion</h3>
+          <p data-depth-only="eli5">The AI builds inside a guarded workshop using pre-tested parts, while separate automated checkers try to break the work.</p>
+          <p data-depth-only="dev">Assemble from certified catalog blocks, test against calibrated digital twins, and run mutation + multi-family review.</p>
+          <p data-depth-only="full">ZTHR III (B1–B35): Governed foundation (B1), catalog reuse (B2), falsified gauges (B8), mutation (B11), 3-family review (B20), twins (B32).</p>
+        </div>
+        <div class="step-cell" data-seam="SEAM-4" tabindex="0" role="button">
+          <span class="step-num">STEP 4 · VERIFY LIVE</span>
+          <h3>Shipped Is Not Done</h3>
+          <p data-depth-only="eli5">Nothing counts as finished until it works on the real live site. Afterward, a separate lab keeps checking that nothing drifts.</p>
+          <p data-depth-only="dev">Require end-to-end live Serving/UAT commissioning (SAT/FAI) before release, with an independent Metrology lab watching drift.</p>
+          <p data-depth-only="full">ZTHR IV (P1–P24): Separate Metrology (P1), Joint Satisfiability (P3), FAT vs SAT (P5), CoC (P9), Fleet Service Bulletins (P15).</p>
+        </div>
+      </div>
+
+      <div class="drawing-frame">
+        <div class="drawing-bar">
+          <span class="mono" style="font-size:12px;color:var(--ink-2);">Factory Flow Diagram · Click any step above or box below to inspect</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-outline btn-sm" id="schemModeBtn" type="button">Top-Down View</button>
-            <button class="btn btn-outline btn-sm" id="schemFullBtn" type="button">Full-Screen Schematic</button>
+            <button class="btn btn-outline btn-sm" id="schemFullBtn" type="button">Full-Screen Diagram</button>
           </div>
         </div>
 
         <div id="schemHoriz" class="svg-scroll">
-          <svg id="plantSvg" viewBox="0 0 1080 214" width="100%" role="img" aria-label="ZTHR Four-Stage Plant Flow">
+          <svg id="plantSvg" viewBox="0 0 1080 210" width="100%" role="img" aria-label="ZTHR Four-Stage Plant Flow">
             <defs>
               <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"></path>
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--layout)"></path>
               </marker>
             </defs>
-            <g class="stage-node" data-seam="SEAM-1" tabindex="0" role="button" aria-label="Inspect SEAM-1: ZTHR I Free Like a Puppy" style="cursor:pointer">
-              <rect x="20" y="34" width="215" height="96" rx="6" fill="var(--bg-card)" stroke="var(--accent)" stroke-width="1.6" />
-              <text x="34" y="60" fill="var(--accent)" font-family="monospace" font-size="12" font-weight="700">ZTHR I · C1–C27</text>
-              <text x="34" y="83" fill="var(--text)" font-size="15" font-weight="700">Free Like a Puppy</text>
-              <text x="34" y="105" fill="var(--muted)" font-size="11">Charter, Meters, Licenses, Service</text>
+            <g class="stage-node" data-seam="SEAM-1" tabindex="0" role="button" aria-label="Step 1: Plan and Budget" style="cursor:pointer">
+              <rect x="20" y="34" width="215" height="94" rx="5" fill="var(--sheet-2)" stroke="var(--layout)" stroke-width="1.5" />
+              <text x="34" y="60" fill="var(--layout)" font-family="monospace" font-size="12" font-weight="600">STEP 1 · CHARTER</text>
+              <text x="34" y="83" fill="var(--ink)" font-size="15" font-weight="700">Free Like a Puppy</text>
+              <text x="34" y="105" fill="var(--ink-2)" font-size="12">Budget, Licenses, Support</text>
             </g>
-            <line class="flow-pulse" x1="235" y1="82" x2="290" y2="82" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)" />
-            <text x="242" y="72" fill="var(--muted)" font-family="monospace" font-size="10">SEAM-1</text>
+            <line class="flow-pulse" x1="235" y1="81" x2="290" y2="81" stroke="var(--layout)" stroke-width="2" marker-end="url(#arr)" />
 
-            <g class="stage-node" data-seam="SEAM-2" tabindex="0" role="button" aria-label="Inspect SEAM-2: ZTHR II Intent as the Datum" style="cursor:pointer">
-              <rect x="295" y="34" width="215" height="96" rx="6" fill="var(--bg-card)" stroke="var(--cyan)" stroke-width="1.6" />
-              <text x="309" y="60" fill="var(--cyan)" font-family="monospace" font-size="12" font-weight="700">ZTHR II · I1–I28</text>
-              <text x="309" y="83" fill="var(--text)" font-size="15" font-weight="700">Intent as the Datum</text>
-              <text x="309" y="105" fill="var(--muted)" font-size="11">Balloons, Tolerances, Dual-Run</text>
+            <g class="stage-node" data-seam="SEAM-2" tabindex="0" role="button" aria-label="Step 2: Lock Intent" style="cursor:pointer">
+              <rect x="295" y="34" width="215" height="94" rx="5" fill="var(--sheet-2)" stroke="var(--layout)" stroke-width="1.5" />
+              <text x="309" y="60" fill="var(--layout)" font-family="monospace" font-size="12" font-weight="600">STEP 2 · BLUEPRINT</text>
+              <text x="309" y="83" fill="var(--ink)" font-size="15" font-weight="700">Intent as the Datum</text>
+              <text x="309" y="105" fill="var(--ink-2)" font-size="12">Signed Plain-English Spec</text>
             </g>
-            <line class="flow-pulse" x1="510" y1="82" x2="565" y2="82" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)" />
-            <text x="517" y="72" fill="var(--muted)" font-family="monospace" font-size="10">SEAM-2</text>
+            <line class="flow-pulse" x1="510" y1="81" x2="565" y2="81" stroke="var(--layout)" stroke-width="2" marker-end="url(#arr)" />
 
-            <g class="stage-node" data-seam="SEAM-3" tabindex="0" role="button" aria-label="Inspect SEAM-3: ZTHR III The Fixture Inversion" style="cursor:pointer">
-              <rect x="570" y="34" width="215" height="96" rx="6" fill="var(--bg-card)" stroke="var(--green)" stroke-width="1.6" />
-              <text x="584" y="60" fill="var(--green)" font-family="monospace" font-size="12" font-weight="700">ZTHR III · B1–B35</text>
-              <text x="584" y="83" fill="var(--text)" font-size="15" font-weight="700">The Fixture Inversion</text>
-              <text x="584" y="105" fill="var(--muted)" font-size="11">Jigs, Gauges, Sandwich, Security</text>
+            <g class="stage-node" data-seam="SEAM-3" tabindex="0" role="button" aria-label="Step 3: Build and Check" style="cursor:pointer">
+              <rect x="570" y="34" width="215" height="94" rx="5" fill="var(--sheet-2)" stroke="var(--go)" stroke-width="1.5" />
+              <text x="584" y="60" fill="var(--go)" font-family="monospace" font-size="12" font-weight="600">STEP 3 · WORKSHOP</text>
+              <text x="584" y="83" fill="var(--ink)" font-size="15" font-weight="700">The Fixture Inversion</text>
+              <text x="584" y="105" fill="var(--ink-2)" font-size="12">Pre-Tested Parts &amp; Checks</text>
             </g>
-            <line class="flow-pulse" x1="785" y1="82" x2="840" y2="82" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)" />
-            <text x="792" y="72" fill="var(--muted)" font-family="monospace" font-size="10">SEAM-3</text>
+            <line class="flow-pulse" x1="785" y1="81" x2="840" y2="81" stroke="var(--layout)" stroke-width="2" marker-end="url(#arr)" />
 
-            <g class="stage-node" data-seam="SEAM-4" tabindex="0" role="button" aria-label="Inspect SEAM-4: ZTHR IV Shipped Is Not Done" style="cursor:pointer">
-              <rect x="845" y="34" width="215" height="96" rx="6" fill="var(--bg-card)" stroke="var(--accent)" stroke-width="1.6" />
-              <text x="859" y="60" fill="var(--accent)" font-family="monospace" font-size="12" font-weight="700">ZTHR IV · P1–P24</text>
-              <text x="859" y="83" fill="var(--text)" font-size="15" font-weight="700">Shipped Is Not Done</text>
-              <text x="859" y="105" fill="var(--muted)" font-size="11">Metrology, SAT/FAI, CoC, Fleet</text>
+            <g class="stage-node" data-seam="SEAM-4" tabindex="0" role="button" aria-label="Step 4: Verify Live" style="cursor:pointer">
+              <rect x="845" y="34" width="215" height="94" rx="5" fill="var(--sheet-2)" stroke="var(--layout)" stroke-width="1.5" />
+              <text x="859" y="60" fill="var(--layout)" font-family="monospace" font-size="12" font-weight="600">STEP 4 · LIVE FIELD</text>
+              <text x="859" y="83" fill="var(--ink)" font-size="15" font-weight="700">Shipped Is Not Done</text>
+              <text x="859" y="105" fill="var(--ink-2)" font-size="12">Live Testing &amp; Lab Audits</text>
             </g>
 
-            <path class="flow-pulse" d="M 952 130 L 952 178 L 128 178 L 128 134" fill="none" stroke="var(--cyan)" stroke-width="1.6" marker-end="url(#arr)" />
-            <text x="345" y="198" fill="var(--cyan)" font-family="monospace" font-size="11">SEAM-4: CoC + FAI Packet + Live SPC Telemetry + Clean Retirement -&gt; ZTHR I Charter</text>
+            <path class="flow-pulse" d="M 952 128 L 952 174 L 128 174 L 128 132" fill="none" stroke="var(--ink-2)" stroke-width="1.5" marker-end="url(#arr)" />
+            <text x="370" y="194" fill="var(--ink-2)" font-family="monospace" font-size="11">Feedback Loop: Live field monitoring feeds back into Step 1</text>
           </svg>
         </div>
 
         <div id="schemTopDown" class="topdown-grid">
-          <div class="topdown-stage stage-node" data-seam="SEAM-1"><div><span class="tag">ZTHR I · C1–C27</span> <strong>Free Like a Puppy</strong><div style="font-size:0.84rem;color:var(--muted);">Charter, Meters, Licenses, Service</div></div><span class="mono" style="font-size:0.78rem;">SEAM-1 &darr;</span></div>
-          <div class="topdown-stage stage-node" data-seam="SEAM-2"><div><span class="tag tag-cyan">ZTHR II · I1–I28</span> <strong>Intent as the Datum</strong><div style="font-size:0.84rem;color:var(--muted);">Balloons, Tolerances, Dual-Run</div></div><span class="mono" style="font-size:0.78rem;">SEAM-2 &darr;</span></div>
-          <div class="topdown-stage stage-node" data-seam="SEAM-3"><div><span class="tag tag-green">ZTHR III · B1–B35</span> <strong>The Fixture Inversion</strong><div style="font-size:0.84rem;color:var(--muted);">Jigs, Gauges, Sandwich, Security</div></div><span class="mono" style="font-size:0.78rem;">SEAM-3 &darr;</span></div>
-          <div class="topdown-stage stage-node" data-seam="SEAM-4"><div><span class="tag">ZTHR IV · P1–P24</span> <strong>Shipped Is Not Done</strong><div style="font-size:0.84rem;color:var(--muted);">Metrology, SAT/FAI, CoC, Fleet</div></div><span class="mono" style="font-size:0.78rem;">SEAM-4 &circlearrowleft;</span></div>
+          <div class="topdown-stage stage-node" data-seam="SEAM-1"><div><span class="tag">STEP 1</span> <strong>Free Like a Puppy</strong> — Budget &amp; Charter</div><span class="mono" style="font-size:12px;">&darr;</span></div>
+          <div class="topdown-stage stage-node" data-seam="SEAM-2"><div><span class="tag">STEP 2</span> <strong>Intent as the Datum</strong> — Signed Blueprint</div><span class="mono" style="font-size:12px;">&darr;</span></div>
+          <div class="topdown-stage stage-node" data-seam="SEAM-3"><div><span class="tag tag-green">STEP 3</span> <strong>The Fixture Inversion</strong> — Build &amp; Check</div><span class="mono" style="font-size:12px;">&darr;</span></div>
+          <div class="topdown-stage stage-node" data-seam="SEAM-4"><div><span class="tag">STEP 4</span> <strong>Shipped Is Not Done</strong> — Verify Live</div><span class="mono" style="font-size:12px;">&circlearrowleft;</span></div>
         </div>
 
-        <div class="loop-list" id="loopButtons"></div>
-        <div class="inspector" id="loopInspector" aria-live="polite">Loading seam &amp; loop inspector...</div>
-      </div>
+        <div class="inspector" id="loopInspector" aria-live="polite">Loading stage details...</div>
 
-      <h2>2. Live Reference Proof: Student Advocate (<span class="mono">Apache-2.0</span>)</h2>
-      <div class="ref-bridge">
+        <details class="appendix">
+          <summary>Technical Appendix: 8 Closed Feedback Loops &amp; 6 Scorecard Metrics</summary>
+          <div class="loop-list" id="loopButtons"></div>
+          <div class="table-wrap" style="margin-top:14px;">
+            <table>
+              <thead><tr><th>ID</th><th>Metric</th><th>What It Tests</th><th>Patterns</th></tr></thead>
+              <tbody id="scorecardBody"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ==================== CHAPTER 2: PROOF IT WORKS ==================== -->
+    <section id="reference-proof" class="sheet-section">
+      <span class="eyebrow">Real-World Proof</span>
+      <h2>See it working: Student Advocate</h2>
+      <p class="lead">You don't have to take our word for it. We built a real public web app using these rules—open it, test it, and inspect its automated test evidence.</p>
+
+      <div class="ref-sheet">
         <div>
-          <span class="tag tag-green">VERIFIED LIVE REFERENCE APP</span>
-          <h3 style="margin-top:8px;font-size:1.2rem;">Student Advocate — Built &amp; Evidenced Under ZTHR</h3>
-          <p style="font-size:0.9rem;color:var(--muted);margin:6px 0 12px;">
-            Do not take the framework on faith. Inspect the live <strong>Student Advocate</strong> reference application, its signed datum, mutation score, and real-world delivery certificate.
-            The existing v1 Advocate surface stays live and untouched while the new ZTHR-QMS-2.0 factory rebuilds and proves parity before cutover.
+          <span class="tag tag-green">LIVE REFERENCE APP · APACHE-2.0</span>
+          <h3 style="margin-top:12px;font-size:1.3rem;">Student Advocate</h3>
+          <p style="color:var(--ink-2);margin:8px 0 18px;">
+            Built from reusable, pre-tested building blocks and verified end-to-end before release. You can try the live app or inspect the factory evidence behind it.
           </p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <a class="btn btn-primary btn-sm" href="/reference.html">Inspect Reference Evidence</a>
-            <a class="btn btn-outline btn-sm" href="/advocate.html">Open Advocate App</a>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+            <a class="btn btn-primary btn-sm" href="/reference.html">View Build Evidence</a>
+            <a class="btn btn-outline btn-sm" href="/advocate.html">Try Advocate App</a>
             <a class="btn btn-outline btn-sm" href="https://reference.zthr.ai" target="_blank" rel="noopener">reference.zthr.ai &nearr;</a>
-            <a class="btn btn-outline btn-sm" href="/plant">Live Plant Standing</a>
+            <a class="btn btn-outline btn-sm" href="/plant">Live Plant Status</a>
           </div>
-          <div class="mono" style="font-size:0.75rem;color:var(--muted);margin-top:12px;">
-            Factory Consoles (Invited): <a href="/intent">/intent</a> &rarr; <a href="/engineering">/engineering</a> &rarr; <a href="/process">/process</a> &rarr; <a href="/factory">/factory</a> &rarr; <a href="/qa">/qa</a> &rarr; <a href="/metrology">/metrology</a> &rarr; <a href="/shipping">/shipping</a> &rarr; <a href="/fleet">/fleet</a>
+          <div class="mono" style="font-size:12px;color:var(--ink-2);">
+            Factory Consoles (Invited): <a href="/intent">/intent</a> &middot; <a href="/engineering">/engineering</a> &middot; <a href="/factory">/factory</a> &middot; <a href="/qa">/qa</a> &middot; <a href="/metrology">/metrology</a> &middot; <a href="/shipping">/shipping</a>
           </div>
         </div>
-        <div class="card" style="background:var(--bg-card);">
-          <div class="mono" style="font-size:0.76rem;color:var(--muted);margin-bottom:8px;">PATTERNS PROVEN IN ADVOCATE</div>
-          <div class="pill-row" id="advocatePills"></div>
-          <p style="font-size:0.82rem;color:var(--muted);margin:10px 0 0;">
-            Click any pattern chip above to inspect its problem, solution, and upstream/downstream dependencies.
-          </p>
-        </div>
-      </div>
-
-      <h2>3. The Four Interlocked Volumes</h2>
-      <div class="grid-4" id="volumeCards"></div>
-
-      <h2>4. Shared Six-Metric Executive Scorecard</h2>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>ID</th><th>Metric</th><th>What It Tests</th><th>Governing Patterns</th></tr></thead>
-          <tbody id="scorecardBody"></tbody>
-        </table>
-      </div>
-
-      <h2>5. Honest Step-Function Scaling Curve (<span class="mono">C6</span>)</h2>
-      <p class="lead">Code labor compresses by orders of magnitude. Domain authority, Metrology judgment, real-world exception desks, and 24/7 adversarial defense still scale in honest step functions.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Tier</th><th>Scope</th><th>Realistic Human Footprint</th><th>Hard Wall Forcing Next Tier</th></tr></thead>
-          <tbody>
-            <tr><td><strong>1. Micro-Plant</strong></td><td>1 domain · 1–8 apps</td><td>1–3 engineers + 1–2 Domain Holders</td><td>Multiple domains, 24/7 external SLA, or formal SZT authority separation</td></tr>
-            <tr><td><strong>2. Industrial Plant</strong></td><td>1–3 lines · 15–60 services</td><td>5–20 plant/Metrology/ops FTEs + Holders + sized exception desk</td><td>Multi-regulatory breadth, dedicated SecOps, high exception volume</td></tr>
-            <tr><td><strong>3. Multi-Domain Enterprise</strong></td><td>50–200+ regulated services</td><td>Dozens to low hundreds across Mfg, Metrology, SRE/SecOps, Holders, Ops</td><td>Frontier infrastructure, custom hardware, global consensus</td></tr>
-            <tr><td><strong>4. Hyperscale / Frontier</strong></td><td>Global cloud / frontier models</td><td>Dedicated large-scale systems &amp; hardware orgs</td><td>Global network physics and nation-state threat models</td></tr>
-          </tbody>
-        </table>
+        <ul class="proof-list">
+          <li><strong>Signed Requirements:</strong> Every feature traces back to a plain-English checklist signed by a person.</li>
+          <li><strong>Proven Checks:</strong> The tests themselves are tested with planted bugs to prove they catch real mistakes.</li>
+          <li><strong>Live Verification:</strong> Tested end-to-end on the real deployed website, not just in isolation.</li>
+          <li><strong>Reusable Parts:</strong> Assembled from open-source Apache-2.0 blocks you can inspect and reuse.</li>
+        </ul>
       </div>
     </section>
 
-    <!-- ==================== L1: BY DEPARTMENT ==================== -->
-    <section id="view-l1" class="section">
-      <h2>Depth Level 1 — ZTHR by Department &amp; Authority</h2>
-      <p class="lead">Every function sees what it owns, what it is structurally denied (<span class="mono">B19</span>), the single review question it asks, and its highest-leverage patterns.</p>
-      <div class="subtabs" id="deptTabs"></div>
-      <div id="deptPanel"></div>
-    </section>
+    <!-- ==================== CHAPTER 3: INTERACTIVE TOOLS & DOCS ==================== -->
+    <section id="workbench" class="sheet-section">
+      <span class="eyebrow">Tools &amp; Reference Library</span>
+      <h2>Go deeper by role, pattern, or project cost</h2>
+      <p class="lead">Use the tabs below to see what each team owns, search all 114 patterns, estimate the cost of rebuilding an existing app, or run a 3-minute leak check.</p>
 
-    <!-- ==================== BROWNFIELD ESTIMATOR ==================== -->
-    <section id="view-brownfield" class="section">
-      <h2>Brownfield Rebuild &amp; Factory Economics Estimator</h2>
-      <p class="lead">
-        Price a legacy rebuild in <strong>real AI compute tokens, CI minutes, ongoing monthly meters, and separate <span class="mono">C7</span> Plant P&amp;L share</strong>—never obsolete craft developer payroll.
-        Drop a <span class="mono">topology_schema.json</span> emitted by your ZTHR AST block or load a preset below.
-      </p>
-
-      <div class="toolbar">
-        <button class="btn btn-outline btn-sm preset-btn" data-preset="hobby" type="button">Preset: Community Hobby App (14.8k LOC)</button>
-        <button class="btn btn-outline btn-sm preset-btn" data-preset="campus" type="button">Preset: Campus Billing 4:55/5:00 (12.4k LOC)</button>
-        <button class="btn btn-outline btn-sm preset-btn" data-preset="enterprise" type="button">Preset: Regulated Portal (25.4k LOC)</button>
-        <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-          Load topology_schema.json
-          <input type="file" id="topoFileInput" accept=".json" style="display:none;" />
-        </label>
+      <div class="wb-tabs" role="tablist" aria-label="Tools and Reference">
+        <button class="btn btn-primary btn-sm wb-tab active" data-wb="depts" type="button">By Team / Role</button>
+        <button class="btn btn-outline btn-sm wb-tab" data-wb="patterns" type="button">Browse All 114 Patterns</button>
+        <button class="btn btn-outline btn-sm wb-tab" data-wb="estimator" type="button">Project Cost Estimator</button>
+        <button class="btn btn-outline btn-sm wb-tab" data-wb="diagnostic" type="button">3-Min Leak Check &amp; Glossary</button>
+        <a class="btn btn-outline btn-sm" href="/papers/">14 Illustrated Papers &rarr;</a>
+        <a class="btn btn-outline btn-sm" href="/line/">Line Docs &rarr;</a>
       </div>
 
-      <div class="grid-2">
-        <div class="card">
-          <h3>Inputs (Topology &amp; Operating Load)</h3>
-          <div id="bfInputError" class="alert-banner" role="alert"></div>
-          <div class="bf-inputs">
-            <label class="field">Repo Name <input id="bfName" value="community-hobby-tracker" /></label>
-            <label class="field">Production LOC <input id="bfLoc" type="number" value="14800" /></label>
-            <label class="field">Routes <input id="bfRoutes" type="number" value="28" /></label>
-            <label class="field">UI Screens <input id="bfScreens" type="number" value="14" /></label>
-            <label class="field">DB Models / Tables <input id="bfModels" type="number" value="11" /></label>
-            <label class="field">Batch Jobs <input id="bfBatch" type="number" value="2" /></label>
-            <label class="field">External Deps (Twins) <input id="bfTwins" type="number" value="3" /></label>
-            <label class="field">Inbound License Alerts <input id="bfLic" type="number" value="0" /></label>
-            <label class="field">Active Users <input id="bfUsers" type="number" value="12000" /></label>
-            <label class="field">Jobs / Month <input id="bfJobs" type="number" value="45000" /></label>
-            <label class="field">Sibling Apps Inheriting (C2) <input id="bfSiblings" type="number" value="3" min="1" /></label>
-            <label class="field">Legacy Annual Spend ($ USD) <input id="bfLegacy" type="number" value="140000" /></label>
-            <label class="field">Regulated Surface?
-              <select id="bfReg"><option value="no">No</option><option value="yes">Yes (HIPAA / FERPA / Fin)</option></select>
-            </label>
-            <label class="field">DeepSeek Schedule
-              <select id="bfPeak"><option value="off">Off-Peak (Cache-Aware)</option><option value="peak">Peak (2x)</option></select>
-            </label>
-          </div>
-          <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
-            <button class="btn btn-primary" id="runEstimateBtn" type="button">Calculate Factory Economics ($0.00)</button>
-            <button class="btn btn-outline" id="synthEstimateBtn" type="button">Optional DeepSeek Synthesis</button>
-            <button class="btn btn-outline" id="exportTelemetryBtn" type="button">Export Telemetry JSON</button>
-          </div>
-        </div>
-
-        <div class="card" id="bfOutput" aria-live="polite">
-          <h3>Factory Economics Report</h3>
-          <p style="color:var(--muted);">Run the estimator to compute one-time AI/CI rebuild compute, ongoing monthly meters, C7 Plant P&amp;L allocation, and irreducible human hours.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== L2: DEEP CANONICAL REFERENCE ==================== -->
-    <section id="view-l2" class="section">
-      <h2>Depth Level 2 — Complete 114-Pattern Canon &amp; Walkthrough</h2>
-      <div class="subtabs">
-        <button class="btn btn-outline btn-sm l2-tab active btn-primary" data-l2="explorer" type="button">114-Pattern Explorer</button>
-        <button class="btn btn-outline btn-sm l2-tab" data-l2="walkthrough" type="button">4:55 Receipt Walkthrough</button>
-        <button class="btn btn-outline btn-sm l2-tab" data-l2="diagnostic" type="button">3-Minute Leak Diagnostic</button>
-        <button class="btn btn-outline btn-sm l2-tab" data-l2="glossary" type="button">Glossary</button>
-        <a class="btn btn-outline btn-sm" href="/papers/">14 Plant Area PDFs</a>
-        <a class="btn btn-outline btn-sm" href="/line/">How It Works (/line/)</a>
+      <div id="wb-depts" class="wb-pane active">
+        <div class="toolbar" id="deptTabs"></div>
+        <div id="deptPanel"></div>
       </div>
 
-      <div id="l2-explorer" class="l2-pane">
+      <div id="wb-patterns" class="wb-pane">
         <div class="toolbar">
-          <input id="patSearch" aria-label="Search patterns" placeholder="Search ID, name, problem, or pattern (e.g., P3, C16, unplug)..." style="min-width:260px; flex:1;" />
+          <input id="patSearch" aria-label="Search patterns" placeholder="Search by keyword or ID (e.g., license, budget, P3)..." style="min-width:240px; flex:1;" />
           <select id="patVol" aria-label="Filter by volume"><option value="">All Volumes (114)</option></select>
           <select id="patRole" aria-label="Filter by role"><option value="">All Roles</option></select>
           <select id="patStage" aria-label="Filter by stage">
@@ -545,77 +561,97 @@
             <option value="3">Stage 3 — Enterprise &amp; Fleet</option>
             <option value="4">Stage 4 — Breeding-Line Optimization</option>
           </select>
-          <button class="btn btn-outline btn-sm" id="stage1QuickBtn" type="button">Stage 1 Core Only</button>
-          <button class="btn btn-outline btn-sm" id="exportJsonBtn" type="button">Download ecosystem.json</button>
+          <button class="btn btn-outline btn-sm" id="stage1QuickBtn" type="button">Core Rules Only</button>
+          <button class="btn btn-outline btn-sm" id="exportJsonBtn" type="button">Download JSON</button>
         </div>
-        <div id="patCount" class="mono" style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;"></div>
+        <div id="patCount" class="mono" style="font-size:12px; color:var(--ink-2); margin-bottom:12px;"></div>
         <div class="grid-3" id="patGrid"></div>
       </div>
 
-      <div id="l2-walkthrough" class="l2-pane" style="display:none;">
+      <div id="wb-estimator" class="wb-pane">
+        <div class="toolbar">
+          <button class="btn btn-outline btn-sm preset-btn" data-preset="hobby" type="button">Example: Hobby App (14.8k LOC)</button>
+          <button class="btn btn-outline btn-sm preset-btn" data-preset="campus" type="button">Example: Campus Billing (12.4k LOC)</button>
+          <button class="btn btn-outline btn-sm preset-btn" data-preset="enterprise" type="button">Example: Regulated Portal (25.4k LOC)</button>
+          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+            Upload topology_schema.json
+            <input type="file" id="topoFileInput" accept=".json" style="display:none;" />
+          </label>
+        </div>
         <div class="grid-2">
           <div class="card">
-            <span class="tag">ZTHR I · Charter</span>
-            <h3>Stage 1 — 14,000 Students, $0.08/mo Meter &amp; 4:55 Seam Exposed</h3>
-            <p>Student Operations charters the billing reminder job for a 60-day live proof window (<code>C1</code>) inside a Tier 2 Industrial Plant (<code>C6</code>) with a hard <code>&lt;= $0.08/active student/mo</code> ceiling (<code>C4</code>, <code>C13</code>). The ERP contract (<code>C15</code>) immediately flags the overnight 5:00 PM ledger batch vs. live 4:55 PM cashier receipts, and the public banner enters the Promise Ledger (<code>C23</code>).</p>
+            <h3>Project Size &amp; Traffic</h3>
+            <div id="bfInputError" class="alert-banner" role="alert"></div>
+            <div class="bf-inputs">
+              <label class="field">Project Name <input id="bfName" value="community-hobby-tracker" /></label>
+              <label class="field">Lines of Code <input id="bfLoc" type="number" value="14800" /></label>
+              <label class="field">API Routes <input id="bfRoutes" type="number" value="28" /></label>
+              <label class="field">UI Screens <input id="bfScreens" type="number" value="14" /></label>
+              <label class="field">Database Tables <input id="bfModels" type="number" value="11" /></label>
+              <label class="field">Background Jobs <input id="bfBatch" type="number" value="2" /></label>
+              <label class="field">External Services <input id="bfTwins" type="number" value="3" /></label>
+              <label class="field">License Alerts <input id="bfLic" type="number" value="0" /></label>
+              <label class="field">Monthly Active Users <input id="bfUsers" type="number" value="12000" /></label>
+              <label class="field">Jobs / Month <input id="bfJobs" type="number" value="45000" /></label>
+              <label class="field">Similar Apps Sharing Parts <input id="bfSiblings" type="number" value="3" min="1" /></label>
+              <label class="field">Current Annual Spend ($) <input id="bfLegacy" type="number" value="140000" /></label>
+              <label class="field">Regulated Data?
+                <select id="bfReg"><option value="no">No</option><option value="yes">Yes (HIPAA / FERPA / Fin)</option></select>
+              </label>
+              <label class="field">AI Compute Timing
+                <select id="bfPeak"><option value="off">Off-Peak (Cached)</option><option value="peak">Peak (2x)</option></select>
+              </label>
+            </div>
+            <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="runEstimateBtn" type="button">Calculate Cost</button>
+              <button class="btn btn-outline btn-sm" id="synthEstimateBtn" type="button">AI Executive Summary</button>
+              <button class="btn btn-outline btn-sm" id="exportTelemetryBtn" type="button">Download JSON</button>
+            </div>
           </div>
-          <div class="card">
-            <span class="tag tag-cyan">ZTHR II · Signed Datum</span>
-            <h3>Stage 2 — Independent Readers Settle "Paid"</h3>
-            <p>Two independent readers (<code>I2</code>) disagree on "paid" and ask one ranked question (<code>I4</code>). The Director signs balloon <code>B-17</code> (<code>I6</code>, <code>I9</code>, <code>I16</code>): the 4:55 desk receipt suppresses tonight's reminder. <code>I13</code> and <code>I25</code> lock distinct receipt vs. ledger events across sibling apps, sealing Revision 1 in a hashed Datum Package (<code>I27</code>).</p>
-          </div>
-          <div class="card">
-            <span class="tag tag-green">ZTHR III · Factory Floor</span>
-            <h3>Stage 3 — Jigs, Calibrated ERP Twin &amp; Exhaustive Convergence</h3>
-            <p>The builder assembles from the Governed Foundation (<code>B1</code>) and signed catalog parts (<code>B2</code>, <code>B34</code>), exercising real ERP batch lag inside a calibrated digital twin (<code>B32</code>). Oracles From the Record (<code>B16</code>) verify live state while <code>B26</code> iterates exhaustively until AST, Stryker mutation (<code>B11</code>), and 3-family review (<code>B20</code>) pass.</p>
-          </div>
-          <div class="card">
-            <span class="tag">ZTHR IV · Shipped Is Not Done</span>
-            <h3>Stage 4 — Unplugged Webhook Caught in UAT, CoC, Recall &amp; Retirement</h3>
-            <p>SAT in Serving/UAT (<code>P5</code>) catches an unplugged cashier event listener despite 100% green unit tests. Fixed, it passes Three-Axis Commissioning (<code>P6</code>), FAI (<code>P7</code>), Commercial FAI (<code>C26</code>), and ships under a CoC (<code>P9</code>). Six weeks later, Metrology catches a kiosk edge case, verifies Joint Satisfiability (<code>P3</code>), and dispatches a Service Bulletin (<code>P15</code>) across all sibling billing apps.</p>
-          </div>
+          <div class="card" id="bfOutput" aria-live="polite"></div>
         </div>
       </div>
 
-      <div id="l2-diagnostic" class="l2-pane" style="display:none;">
-        <div class="card">
-          <h3>3-Minute Factory Leak Check</h3>
-          <p class="lead">Check each control currently enforced in your delivery pipeline. Unchecked boxes highlight active leaks and the exact ZTHR patterns that close them.</p>
-          <div id="diagQuestions" style="display:grid; gap:10px;"></div>
-          <div id="diagResult" class="inspector" style="margin-top:16px;" aria-live="polite"></div>
-        </div>
-      </div>
-
-      <div id="l2-glossary" class="l2-pane" style="display:none;">
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Term</th><th>Volume</th><th>Definition</th></tr></thead>
-            <tbody id="glossaryBody"></tbody>
-          </table>
+      <div id="wb-diagnostic" class="wb-pane">
+        <div class="grid-2">
+          <div class="card">
+            <h3>3-Minute Delivery Leak Check</h3>
+            <p style="font-size:0.92rem;color:var(--ink-2);">Check each safeguard your team already uses today:</p>
+            <div id="diagQuestions" style="display:grid; gap:10px;"></div>
+            <div id="diagResult" class="inspector" style="margin-top:16px;" aria-live="polite"></div>
+          </div>
+          <div class="card">
+            <h3>Plain-English Glossary</h3>
+            <p style="font-size:0.92rem;color:var(--ink-2);">Key terms used across the four ZTHR volumes.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Term</th><th>Vol</th><th>Definition</th></tr></thead>
+                <tbody id="glossaryBody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Full-Screen Schematic Modal -->
   <dialog id="schematicModal" class="modal-wide" aria-label="Full-Screen Plant Schematic">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;">
       <div>
-        <span class="tag">ZTHR-QMS-2.0 · FULL-SCREEN SCHEMATIC</span>
-        <h3 style="margin-top:6px;">Four-Stage Plant Flow, Typed Seams &amp; Return Loops</h3>
+        <span class="tag">FULL-SCREEN DIAGRAM</span>
+        <h3 style="margin-top:8px;">Four-Stage Factory Flow</h3>
       </div>
       <button class="btn btn-outline btn-sm" id="schemModalClose" type="button">Close</button>
     </div>
     <div id="schemModalBody"></div>
   </dialog>
 
-  <!-- Pattern Spec Modal -->
   <dialog id="patModal" aria-label="Pattern Specification">
     <div style="display:flex; justify-content:space-between; align-items:start; gap:12px;">
       <div>
         <span class="tag" id="mId"></span>
         <span class="tag tag-muted" id="mVol"></span>
-        <h3 id="mName" style="margin-top:8px; font-size:1.25rem;"></h3>
+        <h3 id="mName" style="margin-top:10px; font-size:1.3rem;"></h3>
       </div>
       <div style="display:flex; gap:8px;">
         <button class="btn btn-outline btn-sm" id="mCopy" type="button">Copy Citation</button>
@@ -623,16 +659,15 @@
       </div>
     </div>
     <p><strong>Problem:</strong> <span id="mProb"></span></p>
-    <p><strong>Pattern:</strong> <span id="mPat"></span></p>
+    <p><strong>Solution:</strong> <span id="mPat"></span></p>
     <p><strong>Roles:</strong> <span id="mRoles" class="pill-row"></span></p>
-    <p><strong>Upstream:</strong> <span id="mUp" class="pill-row"></span></p>
-    <p><strong>Downstream:</strong> <span id="mDown" class="pill-row"></span></p>
+    <p><strong>Comes After:</strong> <span id="mUp" class="pill-row"></span></p>
+    <p><strong>Feeds Into:</strong> <span id="mDown" class="pill-row"></span></p>
   </dialog>
 
-  <!-- v1 -> v2 Crosswalk Modal (Accessible from Quiet Footer) -->
   <dialog id="xwalkModal" aria-label="v1 to v2 Crosswalk">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3>Published ZTHR v1 (P1–P33) to Unified v2.0 Crosswalk</h3>
+      <h3>ZTHR v1 (P1–P33) to v2.0 Crosswalk</h3>
       <button class="btn btn-outline btn-sm" id="xwalkClose" type="button">Close</button>
     </div>
     <div style="max-height:65vh; overflow:auto;">
@@ -643,33 +678,28 @@
     </div>
   </dialog>
 
-  <!-- Dogfooded ZTHR Plant Guide Chat -->
-  <button class="guide-fab" id="openGuideFab" type="button">Ask Plant Guide ($0.00 Tier-0)</button>
-  <aside class="drawer" id="guideDrawer" aria-label="ZTHR Plant Guide">
+  <button class="guide-fab" id="openGuideFab" type="button">Ask a Question</button>
+  <aside class="drawer" id="guideDrawer" aria-label="ZTHR Help Guide">
     <div class="drawer-head">
       <div>
-        <strong>ZTHR Plant Guide</strong>
-        <div class="mono" style="font-size:0.72rem; color:var(--muted);">B18 Determinism Ladder · B27 Sandwich + DeepSeek</div>
+        <strong>ZTHR Help &amp; Q&amp;A</strong>
+        <div class="mono" style="font-size:11px; color:var(--ink-2);">Free instant lookup across all 114 rules</div>
       </div>
       <button class="btn btn-outline btn-sm" id="closeGuideBtn" type="button">Close</button>
     </div>
-    <div class="drawer-meter">
-      <span id="gmHits">Tier-0: 0 ($0.00)</span>
-      <span id="gmApi">Tier-1 DeepSeek: 0 ($0.0000)</span>
-    </div>
-    <div class="drawer-starters" aria-label="Starter questions">
-      <button class="btn btn-outline btn-sm guide-starter" data-q="Why 114 patterns?" type="button">Why 114 patterns?</button>
+    <div class="drawer-starters" aria-label="Common questions">
+      <button class="btn btn-outline btn-sm guide-starter" data-q="Why 114 patterns?" type="button">Why 114 rules?</button>
+      <button class="btn btn-outline btn-sm guide-starter" data-q="Can 2 devs run Google?" type="button">Small team limits?</button>
+      <button class="btn btn-outline btn-sm guide-starter" data-q="P5" type="button">Live testing (P5)</button>
       <button class="btn btn-outline btn-sm guide-starter" data-q="P3" type="button">Explain P3</button>
-      <button class="btn btn-outline btn-sm guide-starter" data-q="Can 2 devs run Google?" type="button">2 devs vs Google?</button>
-      <button class="btn btn-outline btn-sm guide-starter" data-q="P5" type="button">FAT vs SAT (P5)</button>
     </div>
     <div class="drawer-body" id="guideBody" aria-live="polite">
       <div class="msg msg-bot">
-        Ask about any pattern ID (e.g. <code>P3</code>, <code>C16</code>, <code>B26</code>), department role, or express skepticism. Resolved locally at <strong>$0.00</strong> first; escalates to token-capped DeepSeek via <code>/api/guide/ask</code> only when needed.
+        Not sure where to start? Click any question above or type what you're trying to understand—no jargon required.
       </div>
     </div>
     <form class="drawer-foot" id="guideForm">
-      <input id="guideInput" aria-label="Ask the Plant Guide" placeholder="Ask a question or enter a pattern ID..." autocomplete="off" />
+      <input id="guideInput" aria-label="Ask a question" placeholder="Ask a question or enter a pattern ID..." autocomplete="off" />
       <button class="btn btn-primary btn-sm" type="submit">Send</button>
     </form>
   </aside>
@@ -677,18 +707,18 @@
   <footer>
     <div class="footer-grid">
       <div>
-        <strong class="mono">ZTHR-QMS-2.0</strong> — Manufacturing Quality System for AI-Built Software.<br />
-        &copy; 2026 Russ Little · CC BY 4.0 · Single-source surface driven by <code>registry/ecosystem.json</code> (<code>B4</code>).
+        <strong class="mono">ZTHR 2.0</strong> — Manufacturing Quality System for AI-Built Software.<br />
+        &copy; 2026 Russ Little · CC BY 4.0 · Single-source surface driven by <code>registry/ecosystem.json</code>.
       </div>
       <div>
-        <div class="mono" style="margin-bottom:6px; color:var(--text);">Live Proof &amp; Citations</div>
-        <div><a href="https://reference.zthr.ai" target="_blank" rel="noopener">reference.zthr.ai — Live Reference Implementation</a></div>
-        <div><a href="https://doi.org/10.5281/zenodo.23826734" target="_blank" rel="noopener">Zenodo Series Anchor DOI: 10.5281/zenodo.23826734</a></div>
-        <div><a href="/papers/">14 Plant Area PDFs (/papers/)</a> · <a href="/plant">Live Plant (/plant)</a></div>
+        <div class="mono" style="margin-bottom:6px; color:var(--ink);">Live Proof &amp; Citations</div>
+        <div><a href="https://reference.zthr.ai" target="_blank" rel="noopener">reference.zthr.ai — Live Reference App</a></div>
+        <div><a href="https://doi.org/10.5281/zenodo.23826734" target="_blank" rel="noopener">Zenodo DOI: 10.5281/zenodo.23826734</a></div>
+        <div><a href="/papers/">14 Area Papers (/papers/)</a> &middot; <a href="/plant">Live Plant (/plant)</a></div>
       </div>
       <div>
-        <div class="mono" style="margin-bottom:6px; color:var(--text);">Archive &amp; Crosswalk</div>
-        <div><a href="/legacy/home-v1">Legacy v1 Surface (/legacy/home-v1)</a></div>
+        <div class="mono" style="margin-bottom:6px; color:var(--ink);">Archive &amp; Crosswalk</div>
+        <div><a href="/legacy/home-v1">Legacy v1 Front Door (/legacy/home-v1)</a></div>
         <div><button class="btn btn-outline btn-sm" id="openXwalkBtn" type="button" style="margin-top:6px;">Open v1 (P1–P33) -&gt; v2 Crosswalk</button></div>
       </div>
     </div>

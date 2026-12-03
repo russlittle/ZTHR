@@ -59,16 +59,24 @@ async function loadEcosystem() {
   throw lastErr || new Error("Could not fetch registry/ecosystem.json");
 }
 
-function setView(viewId) {
-  document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
-  document.getElementById("view-" + viewId)?.classList.add("active");
-  document.querySelectorAll(".nav-btn").forEach((b) => {
-    const active = b.dataset.view === viewId;
+function setWorkbench(wbId) {
+  document.querySelectorAll(".wb-pane").forEach((p) => p.classList.remove("active"));
+  document.getElementById("wb-" + wbId)?.classList.add("active");
+  document.querySelectorAll(".wb-tab").forEach((b) => {
+    const active = b.dataset.wb === wbId;
     b.classList.toggle("active", active);
-    if (active) b.setAttribute("aria-current", "page");
-    else b.removeAttribute("aria-current");
+    b.classList.toggle("btn-primary", active);
+    b.classList.toggle("btn-outline", !active);
   });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function setDepth(depth) {
+  document.body.dataset.depth = depth;
+  document.querySelectorAll(".depth-btn").forEach((b) => {
+    const active = b.dataset.depth === depth;
+    b.classList.toggle("btn-primary", active);
+    b.classList.toggle("btn-outline", !active);
+  });
 }
 
 function openPatternModal(pid) {
@@ -108,14 +116,15 @@ function showSeam(seamId) {
   const s = STATE.eco.seams.find((x) => x.id === seamId);
   if (!s) return;
   document.querySelectorAll(".loop-chip").forEach((x) => x.classList.remove("active"));
+  document.querySelectorAll(".step-cell").forEach((c) => c.classList.toggle("active", c.dataset.seam === seamId));
   const insp = document.getElementById("loopInspector");
   insp.innerHTML = `<strong>${escHtml(s.id)} (${escHtml(s.from)} &rarr; ${escHtml(s.to)})</strong> — <code>${escHtml(s.artifact)}</code><br>${escHtml(s.handoff)}<br><strong>Admission Gate:</strong> ${escHtml(s.gate)}`;
 }
 
 function renderL0() {
   const eco = STATE.eco;
-  document.getElementById("tbCounts").textContent = `${eco.patterns.length} Patterns (C:27 · I:28 · B:35 · P:24)`;
-  document.getElementById("tbSha").textContent = eco.canonical_sha256.slice(0, 16) + "...";
+  document.getElementById("tbCounts").textContent = `${eco.patterns.length} Rules`;
+  document.getElementById("tbSha").textContent = eco.canonical_sha256.slice(0, 12) + "...";
 
   const loopWrap = document.getElementById("loopButtons");
   const insp = document.getElementById("loopInspector");
@@ -141,7 +150,7 @@ function renderL0() {
     loopWrap.appendChild(b);
   });
 
-  document.querySelectorAll(".stage-node").forEach((g) => {
+  document.querySelectorAll(".stage-node, .step-cell").forEach((g) => {
     const activate = () => showSeam(g.dataset.seam);
     g.addEventListener("click", activate);
     g.addEventListener("keydown", (e) => {
@@ -149,32 +158,6 @@ function renderL0() {
     });
   });
   showSeam("SEAM-1");
-
-  const advWrap = document.getElementById("advocatePills");
-  ADVOCATE_PROVEN.forEach((pid) => {
-    const p = STATE.byId[pid];
-    if (!p) return;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "tag";
-    b.style.cursor = "pointer";
-    b.textContent = `${p.id} · ${p.name}`;
-    b.addEventListener("click", () => openPatternModal(p.id));
-    advWrap.appendChild(b);
-  });
-
-  const vc = document.getElementById("volumeCards");
-  eco.volumes.forEach((v) => {
-    const div = document.createElement("div");
-    div.className = "card card-click";
-    div.innerHTML = `<span class="tag">${escHtml(v.id)} · ${escHtml(v.prefix)}1–${escHtml(v.prefix)}${v.count}</span><h3 style="margin-top:8px;">${escHtml(v.title)}</h3><p style="font-size:0.86rem;color:var(--muted);">${escHtml(v.thesis)}</p><div class="mono" style="font-size:0.74rem;">Artifact: ${escHtml(v.artifact)}</div>`;
-    div.addEventListener("click", () => {
-      document.getElementById("patVol").value = v.id;
-      renderPatterns();
-      setView("l2");
-    });
-    vc.appendChild(div);
-  });
 
   const sb = document.getElementById("scorecardBody");
   eco.scorecard.forEach((m) => {
@@ -479,8 +462,10 @@ async function askPlantGuide(rawText) {
 }
 
 function updateGuideMeter() {
-  document.getElementById("gmHits").textContent = `Tier-0: ${STATE.t0Count} ($0.00)`;
-  document.getElementById("gmApi").textContent = `Tier-1 DeepSeek: ${STATE.t1Count} ($${STATE.t1Cost.toFixed(4)})`;
+  const hits = document.getElementById("gmHits");
+  const api = document.getElementById("gmApi");
+  if (hits) hits.textContent = `Tier-0: ${STATE.t0Count} ($0.00)`;
+  if (api) api.textContent = `Tier-1 DeepSeek: ${STATE.t1Count} ($${STATE.t1Cost.toFixed(4)})`;
 }
 
 async function init() {
@@ -510,13 +495,14 @@ async function init() {
   computeBrownfield();
 }
 
-document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
-document.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.jump)));
+document.querySelectorAll(".wb-tab").forEach((b) => b.addEventListener("click", () => setWorkbench(b.dataset.wb)));
+document.querySelectorAll("[data-open-wb]").forEach((a) => a.addEventListener("click", () => setWorkbench(a.dataset.openWb)));
+document.querySelectorAll(".depth-btn").forEach((b) => b.addEventListener("click", () => setDepth(b.dataset.depth)));
 document.getElementById("themeBtn").addEventListener("click", () => {
   const root = document.documentElement;
   const next = root.dataset.theme === "dark" ? "blueprint" : "dark";
   root.dataset.theme = next;
-  document.getElementById("themeBtn").textContent = next === "dark" ? "Blueprint Mode" : "CNC Dark Mode";
+  document.getElementById("themeBtn").textContent = next === "dark" ? "Light Sheet" : "Dark Sheet";
 });
 
 document.getElementById("schemModeBtn").addEventListener("click", () => {
@@ -541,13 +527,6 @@ document.getElementById("schemFullBtn").addEventListener("click", () => {
   modal.showModal();
 });
 document.getElementById("schemModalClose").addEventListener("click", () => document.getElementById("schematicModal").close());
-
-document.querySelectorAll(".l2-tab").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll(".l2-tab").forEach((x) => x.classList.remove("active", "btn-primary"));
-  b.classList.add("active", "btn-primary");
-  document.querySelectorAll(".l2-pane").forEach((p) => { p.style.display = "none"; });
-  document.getElementById("l2-" + b.dataset.l2).style.display = "block";
-}));
 
 ["patSearch", "patVol", "patRole", "patStage"].forEach((id) => document.getElementById(id).addEventListener("input", renderPatterns));
 document.getElementById("stage1QuickBtn").addEventListener("click", () => {
