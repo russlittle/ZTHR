@@ -208,7 +208,7 @@ export function renderPapersPage(): string {
       <h2>${esc(p.title)}</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="${esc(p.pdf)}">PDF</a>
+      <a class="btn small" href="/papers/${esc(p.pdf)}">PDF</a>
       ${p.route ? `<a class="btn small ghost" href="${esc(p.route)}">Open</a>` : ''}
     </div>
   </div>
@@ -220,7 +220,7 @@ export function renderPapersPage(): string {
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>${esc(p.tldr)}</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>${esc(p.dev)}</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>${esc(p.patterns)}</p><p class="pdf-cta"><a href="${esc(p.pdf)}">Read full paper: ${esc(p.pdf)} &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>${esc(p.patterns)}</p><p class="pdf-cta"><a href="/papers/${esc(p.pdf)}">Read full paper: ${esc(p.pdf)} &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>${esc(p.owns)}</dd></div>
@@ -357,13 +357,19 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
     ${cards}
   </div>
 </main>
-<script>
-const setCardDepth = (card, d) => {
+<script src="/papers/app.js" defer></script>
+</body>
+</html>
+`;
+}
+
+export function papersAppJs(): string {
+  return `const setCardDepth = (card, d) => {
   card.dataset.depth = d;
   card.querySelectorAll('[data-card-depth]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.cardDepth === d)));
   card.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== d; });
 };
-document.getElementById('papers-grid').addEventListener('click', (e) => {
+document.getElementById('papers-grid')?.addEventListener('click', (e) => {
   const b = e.target.closest('[data-card-depth]');
   if (b) setCardDepth(b.closest('.paper-card'), b.dataset.cardDepth);
 });
@@ -377,15 +383,15 @@ document.querySelectorAll('[data-group-filter]').forEach((btn) => btn.addEventLi
   document.querySelectorAll('[data-group-filter]').forEach((x) => x.classList.toggle('ghost', x !== btn));
   document.querySelectorAll('.paper-card').forEach((c) => { c.hidden = g !== 'All' && c.dataset.group !== g; });
 }));
-</script>
-</body>
-</html>
 `;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = renderPapersPage();
+  const js = papersAppJs();
   writeFileSync(join(HERE, 'papers/pdf/index.html'), out);
+  writeFileSync(join(HERE, 'papers/pdf/app.js'), js);
   writeFileSync(join(HERE, '../docs/papers/index.html'), out);
-  console.log('wrote papers/pdf/index.html and docs/papers/index.html');
+  writeFileSync(join(HERE, '../docs/papers/app.js'), js);
+  console.log('wrote papers/pdf/{index.html,app.js} and docs/papers/{index.html,app.js}');
 }

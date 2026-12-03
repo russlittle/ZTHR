@@ -130,7 +130,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>The Line</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="the-line.pdf">PDF</a>
+      <a class="btn small" href="/papers/the-line.pdf">PDF</a>
       <a class="btn small ghost" href="/line/">Open</a>
     </div>
   </div>
@@ -142,7 +142,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Think of an assembly line where nobody grades their own homework. Each station does one job, hands off a sealed artifact, and the next station verifies it independently.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Defines the 5-group plant topology, role-by-denial boundaries, hash-chained logs, and worked Files example tying intake, engineering, floor, QA, and deployment together.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Roll-up pattern language connecting Symmetric Zero Trust, Fixture Inversion, Separation of Duties, and compounding block-library value.</p><p class="pdf-cta"><a href="the-line.pdf">Read full paper: the-line.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Roll-up pattern language connecting Symmetric Zero Trust, Fixture Inversion, Separation of Duties, and compounding block-library value.</p><p class="pdf-cta"><a href="/papers/the-line.pdf">Read full paper: the-line.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>End-to-end separation of duties across 13 plant areas in 5 groups</dd></div>
@@ -156,7 +156,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Mission Control</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="mission-control.pdf">PDF</a>
+      <a class="btn small" href="/papers/mission-control.pdf">PDF</a>
       <a class="btn small ghost" href="/mission">Open</a>
     </div>
   </div>
@@ -168,7 +168,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>The plant’s front desk: shows every product at a glance with honest green/red lamps, what is waiting on a human decision, and a big red stop-the-line switch.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Reads live standing from `plant-model.ts` and `plant-facts.ts`, enforces budget caps, and routes human-only approvals without exposing deployment keys to agents.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Honest Lamps, Single Front Office, Spend Ceiling, Human-in-the-Loop Gate.</p><p class="pdf-cta"><a href="mission-control.pdf">Read full paper: mission-control.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Honest Lamps, Single Front Office, Spend Ceiling, Human-in-the-Loop Gate.</p><p class="pdf-cta"><a href="/papers/mission-control.pdf">Read full paper: mission-control.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Priorities, human approvals, stop-the-line, and spend ceilings</dd></div>
@@ -182,7 +182,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Product Lines</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="product-lines.pdf">PDF</a>
+      <a class="btn small" href="/papers/product-lines.pdf">PDF</a>
       <a class="btn small ghost" href="/lines">Open</a>
     </div>
   </div>
@@ -194,7 +194,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Decide once for a whole family of apps instead of re-arguing the same security, privacy, and UX choices on every project.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Stores family baselines (`catalog/baseline.json`), marks inherited vs local choices in `studio/app.ts`, and propagates updates across member products.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Shared Baseline, Inherited Decisions Shown as Inherited, Family Governance.</p><p class="pdf-cta"><a href="product-lines.pdf">Read full paper: product-lines.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Shared Baseline, Inherited Decisions Shown as Inherited, Family Governance.</p><p class="pdf-cta"><a href="/papers/product-lines.pdf">Read full paper: product-lines.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Shared family decisions, inherited baselines, and line-level defaults</dd></div>
@@ -208,7 +208,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Intent as the Datum</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="intent-as-the-datum.pdf">PDF</a>
+      <a class="btn small" href="/papers/intent-as-the-datum.pdf">PDF</a>
       <a class="btn small ghost" href="/intent">Open</a>
     </div>
   </div>
@@ -220,7 +220,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>You write or speak what you want in plain English. The studio numbers every requirement, flags only the few questions that change what gets built, and locks your signature on it.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Deterministic `prepare()` + `graph()` + `release()` pipeline (`src/pipeline.ts`), two-family reading diff, confirm/reject assumption list on Sign, SSH/datum hash lock.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Intent as the Datum, Two-Family Parse &amp; Diff, Redline Settlement, Signed Datum.</p><p class="pdf-cta"><a href="intent-as-the-datum.pdf">Read full paper: intent-as-the-datum.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Intent as the Datum, Two-Family Parse &amp; Diff, Redline Settlement, Signed Datum.</p><p class="pdf-cta"><a href="/papers/intent-as-the-datum.pdf">Read full paper: intent-as-the-datum.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Capturing rough human words into a numbered, signed schematic</dd></div>
@@ -234,7 +234,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Engineering</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="engineering.pdf">PDF</a>
+      <a class="btn small" href="/papers/engineering.pdf">PDF</a>
       <a class="btn small ghost" href="/engineering">Open</a>
     </div>
   </div>
@@ -246,7 +246,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Turns the signed wish list into a complete blueprint: exact data records, compliance controls, and a parts list showing what we already have vs. what must be built.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Generates `outcomes/framework.json`, OSCAL compliance evidence, SQL/Prisma schemas, `build-manifest.json` (stock / modify / make: catalogued / make: new), and `SPEC.md`.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Complete Product Spec, Make-or-Buy BOM, Traceability Chain (`outcome -&gt; test -&gt; criterion -&gt; evidence`).</p><p class="pdf-cta"><a href="engineering.pdf">Read full paper: engineering.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Complete Product Spec, Make-or-Buy BOM, Traceability Chain (`outcome -&gt; test -&gt; criterion -&gt; evidence`).</p><p class="pdf-cta"><a href="/papers/engineering.pdf">Read full paper: engineering.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Product specification, data schema, compliance mapping, and BOM</dd></div>
@@ -260,7 +260,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Manufacturing Engineering</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="manufacturing-engineering.pdf">PDF</a>
+      <a class="btn small" href="/papers/manufacturing-engineering.pdf">PDF</a>
       <a class="btn small ghost" href="/process">Open</a>
     </div>
   </div>
@@ -272,7 +272,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Before any builder writes a line of code, this station locks the exact tests and gauges that will judge the build—and proves those tests can actually catch broken code.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Runs `engineer()` (`src/station.ts`), builds `measurement/criteria.json`, `acceptance/run.ts`, red-team corpus, SSH-signed setup manifest, and sharded CI gates.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Falsification-Proven Gates, Locked Measurement Setup, Branch-Protected Checks, Fixtures.</p><p class="pdf-cta"><a href="manufacturing-engineering.pdf">Read full paper: manufacturing-engineering.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Falsification-Proven Gates, Locked Measurement Setup, Branch-Protected Checks, Fixtures.</p><p class="pdf-cta"><a href="/papers/manufacturing-engineering.pdf">Read full paper: manufacturing-engineering.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Routing, falsification-proven gates, branch checks, and measurement setup</dd></div>
@@ -286,7 +286,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Factory Floor</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="factory.pdf">PDF</a>
+      <a class="btn small" href="/papers/factory.pdf">PDF</a>
       <a class="btn small ghost" href="/factory">Open</a>
     </div>
   </div>
@@ -298,7 +298,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Robots build one part at a time in strict order. A builder can only edit its own files, can never edit the tests, and its &quot;I’m done&quot; claim means nothing until the tests pass.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Orchestrates `planPackage()`, `lockedOrder()`, `runLocked()`, and `shipCheck()` (`src/floor.ts`); enforces `mayEdit` via git diff, runs planted-defect checks, and seals `floor.log.jsonl`.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Role by Denial, Computed Admission, Self-Correction Without a Person, Budgeted Execution.</p><p class="pdf-cta"><a href="factory.pdf">Read full paper: factory.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Role by Denial, Computed Admission, Self-Correction Without a Person, Budgeted Execution.</p><p class="pdf-cta"><a href="/papers/factory.pdf">Read full paper: factory.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Work order execution, role-by-denial isolation, and cost-capped repair loops</dd></div>
@@ -312,7 +312,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>QA</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="qa.pdf">PDF</a>
+      <a class="btn small" href="/papers/qa.pdf">PDF</a>
       <a class="btn small ghost" href="/qa">Open</a>
     </div>
   </div>
@@ -324,7 +324,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Tests the finished app from the outside like a real user, checks that nothing forbidden happened, and locks every passing check so quality can never slide backward.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Executes `walkCard()`, `judge()`, `judgeTime()`, and `judgeAttempt()` (`src/acceptance.ts`) in strict mode; enforces monotonic ratchets and replaced-system equivalence.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Outside-In Journeys, Gauges Proven to Bite, Monotonic Ratchets, Replaced System as Gauge.</p><p class="pdf-cta"><a href="qa.pdf">Read full paper: qa.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Outside-In Journeys, Gauges Proven to Bite, Monotonic Ratchets, Replaced System as Gauge.</p><p class="pdf-cta"><a href="/papers/qa.pdf">Read full paper: qa.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>End-to-end journey walks, mutation-proven gauges, and monotonic ratchets</dd></div>
@@ -338,7 +338,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Rework</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="rework.pdf">PDF</a>
+      <a class="btn small" href="/papers/rework.pdf">PDF</a>
       <a class="btn small ghost" href="/rework">Open</a>
     </div>
   </div>
@@ -350,7 +350,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>When QA rejects something, it sends back the exact proof of what broke. The fixer must first write a test that reproduces the failure, fix it, and send the whole app back through QA.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Captures failing journey ID, expected vs actual evidence, measure-first regression test committed before fix, and full-product re-inspection.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Evidence-Carrying Return, Measure-First Fix, Full Re-Inspection.</p><p class="pdf-cta"><a href="rework.pdf">Read full paper: rework.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Evidence-Carrying Return, Measure-First Fix, Full Re-Inspection.</p><p class="pdf-cta"><a href="/papers/rework.pdf">Read full paper: rework.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Evidence-backed returns, failing-test-first fixes, and full re-inspection</dd></div>
@@ -364,7 +364,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Shipping</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="shipping.pdf">PDF</a>
+      <a class="btn small" href="/papers/shipping.pdf">PDF</a>
       <a class="btn small ghost" href="/shipping">Open</a>
     </div>
   </div>
@@ -376,7 +376,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Packages the signed build, rolls it out stage by stage with automated checks at each gate, requires a human nod for production, and keeps a one-click rollback ready.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Verifies `shipCheck()` seal, packages artifacts, runs canary/staging health gates, enforces human production approval, and tags rollback targets.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Signed Release Artifact, Staged Delivery Gates, Human Production Gate, One-Step Rollback.</p><p class="pdf-cta"><a href="shipping.pdf">Read full paper: shipping.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Signed Release Artifact, Staged Delivery Gates, Human Production Gate, One-Step Rollback.</p><p class="pdf-cta"><a href="/papers/shipping.pdf">Read full paper: shipping.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Signed release packaging, staged rollout gates, and one-step rollback</dd></div>
@@ -390,7 +390,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Fleet</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="fleet.pdf">PDF</a>
+      <a class="btn small" href="/papers/fleet.pdf">PDF</a>
       <a class="btn small ghost" href="/fleet">Open</a>
     </div>
   </div>
@@ -402,7 +402,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Watches every deployed app in the wild. If an app burns its error budget or hits a bug, it automatically rolls back and turns that incident into a permanent test.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Tracks SLOs, error budgets, OTA rollbacks, and converts production alerts into new regression ratchets and studio clarifications.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>OTA with Automatic Rollback, Error Budget Gate, Incident-to-Ratchet Loop.</p><p class="pdf-cta"><a href="fleet.pdf">Read full paper: fleet.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>OTA with Automatic Rollback, Error Budget Gate, Incident-to-Ratchet Loop.</p><p class="pdf-cta"><a href="/papers/fleet.pdf">Read full paper: fleet.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Installed base telemetry, error budgets, and incident-to-ratchet feedback</dd></div>
@@ -416,7 +416,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Maintenance</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="maintenance.pdf">PDF</a>
+      <a class="btn small" href="/papers/maintenance.pdf">PDF</a>
       <a class="btn small ghost" href="/maintenance">Open</a>
     </div>
   </div>
@@ -428,7 +428,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>The night shift: works through backlog tags using the exact same strict gates as day work, tracks which AI models actually pass without help, and leaves a morning summary.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Runs `night-shift` workflows, routes tasks by `blocks/router` pass-rate history (`Policy.rate`), logs cross-family reviews, and emits the morning report.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Same-Gate Night Shift, Crew Staffed by Measured Pass Rates, Morning Report.</p><p class="pdf-cta"><a href="maintenance.pdf">Read full paper: maintenance.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Same-Gate Night Shift, Crew Staffed by Measured Pass Rates, Morning Report.</p><p class="pdf-cta"><a href="/papers/maintenance.pdf">Read full paper: maintenance.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Nightly tag queue, crew routing by measured pass rates, and morning reports</dd></div>
@@ -442,7 +442,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Metrology</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="metrology.pdf">PDF</a>
+      <a class="btn small" href="/papers/metrology.pdf">PDF</a>
       <a class="btn small ghost" href="/metrology">Open</a>
     </div>
   </div>
@@ -454,7 +454,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>The calibration lab: makes sure the rulers themselves aren’t crooked. Audits every block, runs mutation testing, and requires two independent AI families to certify.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Enforces `intent/certification/STANDARD.md` via `intent certify check` (`src/certify.ts`), `tools/mutation`, planted defects, and cross-family signed reviews.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Calibrated Gauges, Two-Family Block Certification, Plant Control Charts, Claims Audit.</p><p class="pdf-cta"><a href="metrology.pdf">Read full paper: metrology.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Calibrated Gauges, Two-Family Block Certification, Plant Control Charts, Claims Audit.</p><p class="pdf-cta"><a href="/papers/metrology.pdf">Read full paper: metrology.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Reference measures, gauge certification, plant control charts, and claims audit</dd></div>
@@ -468,7 +468,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Deployment Engineering</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="deployment-engineering.pdf">PDF</a>
+      <a class="btn small" href="/papers/deployment-engineering.pdf">PDF</a>
       <a class="btn small ghost" href="/deployment">Open</a>
     </div>
   </div>
@@ -480,7 +480,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Builds and maintains the cloud runways where apps land—everything defined as code, with no agent ever holding production deploy keys.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Generates Cloud Run / Firebase / Cloud Build configs, isolates deploy credentials to human-approved pipelines, and wires uptime/latency monitors.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Environments as Code, Credential Isolation, Continuous Verification.</p><p class="pdf-cta"><a href="deployment-engineering.pdf">Read full paper: deployment-engineering.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Environments as Code, Credential Isolation, Continuous Verification.</p><p class="pdf-cta"><a href="/papers/deployment-engineering.pdf">Read full paper: deployment-engineering.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Environments as code, human-approved deploys, OTA channels, and monitoring</dd></div>
@@ -489,26 +489,6 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
 </section>
   </div>
 </main>
-<script>
-const setCardDepth = (card, d) => {
-  card.dataset.depth = d;
-  card.querySelectorAll('[data-card-depth]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.cardDepth === d)));
-  card.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== d; });
-};
-document.getElementById('papers-grid').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-card-depth]');
-  if (b) setCardDepth(b.closest('.paper-card'), b.dataset.cardDepth);
-});
-document.querySelectorAll('[data-global-depth]').forEach((btn) => btn.addEventListener('click', () => {
-  const d = btn.dataset.globalDepth;
-  document.querySelectorAll('[data-global-depth]').forEach((x) => x.classList.toggle('ghost', x !== btn));
-  document.querySelectorAll('.paper-card').forEach((c) => setCardDepth(c, d));
-}));
-document.querySelectorAll('[data-group-filter]').forEach((btn) => btn.addEventListener('click', () => {
-  const g = btn.dataset.groupFilter;
-  document.querySelectorAll('[data-group-filter]').forEach((x) => x.classList.toggle('ghost', x !== btn));
-  document.querySelectorAll('.paper-card').forEach((c) => { c.hidden = g !== 'All' && c.dataset.group !== g; });
-}));
-</script>
+<script src="/papers/app.js" defer></script>
 </body>
 </html>

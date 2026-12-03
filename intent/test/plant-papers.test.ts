@@ -49,9 +49,10 @@ test('interactive /papers/ page has all 14 areas, 3 depth levels (TL;DR/ELI5, De
   assert.match(html, /data-global-depth="tldr"/);
   assert.match(html, /data-global-depth="dev"/);
   assert.match(html, /data-global-depth="patterns"/);
+  assert.match(html, /src="\/papers\/app\.js"/);
   for (const p of PAPERS) {
     assert.match(html, new RegExp(`id="${p.id}"`));
-    assert.match(html, new RegExp(`href="${p.pdf}"`));
+    assert.match(html, new RegExp(`href="/papers/${p.pdf}"`));
     assert.ok(p.tldr.length > 20 && p.dev.length > 20 && p.patterns.length > 20, `${p.id} depths must be non-empty`);
   }
 });

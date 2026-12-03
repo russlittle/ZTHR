@@ -32,7 +32,7 @@ import { AREAS, area, standingOf, type AreaKey } from '../src/console/plant-mode
 import { evidenceFor, stateLine, standingPanel } from './area-pages.ts';
 import { plantFacts } from './plant-facts.ts';
 import { plantPage } from './plant-page.ts';
-import { renderPapersPage } from './papers-page.ts';
+import { papersAppJs, renderPapersPage } from './papers-page.ts';
 import { sitePages } from './docs.ts';
 import { readNight } from './night.ts';
 import { intakePage } from './intake-page.ts';
@@ -141,7 +141,7 @@ ${p.body}
 mkdirSync(join(OUT, 'plant'), { recursive: true });
 // Its script ships as its own file: zthr.ai's content security policy allows no unlisted inline script.
 const plant = plantPage();
-const plantScript = /<script>\n([\s\S]*?)<\/script>/.exec(plant);
+const plantScript = /<script>\r?\n([\s\S]*?)<\/script>/.exec(plant);
 if (!plantScript) throw new Error('the plant page has no script to ship');
 writeFileSync(join(OUT, 'plant/app.js'), plantScript[1] ?? '');
 writeFileSync(join(OUT, 'plant/index.html'), plant.replace(plantScript[0], '<script src="/plant/app.js"></script>'));
@@ -170,5 +170,12 @@ if (existsSync(pdfDir)) {
   mkdirSync(outPapers, { recursive: true });
   for (const f of readdirSync(pdfDir)) copyFileSync(join(pdfDir, f), join(outPapers, f));
   writeFileSync(join(outPapers, 'index.html'), renderPapersPage());
+  writeFileSync(join(outPapers, 'app.js'), papersAppJs());
+}
+const regSrc = join(HERE, '../registry/ecosystem.json');
+if (existsSync(regSrc)) {
+  const regOut = join(OUT, 'registry');
+  mkdirSync(regOut, { recursive: true });
+  copyFileSync(regSrc, join(regOut, 'ecosystem.json'));
 }
 console.log(`built ${PAGES.map((x) => `/${x}`).join(', ')}, /line, /plant and /papers into ${OUT}${GATED ? ', behind Google sign-in by invitation' : ', open'}`);
