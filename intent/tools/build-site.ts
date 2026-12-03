@@ -163,4 +163,10 @@ for (const p of readdirSync(join(HERE, 'factory/walks'))) {
 copyFileSync(join(HERE, 'site/docs.css'), join(OUT, 'console/docs.css'));
 copyFileSync(join(HERE, 'site/console.css'), join(OUT, 'console/console.css'));
 copyFileSync(join(HERE, 'site/bar.css'), join(OUT, 'console/bar.css'));
-console.log(`built ${PAGES.map((x) => `/${x}`).join(', ')}, /line and /plant into ${OUT}${GATED ? ', behind Google sign-in by invitation' : ', open'}`);
+const pdfDir = join(HERE, 'papers/pdf');
+if (existsSync(pdfDir)) {
+  const outPapers = join(OUT, 'papers');
+  mkdirSync(outPapers, { recursive: true });
+  for (const f of readdirSync(pdfDir)) copyFileSync(join(pdfDir, f), join(outPapers, f));
+}
+console.log(`built ${PAGES.map((x) => `/${x}`).join(', ')}, /line, /plant and /papers into ${OUT}${GATED ? ', behind Google sign-in by invitation' : ', open'}`);
