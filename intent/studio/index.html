@@ -319,6 +319,9 @@ footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; m
 .rel-list li { border: 1px solid var(--rule); border-radius: 4px; padding: 8px 12px; background: var(--sheet); }
 .rel-modal { width: min(96vw, 1320px); max-width: 96vw; max-height: 92vh; border: 2px solid var(--ink); border-radius: 6px; background: var(--sheet); color: var(--ink); padding: 14px 18px; }
 .rel-modal::backdrop { background: rgba(0, 0, 0, .55); }
+.rel-modal .canvas { max-height: 78vh; overflow: auto; }
+.rel-modal .canvas svg { width: auto; max-width: none; }
+.demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-left: 3px solid var(--blue); background: color-mix(in srgb, var(--blue) 7%, var(--sheet)); margin: 6px 0; font-size: 14px; }
 .rel-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
 .assumptions-review { margin: 14px 0; padding: 12px 14px; border: 1.5px solid var(--blue); border-radius: 6px; background: color-mix(in srgb, var(--blue) 5%, var(--sheet)); }
 .assumptions { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
