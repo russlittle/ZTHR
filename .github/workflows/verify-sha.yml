@@ -1,0 +1,56 @@
+name: Verify exact SHA
+on:
+  push:
+    branches: ['verify/**']
+permissions:
+  contents: read
+jobs:
+  stryker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: station
+            mutate: intent/src/station.ts
+            tests: test/station.test.ts test/station-lock.test.ts test/station-plants.test.ts
+          - target: acceptance
+            mutate: intent/src/acceptance.ts
+            tests: test/acceptance.test.ts
+          - target: floor
+            mutate: intent/src/floor.ts
+            tests: test/floor.test.ts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: intent
+        run: npm ci --ignore-scripts
+      - run: npm install --no-save --no-package-lock --prefix . @stryker-mutator/core@9.6.1 typescript@5.9.3
+      - name: Run Stryker on ${{ matrix.target }}
+        run: |
+          cat > stryker.me.json << EOF
+          {
+            "mutate": ["${{ matrix.mutate }}"],
+            "testRunner": "command",
+            "commandRunner": { "command": "ln -sfn \"\$GITHUB_WORKSPACE/intent/node_modules\" intent/node_modules && cd intent && node --test ${{ matrix.tests }}" },
+            "coverageAnalysis": "off",
+            "disableTypeChecks": true,
+            "timeoutMS": 30000,
+            "concurrency": 4,
+            "ignorePatterns": ["intent/node_modules", "node_modules", "files", "intake", "intent/docs", "intent/site", "intent/studio", "intent/eval", "intent/lexicon", "intent/library"],
+            "reporters": ["json", "clear-text"],
+            "jsonReporter": { "fileName": "me-stryker-${{ matrix.target }}.json" },
+            "inPlace": true
+          }
+          EOF
+          ./node_modules/.bin/stryker run stryker.me.json || true
+          python3 -c "import json; d=json.load(open('me-stryker-${{ matrix.target }}.json')); files=d.get('files',{}); [print(f, sum(m['status'] in ('Killed','Timeout') for m in v['mutants']), '/', len(v['mutants'])) for f,v in files.items()]"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: me-stryker-${{ matrix.target }}
+          path: me-stryker-${{ matrix.target }}.json
