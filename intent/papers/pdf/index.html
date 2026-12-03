@@ -7,65 +7,68 @@
 <meta name="description" content="All 14 ZTHR pattern papers with TL;DR/ELI5, Dev Level, and Full Patterns views, interactive plant flow, and PDF editions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112..125,500..800&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
 <style>
 :root {
-  --paper: #eef1f4; --sheet: #f8fafb; --ink: #16202b; --ink-2: #4a5866;
-  --rule: #c9d1d9; --layout: #2f3fa8; --layout-soft: rgba(47,63,168,.09);
-  --font-display: "Archivo", system-ui, sans-serif;
-  --font-body: "Source Serif 4", Georgia, serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --paper: #f8fafc; --sheet: #ffffff; --sheet-2: #f1f5f9; --ink: #0f172a; --ink-2: #475569;
+  --rule: #e2e8f0; --rule-strong: #cbd5e1; --layout: #4338ca; --layout-soft: rgba(67,56,202,.08);
+  --shadow-sm: 0 1px 2px rgba(15,23,42,.05);
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0f141a; --sheet: #151c24; --ink: #e3e9ef; --ink-2: #9eacba;
-    --rule: #2a3542; --layout: #8f9cff; --layout-soft: rgba(143,156,255,.12);
+    --paper: #0b0f17; --sheet: #131a24; --sheet-2: #1a2332; --ink: #f1f5f9; --ink-2: #94a3b8;
+    --rule: #1e293b; --rule-strong: #334155; --layout: #818cf8; --layout-soft: rgba(129,140,248,.14);
     color-scheme: dark;
   }
 }
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
-body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.6; overflow-x: clip; }
-a { color: var(--layout); }
-.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--sheet) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--rule); padding: 10px 20px; }
-.top-in { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
-.brand { font-family: var(--font-display); font-weight: 700; text-decoration: none; color: var(--ink); letter-spacing: .02em; }
-.nav { display: flex; flex-wrap: wrap; gap: 12px; font-family: var(--font-mono); font-size: 13px; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.62; overflow-x: clip; }
+a { color: var(--layout); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--sheet) 90%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--rule); padding: 12px 24px; }
+.top-in { max-width: 1140px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; }
+.brand { font-family: var(--font-display); font-weight: 700; text-decoration: none; color: var(--ink); letter-spacing: -.02em; }
+.nav { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13.5px; font-weight: 500; }
 .nav a { text-decoration: none; color: var(--ink-2); }
 .nav a:hover, .nav a[aria-current="page"] { color: var(--layout); font-weight: 600; }
-main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
-.hero { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 24px; margin-bottom: 22px; }
-.hero h1 { font-family: var(--font-display); font-size: clamp(26px, 4vw, 40px); margin: 4px 0 8px; line-height: 1.12; }
-.eyebrow { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--layout); font-weight: 600; }
+main { max-width: 1140px; margin: 0 auto; padding: 32px 24px 72px; }
+.hero { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 28px; margin-bottom: 24px; box-shadow: var(--shadow-sm); }
+.hero h1 { font-family: var(--font-display); font-size: clamp(26px, 4vw, 38px); margin: 4px 0 8px; line-height: 1.14; letter-spacing: -.025em; }
+.eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--layout); font-weight: 700; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; }
-.stat { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; background: var(--paper); }
-.stat strong { display: block; font-family: var(--font-display); font-size: 24px; }
-.stat span { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
-.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0; padding: 12px 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; }
+.stat { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; background: var(--sheet-2); }
+.stat strong { display: block; font-family: var(--font-display); font-size: 22px; }
+.stat span { font-size: 12.5px; color: var(--ink-2); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0; padding: 14px 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; box-shadow: var(--shadow-sm); }
 .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
-.btn { font-family: var(--font-mono); font-size: 13px; font-weight: 600; padding: 7px 12px; min-height: 36px; border-radius: 6px; border: 1px solid var(--layout); background: var(--layout); color: #fff; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; }
-.btn.small { padding: 4px 10px; min-height: 32px; font-size: 12px; }
-.btn.ghost, [role="tab"][aria-selected="false"] { background: transparent; color: var(--ink); border-color: var(--rule); }
+.btn { font-family: var(--font-body); font-size: 13px; font-weight: 600; padding: 7px 13px; min-height: 34px; border-radius: 8px; border: 1px solid var(--layout); background: var(--layout); color: #fff; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; flex-shrink: 0; }
+.btn.small { padding: 5px 11px; min-height: 30px; font-size: 12.5px; }
+.btn.ghost, [role="tab"][aria-selected="false"] { background: var(--sheet); color: var(--ink); border-color: var(--rule-strong); }
+.btn.ghost:hover { border-color: var(--layout); color: var(--layout); text-decoration: none; }
 [role="tab"][aria-selected="true"] { background: var(--layout); color: #fff; border-color: var(--layout); }
-.flow-box { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 16px; margin-bottom: 22px; overflow-x: clip; }
-.flow-box svg { width: 100%; height: auto; display: block; }
+.flow-box { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 18px; margin-bottom: 22px; overflow-x: auto; box-shadow: var(--shadow-sm); }
+.flow-box svg { width: 100%; min-width: 720px; height: auto; display: block; }
 .flow-node { cursor: pointer; }
-.flow-node rect { fill: var(--paper); stroke: var(--layout); stroke-width: 1.5; rx: 6; transition: fill .15s; }
+.flow-node rect { fill: var(--sheet-2); stroke: var(--layout); stroke-width: 1.5; rx: 8; transition: fill .15s; }
 .flow-node:hover rect { fill: var(--layout-soft); }
-.flow-node text { fill: var(--ink); font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-.paper-card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 72px; }
+.flow-node text { fill: var(--ink); font-family: var(--font-body); font-size: 12px; font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.paper-card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 72px; box-shadow: var(--shadow-sm); }
 .paper-card.highlight { border-color: var(--layout); box-shadow: 0 0 0 2px var(--layout-soft); }
-.card-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
-.card-head h2 { font-family: var(--font-display); font-size: 21px; margin: 2px 0 0; }
+.card-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.card-head h2 { font-family: var(--font-display); font-size: 19px; margin: 2px 0 0; letter-spacing: -.015em; }
 .card-links { display: flex; gap: 6px; flex: none; }
 .depth-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.depth-tabs button { font-family: var(--font-mono); font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--rule); cursor: pointer; }
-.depth-panels p { margin: 0; }
-.pdf-cta { margin-top: 8px !important; font-family: var(--font-mono); font-size: 13px; }
-.meta-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 14px; }
-.meta-grid dt { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; color: var(--ink-2); }
+.depth-tabs button { font-family: var(--font-body); font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 7px; border: 1px solid var(--rule); cursor: pointer; white-space: nowrap; }
+.depth-panels p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+.pdf-cta { margin-top: 8px !important; font-size: 13px !important; font-weight: 600; }
+.meta-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13.5px; color: var(--ink-2); }
+.meta-grid dt { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
 .meta-grid dd { margin: 0; }
 </style>
 </head>
@@ -95,19 +98,19 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   </section>
 
   <section class="flow-box" aria-label="Interactive factory flow">
-    <svg viewBox="0 0 920 150" role="img" aria-label="ZTHR factory flow from Front Office to Engineering, The Line, Field, and Support">
+    <svg viewBox="0 0 1020 156" role="img" aria-label="ZTHR factory flow from Front Office to Engineering, The Line, Field, and Support">
       <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="currentColor"/></marker></defs>
       <g stroke="currentColor" stroke-opacity=".45" stroke-width="1.5" fill="none">
-        <path d="M135 45 H175" marker-end="url(#arr)"/><path d="M315 45 H355" marker-end="url(#arr)"/>
-        <path d="M495 45 H535" marker-end="url(#arr)"/><path d="M675 45 H715" marker-end="url(#arr)"/>
-        <path d="M425 75 V100" marker-end="url(#arr)"/>
+        <path d="M150 45 H185" marker-end="url(#arr)"/><path d="M355 45 H390" marker-end="url(#arr)"/>
+        <path d="M560 45 H595" marker-end="url(#arr)"/><path d="M775 45 H810" marker-end="url(#arr)"/>
+        <path d="M475 75 V102" marker-end="url(#arr)"/>
       </g>
-      <a href="#the-line" class="flow-node"><rect x="15" y="18" width="120" height="54"/><text x="75" y="42" text-anchor="middle">01 · The Line</text><text x="75" y="58" text-anchor="middle" opacity=".7">Roll-up</text></a>
-      <a href="#intent-as-the-datum" class="flow-node"><rect x="175" y="18" width="140" height="54"/><text x="245" y="42" text-anchor="middle">Front Office</text><text x="245" y="58" text-anchor="middle" opacity=".7">Mission · Lines · Intent</text></a>
-      <a href="#engineering" class="flow-node"><rect x="355" y="18" width="140" height="54"/><text x="425" y="42" text-anchor="middle">Engineering</text><text x="425" y="58" text-anchor="middle" opacity=".7">Spec · Mfg Eng</text></a>
-      <a href="#factory" class="flow-node"><rect x="535" y="18" width="140" height="54"/><text x="605" y="42" text-anchor="middle">The Line</text><text x="605" y="58" text-anchor="middle" opacity=".7">Floor · QA · Rework · Ship</text></a>
-      <a href="#fleet" class="flow-node"><rect x="715" y="18" width="140" height="54"/><text x="785" y="42" text-anchor="middle">Field</text><text x="785" y="58" text-anchor="middle" opacity=".7">Fleet &amp; Telemetry</text></a>
-      <a href="#metrology" class="flow-node"><rect x="295" y="100" width="260" height="42"/><text x="425" y="125" text-anchor="middle">Support: Maintenance · Metrology · Deployment</text></a>
+      <a href="#the-line" class="flow-node"><rect x="15" y="18" width="135" height="54"/><text x="82" y="42" text-anchor="middle">01 · The Line</text><text x="82" y="58" text-anchor="middle" opacity=".7">Roll-up</text></a>
+      <a href="#intent-as-the-datum" class="flow-node"><rect x="185" y="18" width="170" height="54"/><text x="270" y="42" text-anchor="middle">Front Office</text><text x="270" y="58" text-anchor="middle" opacity=".7">Mission · Lines · Intent</text></a>
+      <a href="#engineering" class="flow-node"><rect x="390" y="18" width="170" height="54"/><text x="475" y="42" text-anchor="middle">Engineering</text><text x="475" y="58" text-anchor="middle" opacity=".7">Spec · Mfg Eng</text></a>
+      <a href="#factory" class="flow-node"><rect x="595" y="18" width="180" height="54"/><text x="685" y="42" text-anchor="middle">The Line</text><text x="685" y="58" text-anchor="middle" opacity=".7">Floor · QA · Rework · Ship</text></a>
+      <a href="#fleet" class="flow-node"><rect x="810" y="18" width="170" height="54"/><text x="895" y="42" text-anchor="middle">Field</text><text x="895" y="58" text-anchor="middle" opacity=".7">Fleet &amp; Telemetry</text></a>
+      <a href="#metrology" class="flow-node"><rect x="305" y="102" width="340" height="42"/><text x="475" y="127" text-anchor="middle">Support: Maintenance · Metrology · Deployment</text></a>
     </svg>
   </section>
 
@@ -130,7 +133,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>The Line</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="the-line.pdf">PDF</a>
+      <a class="btn small" href="/papers/the-line.pdf">PDF</a>
       <a class="btn small ghost" href="/line/">Open</a>
     </div>
   </div>
@@ -142,7 +145,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Think of an assembly line where nobody grades their own homework. Each station does one job, hands off a sealed artifact, and the next station verifies it independently.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Defines the 5-group plant topology, role-by-denial boundaries, hash-chained logs, and worked Files example tying intake, engineering, floor, QA, and deployment together.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Roll-up pattern language connecting Symmetric Zero Trust, Fixture Inversion, Separation of Duties, and compounding block-library value.</p><p class="pdf-cta"><a href="the-line.pdf">Read full paper: the-line.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Roll-up pattern language connecting Symmetric Zero Trust, Fixture Inversion, Separation of Duties, and compounding block-library value.</p><p class="pdf-cta"><a href="/papers/the-line.pdf">Read full paper: the-line.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>End-to-end separation of duties across 13 plant areas in 5 groups</dd></div>
@@ -156,7 +159,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Mission Control</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="mission-control.pdf">PDF</a>
+      <a class="btn small" href="/papers/mission-control.pdf">PDF</a>
       <a class="btn small ghost" href="/mission">Open</a>
     </div>
   </div>
@@ -168,7 +171,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>The plant’s front desk: shows every product at a glance with honest green/red lamps, what is waiting on a human decision, and a big red stop-the-line switch.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Reads live standing from `plant-model.ts` and `plant-facts.ts`, enforces budget caps, and routes human-only approvals without exposing deployment keys to agents.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Honest Lamps, Single Front Office, Spend Ceiling, Human-in-the-Loop Gate.</p><p class="pdf-cta"><a href="mission-control.pdf">Read full paper: mission-control.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Honest Lamps, Single Front Office, Spend Ceiling, Human-in-the-Loop Gate.</p><p class="pdf-cta"><a href="/papers/mission-control.pdf">Read full paper: mission-control.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Priorities, human approvals, stop-the-line, and spend ceilings</dd></div>
@@ -182,7 +185,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Product Lines</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="product-lines.pdf">PDF</a>
+      <a class="btn small" href="/papers/product-lines.pdf">PDF</a>
       <a class="btn small ghost" href="/lines">Open</a>
     </div>
   </div>
@@ -194,7 +197,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Decide once for a whole family of apps instead of re-arguing the same security, privacy, and UX choices on every project.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Stores family baselines (`catalog/baseline.json`), marks inherited vs local choices in `studio/app.ts`, and propagates updates across member products.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Shared Baseline, Inherited Decisions Shown as Inherited, Family Governance.</p><p class="pdf-cta"><a href="product-lines.pdf">Read full paper: product-lines.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Shared Baseline, Inherited Decisions Shown as Inherited, Family Governance.</p><p class="pdf-cta"><a href="/papers/product-lines.pdf">Read full paper: product-lines.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Shared family decisions, inherited baselines, and line-level defaults</dd></div>
@@ -208,7 +211,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Intent as the Datum</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="intent-as-the-datum.pdf">PDF</a>
+      <a class="btn small" href="/papers/intent-as-the-datum.pdf">PDF</a>
       <a class="btn small ghost" href="/intent">Open</a>
     </div>
   </div>
@@ -220,7 +223,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>You write or speak what you want in plain English. The studio numbers every requirement, flags only the few questions that change what gets built, and locks your signature on it.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Deterministic `prepare()` + `graph()` + `release()` pipeline (`src/pipeline.ts`), two-family reading diff, confirm/reject assumption list on Sign, SSH/datum hash lock.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Intent as the Datum, Two-Family Parse &amp; Diff, Redline Settlement, Signed Datum.</p><p class="pdf-cta"><a href="intent-as-the-datum.pdf">Read full paper: intent-as-the-datum.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Intent as the Datum, Two-Family Parse &amp; Diff, Redline Settlement, Signed Datum.</p><p class="pdf-cta"><a href="/papers/intent-as-the-datum.pdf">Read full paper: intent-as-the-datum.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Capturing rough human words into a numbered, signed schematic</dd></div>
@@ -234,7 +237,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Engineering</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="engineering.pdf">PDF</a>
+      <a class="btn small" href="/papers/engineering.pdf">PDF</a>
       <a class="btn small ghost" href="/engineering">Open</a>
     </div>
   </div>
@@ -246,7 +249,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Turns the signed wish list into a complete blueprint: exact data records, compliance controls, and a parts list showing what we already have vs. what must be built.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Generates `outcomes/framework.json`, OSCAL compliance evidence, SQL/Prisma schemas, `build-manifest.json` (stock / modify / make: catalogued / make: new), and `SPEC.md`.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Complete Product Spec, Make-or-Buy BOM, Traceability Chain (`outcome -&gt; test -&gt; criterion -&gt; evidence`).</p><p class="pdf-cta"><a href="engineering.pdf">Read full paper: engineering.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Complete Product Spec, Make-or-Buy BOM, Traceability Chain (`outcome -&gt; test -&gt; criterion -&gt; evidence`).</p><p class="pdf-cta"><a href="/papers/engineering.pdf">Read full paper: engineering.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Product specification, data schema, compliance mapping, and BOM</dd></div>
@@ -260,7 +263,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Manufacturing Engineering</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="manufacturing-engineering.pdf">PDF</a>
+      <a class="btn small" href="/papers/manufacturing-engineering.pdf">PDF</a>
       <a class="btn small ghost" href="/process">Open</a>
     </div>
   </div>
@@ -272,7 +275,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Before any builder writes a line of code, this station locks the exact tests and gauges that will judge the build—and proves those tests can actually catch broken code.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Runs `engineer()` (`src/station.ts`), builds `measurement/criteria.json`, `acceptance/run.ts`, red-team corpus, SSH-signed setup manifest, and sharded CI gates.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Falsification-Proven Gates, Locked Measurement Setup, Branch-Protected Checks, Fixtures.</p><p class="pdf-cta"><a href="manufacturing-engineering.pdf">Read full paper: manufacturing-engineering.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Falsification-Proven Gates, Locked Measurement Setup, Branch-Protected Checks, Fixtures.</p><p class="pdf-cta"><a href="/papers/manufacturing-engineering.pdf">Read full paper: manufacturing-engineering.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Routing, falsification-proven gates, branch checks, and measurement setup</dd></div>
@@ -286,7 +289,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Factory Floor</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="factory.pdf">PDF</a>
+      <a class="btn small" href="/papers/factory.pdf">PDF</a>
       <a class="btn small ghost" href="/factory">Open</a>
     </div>
   </div>
@@ -298,7 +301,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Robots build one part at a time in strict order. A builder can only edit its own files, can never edit the tests, and its &quot;I’m done&quot; claim means nothing until the tests pass.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Orchestrates `planPackage()`, `lockedOrder()`, `runLocked()`, and `shipCheck()` (`src/floor.ts`); enforces `mayEdit` via git diff, runs planted-defect checks, and seals `floor.log.jsonl`.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Role by Denial, Computed Admission, Self-Correction Without a Person, Budgeted Execution.</p><p class="pdf-cta"><a href="factory.pdf">Read full paper: factory.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Role by Denial, Computed Admission, Self-Correction Without a Person, Budgeted Execution.</p><p class="pdf-cta"><a href="/papers/factory.pdf">Read full paper: factory.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Work order execution, role-by-denial isolation, and cost-capped repair loops</dd></div>
@@ -312,7 +315,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>QA</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="qa.pdf">PDF</a>
+      <a class="btn small" href="/papers/qa.pdf">PDF</a>
       <a class="btn small ghost" href="/qa">Open</a>
     </div>
   </div>
@@ -324,7 +327,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Tests the finished app from the outside like a real user, checks that nothing forbidden happened, and locks every passing check so quality can never slide backward.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Executes `walkCard()`, `judge()`, `judgeTime()`, and `judgeAttempt()` (`src/acceptance.ts`) in strict mode; enforces monotonic ratchets and replaced-system equivalence.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Outside-In Journeys, Gauges Proven to Bite, Monotonic Ratchets, Replaced System as Gauge.</p><p class="pdf-cta"><a href="qa.pdf">Read full paper: qa.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Outside-In Journeys, Gauges Proven to Bite, Monotonic Ratchets, Replaced System as Gauge.</p><p class="pdf-cta"><a href="/papers/qa.pdf">Read full paper: qa.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>End-to-end journey walks, mutation-proven gauges, and monotonic ratchets</dd></div>
@@ -338,7 +341,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Rework</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="rework.pdf">PDF</a>
+      <a class="btn small" href="/papers/rework.pdf">PDF</a>
       <a class="btn small ghost" href="/rework">Open</a>
     </div>
   </div>
@@ -350,7 +353,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>When QA rejects something, it sends back the exact proof of what broke. The fixer must first write a test that reproduces the failure, fix it, and send the whole app back through QA.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Captures failing journey ID, expected vs actual evidence, measure-first regression test committed before fix, and full-product re-inspection.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Evidence-Carrying Return, Measure-First Fix, Full Re-Inspection.</p><p class="pdf-cta"><a href="rework.pdf">Read full paper: rework.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Evidence-Carrying Return, Measure-First Fix, Full Re-Inspection.</p><p class="pdf-cta"><a href="/papers/rework.pdf">Read full paper: rework.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Evidence-backed returns, failing-test-first fixes, and full re-inspection</dd></div>
@@ -364,7 +367,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Shipping</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="shipping.pdf">PDF</a>
+      <a class="btn small" href="/papers/shipping.pdf">PDF</a>
       <a class="btn small ghost" href="/shipping">Open</a>
     </div>
   </div>
@@ -376,7 +379,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Packages the signed build, rolls it out stage by stage with automated checks at each gate, requires a human nod for production, and keeps a one-click rollback ready.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Verifies `shipCheck()` seal, packages artifacts, runs canary/staging health gates, enforces human production approval, and tags rollback targets.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Signed Release Artifact, Staged Delivery Gates, Human Production Gate, One-Step Rollback.</p><p class="pdf-cta"><a href="shipping.pdf">Read full paper: shipping.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Signed Release Artifact, Staged Delivery Gates, Human Production Gate, One-Step Rollback.</p><p class="pdf-cta"><a href="/papers/shipping.pdf">Read full paper: shipping.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Signed release packaging, staged rollout gates, and one-step rollback</dd></div>
@@ -390,7 +393,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Fleet</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="fleet.pdf">PDF</a>
+      <a class="btn small" href="/papers/fleet.pdf">PDF</a>
       <a class="btn small ghost" href="/fleet">Open</a>
     </div>
   </div>
@@ -402,7 +405,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Watches every deployed app in the wild. If an app burns its error budget or hits a bug, it automatically rolls back and turns that incident into a permanent test.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Tracks SLOs, error budgets, OTA rollbacks, and converts production alerts into new regression ratchets and studio clarifications.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>OTA with Automatic Rollback, Error Budget Gate, Incident-to-Ratchet Loop.</p><p class="pdf-cta"><a href="fleet.pdf">Read full paper: fleet.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>OTA with Automatic Rollback, Error Budget Gate, Incident-to-Ratchet Loop.</p><p class="pdf-cta"><a href="/papers/fleet.pdf">Read full paper: fleet.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Installed base telemetry, error budgets, and incident-to-ratchet feedback</dd></div>
@@ -416,7 +419,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Maintenance</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="maintenance.pdf">PDF</a>
+      <a class="btn small" href="/papers/maintenance.pdf">PDF</a>
       <a class="btn small ghost" href="/maintenance">Open</a>
     </div>
   </div>
@@ -428,7 +431,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>The night shift: works through backlog tags using the exact same strict gates as day work, tracks which AI models actually pass without help, and leaves a morning summary.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Runs `night-shift` workflows, routes tasks by `blocks/router` pass-rate history (`Policy.rate`), logs cross-family reviews, and emits the morning report.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Same-Gate Night Shift, Crew Staffed by Measured Pass Rates, Morning Report.</p><p class="pdf-cta"><a href="maintenance.pdf">Read full paper: maintenance.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Same-Gate Night Shift, Crew Staffed by Measured Pass Rates, Morning Report.</p><p class="pdf-cta"><a href="/papers/maintenance.pdf">Read full paper: maintenance.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Nightly tag queue, crew routing by measured pass rates, and morning reports</dd></div>
@@ -442,7 +445,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Metrology</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="metrology.pdf">PDF</a>
+      <a class="btn small" href="/papers/metrology.pdf">PDF</a>
       <a class="btn small ghost" href="/metrology">Open</a>
     </div>
   </div>
@@ -454,7 +457,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>The calibration lab: makes sure the rulers themselves aren’t crooked. Audits every block, runs mutation testing, and requires two independent AI families to certify.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Enforces `intent/certification/STANDARD.md` via `intent certify check` (`src/certify.ts`), `tools/mutation`, planted defects, and cross-family signed reviews.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Calibrated Gauges, Two-Family Block Certification, Plant Control Charts, Claims Audit.</p><p class="pdf-cta"><a href="metrology.pdf">Read full paper: metrology.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Calibrated Gauges, Two-Family Block Certification, Plant Control Charts, Claims Audit.</p><p class="pdf-cta"><a href="/papers/metrology.pdf">Read full paper: metrology.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Reference measures, gauge certification, plant control charts, and claims audit</dd></div>
@@ -468,7 +471,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
       <h2>Deployment Engineering</h2>
     </div>
     <div class="card-links">
-      <a class="btn small" href="deployment-engineering.pdf">PDF</a>
+      <a class="btn small" href="/papers/deployment-engineering.pdf">PDF</a>
       <a class="btn small ghost" href="/deployment">Open</a>
     </div>
   </div>
@@ -480,7 +483,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
   <div class="depth-panels">
     <div class="depth-panel" data-panel="tldr"><p>Builds and maintains the cloud runways where apps land—everything defined as code, with no agent ever holding production deploy keys.</p></div>
     <div class="depth-panel" data-panel="dev" hidden><p>Generates Cloud Run / Firebase / Cloud Build configs, isolates deploy credentials to human-approved pipelines, and wires uptime/latency monitors.</p></div>
-    <div class="depth-panel" data-panel="patterns" hidden><p>Environments as Code, Credential Isolation, Continuous Verification.</p><p class="pdf-cta"><a href="deployment-engineering.pdf">Read full paper: deployment-engineering.pdf &rarr;</a></p></div>
+    <div class="depth-panel" data-panel="patterns" hidden><p>Environments as Code, Credential Isolation, Continuous Verification.</p><p class="pdf-cta"><a href="/papers/deployment-engineering.pdf">Read full paper: deployment-engineering.pdf &rarr;</a></p></div>
   </div>
   <dl class="meta-grid">
     <div><dt>Owns</dt><dd>Environments as code, human-approved deploys, OTA channels, and monitoring</dd></div>
@@ -489,26 +492,6 @@ main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
 </section>
   </div>
 </main>
-<script>
-const setCardDepth = (card, d) => {
-  card.dataset.depth = d;
-  card.querySelectorAll('[data-card-depth]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.cardDepth === d)));
-  card.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== d; });
-};
-document.getElementById('papers-grid').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-card-depth]');
-  if (b) setCardDepth(b.closest('.paper-card'), b.dataset.cardDepth);
-});
-document.querySelectorAll('[data-global-depth]').forEach((btn) => btn.addEventListener('click', () => {
-  const d = btn.dataset.globalDepth;
-  document.querySelectorAll('[data-global-depth]').forEach((x) => x.classList.toggle('ghost', x !== btn));
-  document.querySelectorAll('.paper-card').forEach((c) => setCardDepth(c, d));
-}));
-document.querySelectorAll('[data-group-filter]').forEach((btn) => btn.addEventListener('click', () => {
-  const g = btn.dataset.groupFilter;
-  document.querySelectorAll('[data-group-filter]').forEach((x) => x.classList.toggle('ghost', x !== btn));
-  document.querySelectorAll('.paper-card').forEach((c) => { c.hidden = g !== 'All' && c.dataset.group !== g; });
-}));
-</script>
+<script src="/papers/app.js" defer></script>
 </body>
 </html>
