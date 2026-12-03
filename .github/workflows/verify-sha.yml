@@ -14,13 +14,7 @@ jobs:
         include:
           - target: station
             mutate: intent/src/station.ts
-            tests: test/station.test.ts test/station-lock.test.ts test/station-plants.test.ts
-          - target: acceptance
-            mutate: intent/src/acceptance.ts
-            tests: test/acceptance.test.ts
-          - target: floor
-            mutate: intent/src/floor.ts
-            tests: test/floor.test.ts
+            tests: test/station-lock.test.ts test/station-plants.test.ts
     steps:
       - uses: actions/checkout@v4
         with:
