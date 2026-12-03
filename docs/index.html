@@ -398,7 +398,14 @@
       <h2>From plain-English idea to verified live software</h2>
 
       <div class="depth-bar">
-        <span style="font-size:0.94rem;"><strong>Choose your reading depth:</strong> Start in plain English or switch to technical detail anytime.</span>
+        <div>
+          <span style="font-size:0.95rem;"><strong>Choose your reading depth:</strong> Switch how much detail is shown in the four stages below.</span>
+          <div style="font-size:0.86rem;color:var(--ink-2);margin-top:4px;">
+            <span data-depth-only="eli5">Showing <strong>Plain English (ELI5)</strong> — zero jargon, everyday analogies. Want the full handbooks? <a href="/papers/">Read the 14 Area Papers &rarr;</a></span>
+            <span data-depth-only="dev">Showing <strong>Developer</strong> — schemas, gates, twins, and CI mechanics. Want station-by-station specs? <a href="/line/">Read Line Docs &rarr;</a></span>
+            <span data-depth-only="full">Showing <strong>Full Spec (114)</strong> — pattern IDs (`C1–C27`, `I1–I28`, `B1–B35`, `P1–P24`) and typed seams. <a href="#workbench" data-open-wb="patterns">Search all 114 patterns &rarr;</a></span>
+          </div>
+        </div>
         <div class="depth-pills" role="group" aria-label="Reading depth">
           <button class="btn btn-primary btn-sm depth-btn" data-depth="eli5" type="button">Plain English (ELI5)</button>
           <button class="btn btn-outline btn-sm depth-btn" data-depth="dev" type="button">Developer</button>
@@ -410,30 +417,70 @@
         <div class="step-cell active" data-seam="SEAM-1" tabindex="0" role="button">
           <span class="step-num">STEP 1 · CHARTER</span>
           <h3>Free Like a Puppy</h3>
-          <p data-depth-only="eli5">AI code is cheap to create, like a free puppy—you still pay to feed and care for it. Set a monthly budget and check legal licenses first.</p>
-          <p data-depth-only="dev">Charter the job, cap monthly AI/infra unit meters, run C16 license gates, and size human exception desks before building.</p>
-          <p data-depth-only="full">ZTHR I (C1–C27): Charter, C4 unit meters, C6 step-function walls, C7 Plant P&amp;L, C16 license gate, C23 Promise Ledger.</p>
+          <div data-depth-only="eli5">
+            <p>AI makes writing code almost free—like getting a free puppy. You still have to feed it, house it, and take it to the vet for years.</p>
+            <p style="margin-top:8px;">Before building anything, you decide what job the software does, cap the monthly running cost, check open-source licenses, and plan human support.</p>
+            <p style="margin-top:8px;"><a href="/papers/#mission-control">Read the Front Desk guide &rarr;</a></p>
+          </div>
+          <div data-depth-only="dev">
+            <p>Define the 60-day live proof charter, set hard unit-cost ceilings (<code>$/active user/mo</code> and exception minutes per 1k jobs), and run deterministic license checks on dependencies before writing code.</p>
+            <p style="margin-top:8px;"><a href="/line/mission">Open Mission Control docs &rarr;</a></p>
+          </div>
+          <div data-depth-only="full">
+            <p><strong>ZTHR I (C1–C27):</strong> Product Charter (<code>C1</code>), Unit Meters (<code>C4</code>), Step-Function Scaling Walls (<code>C6</code>), Plant P&amp;L (<code>C7</code>), License Gate (<code>C16</code>), and Promise Ledger parity (<code>C23</code>).</p>
+            <p style="margin-top:8px;"><a href="#workbench" data-open-wb="patterns">Browse C1–C27 &rarr;</a></p>
+          </div>
         </div>
         <div class="step-cell" data-seam="SEAM-2" tabindex="0" role="button">
           <span class="step-num">STEP 2 · INTENT</span>
           <h3>Intent as the Datum</h3>
-          <p data-depth-only="eli5">Before any code is written, turn your request into a numbered checklist and sign off on it—like a blueprint before building a house.</p>
-          <p data-depth-only="dev">Convert rough words into numbered requirements, resolve edge-case ambiguities up front, and lock a signed, hashed specification.</p>
-          <p data-depth-only="full">ZTHR II (I1–I28): Verbatim intent (I1), two-family parse (I2), scoped signatures (I16), dual-run parity (I24), hashed datum (I27).</p>
+          <div data-depth-only="eli5">
+            <p>If two people read a vague request differently, the AI will guess—and guess wrong. Think of a 4:55 PM payment receipt vs. a 5:00 PM nightly batch.</p>
+            <p style="margin-top:8px;">ZTHR turns rough words into a numbered checklist, asks you to settle the few gray areas up front, and locks your signature on the plan.</p>
+            <p style="margin-top:8px;"><a href="/papers/#intent-as-the-datum">Read the Intent guide &rarr;</a></p>
+          </div>
+          <div data-depth-only="dev">
+            <p>Run two independent readings over plain-English intent, surface only divergences that change what gets built, map compliance &amp; data schemas, and seal a content-hashed <code>datum.json</code> package.</p>
+            <p style="margin-top:8px;"><a href="/line/intent">Open Intent Studio docs &rarr;</a></p>
+          </div>
+          <div data-depth-only="full">
+            <p><strong>ZTHR II (I1–I28):</strong> Verbatim Intent (<code>I1</code>), Two-Family Parse &amp; Diff (<code>I2</code>), Scoped Signatures (<code>I16</code>), Strangler-Fig Dual-Run Parity (<code>I24</code>), and Hashed Datum Package (<code>I27</code>).</p>
+            <p style="margin-top:8px;"><a href="#workbench" data-open-wb="patterns">Browse I1–I28 &rarr;</a></p>
+          </div>
         </div>
         <div class="step-cell" data-seam="SEAM-3" tabindex="0" role="button">
           <span class="step-num">STEP 3 · BUILD</span>
           <h3>The Fixture Inversion</h3>
-          <p data-depth-only="eli5">The AI builds inside a guarded workshop using pre-tested parts, while separate automated checkers try to break the work.</p>
-          <p data-depth-only="dev">Assemble from certified catalog blocks, test against calibrated digital twins, and run mutation + multi-family review.</p>
-          <p data-depth-only="full">ZTHR III (B1–B35): Governed foundation (B1), catalog reuse (B2), falsified gauges (B8), mutation (B11), 3-family review (B20), twins (B32).</p>
+          <div data-depth-only="eli5">
+            <p>Instead of hoping the AI is careful, we build inside a guarded workshop. The AI assembles pre-tested parts and cannot edit the tests that judge its work.</p>
+            <p style="margin-top:8px;">Separate automated checkers try to break the build with planted bugs and fake outages until every rule passes honestly.</p>
+            <p style="margin-top:8px;"><a href="/papers/#factory">Read the Build Floor guide &rarr;</a></p>
+          </div>
+          <div data-depth-only="dev">
+            <p>Lock tests and gates before code generation (<code>station.ts</code>, <code>floor.ts</code>), compose from 329 catalog blocks, enforce role-by-denial file scopes, run mutation testing, and require multi-family review.</p>
+            <p style="margin-top:8px;"><a href="/line/factory">Open Build Floor docs &rarr;</a></p>
+          </div>
+          <div data-depth-only="full">
+            <p><strong>ZTHR III (B1–B35):</strong> Governed Foundation (<code>B1</code>), Catalog Reuse (<code>B2</code>), Falsified Gauges (<code>B8</code>), Mutation Ratchets (<code>B11</code>), Role by Denial (<code>B19</code>), 3-Family Review (<code>B20</code>), Twins (<code>B32</code>).</p>
+            <p style="margin-top:8px;"><a href="#workbench" data-open-wb="patterns">Browse B1–B35 &rarr;</a></p>
+          </div>
         </div>
         <div class="step-cell" data-seam="SEAM-4" tabindex="0" role="button">
           <span class="step-num">STEP 4 · FIELD</span>
           <h3>Shipped Is Not Done</h3>
-          <p data-depth-only="eli5">Nothing counts as finished until it works on the real live site. Afterward, a separate lab keeps checking that nothing drifts.</p>
-          <p data-depth-only="dev">Require end-to-end live Serving/UAT commissioning (SAT/FAI) before release, with an independent Metrology lab watching drift.</p>
-          <p data-depth-only="full">ZTHR IV (P1–P24): Separate Metrology (P1), Joint Satisfiability (P3), FAT vs SAT (P5), CoC (P9), Fleet Service Bulletins (P15).</p>
+          <div data-depth-only="eli5">
+            <p>Unit tests can all be green while a button on the real website isn't plugged in. Nothing counts as done until it passes end-to-end on the live site.</p>
+            <p style="margin-top:8px;">After launch, an independent calibration lab keeps watching for drift, security issues, or silent regressions.</p>
+            <p style="margin-top:8px;"><a href="/papers/#metrology">Read the Metrology &amp; Field guide &rarr;</a></p>
+          </div>
+          <div data-depth-only="dev">
+            <p>Require live Serving/UAT commissioning (SAT/FAI) before closing intent, separate Metrology calibration from QA execution, and ship under a signed Certificate of Conformance with wave rollbacks.</p>
+            <p style="margin-top:8px;"><a href="/line/metrology">Open Metrology docs &rarr;</a></p>
+          </div>
+          <div data-depth-only="full">
+            <p><strong>ZTHR IV (P1–P24):</strong> Separate Metrology Lab (<code>P1</code>), Gage R&amp;R (<code>P2</code>), Joint Satisfiability (<code>P3</code>), FAT vs. SAT (<code>P5</code>), CoC (<code>P9</code>), Fleet Service Bulletins (<code>P15</code>).</p>
+            <p style="margin-top:8px;"><a href="#workbench" data-open-wb="patterns">Browse P1–P24 &rarr;</a></p>
+          </div>
         </div>
       </div>
 
