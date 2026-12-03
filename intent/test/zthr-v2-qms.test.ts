@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import Ajv2020 from 'ajv/dist/2020.js';
+import { scanTopology } from '../tools/topology-scan.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const INTENT = join(HERE, '..');
@@ -56,4 +59,26 @@ test('economics-estimator + brownfield-advisor consumer contract (B3)', () => {
   });
   assert.match(out, /ZTHR Brownfield Rebuild & Factory Economics Report/);
   assert.match(out, /C16/);
+});
+
+test('AST topology-scan.ts emits schema-valid JSON and pipes cleanly into adapter.py', () => {
+  const schema = JSON.parse(readFileSync(join(ROOT, 'tools', 'brownfield-advisor', 'topology_schema.json'), 'utf8'));
+  const AjvCtor = (Ajv2020 as unknown as { default: new () => { compile: (s: unknown) => ((d: unknown) => boolean) & { errors?: unknown } } }).default ?? Ajv2020;
+  const ajv = new AjvCtor();
+  const validate = ajv.compile(schema);
+  const topo = scanTopology(join(INTENT, 'src'), 'zthr-intent');
+  assert.ok(validate(topo), `topology-scan output failed schema: ${JSON.stringify(validate.errors)}`);
+  assert.ok(topo.prod_loc > 1000);
+
+  const dir = mkdtempSync(join(tmpdir(), 'zthr-topo-'));
+  try {
+    const tmpJson = join(dir, 'topo.json');
+    writeFileSync(tmpJson, JSON.stringify(topo), 'utf8');
+    const py = process.platform === 'win32' ? 'python' : 'python3';
+    const report = execFileSync(py, [join(ROOT, 'tools', 'brownfield-advisor', 'adapter.py'), tmpJson], { encoding: 'utf8' });
+    assert.match(report, /zthr-intent/);
+    assert.match(report, /Total One-Time Factory Compute/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
