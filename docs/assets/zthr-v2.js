@@ -500,9 +500,11 @@ document.querySelectorAll("[data-open-wb]").forEach((a) => a.addEventListener("c
 document.querySelectorAll(".depth-btn").forEach((b) => b.addEventListener("click", () => setDepth(b.dataset.depth)));
 document.getElementById("themeBtn").addEventListener("click", () => {
   const root = document.documentElement;
-  const next = root.dataset.theme === "dark" ? "blueprint" : "dark";
+  const next = root.dataset.theme === "dark" ? "light" : "dark";
   root.dataset.theme = next;
-  document.getElementById("themeBtn").textContent = next === "dark" ? "Light Sheet" : "Dark Sheet";
+  const btn = document.getElementById("themeBtn");
+  btn.innerHTML = next === "dark" ? "&#9728;" : "&#9790;";
+  btn.setAttribute("aria-label", next === "dark" ? "Switch to light mode" : "Switch to dark mode");
 });
 
 document.getElementById("schemModeBtn").addEventListener("click", () => {
