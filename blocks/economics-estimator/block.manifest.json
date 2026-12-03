@@ -1,0 +1,18 @@
+{
+  "block_id": "economics-estimator",
+  "version": "2.0.0",
+  "zthr_patterns": ["B2", "B3", "C4", "C6", "C7", "C13", "C16", "C20", "I24"],
+  "runtime": "python>=3.10",
+  "network_access": "DENIED (pure deterministic function)",
+  "dependencies": [],
+  "companion_controls": [
+    "ast-scanner (provides standardized topology JSON; do NOT duplicate AST/regex parsing here)",
+    "guardrail-sandwich (required if optional LLM executive synthesis is enabled on output JSON)"
+  ],
+  "purpose": "Converts repository topology JSON and load parameters into factory-scale AI compute rebuild estimates, ongoing monthly meters, C7 Plant P&L allocations, C6 step-function scaling tiers, and irreducible human judgment bounds.",
+  "explicit_non_goals": [
+    "Does NOT parse raw source code files or run regex security/hygiene scans.",
+    "Does NOT invoke LLM APIs or transmit source code over the network.",
+    "Does NOT apply craft-era 3-year per-app human maintenance-squad formulas."
+  ]
+}

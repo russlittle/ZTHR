@@ -1,6 +1,6 @@
 # The plant, in papers
 
-Drafts for review. Each area of the plant has a pattern paper; one paper rolls them up.
+Drafts for review. Each area of the plant has a pattern paper; one paper rolls them up. PDF editions for review are in [pdf/index.html](pdf/index.html) (published at [/papers/](https://zthr.ai/papers/)).
 
 ```mermaid
 flowchart LR
