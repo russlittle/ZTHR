@@ -543,6 +543,21 @@ function renderSteps(p: Prepared) {
 
 // ---------------------------------------------------------------- readings
 
+const SUGGESTED_MODELS: ReadonlyArray<{ id: string; label: string; recommended?: boolean }> = [
+  { id: 'claude', label: 'Claude (Anthropic)', recommended: true },
+  { id: 'gpt', label: 'GPT (OpenAI)', recommended: true },
+  { id: 'gemini', label: 'Gemini (Google)', recommended: true },
+  { id: 'deepseek', label: 'DeepSeek' },
+  { id: 'llama', label: 'Llama (Meta)' },
+];
+let selectedFamily = 'gemini';
+let railCollapsed = false;
+
+function setRailCollapsed(next: boolean) {
+  railCollapsed = next;
+  document.body.classList.toggle('rail-collapsed', railCollapsed);
+}
+
 function renderReadings(p: Prepared) {
   const items = state.readings.map((r, i) => {
     const c = checkReading(r);
@@ -551,7 +566,27 @@ function renderReadings(p: Prepared) {
   });
   $('readings').innerHTML = items.join('') || '<li class="note">No readings yet. Your words are checked by rule as you type; readings add what rules cannot.</li>';
   const families = new Set(state.readings.filter((r) => checkReading(r).ok).map((r) => (r as { family: string }).family));
-  if (p.unread.length && state.words.trim()) say('read-status', families.size === 1 ? 'One family has read this. Its reading shows as proposals for you to confirm; a second family turns agreement into fact.' : '');
+  const metaEl = document.getElementById('readings-meta');
+  if (metaEl) {
+    metaEl.textContent = families.size >= 3
+      ? `${families.size} families read ✓ (3+ recommended met)`
+      : families.size >= 2
+        ? `${families.size} families read ✓ (2 min met; 3 recommended)`
+        : `${families.size} / 2 min (3 recommended)`;
+  }
+  const checklistEl = document.getElementById('model-checklist');
+  if (checklistEl) {
+    checklistEl.innerHTML = SUGGESTED_MODELS.map((m) => {
+      const done = families.has(m.id);
+      const badge = done
+        ? '<span class="done-badge">Read</span>'
+        : m.recommended
+          ? '<span class="rec-badge">Recommended</span>'
+          : '';
+      return `<li><label class="model-opt"><input type="checkbox" data-model-family="${esc(m.id)}" ${done ? 'checked' : ''}><span class="m-name">${esc(m.label)}</span>${badge}</label></li>`;
+    }).join('');
+  }
+  if (p.unread.length && state.words.trim()) say('read-status', families.size === 1 ? 'One family has read this. Its reading shows as proposals for you to confirm; add a second family (3 recommended) to turn agreement into fact.' : '');
 }
 
 // ---------------------------------------------------------------- redlines
@@ -947,8 +982,9 @@ function people(p: Prepared): string[] {
 
 function viewBody(p: Prepared, parts: string): string {
   const g = lastGraph!;
+  const railBtn = `<button type="button" class="btn quiet rail-collapse-btn" data-rail-toggle aria-pressed="${railCollapsed}" title="${railCollapsed ? 'Show left work panel' : 'Collapse left work panel'}">${railCollapsed ? '▶ Show panel' : '◀ Hide panel'}</button>`;
   const wide = `<button type="button" class="btn quiet wide-toggle" data-wide aria-pressed="${tab === 'sheet'}">${tab === 'sheet' ? `Back to ${TABS.find((x) => x.key === workTab)!.name.toLowerCase()}` : 'Full width'}</button>`;
-  const zoom = `${wide}<div class="zoom" role="group" aria-label="Zoom"><button type="button" class="btn quiet" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" class="btn quiet" data-zoom="0" aria-label="Fit to width, or full size">Fit</button><button type="button" class="btn quiet" data-zoom="1" aria-label="Zoom in">+</button></div>`;
+  const zoom = `${railBtn}${wide}<div class="zoom" role="group" aria-label="Zoom"><button type="button" class="btn quiet" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" class="btn quiet" data-zoom="0" aria-label="Fit to width, or full size">Fit</button><button type="button" class="btn quiet" data-zoom="1" aria-label="Zoom in">+</button></div>`;
   switch (state.view) {
     case 'map': {
       const layout = state.mapLayout ?? 'topdown';
@@ -1686,9 +1722,14 @@ function wire() {
     }
   });
   const onPick = (e: Event) => {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-not-quite], [data-node], [data-entity], [data-view], [data-file], [data-zoom], [data-journey], [data-add-first], [data-filter], [data-answer], [data-wide], [data-src], [data-baseline], [data-add-words], [data-record], [data-provided-remove], [data-comp-add], [data-rel-view], [data-rel-fullscreen], [data-rel-close], [data-map-layout], [data-map-fullscreen], [data-map-close], [data-export-svg], [data-export-md], [data-export-json], [data-clear-demo]');
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-not-quite], [data-node], [data-entity], [data-view], [data-file], [data-zoom], [data-journey], [data-add-first], [data-filter], [data-answer], [data-wide], [data-rail-toggle], [data-src], [data-baseline], [data-add-words], [data-record], [data-provided-remove], [data-comp-add], [data-rel-view], [data-rel-fullscreen], [data-rel-close], [data-map-layout], [data-map-fullscreen], [data-map-close], [data-export-svg], [data-export-md], [data-export-json], [data-clear-demo]');
     if (!t || !prepared) return;
     const d = t.dataset;
+    if (d['railToggle'] !== undefined) {
+      setRailCollapsed(!railCollapsed);
+      render();
+      return;
+    }
     const dl = (name: string, text: string, type: string) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([text], { type }));
@@ -2019,11 +2060,40 @@ function wire() {
     scheduleSave();
     render();
   });
+  document.getElementById('rail-collapse')?.addEventListener('click', () => {
+    setRailCollapsed(true);
+    render();
+  });
+  document.getElementById('model-checklist')?.addEventListener('change', (e) => {
+    const input = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-model-family]');
+    if (!input) return;
+    const fam = input.dataset['modelFamily'];
+    if (!fam) return;
+    if (!input.checked) {
+      state.readings = state.readings.filter((r) => (r as { family?: string }).family !== fam);
+      scheduleSave();
+      render();
+      say('read-status', `Removed reading from ${fam}.`);
+      return;
+    }
+    if (fam === 'claude' && !document.getElementById('read-claude')?.hasAttribute('hidden')) {
+      void readWithClaude();
+      return;
+    }
+    selectedFamily = fam;
+    const details = document.getElementById('other-reading-details') as HTMLDetailsElement | null;
+    if (details) details.open = true;
+    const copyBtn = document.getElementById('copy-prompt');
+    if (copyBtn) copyBtn.textContent = `Copy request for ${fam}`;
+    const pasteBox = document.getElementById('paste-reading') as HTMLTextAreaElement | null;
+    if (pasteBox) pasteBox.placeholder = `{"family": "${fam}", ...}`;
+    say('read-status', `Selected ${fam}. Click "Copy request for ${fam}", run it in ${fam}, and paste its JSON answer below.`);
+  });
   $('copy-prompt').addEventListener('click', async () => {
     if (!prepared) return;
     try {
-      await navigator.clipboard.writeText(readingPrompt(prepared.model, 'the name of your model family, for example gemini'));
-      say('read-status', 'Copied. Paste it into another model, then paste its answer below.');
+      await navigator.clipboard.writeText(readingPrompt(prepared.model, selectedFamily));
+      say('read-status', `Copied request for ${selectedFamily}. Paste it into ${selectedFamily}, then paste its JSON answer below.`);
     } catch {
       say('read-status', 'Copying is not allowed here. Select the text in your words box instead.', true);
     }

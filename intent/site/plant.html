@@ -128,6 +128,8 @@ a { color: var(--blue); }
   .traveler .card { border-right: 0; border-bottom: 1px solid var(--rule); }
   .traveler h2 { font-size: 28px; }
   .state { font-size: 17px; }
+  body.inspector-collapsed .wrap { grid-template-columns: minmax(0, 1fr); }
+  body.inspector-collapsed .traveler { display: none; }
 }
 @media (max-width: 860px) {
   .traveler { grid-template-columns: 1fr; }
@@ -150,9 +152,10 @@ a { color: var(--blue); }
       <h1>The plant</h1>
       <p>A factory that takes in what a person means and puts out production code, running on a working surface. Around it, an ecosystem of crews and tools, each coupled at arm’s length: every area hands the next something it can check. Pick any area to see what it takes, what it gives, what it needs and where it stands.</p>
     </div>
-    <div class="shift" role="group" aria-label="Shift">
+    <div class="shift" role="group" aria-label="Shift and view">
       <button type="button" id="day" aria-pressed="true">Day shift</button>
       <button type="button" id="night" aria-pressed="false">Night shift</button>
+      <button type="button" id="toggle-inspector" aria-pressed="false" title="Hide or show the right inspector panel">Hide inspector ▶</button>
     </div>
   </div>
 
@@ -401,7 +404,19 @@ setShift(false);
 
 // ---------------------------------------------------------------- the traveler
 const $ = (id) => document.getElementById(id);
+let inspectorCollapsed = false;
+const setInspector = (collapsed) => {
+  inspectorCollapsed = collapsed;
+  document.body.classList.toggle('inspector-collapsed', collapsed);
+  const btn = $('toggle-inspector');
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(collapsed));
+    btn.textContent = collapsed ? '◀ Show inspector' : 'Hide inspector ▶';
+  }
+};
+$('toggle-inspector')?.addEventListener('click', () => setInspector(!inspectorCollapsed));
 function select(k, fromUser) {
+  if (fromUser && inspectorCollapsed) setInspector(false);
   const a = AREAS.find((x) => x.key === k);
   for (const [key, g] of Object.entries(zoneEls)) g.setAttribute('aria-pressed', String(key === k));
   $('t-where').textContent = a.where;

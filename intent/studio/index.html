@@ -81,8 +81,18 @@ main.desk { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr
 /* One vertical scroll per view: the work column sits beside the schematic without its own inner vertical scroll. */
 @media (min-width: 961px) and (min-height: 600px) { .col-work { position: sticky; top: 10px; border-radius: 10px; } }
 /* The schematic tab gives the sheet the whole desk. */
-body[data-tab=sheet] main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sheet"; }
-body[data-tab=sheet] .col-work { display: none; }
+body[data-tab=sheet] main.desk, body.rail-collapsed main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sheet"; }
+body[data-tab=sheet] .col-work, body.rail-collapsed .col-work { display: none; }
+.rail-bar { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 6px; }
+.rail-collapse-btn { font-size: 13px; padding: 3px 9px; min-height: 30px; }
+.readings-practice { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--blue); background: color-mix(in srgb, var(--blue) 7%, var(--sheet)); font-size: 13.5px; line-height: 1.45; border-radius: 0 4px 4px 0; }
+.model-list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.model-opt { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); font-size: 14px; cursor: pointer; }
+.model-opt:hover { border-color: var(--blue); }
+.model-opt input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); flex: none; margin: 0; }
+.model-opt .m-name { font-weight: 600; }
+.model-opt .rec-badge { margin-left: auto; font: 600 11.5px/1.2 var(--letter); padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--blue) 12%, transparent); color: var(--blue); border: 1px solid color-mix(in srgb, var(--blue) 35%, transparent); }
+.model-opt .done-badge { margin-left: auto; font: 600 11.5px/1.2 var(--letter); padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--done) 12%, transparent); color: var(--done); }
 @media (max-width: 960px) { main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "work" "sheet"; } .col-work { margin-bottom: 18px; } }
 .panel-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .panel-h h2 { margin: 0; }
@@ -637,6 +647,7 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
 <ol class="chain" id="chain" aria-label="What your words become"></ol>
 <main class="desk" id="desk">
   <div class="col-work" id="col-work">
+    <div class="rail-bar"><button type="button" class="btn quiet rail-collapse-btn" id="rail-collapse" aria-label="Collapse left panel" title="Collapse left panel to widen workspace">◀ Collapse panel</button></div>
     <section class="panel words-box" id="words-box" role="tabpanel" aria-labelledby="h-words">
       <div class="panel-h"><h2 id="h-words"><span class="proc" data-step="1">1</span>Your words</h2><span class="words-meta" id="words-meta"></span></div>
       <p class="lede">Rough is fine: a few lines, a pasted spec, or a page. Metaphors are welcome.</p>
@@ -668,14 +679,16 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
     </section>
     <section class="panel" id="readings-box" role="tabpanel" aria-labelledby="h-read">
       <div class="panel-h"><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings</h2><span class="words-meta" id="readings-meta"></span></div>
-      <p class="lede">Two model families read your words independently. Where they agree, it goes on the schematic for you to confirm; where they differ, you get a redline, not a guess.</p>
+      <p class="lede">Independent model families read your words. Where they agree, it goes on the schematic for you to confirm; where they differ, you get a redline, not a guess.</p>
+      <p class="readings-practice"><strong>Best practice:</strong> 2 independent model families minimum; <strong>3 families recommended</strong> (Pattern B20) so no single model’s blind spot becomes an unchallenged assumption.</p>
+      <ul class="model-list" id="model-checklist" aria-label="Suggested model families"></ul>
       <ul class="readings" id="readings"></ul>
       <div class="row">
         <button class="btn primary" id="read-claude" type="button" hidden>Read with Claude</button>
       </div>
-      <details>
+      <details id="other-reading-details">
         <summary>Add a reading from another model</summary>
-        <p class="note">Copy the request, ask another model (Gemini, Llama, any you trust), and paste its answer here. Only the request leaves this page, and only when you paste it somewhere.</p>
+        <p class="note">Check a suggested model above or copy the request below, ask that model (GPT, Gemini, DeepSeek, Llama, or any you trust), and paste its JSON answer here. Only the request leaves this page, and only when you paste it somewhere.</p>
         <div class="row"><button class="btn" id="copy-prompt" type="button">Copy the request</button></div>
         <label class="sr" for="paste-reading">Paste the other model's answer</label>
         <textarea id="paste-reading" placeholder='{"family": "gemini", ...}'></textarea>
