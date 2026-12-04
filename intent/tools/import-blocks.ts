@@ -62,7 +62,7 @@ export function importsOf(code: string, scope: string): { blocks: string[]; exte
 
 /** The text of one "## Heading" section of a markdown page, up to the next heading of the same level. */
 export function section(md: string, title: string): string {
-  const lines = md.split('\n');
+  const lines = md.replaceAll('\r\n', '\n').split('\n');
   const start = lines.findIndex((l) => l.trim().toLowerCase() === `## ${title}`.toLowerCase());
   if (start < 0) return '';
   const end = lines.findIndex((l, i) => i > start && /^##\s/.test(l));
@@ -108,7 +108,7 @@ export function manifestOf(root: string, name: string, scope = '@zthr'): Manifes
   const tests = testFiles.reduce((n, f) => n + [...readFileSync(f, 'utf8').matchAll(/^\s*(?:it|test)(?:\.each\([^)]*\))?\s*\(/gm)].length, 0);
   const declared = (v: string[] | undefined): Declared<string[]> => (v === undefined ? { known: false } : { known: true, value: [...v].sort() });
   const hash = createHash('sha256');
-  for (const f of [join(dir, 'package.json'), ...src]) hash.update(f.slice(dir.length)).update(readFileSync(f));
+  for (const f of [join(dir, 'package.json'), ...src]) hash.update(f.slice(dir.length).replaceAll('\\', '/')).update(readFileSync(f, 'utf8').replaceAll('\r\n', '\n'));
   return {
     name,
     purpose: pkg.zthr?.purpose ?? pkg.description ?? '',
@@ -158,9 +158,10 @@ if (import.meta.main) {
   const source = existsSync(join(root, 'SOURCE.json')) ? JSON.parse(readFileSync(join(root, 'SOURCE.json'), 'utf8')) : null;
   // What each block answers is kept from the catalogue as it stands, or drafted from the block's own words; the
   // blocks built in this repository are carried over as they are.
-  type Entry = { name: string; home?: string; answers?: string[]; asks?: string[]; infrastructure?: string };
+  type Entry = { name: string; home?: string; answers?: string[]; asks?: string[]; infrastructure?: string; contract?: unknown };
   const prior = existsSync(join(out, 'catalog.json')) ? (JSON.parse(readFileSync(join(out, 'catalog.json'), 'utf8')) as { blocks: Entry[] }).blocks : [];
-  const kept = new Map(prior.filter((b) => !b.home).map((b) => [b.name, b]));
+  const isLib = (b: Entry) => !b.home || b.home.startsWith('intent/library/');
+  const kept = new Map(prior.filter(isLib).map((b) => [b.name, b]));
   writeFileSync(
     join(out, 'catalog.json'),
     `${JSON.stringify(
@@ -180,9 +181,11 @@ if (import.meta.main) {
               answers: k?.answers?.length ? k.answers : draft(m.purpose, m.usedFor),
               ...(k?.asks ? { asks: k.asks } : {}),
               ...(k?.infrastructure ? { infrastructure: k.infrastructure } : {}),
+              home: `intent/library/packages/${m.name}`,
+              ...(k?.contract ? { contract: k.contract } : {}),
             };
           }),
-          ...prior.filter((b) => b.home),
+          ...prior.filter((b) => !isLib(b)),
         ],
       },
       null,

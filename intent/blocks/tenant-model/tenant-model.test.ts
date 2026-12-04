@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Policy } from '../rbac/index.ts';
-import { CrossTenant, FairShare, MemoryBacking, Memberships, NoTenant, QuotaExceeded, Quotas, ScopedStore, TenantError, TenantRate, TooBusy, UsageWindow, assertScoped, can, currentTenant, keyBelongsTo, parseTenantKey, scopeFilter, scopeSql, tenantId, tenantKey, tenantSecret, withTenant, type Row } from './index.ts';
+import { CrossTenant, FairShare, MemoryBacking, Memberships, NoTenant, QuotaExceeded, Quotas, ScopedStore, TenantError, TenantRate, TooBusy, UsageWindow, assertScoped, can, currentTenant, keyBelongsTo, parseTenantKey, scopeFilter, isTenantId, scopeSql, tenantId, tenantKey, tenantSecret, withTenant, type Row } from './index.ts';
 
 interface Doc extends Row {
   title: string;
@@ -234,4 +234,9 @@ test('noisy neighbours: a tenant over its share of the window is named, once oth
   w.record('bb');
   w.record('cc');
   assert.deepEqual(w.noisy(), []);
+});
+
+test('isTenantId: the same rule as tenantId, as a yes or no', () => {
+  for (const ok of ['ab', 'acme-co', 'a1', 'x'.repeat(63)]) assert.equal(isTenantId(ok), true, ok);
+  for (const bad of ['', 'a', 'A', 'acme co', '-acme', 'a--b', 'a:b', 'x'.repeat(64), 'ünï', 7, undefined, null]) assert.equal(isTenantId(bad), false, String(bad));
 });

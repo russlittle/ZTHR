@@ -17,7 +17,8 @@ async function browser(s: Running, user: string, password = PASS) {
   const ok = await s.anon('/login', form({ user, password, next: '/apps/files' }));
   assert.equal(ok.status, 303, 'signed in');
   const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;
-  const as = (path: string, init: RequestInit & { headers?: Record<string, string> } = {}) => s.anon(path, { ...init, headers: { cookie, ...((init.headers ?? {}) as Record<string, string>) } });
+  // As a browser does: the cookie, and the page's own origin on every change.
+  const as = (path: string, init: RequestInit & { headers?: Record<string, string> } = {}) => s.anon(path, { ...init, headers: { cookie, origin: s.base, ...((init.headers ?? {}) as Record<string, string>) } });
   const token = /name="requesttoken" value="([^"]+)"/.exec(await (await as('/apps/files')).text())![1]!;
   return { as, token };
 }

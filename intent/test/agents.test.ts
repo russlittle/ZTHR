@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { agentsCli } from '../src/agents/cli.ts';
@@ -20,7 +19,7 @@ let tick = 0;
 const clock = () => new Date(Date.UTC(2026, 10, 26, 12, 0, tick++)).toISOString();
 
 function world() {
-  const ws = mkdtempSync(join(tmpdir(), 'zthr-agents-'));
+  const ws = tempDir('zthr-agents-');
   init(ws, [fixture('rough.md')]);
   const ledger = ledgerOf(ws, clock);
   const as = (role: Session['role'], family: string, agent = `${role}-${family}`, extra: Partial<Context> = {}): Context => ({ workspace: ws, ledger, session: { role, family, agent }, ...extra });
@@ -48,7 +47,7 @@ const reviewerOf = (w: { as: (role: Session['role'], family: string, agent?: str
 function person(ws: string, email = 'russ@example.com', key: TestKey = testKey()) {
   writeFileSync(join(ws, 'agents', 'people.json'), JSON.stringify({ signers: [email], keys: { [email]: [key.line] } }));
   const sigFile = (text: string, signer = key) => {
-    const f = join(mkdtempSync(join(tmpdir(), 'zthr-act-')), 'act.txt.sig');
+    const f = join(tempDir('zthr-act-'), 'act.txt.sig');
     writeFileSync(f, signer.sign(text, 'zthr-intent'));
     return f;
   };
@@ -72,7 +71,7 @@ function person(ws: string, email = 'russ@example.com', key: TestKey = testKey()
 
 /** A git checkout of a stand-in factory, on one clean commit. */
 function factory() {
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-factory-'));
+  const dir = tempDir('zthr-factory-');
   const git = (...a: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, encoding: 'utf8' }).stdout.trim();
   git('init', '-q');
   writeFileSync(join(dir, 'README.md'), 'factory\n');
@@ -571,6 +570,7 @@ test('the supervisor wakes only seats with work, on the plan’s models, and met
 });
 
 import { prepushGaps } from '../src/agents/tools.ts';
+import { tempDir } from './tmp-dirs.ts';
 
 test('the builder runs the existing tests on the base, then on its commit, before anything is pushed', () => {
   const x = loop();
@@ -595,4 +595,38 @@ test('the builder runs the existing tests on the base, then on its commit, befor
   const tree = (s: string) => x.f.git('rev-parse', `${s}^{tree}`);
   assert.deepEqual(prepushGaps(x.ledger, [{ sha, tree: tree(sha) }]), [], 'a commit the API saw pass may be pushed');
   assert.match(prepushGaps(x.ledger, [{ sha: red, tree: tree(red) }]).join(), /typecheck has not passed/, 'a red one may not');
+});
+
+import { READERS } from '../src/agents/tools.ts';
+
+test('three families read through the seats; a reading made by hand counts for the comparison, not toward the seats', () => {
+  const w = world();
+  const reading = JSON.parse(readFileSync(fixture('reading-a.json'), 'utf8'));
+  writeFileSync(join(w.ws, 'readings', 'reading-hand.json'), JSON.stringify({ ...reading, family: 'claude' }));
+  const waiting = (family: string) => (v(call(w.as('reader', family), 'agenda')) as { items: { tool: string }[] }).items.map((i) => i.tool);
+  assert.equal(READERS, 3);
+  for (const family of ['deepseek', 'openai']) {
+    assert.deepEqual(waiting(family), ['reading_context']);
+    assert.ok(call(w.as('reader', family), 'reading_submit', { reading: { ...reading, family } }).ok);
+    assert.deepEqual(waiting(family), [], 'a family that has read has nothing waiting');
+  }
+  assert.deepEqual(waiting('google'), ['reading_context'], 'two seats and a hand reading are not yet three seats');
+  assert.ok(call(w.as('reader', 'google'), 'reading_submit', { reading: { ...reading, family: 'google' } }).ok);
+  assert.deepEqual(waiting('llama'), [], 'three families have read through the seats: a fourth sleeps');
+  const p = prepare({ files: [{ path: 'rough.md', text: readFileSync(fixture('rough.md'), 'utf8') }], readings: ['claude', 'deepseek', 'openai', 'google'].map((family) => ({ ...reading, family })) });
+  assert.ok(!p.unread.some((u) => /two model families/.test(u)));
+});
+
+test('a model reads only de-identified passages; the names the workspace knows never reach it', () => {
+  const w = world();
+  const src = join(w.ws, 'sources', 'rough.md');
+  writeFileSync(src, `${readFileSync(src, 'utf8')}\nMary Lopez in the bursar's office (mary.lopez@college.example) wants it by spring.\n`);
+  writeFileSync(join(w.ws, 'people.json'), JSON.stringify({ holder: { name: 'Mary Lopez', role: 'Holder' }, tune: { students: { name: 'not a person' } } }));
+  writeFileSync(join(w.ws, 'agents', 'people.json'), JSON.stringify({ signers: ['russ@example.com'], keys: {} }));
+  const prompt = String((v(call(w.as('reader', 'deepseek'), 'reading_context')) as { prompt: string }).prompt);
+  assert.doesNotMatch(prompt, /Lopez|Mary|mary\.lopez|college\.example/);
+  assert.match(prompt, /\[NAME\]/);
+  assert.match(prompt, /^\[1\] /m, 'the description arrives as numbered passages');
+  assert.match(prompt, /"family": "deepseek"/, 'the schema around the passages is untouched');
+  assert.match(prompt, /bursar/, 'ordinary words survive');
 });

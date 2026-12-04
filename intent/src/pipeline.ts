@@ -8,8 +8,8 @@ import { settle as settleSheet, type Options, type Settled } from './interfaces.
 import type { OwnJourney } from './journeys.ts';
 import { sha256 } from './hash.ts';
 import { derive } from './derive.ts';
-import { diffReadings, same, words } from './diff.ts';
-import { checkReading, SLOTS, type Ballooned, type Question, type Reading, type Statement, type TitleBlock } from './frame.ts';
+import { corroborate, diffReadings, same, words } from './diff.ts';
+import { checkReading, SLOTS, type Ballooned, type Question, type Reading, type Sender, type Statement, type TitleBlock } from './frame.ts';
 import { checkPairings } from './gaps.ts';
 import { intake } from './intake/index.ts';
 import { shaped } from './questions.ts';
@@ -142,6 +142,17 @@ export interface Input {
   readonly people?: People;
   /** The factory spec sheet: which interfaces are switched on. */
   readonly options?: Options;
+  /**
+   * Who supplied each line of a source, by the source's path and the line's number, as the step that wrote the source
+   * recorded it. A person's statement from a recorded source names who from here alone, never from its words; a line
+   * of a recorded source that no one is recorded as supplying is not anyone's word.
+   */
+  readonly provenance?: Readonly<Record<string, Readonly<Record<string, readonly Sender[]>>>>;
+  /**
+   * Sources whose record of who said each line is missing or does not match them, by path, with why: no line of them
+   * is anyone's word. An intake source (intake-<form>.md) with no entry in `provenance` is treated the same way.
+   */
+  readonly unrecorded?: Readonly<Record<string, string>>;
 }
 
 /** How one person who will use the software is tuned: what they need for a journey to count as walked by them. */
@@ -160,10 +171,37 @@ export interface People {
 
 /** Where the factory writes clarifications it made on its own: read as its assumptions, never as the person's words. */
 export const CLARIFICATIONS = 'factory-clarifications.md';
-const fromFactory = (s: Statement): Statement =>
-  s.supplied.kind === 'person' && s.supplied.origin?.path === CLARIFICATIONS
-    ? { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `clarified by the factory (${CLARIFICATIONS}, line ${s.supplied.origin.line})` } }
-    : s;
+/**
+ * Sources named assumed-*.md hold what the factory took on without anyone choosing it (such as the intake's
+ * recommendations nobody touched): read, like clarifications, as its assumptions with their source, never as the person's words.
+ */
+export const isAssumedSource = (path: string): boolean => /^assumed-[^/\\]+\.md$/.test(path);
+const fromFactory = (s: Statement): Statement => {
+  if (s.supplied.kind !== 'person' || !s.supplied.origin) return s;
+  const { path, line } = s.supplied.origin;
+  if (path === CLARIFICATIONS) return { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `clarified by the factory (${CLARIFICATIONS}, line ${line})` } };
+  if (isAssumedSource(path)) return { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `assumed by the factory (${path}, line ${line})` } };
+  return s;
+};
+
+/** What the intake writes for the walk to read as what its senders said: never anyone's word without its record. */
+export const isIntakeSource = (path: string): boolean => /^intake-[^/\\]+\.md$/.test(path);
+
+const attribute =
+  (record: Input['provenance'], unrecorded: Input['unrecorded']) =>
+  (s: Statement): Statement => {
+    if (s.supplied.kind !== 'person' || !s.supplied.origin) return s;
+    const { path, line } = s.supplied.origin;
+    const lines = record?.[path];
+    const refused = unrecorded?.[path] ?? (!lines && isIntakeSource(path) ? 'no record of who said it is kept beside it' : undefined);
+    if (refused) return { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `${refused}: no one is on record as saying it (${path}, line ${line})` } };
+    if (!lines) return s;
+    const by = lines[String(line)];
+    if (!by?.length) return { ...s, state: 'assumed', supplied: { kind: 'derived', rule: `no one is recorded as supplying it (${path}, line ${line})` } };
+    // A name a person must confirm (mixed scripts, or a look-alike of another sender's) leaves the statement open.
+    const confirm = by.some((p) => p.check);
+    return { ...s, ...(confirm && s.state === 'confirmed' ? { state: 'open' as const } : {}), supplied: { ...s.supplied, by: by.map((p) => ({ name: p.name, email: p.email, ...(p.check ? { check: p.check } : {}) })) } };
+  };
 
 export function prepare(input: Input): Prepared {
   const model = intake(input.files);
@@ -205,7 +243,8 @@ export function prepare(input: Input): Prepared {
     const b = valid.find((r) => r.family === families[1])!;
     const d = diffReadings(a, b);
     statements.push(...d.agreed);
-    questions.push(...d.questions);
+    // Every family past the first two votes on what the first two split on: the synthesis of all the readings.
+    questions.push(...corroborate(d.questions, families.slice(2).map((f) => valid.find((r) => r.family === f)!)));
   }
 
   // Human terms, resolved without a model.
@@ -356,7 +395,7 @@ export function prepare(input: Input): Prepared {
 
   const untied = model.context.filter((t) => !hits.some((h) => t.includes(h.words)));
   const finalModel = end === model.end ? model : { ...model, end };
-  return { model: finalModel, title: resolveClashes(titleBlock(hits.map((h) => ({ term: h.term.term, choices: h.term.choices }))), asks, clashChoice), statements: assignBalloons(statements.map(fromFactory), input.prior), questions: shaped(remaining), unread, untied, instruments: { design: lexicon.version, roles: roles.version ?? 'unversioned' }, journeys: { accepted: [...(input.journeys?.accepted ?? [])].sort(), own: input.journeys?.own ?? [] }, people: input.people ?? {}, options: settleSheet(input.options) };
+  return { model: finalModel, title: resolveClashes(titleBlock(hits.map((h) => ({ term: h.term.term, choices: h.term.choices }))), asks, clashChoice), statements: assignBalloons(statements.map(fromFactory).map(attribute(input.provenance, input.unrecorded)), input.prior), questions: shaped(remaining), unread, untied, instruments: { design: lexicon.version, roles: roles.version ?? 'unversioned' }, journeys: { accepted: [...(input.journeys?.accepted ?? [])].sort(), own: input.journeys?.own ?? [] }, people: input.people ?? {}, options: settleSheet(input.options) };
 }
 
 /**

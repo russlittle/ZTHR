@@ -1,7 +1,7 @@
 /**
  * Configuration and secrets: every setting is declared once with its type, default and whether it is a secret;
- * the service reads them all at start and refuses to start when one is missing, malformed or unsafe for the
- * environment, saying which and why. Secrets are fetched by name and never logged; the inventory lists every
+ * the service reads them all at start and refuses to start when one is missing, malformed, fails its own check
+ * (one of a few choices, a range) or is unsafe for the environment, saying which and why. Secrets are fetched by name and never logged; the inventory lists every
  * setting and secret by name with where it is used and when each secret was last rotated, never a value.
  * Drift compares what an environment is running with what was declared and signed.
  */
@@ -15,6 +15,8 @@ export interface Setting {
   readonly secret?: boolean;
   readonly required?: boolean;
   readonly default?: string;
+  /** A rule every value must meet, in every environment (one of a few choices, a range): null when it does, else why not. */
+  readonly check?: (value: string) => string | null;
   /** Values this setting must never have in production (a debug flag, a test key prefix). */
   readonly unsafeInProduction?: (value: string) => string | null;
   /** Which features read it, for the inventory. */
@@ -54,7 +56,8 @@ function convert(s: Setting, raw: string): { value?: string | number | boolean |
       return { value: raw };
     case 'number': {
       const n = Number(raw);
-      return Number.isFinite(n) && raw.trim() !== '' ? { value: n } : { problem: `${s.name} must be a number, not "${raw}"` };
+      // A blank value never gets here: load treats it as unset.
+      return Number.isFinite(n) ? { value: n } : { problem: `${s.name} must be a number, not "${raw}"` };
     }
     case 'boolean':
       if (/^(true|1|yes|on)$/i.test(raw)) return { value: true };
@@ -63,7 +66,7 @@ function convert(s: Setting, raw: string): { value?: string | number | boolean |
     case 'url':
       try {
         const u = new URL(raw);
-        return /^https?:$/.test(u.protocol) ? { value: raw } : { problem: `${s.name} must be an http or https address` };
+        return ['http:', 'https:'].includes(u.protocol) ? { value: raw } : { problem: `${s.name} must be an http or https address` };
       } catch {
         return { problem: `${s.name} must be an address, like https://example.org` };
       }
@@ -96,6 +99,11 @@ export async function load(decl: readonly Setting[], env: Readonly<Record<string
     const c = convert(s, raw);
     if (c.problem) {
       problems.push(s.secret ? `${s.name} is not in the expected form` : c.problem);
+      continue;
+    }
+    const bad = s.check?.(raw);
+    if (bad) {
+      problems.push(s.secret && bad.includes(raw) ? `${s.name} is not in the expected form` : `${s.name} ${bad}`);
       continue;
     }
     if (o.production && s.unsafeInProduction) {

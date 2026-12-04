@@ -16,7 +16,17 @@ export interface HeaderOptions {
   /** Browser features this page needs (camera, microphone, geolocation); all others are switched off. */
   readonly features?: readonly string[];
   readonly hstsDays?: number;
+  /**
+   * Load nothing that is not named: default-src 'none', and each fetch directive only with the sources in `allow` (and
+   * the nonce), with no 'self' implied. For a page that knows exactly what it loads.
+   */
+  readonly only?: boolean;
+  /** A referrer policy stricter than the default, which sends other sites only the origin. */
+  readonly referrer?: 'no-referrer' | 'same-origin' | 'strict-origin-when-cross-origin';
 }
+
+const FETCH = ['script-src', 'style-src', 'img-src', 'connect-src', 'font-src', 'frame-src', 'media-src'] as const;
+const TAIL = ["object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'", 'upgrade-insecure-requests'];
 
 const FEATURES = ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'serial', 'bluetooth', 'display-capture', 'fullscreen', 'publickey-credentials-get'];
 
@@ -28,12 +38,16 @@ const SOURCE = /^[^\s;,]+$/;
 const NONCE = /^[A-Za-z0-9+/_-]+={0,2}$/;
 
 export function headers(o: HeaderOptions = {}): Record<string, string> {
-  if (o.nonce !== undefined && !NONCE.test(o.nonce)) throw new Error('a CSP nonce must be base64');
+  // An absent nonce stands in as a valid one, so only a nonce given and malformed is refused.
+  if (!NONCE.test(o.nonce ?? 'absent')) throw new Error('a CSP nonce must be base64');
   for (const xs of Object.values(o.allow ?? {})) for (const x of xs ?? []) if (!SOURCE.test(x)) throw new Error(`"${x}" is not a single CSP source`);
   const extra = (d: keyof NonNullable<HeaderOptions['allow']>) => (o.allow?.[d] ?? []).map((x) => ` ${x}`).join('');
+  const named = (d: (typeof FETCH)[number]) => [...(o.allow?.[d] ?? []), ...(d === 'script-src' && o.nonce ? [`'nonce-${o.nonce}'`] : [])];
   const csp = o.api
     ? "default-src 'none'; frame-ancestors 'none'"
-    : [
+    : o.only
+      ? ["default-src 'none'", ...FETCH.filter((d) => named(d).length).map((d) => `${d} ${named(d).join(' ')}`), ...TAIL].join('; ')
+      : [
         "default-src 'self'",
         `script-src 'self'${o.nonce ? ` 'nonce-${o.nonce}'` : ''}${extra('script-src')}`,
         `style-src 'self'${extra('style-src')}`,
@@ -42,22 +56,17 @@ export function headers(o: HeaderOptions = {}): Record<string, string> {
         `font-src 'self'${extra('font-src')}`,
         `frame-src ${o.allow?.['frame-src']?.join(' ') ?? "'none'"}`,
         `media-src 'self'${extra('media-src')}`,
-        "object-src 'none'",
-        "base-uri 'none'",
-        "form-action 'self'",
-        "frame-ancestors 'none'",
-        'upgrade-insecure-requests',
+        ...TAIL,
       ].join('; ');
-  const allowed = new Set(o.features ?? []);
   return {
     'content-security-policy': csp,
     'strict-transport-security': `max-age=${(o.hstsDays ?? 365) * 86400}; includeSubDomains`,
     'x-content-type-options': 'nosniff',
     'x-frame-options': 'DENY',
-    'referrer-policy': 'strict-origin-when-cross-origin',
+    'referrer-policy': o.referrer ?? 'strict-origin-when-cross-origin',
     'cross-origin-opener-policy': 'same-origin',
     'cross-origin-resource-policy': 'same-origin',
-    'permissions-policy': FEATURES.map((f) => `${f}=${allowed.has(f) ? '(self)' : '()'}`).join(', '),
+    'permissions-policy': FEATURES.map((f) => `${f}=${o.features?.includes(f) ? '(self)' : '()'}`).join(', '),
   };
 }
 
@@ -109,10 +118,4 @@ export function csrf(c: CsrfCheck, secret: string, origins: readonly string[]): 
   return null;
 }
 
-const safeOrigin = (u: string) => {
-  try {
-    return new URL(u).origin;
-  } catch {
-    return undefined;
-  }
-};
+const safeOrigin = (u: string) => (URL.canParse(u) ? new URL(u).origin : undefined);

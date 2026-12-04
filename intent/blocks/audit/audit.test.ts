@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { test } from 'node:test';
-import { Audit, AuditConflict, type AuditStore, type Entry, canonical, memoryAudit } from './index.ts';
+import { Audit, AuditConflict, type AuditStore, type Entry, FORGED, UNKEYED, canonical, check, macOf, memoryAudit, seal } from './index.ts';
 
 test('entries chain, and the whole chain verifies', async () => {
   const s = memoryAudit();
@@ -234,4 +234,89 @@ test('a writer that lost once is chained after the entry that won, with the same
   assert.deepEqual(mine.detail, { n: 1 });
   assert.deepEqual(s.entries.map((e) => e.target), ['first', 'second']);
   assert.equal(await a.verify(), null);
+});
+
+const KEY = Buffer.alloc(32, 0x5a);
+const ZERO = '0'.repeat(64);
+const at = new Date('2026-11-30T09:00:00Z');
+
+test('a keyed log: every entry carries the HMAC of its hash, and the chain verifies only with the key', async () => {
+  const s = memoryAudit();
+  const a = new Audit(s, { now: () => at, key: KEY });
+  await a.record({ actor: 'ana', action: 'update', target: 'x' });
+  await a.record({ actor: 'ben', action: 'delete', target: 'y' });
+  for (const e of s.entries) assert.equal(e.mac, createHmac('sha256', KEY).update(`audit:${e.hash}`).digest('hex'));
+  assert.equal(macOf(KEY, s.entries[0]!.hash), s.entries[0]!.mac);
+  assert.equal(await a.verify(), null);
+  const { mac: _m, ...unkeyed } = s.entries[0]!;
+  assert.equal(await new Audit(memoryAudit()).record({ actor: 'c', action: 'read', target: 'z' }).then((e) => e.mac), undefined, 'an unkeyed log writes no MAC');
+  const hash = createHash('sha256').update(canonical(Object.fromEntries(Object.entries(unkeyed).filter(([k]) => k !== 'hash')))).digest('hex');
+  assert.equal(hash, s.entries[0]!.hash, 'the MAC is not part of what is hashed');
+});
+
+test('planted: a keyed chain rebuilt without the key, or with another key, is refused at its first entry', async () => {
+  const s = memoryAudit();
+  const a = new Audit(s, { now: () => at, key: KEY });
+  for (let i = 0; i < 3; i++) await a.record({ actor: 'ana', action: 'update', target: String(i) });
+  const rebuild = (key?: Uint8Array) => {
+    const out: Entry[] = [];
+    for (const e of s.entries) out.push(seal(out.at(-1), { actor: e.actor, action: e.action === 'update' && e.target === '1' ? 'read' : e.action, target: e.target }, new Date(e.at), key));
+    return out;
+  };
+  assert.equal(UNKEYED, 'it carries no MAC: anyone who can write the store could have written it');
+  assert.equal(FORGED, "its MAC is not the writer's: the chain was rebuilt without the key");
+  assert.deepEqual(check(rebuild(), { key: KEY }), { at: 1, why: UNKEYED });
+  assert.deepEqual(check(rebuild(Buffer.alloc(32, 1)), { key: KEY }), { at: 1, why: FORGED });
+  assert.equal(check(rebuild()), null, 'without the key a rebuilt chain holds: this is what the key is for');
+  assert.equal(check(rebuild(KEY), { key: KEY }), null, 'only the key holder can rebuild it');
+  const short = s.entries.map((e, i) => (i === 1 ? { ...e, mac: e.mac!.slice(0, 10) } : e));
+  assert.deepEqual(check(short, { key: KEY }), { at: 2, why: FORGED }, 'a MAC of the wrong length is refused, not thrown on');
+  const odd = s.entries.map((e, i) => (i === 2 ? { ...e, mac: 'z'.repeat(64) } : e));
+  assert.deepEqual(check(odd, { key: KEY }), { at: 3, why: FORGED });
+  const verifyWith = new Audit({ ...s, range: async () => rebuild() }, { key: KEY });
+  assert.deepEqual(await verifyWith.verify(), { at: 1, why: UNKEYED }, 'verify uses the key it was given');
+  assert.equal(await new Audit({ ...s, range: async () => rebuild() }).verify(), null);
+});
+
+test('with a key, the MAC is checked before the link and the content: an entry without it says nothing', () => {
+  const e1 = seal(undefined, { actor: 'a', action: 'update', target: 'x' }, at, KEY);
+  const e2 = seal(e1, { actor: 'a', action: 'update', target: 'y' }, at, KEY);
+  const { mac: _m, ...bare } = e2;
+  assert.deepEqual(check([e1, { ...bare, prev: ZERO, target: 'changed' }], { key: KEY }), { at: 2, why: UNKEYED });
+  assert.deepEqual(check([e1, { ...e2, prev: ZERO }], { key: KEY }), { at: 2, why: 'it does not follow the entry before it' });
+  assert.deepEqual(check([e1, { ...e2, target: 'changed' }], { key: KEY }), { at: 2, why: 'its content was changed after it was written' });
+  assert.deepEqual(check([e1, { ...e2, n: 3 }], { key: KEY }), { at: 3, why: 'entry 2 is missing' });
+});
+
+test('seal and check work in step, with no store: numbered, dated, chained from 64 zeros, published heads held', () => {
+  const detail: Record<string, unknown> = { when: new Date('2026-01-01T00:00:00Z'), gone: undefined, n: 1 };
+  const e1 = seal(undefined, { actor: 'ana', action: 'update', target: 'x', onBehalfOf: 'cy', sensitivity: 'health', reason: 'r', detail }, at);
+  detail['n'] = 2;
+  assert.deepEqual(e1.detail, { when: '2026-01-01T00:00:00.000Z', n: 1 }, 'the detail is kept as stored JSON, and the caller changing it later changes nothing');
+  assert.equal(e1.n, 1);
+  assert.equal(e1.prev, ZERO);
+  assert.equal(e1.at, '2026-11-30T09:00:00.000Z');
+  assert.equal(e1.mac, undefined);
+  assert.deepEqual([e1.onBehalfOf, e1.sensitivity, e1.reason], ['cy', 'health', 'r']);
+  const e2 = seal(e1, { actor: 'ben', action: 'read', target: 'x' }, at);
+  assert.deepEqual([e2.n, e2.prev], [2, e1.hash]);
+  assert.ok(!('onBehalfOf' in e2) && !('sensitivity' in e2) && !('reason' in e2) && !('detail' in e2));
+  assert.equal(check([e1, e2]), null);
+  assert.equal(check([]), null);
+  assert.equal(check([e1, e2], { published: { n: 2, hash: e2.hash } }), null);
+  assert.deepEqual(check([e1, e2], { published: { n: 1, hash: ZERO } }), { at: 1, why: 'it differs from the published head' });
+  assert.deepEqual(check([e1], { published: { n: 2, hash: e2.hash } }), { at: 2, why: 'the published head is entry 2, but the log ends at 1' });
+});
+
+test('record takes the detail as it was when called, even if the caller changes it before the entry is written', async () => {
+  const s = memoryAudit();
+  const a = new Audit(s, { now: () => at });
+  const detail: Record<string, unknown> = { n: 1 };
+  const first = a.record({ actor: 'a', action: 'update', target: 'x' });
+  const second = a.record({ actor: 'a', action: 'update', target: 'y', detail });
+  detail['n'] = 2;
+  await Promise.all([first, second]);
+  assert.deepEqual(s.entries[1]!.detail, { n: 1 });
+  const plain = a.record({ actor: 'a', action: 'update', target: 'z' });
+  assert.ok(!('detail' in (await plain)), 'no detail given, none kept');
 });

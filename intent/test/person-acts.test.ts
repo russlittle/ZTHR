@@ -5,8 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { agentsCli } from '../src/agents/cli.ts';
@@ -16,6 +15,7 @@ import { actTextOf, decisionOn, decisionText, ledgerOf, nextPrev, propose, propo
 import { commitSignature, parseKey, verify } from '../src/governance/sshsig.ts';
 import { init } from '../src/workspace.ts';
 import { testKey, type TestKey } from './governance-kit.ts';
+import { tempDir } from './tmp-dirs.ts';
 
 const fixture = (n: string) => new URL(`fixtures/${n}`, import.meta.url).pathname;
 const EMAIL = 'russ@example.com';
@@ -40,13 +40,13 @@ function quietly<T>(f: () => T): { result: T; out: string; stdout: string } {
 const sshKeygen = spawnSync('ssh-keygen', ['-?'], { encoding: 'utf8' }).error ? 'ssh-keygen is not installed' : false;
 
 function setup(keys: TestKey[] = [testKey()]) {
-  const ws = mkdtempSync(join(tmpdir(), 'zthr-acts-'));
+  const ws = tempDir('zthr-acts-');
   init(ws, [fixture('rough.md')]);
   const l = ledgerOf(ws);
   writeFileSync(join(l.dir, 'people.json'), JSON.stringify({ signers: [EMAIL], keys: { [EMAIL]: keys.map((k) => k.line) } }));
   const p = propose(l, operator, 'production', 'Release the bills page', 'canary held for two hours', { change: 'c-0000000001' });
   const sigFile = (text: string, k: TestKey, ns = 'zthr-intent') => {
-    const f = join(mkdtempSync(join(tmpdir(), 'zthr-sig-')), 'act.txt.sig');
+    const f = join(tempDir('zthr-sig-'), 'act.txt.sig');
     writeFileSync(f, k.sign(text, ns));
     return f;
   };
@@ -144,7 +144,7 @@ test('a signature from ssh-keygen itself verifies, and so does a commit git sign
 
 test('what this verifier signs in tests, ssh-keygen accepts: the format is the real one', { skip: sshKeygen }, () => {
   const k = testKey();
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-interop-'));
+  const dir = tempDir('zthr-interop-');
   writeFileSync(join(dir, 'act.txt'), 'zthr person act\ninterop\n');
   writeFileSync(join(dir, 'act.txt.sig'), k.sign('zthr person act\ninterop\n', 'zthr-intent'));
   writeFileSync(join(dir, 'allowed'), `p@zthr namespaces="zthr-intent" ${k.line}\n`);
@@ -158,11 +158,11 @@ test('a security key counts only when it was touched', () => {
   assert.ok(verify('act', touched.sign('act', 'zthr-intent'), 'zthr-intent', [touched.pub]).ok);
   const v = verify('act', untouched.sign('act', 'zthr-intent'), 'zthr-intent', [untouched.pub]);
   assert.ok(!v.ok && /not touched/.test(v.why));
-  assert.equal(proposals(ledgerOf(mkdtempSync(join(tmpdir(), 'zthr-empty-')))).length, 0);
+  assert.equal(proposals(ledgerOf(tempDir('zthr-empty-'))).length, 0);
 });
 
 test('end to end with ssh-keygen: the act printed, signed by a person’s real key, and accepted', { skip: sshKeygen }, () => {
-  const dir = mkdtempSync(join(tmpdir(), 'zthr-e2e-'));
+  const dir = tempDir('zthr-e2e-');
   const key = join(dir, 'zthr_signing');
   assert.equal(spawnSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'russ', '-f', key]).status, 0);
   const s = setup([]);

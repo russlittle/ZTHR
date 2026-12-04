@@ -17,8 +17,9 @@
     "gates": "node tools/gates.ts",
     "person-signed": "node tools/goalposts.ts",
     "live-rules": "node tools/live-rules.ts --expect ../control/live-rules.json",
-    "verify": "npm run typecheck && npm test && npm run gates && npm run build -- --out ../.site-check && npm run build -- --out ../.site-check-open --open",
+    "verify": "npm run typecheck && npm run tmp-hygiene -- --suite intent && npm run gates && npm run build -- --out ../.site-check && npm run build -- --out ../.site-check-open --open",
     "secrets": "node tools/secret-scan.ts",
+    "tmp-hygiene": "node tools/tmp-hygiene.ts",
     "build": "node tools/build-site.ts"
   },
   "devDependencies": {

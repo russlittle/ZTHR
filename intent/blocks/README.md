@@ -4,8 +4,13 @@ Known-good code for the parts almost every app needs and most apps get wrong, so
 the AI designs only what is different. Each block is plain TypeScript with no dependencies, takes its clock and its
 randomness as arguments so every behaviour is testable, and ships with its tests.
 
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8624<!-- /fact --> tests between them:
+<<<<<<< HEAD
+<!-- fact:blocks.count -->318<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->318<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+=======
+<!-- fact:blocks.count -->318<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->318<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+>>>>>>> origin/cpl-web
 
 <!-- gen:blocks-here -->
 | Block | What it holds | Tests |
@@ -29,7 +34,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [ratelimit](ratelimit/index.ts) | Token buckets per key that say how long to wait, and failure counts that slow only mistakes, with bounded memory | 13 |
 | [uploadsafe](uploadsafe/index.ts) | Names a client could not hold refused before any bytes are kept, size limits, the real type read from the first bytes, and signs of student details in text counted, never quoted | 18 |
 | [validate](validate/index.ts) | One schema per input and one error format: every problem at once, each with its path and a message, as problem details for APIs and field errors for forms | 26 |
-| [config](config/index.ts) | Typed settings and secrets by name, refusing to start when one is missing or unsafe, an inventory that never shows a value, rotation dates and drift | 7 |
+| [config](config/index.ts) | Typed settings and secrets by name, refusing to start when one is missing or unsafe, an inventory that never shows a value, rotation dates and drift | 22 |
 | [observe](observe/index.ts) | Structured logs redacted where written, errors grouped by kind and place, metrics with percentiles, and traces carried through async work | 32 |
 | [health](health/index.ts) | Readiness with deadlines, the running version, graceful drain on shutdown, maintenance windows, the environment badge and the status model | 5 |
 | [jobs](jobs/index.ts) | A queue with jittered retries, dead letters and replay, keyed jobs, long tasks with progress and cancel, checkpointed backfills with a dry run, and cron | 24 |
@@ -38,7 +43,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [rbac](rbac/index.ts) | Roles and grants declared once, narrowed by record rules, refusals that win, and the same evaluator explaining every decision and filtering lists | 15 |
 | [secheaders](secheaders/index.ts) | Strict browser headers with script nonces and features off by default, session cookie attributes, and cross-site request checks | 12 |
 | [apikeys](apikeys/index.ts) | Scoped API keys shown once and kept as hashes, found by prefix, rotated with an overlap, expired and revoked | 12 |
-| [accounts](accounts/index.ts) | Sign-up with confirmation, sign-in, single-use password resets, organisations and invitations, a role switcher, deactivation and offboarding, and time-boxed act-as and break-glass that are recorded and announced | 46 |
+| [accounts](accounts/index.ts) | Sign-up with confirmation, sign-in, single-use password resets, organisations and invitations, a role switcher, deactivation and offboarding, and time-boxed act-as and break-glass that are recorded and announced | 104 |
 | [sessions](sessions/index.ts) | Sessions with idle and absolute limits and a warning before expiry, ending all sessions, TOTP enrolment and checking (RFC 6238, no replay) and single-use recovery codes | 22 |
 | [oidc](oidc/index.ts) | OpenID Connect sign-in: state, nonce and PKCE, a JWKS cache, and ID token checks (RS256/ES256 only; issuer, audience, expiry, nonce) | 17 |
 | [webhooks](webhooks/index.ts) | Inbound webhooks believed only when signed, recent and not seen before; outbound delivery signed, retried with backoff, parked with the last answer, replayable, with failing endpoints paused | 32 |
@@ -119,7 +124,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [iam-policy](iam-policy/index.ts) | Policy evaluation as AWS IAM does it: explicit deny wins, wildcards, conditions and IP ranges, and policies validated | 40 |
 | [identity-brokering](identity-brokering/index.ts) | Sign-in through other identity providers, with account linking that refuses pre-hijack and issuer mix-up, role mapping and unlinking | 16 |
 | [columnar-agg](columnar-agg/index.ts) | A small column store: filters, group-by, approximate distinct counts and time rollups corrected for late data | 16 |
-| [access-policy](access-policy/index.ts) | Forward-auth rules: paths normalised and double encoding refused, hosts and address ranges, a guard on slow patterns, and every decision explained | 51 |
+| [access-policy](access-policy/index.ts) | Forward-auth rules: paths normalised and double encoding refused, hosts and address ranges, a guard on slow patterns, and every decision explained | 52 |
 | [email-threading](email-threading/index.ts) | Mail threads by the JWZ method, base subjects (RFC 5256), encoded words (RFC 2047), auto-reply rules (RFC 3834) and reply headers | 17 |
 | [login-flows](login-flows/index.ts) | Declared login flows with step-up, required actions, brute-force lockout, and failures that never say whether an account exists | 17 |
 | [stats-basic](stats-basic/index.ts) | Descriptive statistics and quantiles, common distributions, t and chi-square tests, confidence intervals, effect sizes and power | 20 |
@@ -260,7 +265,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [rate-plans](rate-plans/index.ts) | Rate limits by plan: bursts, route costs, windows, concurrency, cooldowns, fair shares and quota overage | 14 |
 | [wiki-links](wiki-links/index.ts) | Wiki links read into a graph with backlinks, orphans and broken links, and renames planned and rewritten | 13 |
 | [tax-engine](tax-engine/index.ts) | Tax by dated rules for place, category and customer: stacking levels, inclusive or exclusive prices, reverse charge, exemptions, rounding and withholding | 17 |
-| [ocs-share-api](ocs-share-api/index.ts) | Nextcloud's sharing API (OCS v1 and v2, XML or JSON) over grants, with permissions held to what a file or link may carry | 16 |
+| [ocs-share-api](ocs-share-api/index.ts) | Nextcloud's sharing API (OCS v1 and v2, XML or JSON) over grants, with permissions held to what a file or link may carry | 47 |
 | [carddav](carddav/index.ts) | A CardDAV server (RFC 6352): vCards read and written, address book queries and multiget | 16 |
 | [rich-text-doc](rich-text-doc/index.ts) | A rich-text document model as ProseMirror has it: schemas, positions, steps that map and invert, and HTML in and out | 21 |
 | [rich-text-collab](rich-text-collab/index.ts) | Collaborative rich-text editing: a central authority, steps rebased, selections mapped, and undo and redo per person | 15 |
@@ -325,8 +330,9 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [deidentify](deidentify/index.ts) | Free text cleared of a person's known identifiers in every variant (case, accents, spacing, possessives, initials, digit groupings) and of patterns nobody listed, counted by category without the values, split into numbered passages, and proved clean by an independent leak check | 17 |
 | [textfile](textfile/index.ts) | Any standard text file read from its bytes (.docx, .odt, .rtf, PDF, plain text or Markdown in UTF-8, UTF-16 or Windows-1252) as paragraphs with headings and lists, plain text, and an escaped rendering exactly as received, with its SHA-256 | 16 |
 | [docx-write](docx-write/index.ts) | Word documents written directly: built-in heading styles, real bulleted and numbered lists, tables with repeating header rows and captions, form fields, images that must have alt text, and the language and document properties set | 10 |
-| [factory-intake](factory-intake/index.ts) | One page a product's people fill in for the factory: every question pre-answered with the recommendation, sections to forward, questions handed to a named person, drafts, every reply checked the same way on the page and where it lands, and written back as a source the walk reads | 17 |
+| [factory-intake](factory-intake/index.ts) | One page a product's people fill in for the factory: every question pre-answered with the recommendation, sections to forward, questions handed to a named person, drafts, every reply checked the same way on the page and where it lands, and written back as two sources the walk reads: what each sender chose, as theirs and in their name, and what nobody chose, as the factory's assumptions. A sender is the name and email they typed, not an authenticated identity | 24 |
 | [people](people/index.ts) | The admin surface every product carries for its own people: invite by address with a role and areas, pause, resume, make admin, close for good, switch Report a problem, and a roster of who invited whom, what changed and last sign-in | 14 |
+| [fairness](fairness/index.ts) | Fairness checks a person can read: counterfactual re-scoring when identifying details change and outcome rates across groups with small-group suppression | 10 |
 <!-- /gen -->
 
 ```mermaid

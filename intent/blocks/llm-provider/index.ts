@@ -194,6 +194,45 @@ export function extractJson(text: string): unknown {
   throw new SyntaxError('the reply is not JSON');
 }
 
+/**
+ * The first JSON object anywhere in model text: in the first fenced block if there is one, otherwise in the text,
+ * from the first "{" to the furthest "}" that still parses. For replies that wrap their answer in prose, which
+ * extractJson refuses. Undefined when no object parses; a list is not an object. Parsed like safeJson.
+ */
+function scanFirstObject(candidate: string): Record<string, unknown> | undefined {
+  // One linear pass pairs each "{" with its matching "}" outside strings; at most N/2 pairs exist.
+  const stack: number[] = [];
+  const pairs: [number, number][] = [];
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < candidate.length; i++) {
+    const ch = candidate.charCodeAt(i);
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === 92 /* \ */) esc = true;
+      else if (ch === 34 /* " */) inStr = false;
+      continue;
+    }
+    if (ch === 34 /* " */) inStr = true;
+    else if (ch === 123 /* { */) stack.push(i);
+    else if (ch === 125 /* } */ && stack.length) pairs.push([stack.pop()!, i]);
+  }
+  pairs.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  for (const [start, end] of pairs) {
+    try { return safeJson(candidate.slice(start, end + 1)) as Record<string, unknown>; } catch { /* try next */ }
+  }
+  return undefined;
+}
+
+export function firstJsonObject(text: string): Record<string, unknown> | undefined {
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text)?.[1];
+  for (const candidate of fenced === undefined ? [text] : [fenced, text]) {
+    const obj = scanFirstObject(candidate);
+    if (obj !== undefined) return obj;
+  }
+  return undefined;
+}
+
 const NAME = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export function checkRequest(req: LlmRequest): void {

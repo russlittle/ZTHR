@@ -157,3 +157,52 @@ export function diffReadings(a: Reading, b: Reading): DiffResult {
 
   return { agreed, questions };
 }
+
+/** What a reading says in one slot, in the words a diff question offers as its choices. */
+function said(r: Reading, q: Question): string[] {
+  switch (q.slot) {
+    case 'problem':
+      return [r.problem];
+    case 'why':
+      return [r.why];
+    case 'outcome':
+      return [...r.outcomes];
+    case 'constraints':
+      return [...r.constraints];
+    case 'nonGoals':
+      return [...r.nonGoals];
+    case 'people':
+      return r.people.map((p) => `${p.name} (${p.side === 'primary' ? 'who it is for' : 'on the other side'})`);
+    case 'measures':
+      return q.tolerates !== undefined ? r.measures.filter((m) => same(m.text, q.tolerates!)).map((m) => m.tolerance) : r.measures.map((m) => `${m.text} (${m.tolerance})`);
+    default:
+      return [];
+  }
+}
+
+/**
+ * The synthesis across every further family: each reading past the first two is a vote on the questions their diff
+ * raised. Each option shows every family whose reading gave it. Where a choice of one has a clear majority, the
+ * majority is recommended and says so; it is still only a recommendation, and a tie recommends nothing new. Still no
+ * model judges: a vote is the same word-overlap test the diff itself uses.
+ */
+export function corroborate(questions: readonly Question[], further: readonly Reading[]): Question[] {
+  if (!further.length) return [...questions];
+  return questions.map((q) => {
+    if (q.origin !== 'diff' || !q.choices?.length || !q.suggest) return q;
+    const from: Record<string, string[]> = {};
+    for (const c of q.choices) from[c] = [...(q.suggest.from?.[c] ?? [])];
+    for (const r of further) {
+      const words_ = said(r, q);
+      for (const c of q.choices) if (words_.some((w) => w.trim() && same(c, w)) && !from[c]!.includes(r.family)) from[c]!.push(r.family);
+    }
+    // The diff always compares two families; every further reading is one more.
+    const all = 2 + further.length;
+    if (q.answer?.kind === 'multi') return { ...q, suggest: { ...q.suggest, from, why: `${q.suggest.why} ${all} families read your words; beside each is every one that found it.` } };
+    const ranked_ = q.choices.map((c) => ({ c, n: from[c]!.length })).sort((x, y) => y.n - x.n);
+    const top = ranked_[0]!;
+    const next = ranked_[1]?.n ?? 0;
+    if (top.n > next && top.n >= 2) return { ...q, suggest: { picks: [top.c], why: `${top.n} of ${all} families read it this way (${from[top.c]!.join(', ')}). The majority is recommended; pick another if that is what you meant.`, from } };
+    return { ...q, suggest: { ...q.suggest, from } };
+  });
+}

@@ -76,34 +76,36 @@ export function scanRepo(root: string): Finding[] {
   for (const f of files(root)) out.push(...scan(readFileSync(f, 'utf8'), relative(root, f)));
   // The history is streamed through a temporary file and read in chunks: its patch text outgrows any in-memory buffer.
   const tmp = mkdtempSync(join(tmpdir(), 'secret-scan-'));
-  const log = join(tmp, 'history.patch');
-  let fd = openSync(log, 'w');
   try {
-    execFileSync('git', ['-C', root, 'log', '--all', '-p', '--no-color', '--no-renames', '--format=commit %H'], { stdio: ['ignore', fd, 'ignore'] });
-  } catch {
+    const log = join(tmp, 'history.patch');
+    let fd = openSync(log, 'w');
+    try {
+      execFileSync('git', ['-C', root, 'log', '--all', '-p', '--no-color', '--no-renames', '--format=commit %H'], { stdio: ['ignore', fd, 'ignore'] });
+    } catch {
+      closeSync(fd);
+      return [...out, { where: 'git history', line: 0, shape: 'history could not be read, so it was not checked' }];
+    }
     closeSync(fd);
+    let commit = '';
+    const take = (line: string) => {
+      if (line.startsWith('commit ')) commit = line.slice(7, 19);
+      else if (line.startsWith('+') && !line.startsWith('+++')) for (const f of scan(line.slice(1), `history ${commit}`)) out.push({ ...f, line: 0 });
+    };
+    fd = openSync(log, 'r');
+    const buf = Buffer.alloc(8 * 1024 * 1024);
+    const text = new StringDecoder('utf8');
+    let rest = '';
+    for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0; ) {
+      const lines = (rest + text.write(buf.subarray(0, n))).split('\n');
+      rest = lines.pop() ?? '';
+      lines.forEach(take);
+    }
+    rest += text.end();
+    if (rest) take(rest);
+    closeSync(fd);
+  } finally {
     rmSync(tmp, { recursive: true, force: true });
-    return [...out, { where: 'git history', line: 0, shape: 'history could not be read, so it was not checked' }];
   }
-  closeSync(fd);
-  let commit = '';
-  const take = (line: string) => {
-    if (line.startsWith('commit ')) commit = line.slice(7, 19);
-    else if (line.startsWith('+') && !line.startsWith('+++')) for (const f of scan(line.slice(1), `history ${commit}`)) out.push({ ...f, line: 0 });
-  };
-  fd = openSync(log, 'r');
-  const buf = Buffer.alloc(8 * 1024 * 1024);
-  const text = new StringDecoder('utf8');
-  let rest = '';
-  for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0; ) {
-    const lines = (rest + text.write(buf.subarray(0, n))).split('\n');
-    rest = lines.pop() ?? '';
-    lines.forEach(take);
-  }
-  rest += text.end();
-  if (rest) take(rest);
-  closeSync(fd);
-  rmSync(tmp, { recursive: true, force: true });
   return out;
 }
 

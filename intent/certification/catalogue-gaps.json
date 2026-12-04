@@ -1,0 +1,221 @@
+{
+  "schema": "zthr-catalogue-gaps/1",
+  "computedBy": "intent certify check --write-gaps",
+  "counts": {
+    "blocks": 0,
+    "parts": 30
+  },
+  "blocks": [],
+  "parts": [
+    {
+      "name": "Light and dark modes",
+      "catalogue": "catalog/delight.json#visual",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "High contrast",
+      "catalogue": "catalog/delight.json#visual",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Design languages",
+      "catalogue": "catalog/delight.json#visual",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Layouts",
+      "catalogue": "catalog/delight.json#visual",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Density",
+      "catalogue": "catalog/delight.json#visual",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Brand themes",
+      "catalogue": "catalog/delight.json#visual",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Personal settings",
+      "catalogue": "catalog/delight.json#visual",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Styles",
+      "catalogue": "catalog/delight.json#visual",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Palettes",
+      "catalogue": "catalog/delight.json#visual",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Two-family parse and diff",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Gap checks",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Read-back",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Assembly preview",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Connection graph",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Outcomes and measures",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Held-out sets",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Decision tables",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "State machines",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Independent second implementation",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Incremental certification",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Normaliser and phrasing fuzzer",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Red team",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Nightly scanner",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Knowledge bundle",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Chat context engine",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Audience profile",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Low vision mode",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Density budget",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Preference signals",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    },
+    {
+      "name": "Design lexicon",
+      "catalogue": "catalog/intent.json#parts",
+      "coverage": "none",
+      "names": [],
+      "why": "names no catalogued block"
+    }
+  ]
+}

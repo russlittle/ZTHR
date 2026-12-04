@@ -39,7 +39,7 @@ jobs:
           node-version: 22
 
       - name: The supply-chain tools' own tests
-        run: node --test tools/supply/*.test.ts
+        run: node intent/tools/tmp-hygiene.ts --cwd . 'tools/supply/*.test.ts'
 
       - name: SBOMs, one per npm project
         run: node tools/supply/sbom.ts --out supply-out | tee -a "$GITHUB_STEP_SUMMARY"

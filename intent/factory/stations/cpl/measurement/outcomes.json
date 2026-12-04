@@ -1,0 +1,1503 @@
+{
+ "schema": "zthr-outcome-map/1",
+ "outcomes": [
+  {
+   "balloon": 3,
+   "outcome": "A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "M",
+     "because": "the low vision journey proves it"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "M",
+     "because": "the another language journey proves it"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:a-student-tells-their-story-in-their-own-words-a"
+   ]
+  },
+  {
+   "balloon": 4,
+   "outcome": "Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "M",
+     "because": "the low vision journey proves it"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "M",
+     "because": "the another language journey proves it"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:everything-faculty-mentors-the-office-of-prior-l",
+    "M:138",
+    "M:144"
+   ]
+  },
+  {
+   "balloon": 5,
+   "outcome": "A student enters the essay as typed or pasted text, or uploads any standard text file (Word, PDF, rich text, Markdown, OpenDocument or plain text), and sees it shown back exactly as received",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "M",
+     "because": "the missing input journey proves it"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:a-student-enters-the-essay-as-typed-or-pasted-te"
+   ]
+  },
+  {
+   "balloon": 6,
+   "outcome": "The essay is shown decomposed, passage by passage, into learning (knowledge, skills, abilities) and experience (what was done, where, for how long), so everyone can see what can earn credit and what is context",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "R",
+     "because": "it says \"consent\""
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "M",
+     "because": "the missing input journey proves it"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:the-essay-is-shown-decomposed-passage-by-passage"
+   ]
+  },
+  {
+   "balloon": 7,
+   "outcome": "A mapping layer lines up the learning against different programs and courses side by side, showing the outcomes each piece of learning meets and the gaps it leaves",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:a-mapping-layer-lines-up-the-learning-against-di"
+   ]
+  },
+  {
+   "balloon": 8,
+   "outcome": "Learning can be put together as one holistic package for credit across several courses as part of a continuing education program, moving through evaluation, award, forms and the student information system as one request with its parts kept separate",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:learning-can-be-put-together-as-one-holistic-pac",
+    "M:144"
+   ]
+  },
+  {
+   "balloon": 9,
+   "outcome": "One clear rubric, tied directly to the program and course curriculum, is used by everyone who judges a request",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:one-clear-rubric-tied-directly-to-the-program-an"
+   ]
+  },
+  {
+   "balloon": 10,
+   "outcome": "When the university turns on the AI review tier, the essay is stripped of identifying details by plain code, decomposed by three models from different families, aligned with program and course outcomes, and scored against the rubric",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:when-the-university-turns-on-the-ai-review-tier-",
+    "M:144"
+   ]
+  },
+  {
+   "balloon": 11,
+   "outcome": "Every AI claim cites the exact essay passages it rests on, and plain code rejects any answer whose citations or outcomes do not exist or whose scores fall outside the rubric",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:every-ai-claim-cites-the-exact-essay-passages-it"
+   ]
+  },
+  {
+   "balloon": 12,
+   "outcome": "All three AI scores are shown side by side; if they disagree by more than an agreed amount the review reruns, and a remaining split is shown as a split",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:all-three-ai-scores-are-shown-side-by-side-if-th",
+    "M:144"
+   ]
+  },
+  {
+   "balloon": 13,
+   "outcome": "The evaluator sees the essay, its decomposition, the mapping, evidence, degree plan and any AI review side by side, interviews the student in real time, and submits a recommendation report that starts pre-filled and cannot be sent without every required section",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:the-evaluator-sees-the-essay-its-decomposition-t",
+    "M:138",
+    "M:144"
+   ]
+  },
+  {
+   "balloon": 14,
+   "outcome": "The faculty committee approves, changes or declines recommendations and packages, one or many at a time, sets level, liberal arts status, General Education status and placement in the degree, and the reasons are kept",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:the-faculty-committee-approves-changes-or-declin",
+    "M:138",
+    "M:144"
+   ]
+  },
+  {
+   "balloon": 15,
+   "outcome": "Anyone entitled to see a decision can see why every number is what it is",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:anyone-entitled-to-see-a-decision-can-see-why-ev"
+   ]
+  },
+  {
+   "balloon": 16,
+   "outcome": "Every view, change and decision is recorded with who, when and why in a log nobody can edit or delete",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:every-view-change-and-decision-is-recorded-with-"
+   ]
+  },
+  {
+   "balloon": 17,
+   "outcome": "Every recommendation, AI and human, every version, is stored with the rubric and curriculum version it used",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:every-recommendation-ai-and-human-every-version-",
+    "M:139"
+   ]
+  },
+  {
+   "balloon": 18,
+   "outcome": "The tool produces every form needed to process an award: the student request, the evaluator report, the committee decision, the award notice with the transfer notice, the fee notice, the appeal form and the registrar record",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "M",
+     "because": "the missing input journey proves it"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:the-tool-produces-every-form-needed-to-process-a",
+    "M:144"
+   ]
+  },
+  {
+   "balloon": 19,
+   "outcome": "An outbound API sends awarded credit to the student information system (Banner today): title, credits, level, liberal arts status, General Education category, placement, term and SUNY source and method, sent once, retried safely, confirmed back and logged",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "M",
+     "because": "the missing input journey proves it"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:an-outbound-api-sends-awarded-credit-to-the-stud"
+   ]
+  },
+  {
+   "balloon": 20,
+   "outcome": "The student can see where the request stands at every step",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:the-student-can-see-where-the-request-stands-at-"
+   ]
+  },
+  {
+   "balloon": 21,
+   "outcome": "Every open request, past report and committee decision in Lotus Notes is carried over with its history before Notes is turned off",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:every-open-request-past-report-and-committee-dec",
+    "M:144"
+   ]
+  },
+  {
+   "balloon": 22,
+   "outcome": "The yearly SUNY credit for prior learning inventory is produced from the system",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:the-yearly-suny-credit-for-prior-learning-invent"
+   ]
+  },
+  {
+   "balloon": 23,
+   "outcome": "Awarded credit is in place when the student starts their program, so they begin already part of the way there",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:awarded-credit-is-in-place-when-the-student-star"
+   ]
+  },
+  {
+   "balloon": 24,
+   "outcome": "Each request is matched to a faculty reviewer in the right discipline who receives only the knowledge to be assessed, never the student's identity, until the blind score is recorded",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:each-request-is-matched-to-a-faculty-reviewer-in"
+   ]
+  },
+  {
+   "balloon": 25,
+   "outcome": "Three models from different families deconstruct the essay and three review it, cheap by default and upgradeable seat by seat",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:three-models-from-different-families-deconstruct",
+    "M:144"
+   ]
+  },
+  {
+   "balloon": 26,
+   "outcome": "Models, thresholds, rubrics, curricula, matching, steps, forms, sign-in, storage, email and the student information system connection are all configurable without code changes",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "a measure holds it to a time"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:models-thresholds-rubrics-curricula-matching-ste",
+    "M:138",
+    "M:141"
+   ]
+  },
+  {
+   "balloon": 27,
+   "outcome": "The same code runs on Google Cloud and on Microsoft Azure, with Entra ID sign-in, Outlook and Teams notices, Word and PDF forms, Azure or Google model seats, and Banner as the student information system",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "M",
+     "because": "the take back journey proves it"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:the-same-code-runs-on-google-cloud-and-on-micros"
+   ]
+  },
+  {
+   "balloon": 28,
+   "outcome": "A fully working copy with sample programs, students and essays runs on our server for review, and a download sets it up in SUNY Empire's own Azure subscription to run and test",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "M",
+     "because": "the first time journey proves it"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "M",
+     "because": "the refusal journey proves it"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "M",
+     "because": "the returning journey proves it"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "M",
+     "because": "the other side journey proves it"
+    }
+   ],
+   "criteria": [
+    "J:a-fully-working-copy-with-sample-programs-studen",
+    "M:144"
+   ]
+  }
+ ]
+}

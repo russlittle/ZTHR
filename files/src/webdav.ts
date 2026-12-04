@@ -4,6 +4,7 @@
  * Each answer carries the properties clients read to sync: ids, etags, permission letters, sizes, checksums.
  */
 import { DAV, child, depth as depthOf, destination as davDestination, el, encodePath, httpDate, ifHolds, ifTokens, keyOf, multistatus, netPropChanges, overwrite as overwriteOf, parseIf, parseXml, propfindRequest, proppatchOps, timeout, type Out, type PropRequest } from '../../intent/blocks/dav/index.ts';
+import { WebdavProps, type Context as DavContext } from '../../intent/blocks/webdav-props/index.ts';
 import { parseChecksums, parseRange } from '../../intent/blocks/objects/index.ts';
 import { UPDATE } from '../../intent/blocks/grants/index.ts';
 import { Exists, MissingParent, NotFound, type Node } from '../../intent/blocks/tree/index.ts';
@@ -30,124 +31,156 @@ interface Seen {
 
 const pad = (id: number, instance: string) => `${String(id).padStart(8, '0')}${instance}`;
 
-async function propValue(files: Files, s: Seen, key: string): Promise<Out | null> {
+async function extraPropsFor(files: Files, s: Seen): Promise<Map<string, Out | null>> {
   const n = s.node;
-  const [ns, name] = [key.slice(1, key.indexOf('}')), key.slice(key.indexOf('}') + 1)];
-  const v = (t: string | number) => el(ns, name, String(t));
-  switch (key) {
-    case k(DAV, 'resourcetype'):
-      return el(DAV, 'resourcetype', n.kind === 'folder' ? [el(DAV, 'collection')] : undefined);
-    case k(DAV, 'getetag'):
-      return v(`"${s.isRoot ? await files.rootEtag(s.user) : n.etag}"`);
-    case k(DAV, 'getlastmodified'):
-      return v(httpDate(n.mtime));
-    case k(DAV, 'getcontentlength'):
-      return n.kind === 'file' ? v(n.size) : null;
-    case k(DAV, 'getcontenttype'):
-      return n.kind === 'file' ? v(n.mime ?? mimeOf(n.name)) : v('httpd/unix-directory');
-    case k(DAV, 'displayname'):
-      return v(s.href.split('/').filter(Boolean).pop() ? decodeURIComponent(s.href.split('/').filter(Boolean).pop()!) : '');
-    case k(DAV, 'quota-used-bytes'):
-      return n.kind === 'folder' ? v(n.size) : null;
-    case k(DAV, 'quota-available-bytes'): {
-      if (n.kind !== 'folder') return null;
-      const f = await files.free(s.w.owner);
-      return v(f === undefined ? -3 : f);
-    }
-    case k(OC, 'id'):
-      return v(pad(n.id, files.instance));
-    case k(OC, 'fileid'):
-      return v(n.id);
-    case k(OC, 'permissions'):
-      return v(files.letters(n, s.w, s.mountRoot));
-    case k(OC, 'size'):
-      return v(n.size);
-    case k(OC, 'favorite'):
-      return v(files.isFavorite(s.user, n) ? '1' : '0');
-    case k(OC, 'owner-id'):
-      return v(n.owner);
-    case k(OC, 'owner-display-name'):
-      return v(files.person(n.owner)?.display ?? n.owner);
-    case k(OC, 'share-types'): {
-      const ts = await files.shareTypes(n);
-      return el(OC, 'share-types', ts.map((t) => el(OC, 'share-type', String(t))));
-    }
-    case k(OC, 'checksums'):
-      return n.checksums?.length ? el(OC, 'checksums', [el(OC, 'checksum', n.checksums.join(' '))]) : el(OC, 'checksums');
-    case k(OC, 'comments-count'):
-    case k(OC, 'comments-unread'):
-      return v(0);
-    case k(OC, 'comments-href'):
-      return v(`/remote.php/dav/comments/files/${n.id}`);
-    case k(OC, 'tags'):
-      return el(OC, 'tags');
-    case k(OC, 'downloadURL'):
-      return v('');
-    case k(OC, 'data-fingerprint'):
-    case k(NC, 'data-fingerprint'):
-      return v('');
-    case k(NC, 'has-preview'):
-      return v('false');
-    case k(NC, 'mount-type'):
-      return v(s.w.via ? 'shared' : '');
-    case k(NC, 'is-mount-root'):
-      return v(s.mountRoot ? 'true' : 'false');
-    case k(NC, 'is-encrypted'):
-      // Nextcloud answers it only for an end-to-end encrypted folder; Files has none, so it is never found.
-      return null;
-    case k(NC, 'hidden'):
-      return v('false');
-    case k(NC, 'creation_time'):
-    case k(NC, 'upload_time'):
-      return v(0);
-    case k(NC, 'note'):
-      return v(s.w.via?.grant.note ?? '');
-    case k(NC, 'sharees'):
-      return el(NC, 'sharees');
-    case k(NC, 'rich-workspace'):
-    case k(NC, 'rich-workspace-file'):
-      return v('');
-    case k(NC, 'contained-file-count'):
-    case k(NC, 'contained-folder-count'): {
-      if (n.kind !== 'folder') return null;
-      const kids = await files.tree.list(n);
-      return v(kids.filter((c) => (name === 'contained-file-count' ? c.kind === 'file' : c.kind === 'folder')).length);
-    }
-    case k(NC, 'lock'): {
-      const l = await files.leases.heldOn(`/${s.w.owner}${s.w.path}`);
-      return v(l ? 1 : 0);
-    }
-    case k(NC, 'lock-owner'):
-    case k(NC, 'lock-owner-displayname'):
-    case k(NC, 'lock-owner-type'):
-    case k(NC, 'lock-time'):
-    case k(NC, 'lock-timeout'): {
-      const l = await files.leases.heldOn(`/${s.w.owner}${s.w.path}`);
-      if (!l) return null;
-      const val = name === 'lock-owner' ? l.owner : name === 'lock-owner-displayname' ? l.holder : name === 'lock-owner-type' ? 2 : name === 'lock-time' ? Math.floor(l.since / 1000) : l.until ? Math.floor((l.until - l.since) / 1000) : 0;
-      return v(val);
-    }
-    default: {
-      const custom = n.props?.[key];
-      return custom === undefined ? null : v(custom);
-    }
+  const m = new Map<string, Out | null>();
+  const set = (ns: string, name: string, val: string | number) => m.set(k(ns, name), el(ns, name, String(val)));
+  set(DAV, 'getetag', `"${s.isRoot ? await files.rootEtag(s.user) : n.etag}"`);
+  set(DAV, 'getcontenttype', n.kind === 'file' ? (n.mime ?? mimeOf(n.name)) : 'httpd/unix-directory');
+  set(DAV, 'displayname', s.href.split('/').filter(Boolean).pop() ? decodeURIComponent(s.href.split('/').filter(Boolean).pop()!) : '');
+  if (n.kind === 'folder') {
+    const f = await files.free(s.w.owner);
+    set(DAV, 'quota-available-bytes', f === undefined ? -3 : f);
+    const kids = await files.tree.list(n);
+    set(NC, 'contained-file-count', kids.filter((c) => c.kind === 'file').length);
+    set(NC, 'contained-folder-count', kids.filter((c) => c.kind === 'folder').length);
   }
+  set(OC, 'id', pad(n.id, files.instance));
+  set(OC, 'permissions', files.letters(n, s.w, s.mountRoot));
+  set(OC, 'favorite', files.isFavorite(s.user, n) ? '1' : '0');
+  set(OC, 'owner-id', n.owner);
+  set(OC, 'owner-display-name', files.person(n.owner)?.display ?? n.owner);
+  const ts = await files.shareTypes(n);
+  m.set(k(OC, 'share-types'), el(OC, 'share-types', ts.map((t) => el(OC, 'share-type', String(t)))));
+  m.set(k(OC, 'checksums'), n.checksums?.length ? el(OC, 'checksums', [el(OC, 'checksum', n.checksums.join(' '))]) : el(OC, 'checksums'));
+  set(OC, 'comments-count', 0);
+  set(OC, 'comments-unread', 0);
+  set(OC, 'comments-href', `/remote.php/dav/comments/files/${n.id}`);
+  m.set(k(OC, 'tags'), el(OC, 'tags'));
+  set(OC, 'downloadURL', '');
+  set(OC, 'data-fingerprint', '');
+  set(NC, 'data-fingerprint', '');
+  set(NC, 'has-preview', 'false');
+  set(NC, 'mount-type', s.w.via ? 'shared' : '');
+  set(NC, 'is-mount-root', s.mountRoot ? 'true' : 'false');
+  set(NC, 'hidden', 'false');
+  set(NC, 'creation_time', 0);
+  set(NC, 'upload_time', 0);
+  set(NC, 'note', s.w.via?.grant.note ?? '');
+  m.set(k(NC, 'sharees'), el(NC, 'sharees'));
+  set(NC, 'rich-workspace', '');
+  set(NC, 'rich-workspace-file', '');
+  const l = await files.leases.heldOn(`/${s.w.owner}${s.w.path}`);
+  set(NC, 'lock', l ? 1 : 0);
+  if (l) {
+    set(NC, 'lock-owner', l.owner);
+    set(NC, 'lock-owner-displayname', l.holder);
+    set(NC, 'lock-owner-type', 2);
+    set(NC, 'lock-time', Math.floor(l.since / 1000));
+    set(NC, 'lock-timeout', l.until ? Math.floor((l.until - l.since) / 1000) : 0);
+  }
+  return m;
 }
 
 async function answer(files: Files, s: Seen, req: PropRequest): Promise<{ status: number; props: Out[] }[]> {
-  const keys = req.kind === 'prop' ? req.props.map(keyOf) : ALLPROP;
   if (req.kind === 'propname') return [{ status: 200, props: ALLPROP.map((x) => el(x.slice(1, x.indexOf('}')), x.slice(x.indexOf('}') + 1))) }];
+  const keys = req.kind === 'prop' ? req.props.map(keyOf) : ALLPROP;
+  const extra = await extraPropsFor(files, s);
+  const n = s.node;
+  const baseProp = (key: string): Out | null => {
+    switch (key) {
+      case k(DAV, 'resourcetype'): return el(DAV, 'resourcetype', n.kind === 'folder' ? [el(DAV, 'collection')] : undefined);
+      case k(DAV, 'getlastmodified'): return el(DAV, 'getlastmodified', httpDate(n.mtime));
+      case k(DAV, 'getcontentlength'): return n.kind === 'file' ? el(DAV, 'getcontentlength', String(n.size)) : null;
+      case k(DAV, 'quota-used-bytes'): return n.kind === 'folder' ? el(DAV, 'quota-used-bytes', String(n.size)) : null;
+      case k(OC, 'fileid'): return el(OC, 'fileid', String(n.id));
+      case k(OC, 'size'): return el(OC, 'size', String(n.size));
+      default: {
+        const custom = n.props?.[key];
+        return custom === undefined ? null : el(key.slice(1, key.indexOf('}')), key.slice(key.indexOf('}') + 1), String(custom));
+      }
+    }
+  };
   const found: Out[] = [];
   const missing: Out[] = [];
   for (const key of keys) {
-    const o = await propValue(files, s, key);
+    const o = extra.get(key) ?? baseProp(key);
     if (o) found.push(o);
     else missing.push(el(key.slice(1, key.indexOf('}')), key.slice(key.indexOf('}') + 1)));
   }
-  return [
-    { status: 200, props: found },
-    { status: 404, props: missing },
-  ];
+  return [{ status: 200, props: found }, { status: 404, props: missing }];
+}
+
+function davProps(files: Files, user: string, tokens: readonly string[]): WebdavProps {
+  const resolved = new Map<string, { w: Where; node: Node }>();
+  const lookup = async (p: string) => {
+    const hit = resolved.get(p);
+    if (hit) return hit;
+    const { w, node } = await files.resolve(user, p);
+    if (!node) throw new NotFound(p);
+    const entry = { w, node };
+    resolved.set(p, entry);
+    return entry;
+  };
+  return new WebdavProps(files.tree, {
+    prefixes: PREFIXES,
+    allpropKeys: ALLPROP,
+    error: (status, message) => davError(status, message) as never,
+    resolve: async (_ctx, p) => (await lookup(p)).node,
+    children: async (_ctx, _node, p) => {
+      const kids = await files.children(user, p);
+      return kids.map((c) => {
+        const cp = `${p.replace(/\/+$/, '')}/${c.name}`;
+        resolved.set(cp, { w: c.w, node: c.node });
+        return { name: c.name, node: c.node };
+      });
+    },
+    extraProps: async (node, _ctx, p) => {
+      const { w } = await lookup(p);
+      const isRoot = p.replace(/\/+$/, '') === '';
+      const mountRoot = !!w.via && p.split('/').filter(Boolean).length === 1;
+      return extraPropsFor(files, { href: p, node, w, mountRoot, isRoot, user });
+    },
+    onProppatch: async (ctx: DavContext, p, node, ops) => {
+      const { w } = await lookup(p);
+      const writable = (ns: string) => ns === OC || ns === NC || ns !== DAV;
+      const ok: Out[] = [];
+      const refused: Out[] = [];
+      const props: { op: 'set' | 'remove'; ns: string; name: string; value: string }[] = [];
+      let favorite: boolean | undefined;
+      let mtime: number | undefined;
+      for (const o of ops) {
+        if (o.ns === OC && o.name === 'favorite') {
+          favorite = o.op === 'set' && ['1', 'true'].includes(o.value.trim().toLowerCase());
+          ok.push(el(o.ns, o.name));
+        } else if (o.op === 'set' && o.ns === DAV && o.name === 'lastmodified') {
+          const t = Date.parse(o.value);
+          mtime = Number.isNaN(t) ? Number(o.value) : Math.floor(t / 1000);
+          ok.push(el(DAV, o.name));
+        } else if (o.op === 'remove' || (writable(o.ns) && !(o.ns === OC && ['fileid', 'id', 'permissions', 'size'].includes(o.name)))) {
+          props.push(o);
+          ok.push(el(o.ns, o.name));
+        } else refused.push(el(o.ns, o.name));
+      }
+      const changesNode = props.length > 0 || mtime !== undefined;
+      if (changesNode && !(w.perms & UPDATE)) return davError(403, 'you may not change the properties of this') as never;
+      if (refused.length) return xml(207, multistatus([{ href: hrefFor(ctx.base, p, node.kind === 'folder'), propstats: [{ status: 403, props: refused }, { status: 424, props: ok }] }], PREFIXES)) as never;
+      await files.checkLock(w, user, tokens);
+      const { set: setMap, clear } = netPropChanges(props);
+      if (Object.keys(setMap).length || clear.length) await files.tree.setProps(w.owner, w.path, setMap, clear);
+      if (mtime && Number.isFinite(mtime)) await files.tree.touch(w.owner, w.path, mtime);
+      if (favorite !== undefined) await files.setFavorite(user, (await files.tree.resolve(w.owner, w.path)) ?? node, favorite);
+      return xml(207, multistatus([{ href: hrefFor(ctx.base, p, node.kind === 'folder'), propstats: [{ status: 200, props: ok }] }], PREFIXES)) as never;
+    },
+    onTransfer: async (method, _ctx, from, to, o) => {
+      const dst = to.normalize('NFC');
+      if (!dst) return davError(400, 'the Destination header must name a path on this server, under your files') as never;
+      const ow = overwriteOf(o.overwrite);
+      const out = method === 'MOVE' ? await files.move(user, from, dst, ow, tokens) : await files.copy(user, from, dst, ow, tokens);
+      const tags = method === 'MOVE' ? { etag: `"${out.node.etag}"`, 'oc-etag': `"${out.node.etag}"` } : {};
+      return { status: out.created ? 201 : 204, headers: { ...tags, 'oc-fileid': pad(out.node.id, files.instance) }, body: '' };
+    },
+  });
 }
 
 /** The parts of a /remote.php/dav path: which collection, whose, and the rest. */
@@ -245,22 +278,8 @@ async function filesArea(files: Files, r: Req, path: string, user: string, base:
   const tokens = ifTokens(header(r, 'if'));
   if (!(await ifHeaderHolds(files, r, user, base, path))) return davError(412, 'the If header does not hold for this resource');
   switch (r.method) {
-    case 'PROPFIND': {
-      const req = propfindRequest(await text(r));
-      const d = depthOf(header(r, 'depth'), 1);
-      if (d === 'infinity') return davError(403, 'depth infinity is not allowed; ask one level at a time');
-      const { w, node } = await files.resolve(user, path);
-      if (!node) throw new NotFound(path);
-      const isRoot = path.replace(/\/+$/, '') === '';
-      const mountRoot = !!w.via && path.split('/').filter(Boolean).length === 1;
-      const out = [{ href: hrefFor(base, path.replace(/\/+$/, '') || '/', node.kind === 'folder'), propstats: await answer(files, { href: path, node, w, mountRoot, isRoot, user }, req) }];
-      if (d === 1 && node.kind === 'folder')
-        for (const c of await files.children(user, path)) {
-          const cp = `${path.replace(/\/+$/, '')}/${c.name}`;
-          out.push({ href: hrefFor(base, cp, c.node.kind === 'folder'), propstats: await answer(files, { href: cp, node: c.node, w: c.w, mountRoot: !!c.w.via && isRoot, isRoot: false, user }, req) });
-        }
-      return xml(207, multistatus(out, PREFIXES));
-    }
+    case 'PROPFIND':
+      return await davProps(files, user, tokens).propfind({ owner: user, base }, path, { body: await text(r), depth: header(r, 'depth') ?? '1' });
     case 'GET':
     case 'HEAD': {
       const { node } = await files.resolve(user, path);
@@ -302,51 +321,12 @@ async function filesArea(files: Files, r: Req, path: string, user: string, base:
       return { status: 204 };
     case 'MOVE':
     case 'COPY': {
-      const to = destination(header(r, 'destination'), header(r, 'host') ?? '', base);
-      if (!to) return davError(400, 'the Destination header must name a path on this server, under your files');
-      const ow = overwriteOf(header(r, 'overwrite'));
-      const out = r.method === 'MOVE' ? await files.move(user, path, to, ow, tokens) : await files.copy(user, path, to, ow, tokens);
-      // As Nextcloud: a move names the file's etag and id, a copy only the new file's id.
-      const tags = r.method === 'MOVE' ? { etag: `"${out.node.etag}"`, 'oc-etag': `"${out.node.etag}"` } : {};
-      return { status: out.created ? 201 : 204, headers: { ...tags, 'oc-fileid': pad(out.node.id, files.instance) } };
+      const opts = { destination: header(r, 'destination') ?? null, host: header(r, 'host') ?? '', overwrite: header(r, 'overwrite') ?? null, depth: header(r, 'depth') ?? null };
+      const dp = davProps(files, user, tokens);
+      return r.method === 'MOVE' ? await dp.move({ owner: user, base }, path, opts) : await dp.copy({ owner: user, base }, path, opts);
     }
-    case 'PROPPATCH': {
-      const ops = proppatchOps(await text(r));
-      const { w, node } = await files.resolve(user, path);
-      if (!node) throw new NotFound(path);
-      const writable = (ns: string) => ns === OC || ns === NC || ns !== DAV;
-      const ok: Out[] = [];
-      const refused: Out[] = [];
-      const props: typeof ops = [];
-      let favorite: boolean | undefined;
-      let mtime: number | undefined;
-      // Instructions apply in document order (RFC 4918 9.2): a remove then a set of one property leaves it set.
-      for (const o of ops) {
-        if (o.ns === OC && o.name === 'favorite') {
-          // A favourite is the person's own, kept with them and not on the node: anyone who can see it may set it.
-          favorite = o.op === 'set' && ['1', 'true'].includes(o.value.trim().toLowerCase());
-          ok.push(el(o.ns, o.name));
-        } else if (o.op === 'set' && o.ns === DAV && o.name === 'lastmodified') {
-          const t = Date.parse(o.value);
-          mtime = Number.isNaN(t) ? Number(o.value) : Math.floor(t / 1000);
-          ok.push(el(DAV, o.name));
-        } else if (o.op === 'remove' || (writable(o.ns) && !(o.ns === OC && ['fileid', 'id', 'permissions', 'size'].includes(o.name)))) {
-          props.push(o);
-          ok.push(el(o.ns, o.name));
-        } else refused.push(el(o.ns, o.name));
-      }
-      // Anything else written is written on the node itself, which needs the right to change it.
-      const changesNode = props.length > 0 || mtime !== undefined;
-      if (changesNode && !(w.perms & UPDATE)) return davError(403, 'you may not change the properties of this');
-      if (refused.length) return xml(207, multistatus([{ href: hrefFor(base, path, node.kind === 'folder'), propstats: [{ status: 403, props: refused }, { status: 424, props: ok }] }], PREFIXES));
-      // A lock stops every PROPPATCH on what it covers, favourites included, as Sabre's lock plugin does.
-      await files.checkLock(w, user, tokens);
-      const { set: setMap, clear } = netPropChanges(props);
-      if (Object.keys(setMap).length || clear.length) await files.tree.setProps(w.owner, w.path, setMap, clear);
-      if (mtime && Number.isFinite(mtime)) await files.tree.touch(w.owner, w.path, mtime);
-      if (favorite !== undefined) await files.setFavorite(user, (await files.tree.resolve(w.owner, w.path)) ?? node, favorite);
-      return xml(207, multistatus([{ href: hrefFor(base, path, node.kind === 'folder'), propstats: [{ status: 200, props: ok }] }], PREFIXES));
-    }
+    case 'PROPPATCH':
+      return await davProps(files, user, tokens).proppatch({ owner: user, base }, path, await text(r));
     case 'LOCK': {
       const body = await text(r);
       const { w, node } = await files.resolve(user, path);

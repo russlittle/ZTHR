@@ -8,6 +8,14 @@
  * log's head is still the entry it was chained to; a writer that loses the race gets an `AuditConflict`, reads the
  * new head and chains after it, so the chain never forks.
  *
+ * A plain hash chain proves nothing against someone who can write the store: they can edit an entry and recompute
+ * every hash after it. Given a key, each entry also carries a MAC (HMAC-SHA256 over its hash) that only the holder
+ * of the key can make, and verifying with the key refuses any entry without the writer's MAC. A head published
+ * outside the store catches entries cut off the end, which no MAC can.
+ *
+ * `seal` and `check` are the same chaining and checking as pure, synchronous functions, for a caller whose store is
+ * written in step (a local file under a lock) and cannot await.
+ *
  * ```mermaid
  * sequenceDiagram
  *   participant A as Instance A
@@ -24,7 +32,7 @@
  *   S-->>B: taken
  * ```
  */
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 export interface Entry {
   readonly n: number;
@@ -40,6 +48,19 @@ export interface Entry {
   readonly detail?: Readonly<Record<string, unknown>>;
   readonly prev: string;
   readonly hash: string;
+  /** HMAC-SHA256 of the hash with the writer's key, when the log is keyed: what a writer without the key cannot make. */
+  readonly mac?: string;
+}
+
+/** What is recorded: the entry before it is numbered, dated and chained. */
+export interface AuditInput {
+  readonly actor: string;
+  readonly action: string;
+  readonly target: string;
+  readonly onBehalfOf?: string;
+  readonly sensitivity?: string;
+  readonly reason?: string;
+  readonly detail?: Readonly<Record<string, unknown>>;
 }
 
 export interface AuditStore {
@@ -101,22 +122,73 @@ export const canonical = (v: unknown): string =>
       ? `[${v.map(canonical).join(',')}]`
       : JSON.stringify(v);
 
-const hashOf = (e: Omit<Entry, 'hash'>) => createHash('sha256').update(canonical(e)).digest('hex');
+const hashOf = (e: Omit<Entry, 'hash' | 'mac'>) => createHash('sha256').update(canonical(e)).digest('hex');
+
+/** The MAC an entry with this hash carries under this key. */
+export const macOf = (key: Uint8Array, hash: string): string => createHmac('sha256', key).update(`audit:${hash}`).digest('hex');
+
+/** Whether two hex strings are the same, in time that does not depend on where they first differ. */
+const same = (a: string, b: string): boolean => a.length === b.length && [...a].reduce((d, c, i) => d | (c.charCodeAt(0) ^ b.charCodeAt(i)), 0) === 0;
+
+/** Why a keyed check refuses an entry: it has no MAC, or one the key did not make. */
+export const UNKEYED = 'it carries no MAC: anyone who can write the store could have written it';
+export const FORGED = "its MAC is not the writer's: the chain was rebuilt without the key";
+
+/**
+ * The entry that follows `last`, chained to it, at `at`; with a key, carrying its MAC. The detail is kept as the JSON
+ * it will be stored as (dates become strings, undefined values go), so the entry hashes the same before and after a
+ * store, and later changes to the caller's object do not reach it.
+ */
+export function seal(last: Entry | undefined, e: AuditInput, at: Date, key?: Uint8Array): Entry {
+  const detail = e.detail ? (JSON.parse(JSON.stringify(e.detail)) as Record<string, unknown>) : undefined;
+  const body: Omit<Entry, 'hash'> = { n: (last?.n ?? 0) + 1, at: at.toISOString(), actor: e.actor, ...(e.onBehalfOf ? { onBehalfOf: e.onBehalfOf } : {}), action: e.action, target: e.target, ...(e.sensitivity ? { sensitivity: e.sensitivity } : {}), ...(e.reason ? { reason: e.reason } : {}), ...(detail ? { detail } : {}), prev: last?.hash ?? GENESIS };
+  const hash = hashOf(body);
+  return { ...body, hash, ...(key ? { mac: macOf(key, hash) } : {}) };
+}
+
+/**
+ * Checks a chain from its first entry: each entry's number, link and hash, with a key each entry's MAC (before
+ * anything else about it, since an entry without the writer's MAC says nothing), and, when given, that a published
+ * head is in the chain unchanged. Returns the first entry that does not hold, or null when the whole chain holds.
+ */
+export function check(entries: Iterable<Entry>, o: { published?: Head; key?: Uint8Array } = {}): { at: number; why: string } | null {
+  const { published, key } = o;
+  let prev = GENESIS;
+  let n = 0;
+  for (const e of entries) {
+    if (e.n !== n + 1) return { at: e.n, why: `entry ${n + 1} is missing` };
+    const { hash, mac, ...body } = e;
+    if (key) {
+      if (typeof mac !== 'string') return { at: e.n, why: UNKEYED };
+      if (!same(mac, macOf(key, hash))) return { at: e.n, why: FORGED };
+    }
+    if (e.prev !== prev) return { at: e.n, why: 'it does not follow the entry before it' };
+    if (hashOf(body) !== hash) return { at: e.n, why: 'its content was changed after it was written' };
+    if (published && published.n === e.n && published.hash !== e.hash) return { at: e.n, why: 'it differs from the published head' };
+    prev = e.hash;
+    n = e.n;
+  }
+  if (published && published.n > n) return { at: n + 1, why: `the published head is entry ${published.n}, but the log ends at ${n}` };
+  return null;
+}
 
 export class Audit {
   private readonly store: AuditStore;
   private readonly now: () => Date;
   private readonly retries: number;
+  private readonly key: Uint8Array | undefined;
   private queue: Promise<unknown> = Promise.resolve();
 
   /**
    * `conflictRetries`: how many times a writer that lost a race to another instance reads the new head and tries
    * again before the `AuditConflict` reaches the caller (default 16). Used only with a store that has `appendIf`.
+   * `key`: the writer's MAC key. Every entry then carries a MAC, and `verify` refuses an entry without the writer's.
    */
-  constructor(store: AuditStore, o: { now?: () => Date; conflictRetries?: number } = {}) {
+  constructor(store: AuditStore, o: { now?: () => Date; conflictRetries?: number; key?: Uint8Array } = {}) {
     this.store = store;
     this.now = o.now ?? (() => new Date());
     this.retries = o.conflictRetries ?? 16;
+    this.key = o.key;
   }
 
   /**
@@ -125,12 +197,9 @@ export class Audit {
    * and later changes to the caller's object do not reach it. With a store that has `appendIf`, an entry another
    * instance wrote first is not overwritten or forked: the entry is rebuilt after the new head and offered again.
    */
-  record(e: { actor: string; action: string; target: string; onBehalfOf?: string; sensitivity?: string; reason?: string; detail?: Record<string, unknown> }): Promise<Entry> {
-    const detail = e.detail ? (JSON.parse(JSON.stringify(e.detail)) as Record<string, unknown>) : undefined;
-    const build = (last: Entry | undefined): Entry => {
-      const body: Omit<Entry, 'hash'> = { n: (last?.n ?? 0) + 1, at: this.now().toISOString(), actor: e.actor, ...(e.onBehalfOf ? { onBehalfOf: e.onBehalfOf } : {}), action: e.action, target: e.target, ...(e.sensitivity ? { sensitivity: e.sensitivity } : {}), ...(e.reason ? { reason: e.reason } : {}), ...(detail ? { detail } : {}), prev: last?.hash ?? GENESIS };
-      return { ...body, hash: hashOf(body) };
-    };
+  record(e: AuditInput): Promise<Entry> {
+    const fixed = { ...e, ...(e.detail ? { detail: JSON.parse(JSON.stringify(e.detail)) as Record<string, unknown> } : {}) };
+    const build = (last: Entry | undefined): Entry => seal(last, fixed, this.now(), this.key);
     const run = async () => {
       const appendIf = this.store.appendIf?.bind(this.store);
       if (!appendIf) {
@@ -169,19 +238,7 @@ export class Audit {
    * Returns the first entry that does not hold, or null when the whole chain holds.
    */
   async verify(published?: { n: number; hash: string }): Promise<{ at: number; why: string } | null> {
-    let prev = GENESIS;
-    let n = 0;
-    for (const e of await this.store.range(1)) {
-      if (e.n !== n + 1) return { at: e.n, why: `entry ${n + 1} is missing` };
-      if (e.prev !== prev) return { at: e.n, why: 'it does not follow the entry before it' };
-      const { hash, ...body } = e;
-      if (hashOf(body) !== hash) return { at: e.n, why: 'its content was changed after it was written' };
-      if (published && published.n === e.n && published.hash !== e.hash) return { at: e.n, why: 'it differs from the published head' };
-      prev = e.hash;
-      n = e.n;
-    }
-    if (published && published.n > n) return { at: n + 1, why: `the published head is entry ${published.n}, but the log ends at ${n}` };
-    return null;
+    return check(await this.store.range(1), { ...(published ? { published } : {}), ...(this.key ? { key: this.key } : {}) });
   }
 
   /** Everything recorded about one record or by one person, oldest first. */

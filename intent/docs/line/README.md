@@ -143,21 +143,21 @@ Every area turns its work into **fixtures**: things the next product does not ha
 | Mission control | one view of every product, and what waits on a person | none | 0 |
 | Product lines | spec-sheet defaults a product line hands every product in it | 7 | 7 |
 | Intent studio | intake forms, design-lexicon terms and derivation rules | 21 | 28 |
-| Product engineering | catalogued parts, information patterns, compliance controls, platform outcomes and library blocks | 689 | 717 |
-| Manufacturing engineering | required checks and proven gates in the control plan | 18 | 735 |
-| Factory floor | agent tools and the models the router chooses between | 39 | 774 |
-| QA | gauges generated from every intent, and the review families | 4 | 778 |
-| Shipping | delivery stages, each with its gate, and the service levels the example is held to | 10 | 788 |
-| Fleet | connectors and the sensitive-data classes every app is governed by | 24 | 812 |
-| Metrology | measures defined once, and the reference standards they trace to | 8 | 820 |
-| Maintenance | maintenance stations and task kinds, each with what it must prove before a change is accepted | 15 | 835 |
+| Product engineering | catalogued parts, information patterns, compliance controls, platform outcomes and library blocks | 690 | 718 |
+| Manufacturing engineering | required checks and proven gates in the control plan | 20 | 738 |
+| Factory floor | agent tools and the models the router chooses between | 41 | 779 |
+| QA | gauges generated from every intent, and the review families | 4 | 783 |
+| Shipping | delivery stages, each with its gate, and the service levels the example is held to | 10 | 793 |
+| Fleet | connectors and the sensitive-data classes every app is governed by | 24 | 817 |
+| Metrology | measures defined once, and the reference standards they trace to | 8 | 825 |
+| Maintenance | maintenance stations and task kinds, each with what it must prove before a change is accepted | 15 | 840 |
 
 ```mermaid
 xychart-beta
   title "Fixtures every later product inherits, in all, as each area joins the plant."
   x-axis ["Mission control", "Product lines", "Intent studio", "Product engineering", "Manufacturing engineering", "Factory floor", "QA", "Shipping", "Fleet", "Metrology", "Maintenance"]
   y-axis "fixtures" 0 --> 850
-  bar [0, 7, 28, 717, 735, 774, 778, 788, 812, 820, 835]
+  bar [0, 7, 28, 718, 738, 779, 783, 793, 817, 825, 840]
 ```
 
 The effect shows in a single product. For the worked example (five rough lines about bill reminders), 98% of its 131 manifest lines are already specified by the catalogue or the library before anyone designs anything, and 120 of those are already built. 3 are new. As the library grows, lines of its manifest move from *still to make* to *used as is*.
@@ -235,7 +235,7 @@ Each area's authority is limited by what it is denied, not by what it is told.
 - The **operator** cannot skip a stage or record a result.
 - The **pipeline** records results; it cannot request or approve.
 
-The factory's agents run in 7 roles through 35 tools, and 7 acts have no tool at all. See [the factory, run by agents](../agents.md).
+The factory's agents run in 7 roles through 36 tools, and 7 acts have no tool at all. See [the factory, run by agents](../agents.md).
 
 ### Change travels backwards on purpose
 

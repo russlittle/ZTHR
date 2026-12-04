@@ -113,11 +113,11 @@ flowchart LR
   r -.->|next round, until no survivors but recorded equivalents| m
 ```
 
-Scores per block, from metrology's certificates (306 blocks scored, 14 with no survivors but recorded equivalents):
+Scores per block, from metrology's certificates (307 blocks scored, 20 with no survivors but recorded equivalents):
 
 | Block | Score | Floor | Survived | Recorded equivalent |
 | --- | --- | --- | --- | --- |
-| `access-policy` | 96.6% | none | 34 | 0 |
+| `access-policy` | 96.7% | none | 34 | 0 |
 | `accessibility-checks` | 91.7% | none | 224 | 0 |
 | `accounts` | 100.0% | none | 0 | 0 |
 | `activitypub` | 69.5% | none | 342 | 0 |
@@ -157,7 +157,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 | `cohorts` | 85.2% | none | 76 | 0 |
 | `columnar-agg` | 81.5% | none | 162 | 0 |
 | `comments` | 74.5% | none | 53 | 0 |
-| `config` | 97.0% | none | 5 | 0 |
+| `config` | 100.0% | none | 0 | 0 |
 | `conflicts` | 90.7% | none | 4 | 0 |
 | `consent` | 86.1% | none | 16 | 0 |
 | `console` | 98.3% | none | 12 | 0 |
@@ -210,6 +210,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 | `face-cluster` | 73.3% | none | 165 | 0 |
 | `factory-intake` | 100.0% | none | 0 | 0 |
 | `factoryreports` | 99.3% | none | 6 | 0 |
+| `fairness` | 100.0% | none | 0 | 0 |
 | `feed-write` | 98.4% | none | 21 | 0 |
 | `feedback` | 100.0% | none | 0 | 0 |
 | `flags` | 80.0% | none | 20 | 0 |
@@ -219,7 +220,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 | `fuzzy-match` | 64.2% | none | 319 | 0 |
 | `geo` | 78.8% | none | 44 | 0 |
 | `geoip` | 81.2% | none | 199 | 0 |
-| `grants` | 99.2% | none | 3 | 0 |
+| `grants` | 100.0% | none | 0 | 0 |
 | `graphql-schema` | 86.5% | none | 480 | 0 |
 | `health` | 75.8% | none | 37 | 0 |
 | `history` | 81.6% | none | 18 | 0 |
@@ -253,7 +254,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 | `library-scan` | 73.8% | none | 233 | 0 |
 | `lifecycle-hooks` | 81.3% | none | 97 | 0 |
 | `link-preview` | 71.4% | none | 327 | 0 |
-| `llm-provider` | 90.6% | none | 196 | 0 |
+| `llm-provider` | 90.7% | none | 196 | 0 |
 | `loadsoak` | 93.6% | none | 19 | 0 |
 | `log-shipping` | 74.3% | none | 136 | 0 |
 | `login-flows` | 77.7% | none | 189 | 0 |
@@ -262,7 +263,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 | `mail-tracking` | 77.5% | none | 122 | 0 |
 | `markdown` | 69.8% | none | 758 | 0 |
 | `matroska-probe` | 95.8% | none | 68 | 0 |
-| `mcp` | 97.8% | none | 8 | 0 |
+| `mcp` | 100.0% | none | 0 | 0 |
 | `mdns-ssdp` | 95.4% | none | 70 | 0 |
 | `media-assets` | 74.1% | none | 367 | 0 |
 | `media-name-parse` | 85.9% | none | 248 | 0 |
@@ -284,7 +285,7 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 | `object-versioning` | 77.1% | none | 181 | 0 |
 | `objects` | 72.0% | none | 62 | 0 |
 | `observe` | 95.5% | none | 17 | 0 |
-| `ocs-share-api` | 75.0% | none | 214 | 0 |
+| `ocs-share-api` | 100.0% | none | 0 | 0 |
 | `oidc` | 98.3% | none | 4 | 0 |
 | `oidc-provider` | 75.8% | none | 414 | 0 |
 | `opds-epub` | 96.9% | none | 53 | 0 |
@@ -335,13 +336,13 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 | `retention` | 96.0% | none | 5 | 0 |
 | `rich-text-collab` | 73.3% | none | 103 | 0 |
 | `rich-text-doc` | 68.8% | none | 874 | 0 |
-| `router` | 88.3% | none | 64 | 0 |
+| `router` | 89.5% | none | 59 | 0 |
 | `s3-api` | 96.4% | none | 61 | 0 |
 | `saml` | 98.3% | none | 15 | 0 |
 | `sbom` | 89.1% | none | 165 | 0 |
 | `scim` | 91.9% | none | 165 | 0 |
 | `search` | 95.3% | none | 16 | 0 |
-| `secheaders` | 98.0% | none | 3 | 0 |
+| `secheaders` | 100.0% | none | 0 | 0 |
 | `secret-sharing` | 73.3% | none | 101 | 0 |
 | `semver` | 96.3% | none | 36 | 0 |
 | `sequences` | 74.7% | none | 188 | 0 |
@@ -426,14 +427,14 @@ Scores per block, from metrology's certificates (306 blocks scored, 14 with no s
 
 ### The crew
 
-A router staffs every task with the cheapest model proven good enough for its kind. A model is proven for a kind by its measured pass rate there; a model not yet measured is tried on trial; a model below the bar is left out for that kind. A task that fails moves a tier up; past the top tier it goes to a person, in the morning report. A task the day's budget cannot cover waits for the next shift: nothing is skipped.
+The router block, over the price table the crew routes by, staffs every task with the cheapest model proven good enough for its kind. A model is proven for a kind by its measured pass rate there; a model not yet measured is tried on trial; a model below the bar is left out for that kind. A task that fails moves a tier up; past the top tier it goes to a person, in the morning report. A task the day's budget cannot cover waits for the next shift: nothing is skipped.
 
 ```mermaid
 flowchart LR
   t["Task<br><small>a kind, an estimate</small>"]
-  w["Workers<br><small>gpt-oss-120b, Claude Haiku 5.5, Qwen3-Coder-480B, DeepSeek-V4.1-Flash</small>"]
-  e["Escalation<br><small>Claude Sonnet 5.5</small>"]
-  j["Judgment<br><small>Claude Opus 5.5</small>"]
+  w["Workers<br><small>gpt-oss-120b, claude-haiku-5-5, deepseek-v4.1-flash, gemini-3.5-flash-lite</small>"]
+  e["Escalation<br><small>gemini-3.8-flash, claude-sonnet-5-5</small>"]
+  j["Judgment<br><small>claude-opus-5-5</small>"]
   p["A person<br><small>in the morning report</small>"]
   t --> w
   w -->|failed| e
@@ -442,23 +443,24 @@ flowchart LR
   w -.->|over the day’s budget: held for the next shift| t
 ```
 
-The router reads a dated price table: Google Cloud Vertex AI partner models, global endpoint, list prices, USD per 1M tokens, as listed on 2026-11-27. It is re-read and re-dated when the list changes, never assumed current.
+The router reads a dated price table: Google Cloud Vertex AI, global endpoint, list prices read from https://cloud.google.com/model-garden/partner-models/pricing and https://cloud.google.com/vertex-ai/generative-ai/pricing, USD per 1M tokens, as listed on 2026-11-27. It is re-read and re-dated when the list changes, never assumed current.
 
 | Model | Tier | Family | Input | Output | A typical `fix-bug` task |
 | --- | --- | --- | --- | --- | --- |
 | gpt-oss-120b | worker | openai | 0.09 | 0.36 | $0.0058 |
-| Claude Haiku 5.5 | worker | anthropic | 0.10 | 0.50 (0.50 in, 2.50 out, from 200K input) | $0.0070 |
-| Qwen3-Coder-480B | worker | qwen | 0.22 | 1.80 | $0.0196 |
-| DeepSeek-V4.1-Flash | worker | deepseek | 0.30 | 1.20 | $0.0192 |
-| Claude Sonnet 5.5 | escalation | anthropic | 2.00 | 10.00 | $0.1400 |
-| Claude Opus 5.5 | judgment | anthropic | 4.00 | 20.00 | $0.2800 |
+| claude-haiku-5-5 | worker | anthropic | 0.10 | 0.50 (0.50 in, 2.50 out, above 100K input) | $0.0070 |
+| deepseek-v4.1-flash | worker | deepseek | 0.30 | 1.20 | $0.0192 |
+| gemini-3.5-flash-lite | worker | google | 0.30 | 2.50 | $0.0270 |
+| gemini-3.8-flash | escalation | google | 0.75 | 3.75 | $0.0525 |
+| claude-sonnet-5-5 | escalation | anthropic | 2.00 | 10.00 | $0.1400 |
+| claude-opus-5-5 | judgment | anthropic | 4.00 | 20.00 | $0.2800 |
 
 ```mermaid
 xychart-beta
   title "What a typical fix-bug task costs on each model, in US cents, at the list prices read on 2026-11-27."
-  x-axis ["gpt-oss-120b", "Claude Haiku 5.5", "Qwen3-Coder-480B", "DeepSeek-V4.1-Flash", "Claude Sonnet 5.5", "Claude Opus 5.5"]
+  x-axis ["gpt-oss-120b", "claude-haiku-5-5", "deepseek-v4.1-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "claude-sonnet-5-5", "claude-opus-5-5"]
   y-axis "cents" 0 --> 50
-  bar [0.58, 0.7, 1.96, 1.92, 14, 28]
+  bar [0.58, 0.7, 1.92, 2.7, 5.25, 14, 28]
 ```
 
 Pass rates per model per kind, from every settled task:

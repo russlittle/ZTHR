@@ -5,6 +5,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { clientIpByHops } from '../../intent/blocks/access-policy/index.ts';
 import type { Files } from './app.ts';
 import { authenticate, davError, header, json, send, statusOf, type Reply, type Req } from './http.ts';
 import { ocs, ocsRoute } from './ocs.ts';
@@ -22,16 +23,6 @@ export interface ServeOptions {
    * written by the client and is never trusted. With 0 the header is ignored and the connection's address is used.
    */
   readonly proxyHops?: number;
-}
-
-/** The address a request came from, as far as the deployment's own proxies vouch for it. */
-export function clientAddress(forwarded: string | undefined, socket: string | undefined, hops: number): string {
-  if (hops > 0 && forwarded) {
-    const list = forwarded.split(',').map((x) => x.trim()).filter(Boolean);
-    const at = list[list.length - hops];
-    if (at) return at;
-  }
-  return socket ?? '';
 }
 
 const READS = new Set(['GET', 'HEAD', 'PROPFIND', 'OPTIONS', 'REPORT']);
@@ -54,7 +45,7 @@ export function handler(files: Files, o: ServeOptions = {}) {
     }
     // The apps reach some endpoints with and without index.php; both mean the same.
     const path = url.pathname.replace(/^\/index\.php(?=\/(apps|ocs|s)\/)/, '');
-    const r: Req = { method: (raw.method ?? 'GET').toUpperCase(), url, path, headers, ip: clientAddress(headers['x-forwarded-for'], raw.socket.remoteAddress, o.proxyHops ?? 0), raw };
+    const r: Req = { method: (raw.method ?? 'GET').toUpperCase(), url, path, headers, ip: clientIpByHops(headers['x-forwarded-for'], raw.socket.remoteAddress ?? '', o.proxyHops ?? 0), raw };
     let out: Reply;
     try {
       out = await route(files, r, origin);
@@ -97,7 +88,7 @@ async function route(files: Files, r: Req, origin: string): Promise<Reply> {
   const p = r.path;
   if (p === '/status.php') return status();
   if (p === '/' || p === '/index.php') return { status: 303, headers: { location: '/apps/files' } };
-  if (p === '/login' || p === '/logout' || p.startsWith('/apps/files')) return web(files, r);
+  if (p === '/login' || p === '/logout' || p.startsWith('/apps/files')) return web(files, r, origin);
   if (p === '/.well-known/caldav' || p === '/.well-known/carddav') return { status: 301, headers: { location: '/remote.php/dav/' } };
   if (p === '/robots.txt') return { status: 200, headers: { 'content-type': 'text/plain' }, body: 'User-agent: *\nDisallow: /\n' };
   if (p.startsWith('/index.php/login/v2')) return loginFlow(files, r, p.slice('/index.php/login/v2'.length), origin);
@@ -120,13 +111,15 @@ async function route(files: Files, r: Req, origin: string): Promise<Reply> {
   const d = davPath(p);
   if (d) {
     if (r.method === 'OPTIONS' && !header(r, 'authorization')) return { status: 200, headers: { dav: '1, 3', allow: 'OPTIONS, PROPFIND' } };
-    if (!(await signedIn(files, r)) && !cookieAuth(files, r)) return davError(401, 'sign in with your login name and an app password');
+    if (!(await signedIn(files, r)) && !cookieAuth(files, r, origin)) return davError(401, 'sign in with your login name and an app password');
     return webdav(files, r, d);
   }
   return json(404, { message: 'nothing here' });
 }
 
 export function serve(files: Files, port: number, o: ServeOptions = {}): Promise<Server> {
+  // A hop count that is not a whole number, 0 or more, stops the server here rather than failing every request.
+  clientIpByHops(undefined, '', o.proxyHops ?? 0);
   return new Promise((ok) => {
     const s = createServer(handler(files, o));
     s.requestTimeout = 0;

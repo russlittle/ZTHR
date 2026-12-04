@@ -30,5 +30,5 @@ gcloud run deploy intake \
 
 URL=$(gcloud run services describe intake --region "$REGION" --format='value(status.url)')
 echo "Receiver: $URL"
-curl -sf "$URL/healthz" && echo
+curl -sf "$URL/health" && echo
 [ "$URL" = "https://intake-fsy7whk33q-uc.a.run.app" ] || echo "NOTE: the page expects https://intake-fsy7whk33q-uc.a.run.app; set endpoint in intent/factory/walks/cpl/intake/overlay.json and the CSP in firebase.json to $URL"

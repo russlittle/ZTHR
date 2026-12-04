@@ -306,3 +306,14 @@ test('a name with direction controls and invisible characters lists both problem
   assert.deepEqual(checkIdentifier('a\u2066b').map((p) => p.code), ['bidi-control']);
   assert.deepEqual(checkIdentifier('a\u200db').map((p) => p.code), ['invisible']);
 });
+
+test('full UTS #39 confusables: mathematical bold/italic, Cherokee, and Armenian look-alikes', () => {
+  assert.ok(confusable('\u{1D41A}pple', 'apple'), 'math bold a');
+  assert.ok(confusable('\u13AApple', 'Apple'), 'Cherokee A');
+  assert.ok(confusable('g\u0585ogle', 'google'), 'Armenian o');
+});
+
+test('Script_Extensions: Katakana prolonged sound mark and mixed-script detection', () => {
+  assert.equal(isMixedScript('\u30AB\u30FC'), false, 'Katakana with prolonged sound mark');
+  assert.equal(isMixedScript('\u30FC\u0430'), true, 'Script_Extensions catches Hira/Kana-only mark mixed with Cyrillic');
+});

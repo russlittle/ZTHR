@@ -11,9 +11,10 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "types": ["node"],
     "typeRoots": ["../intent/node_modules/@types"]
   },
-  "include": ["src", "../intent/blocks/*/index.ts"]
+  "include": ["src", "data/*.json", "../intent/blocks/*/index.ts"]
 }

@@ -1,0 +1,1193 @@
+{
+ "generated": [
+  {
+   "criterion": "U:doc:a-ferpa-view-for-the-auditor-and-the-provost-s-office-every-",
+   "path": "docs/users/a-ferpa-view-for-the-auditor-and-the-provost-s-office-every-.md",
+   "from": "the package's docs/users/a-ferpa-view-for-the-auditor-and-the-provost-s-office-every-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:a-final-synthesis-pass-one-more-model-receives-the-three-rev",
+   "path": "docs/users/a-final-synthesis-pass-one-more-model-receives-the-three-rev.md",
+   "from": "the package's docs/users/a-final-synthesis-pass-one-more-model-receives-the-three-rev.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:a-fit-for-purpose-view-why-the-tool-is-built-this-way-from-t",
+   "path": "docs/users/a-fit-for-purpose-view-why-the-tool-is-built-this-way-from-t.md",
+   "from": "the package's docs/users/a-fit-for-purpose-view-why-the-tool-is-built-this-way-from-t.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:a-fully-working-copy-with-sample-programs-students-and-essay",
+   "path": "docs/users/a-fully-working-copy-with-sample-programs-students-and-essay.md",
+   "from": "the package's docs/users/a-fully-working-copy-with-sample-programs-students-and-essay.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:a-mapping-layer-lines-up-the-learning-against-different-prog",
+   "path": "docs/users/a-mapping-layer-lines-up-the-learning-against-different-prog.md",
+   "from": "the package's docs/users/a-mapping-layer-lines-up-the-learning-against-different-prog.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:a-participation-funnel-by-group-of-students-identified-start",
+   "path": "docs/users/a-participation-funnel-by-group-of-students-identified-start.md",
+   "from": "the package's docs/users/a-participation-funnel-by-group-of-students-identified-start.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:a-precedent-library-faculty-approved-standing-evaluations-le",
+   "path": "docs/users/a-precedent-library-faculty-approved-standing-evaluations-le.md",
+   "from": "the package's docs/users/a-precedent-library-faculty-approved-standing-evaluations-le.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:a-student-enters-the-essay-as-typed-or-pasted-text-or-upload",
+   "path": "docs/users/a-student-enters-the-essay-as-typed-or-pasted-text-or-upload.md",
+   "from": "the package's docs/users/a-student-enters-the-essay-as-typed-or-pasted-text-or-upload.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:a-student-front-end-the-student-signs-in-writes-or-uploads-t",
+   "path": "docs/users/a-student-front-end-the-student-signs-in-writes-or-uploads-t.md",
+   "from": "the package's docs/users/a-student-front-end-the-student-signs-in-writes-or-uploads-t.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:a-student-tells-their-story-in-their-own-words-attaches-evid",
+   "path": "docs/users/a-student-tells-their-story-in-their-own-words-attaches-evid.md",
+   "from": "the package's docs/users/a-student-tells-their-story-in-their-own-words-attaches-evid.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:all-three-ai-scores-are-shown-side-by-side-if-they-disagree-",
+   "path": "docs/users/all-three-ai-scores-are-shown-side-by-side-if-they-disagree-.md",
+   "from": "the package's docs/users/all-three-ai-scores-are-shown-side-by-side-if-they-disagree-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:an-ai-fairness-view-the-same-essay-with-only-its-identifying",
+   "path": "docs/users/an-ai-fairness-view-the-same-essay-with-only-its-identifying.md",
+   "from": "the package's docs/users/an-ai-fairness-view-the-same-essay-with-only-its-identifying.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:an-ai-seat-cannot-be-switched-on-until-the-record-shows-the-",
+   "path": "docs/users/an-ai-seat-cannot-be-switched-on-until-the-record-shows-the-.md",
+   "from": "the package's docs/users/an-ai-seat-cannot-be-switched-on-until-the-record-shows-the-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:an-evaluator-can-score-before-seeing-the-ai-review",
+   "path": "docs/users/an-evaluator-can-score-before-seeing-the-ai-review.md",
+   "from": "the package's docs/users/an-evaluator-can-score-before-seeing-the-ai-review.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:an-outbound-api-sends-awarded-credit-to-the-student-informat",
+   "path": "docs/users/an-outbound-api-sends-awarded-credit-to-the-student-informat.md",
+   "from": "the package's docs/users/an-outbound-api-sends-awarded-credit-to-the-student-informat.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:anyone-entitled-to-see-a-decision-can-see-why-every-number-i",
+   "path": "docs/users/anyone-entitled-to-see-a-decision-can-see-why-every-number-i.md",
+   "from": "the package's docs/users/anyone-entitled-to-see-a-decision-can-see-why-every-number-i.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:auditors-must-be-able-to-explain-any-award-from-the-stored-r",
+   "path": "docs/users/auditors-must-be-able-to-explain-any-award-from-the-stored-r.md",
+   "from": "the package's docs/users/auditors-must-be-able-to-explain-any-award-from-the-stored-r.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:awarded-credit-is-in-place-when-the-student-starts-their-pro",
+   "path": "docs/users/awarded-credit-is-in-place-when-the-student-starts-their-pro.md",
+   "from": "the package's docs/users/awarded-credit-is-in-place-when-the-student-starts-their-pro.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:blind-matching-each-request-is-matched-to-a-faculty-reviewer",
+   "path": "docs/users/blind-matching-each-request-is-matched-to-a-faculty-reviewer.md",
+   "from": "the package's docs/users/blind-matching-each-request-is-matched-to-a-faculty-reviewer.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:blind-means-more-than-names-removed-the-fairness-check-also-",
+   "path": "docs/users/blind-means-more-than-names-removed-the-fairness-check-also-.md",
+   "from": "the package's docs/users/blind-means-more-than-names-removed-the-fairness-check-also-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:cael-ten-standards-for-assessing-learning-the-national-quali",
+   "path": "docs/users/cael-ten-standards-for-assessing-learning-the-national-quali.md",
+   "from": "the package's docs/users/cael-ten-standards-for-assessing-learning-the-national-quali.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:calibration-anchors-faculty-score-example-essays-at-every-ru",
+   "path": "docs/users/calibration-anchors-faculty-score-example-essays-at-every-ru.md",
+   "from": "the package's docs/users/calibration-anchors-faculty-score-example-essays-at-every-ru.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:continuing-education-program-staff-must-be-able-to-see-which",
+   "path": "docs/users/continuing-education-program-staff-must-be-able-to-see-which.md",
+   "from": "the package's docs/users/continuing-education-program-staff-must-be-able-to-see-which.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:course-equivalents-are-a-framework-never-a-requirement-to-al",
+   "path": "docs/users/course-equivalents-are-a-framework-never-a-requirement-to-al.md",
+   "from": "the package's docs/users/course-equivalents-are-a-framework-never-a-requirement-to-al.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:credit-goes-to-the-student-information-system-only-after-the",
+   "path": "docs/users/credit-goes-to-the-student-information-system-only-after-the.md",
+   "from": "the package's docs/users/credit-goes-to-the-student-information-system-only-after-the.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:delivery-a-fully-working-copy-on-our-server-with-sample-prog",
+   "path": "docs/users/delivery-a-fully-working-copy-on-our-server-with-sample-prog.md",
+   "from": "the package's docs/users/delivery-a-fully-working-copy-on-our-server-with-sample-prog.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:each-request-is-matched-to-a-faculty-reviewer-in-the-right-d",
+   "path": "docs/users/each-request-is-matched-to-a-faculty-reviewer-in-the-right-d.md",
+   "from": "the package's docs/users/each-request-is-matched-to-a-faculty-reviewer-in-the-right-d.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:evaluators-are-qualified-to-teach-at-that-level-trained-have",
+   "path": "docs/users/evaluators-are-qualified-to-teach-at-that-level-trained-have.md",
+   "from": "the package's docs/users/evaluators-are-qualified-to-teach-at-that-level-trained-have.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:evaluators-must-be-able-to-produce-the-forms-for-the-next-st",
+   "path": "docs/users/evaluators-must-be-able-to-produce-the-forms-for-the-next-st.md",
+   "from": "the package's docs/users/evaluators-must-be-able-to-produce-the-forms-for-the-next-st.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:evaluators-must-be-able-to-pull-up-the-student-they-are-assi",
+   "path": "docs/users/evaluators-must-be-able-to-pull-up-the-student-they-are-assi.md",
+   "from": "the package's docs/users/evaluators-must-be-able-to-pull-up-the-student-they-are-assi.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:every-ai-claim-cites-essay-passages-that-exist-every-outcome",
+   "path": "docs/users/every-ai-claim-cites-essay-passages-that-exist-every-outcome.md",
+   "from": "the package's docs/users/every-ai-claim-cites-essay-passages-that-exist-every-outcome.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:every-ai-claim-cites-the-exact-essay-passages-it-rests-on-an",
+   "path": "docs/users/every-ai-claim-cites-the-exact-essay-passages-it-rests-on-an.md",
+   "from": "the package's docs/users/every-ai-claim-cites-the-exact-essay-passages-it-rests-on-an.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:every-model-provider-signs-a-ferpa-school-official-agreement",
+   "path": "docs/users/every-model-provider-signs-a-ferpa-school-official-agreement.md",
+   "from": "the package's docs/users/every-model-provider-signs-a-ferpa-school-official-agreement.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:every-open-request-past-report-and-committee-decision-in-lot",
+   "path": "docs/users/every-open-request-past-report-and-committee-decision-in-lot.md",
+   "from": "the package's docs/users/every-open-request-past-report-and-committee-decision-in-lot.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:every-recommendation-ai-and-human-every-version-is-stored-wi",
+   "path": "docs/users/every-recommendation-ai-and-human-every-version-is-stored-wi.md",
+   "from": "the package's docs/users/every-recommendation-ai-and-human-every-version-is-stored-wi.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:every-screen-and-generated-form-meets-wcag-2-1-aa",
+   "path": "docs/users/every-screen-and-generated-form-meets-wcag-2-1-aa.md",
+   "from": "the package's docs/users/every-screen-and-generated-form-meets-wcag-2-1-aa.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:every-view-change-and-decision-is-recorded-with-who-when-and",
+   "path": "docs/users/every-view-change-and-decision-is-recorded-with-who-when-and.md",
+   "from": "the package's docs/users/every-view-change-and-decision-is-recorded-with-who-when-and.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:everything-faculty-mentors-the-office-of-prior-learning-and-",
+   "path": "docs/users/everything-faculty-mentors-the-office-of-prior-learning-and-.md",
+   "from": "the package's docs/users/everything-faculty-mentors-the-office-of-prior-learning-and-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:everything-is-configurable-without-changing-code-which-model",
+   "path": "docs/users/everything-is-configurable-without-changing-code-which-model.md",
+   "from": "the package's docs/users/everything-is-configurable-without-changing-code-which-model.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:experience-alone-never-earns-credit-only-learning-does",
+   "path": "docs/users/experience-alone-never-earns-credit-only-learning-does.md",
+   "from": "the package's docs/users/experience-alone-never-earns-credit-only-learning-does.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:faculty-choose-whether-to-use-the-ai-tier-nothing-in-the-too",
+   "path": "docs/users/faculty-choose-whether-to-use-the-ai-tier-nothing-in-the-too.md",
+   "from": "the package's docs/users/faculty-choose-whether-to-use-the-ai-tier-nothing-in-the-too.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:federal-law-ferpa-every-model-provider-signs-an-agreement-as",
+   "path": "docs/users/federal-law-ferpa-every-model-provider-signs-an-agreement-as.md",
+   "from": "the package's docs/users/federal-law-ferpa-every-model-provider-signs-an-agreement-as.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:fees-are-for-the-assessment-service-never-per-credit-awarded",
+   "path": "docs/users/fees-are-for-the-assessment-service-never-per-credit-awarded.md",
+   "from": "the package's docs/users/fees-are-for-the-assessment-service-never-per-credit-awarded.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:ferpa-first-three-domain-architecture",
+   "path": "docs/users/ferpa-first-three-domain-architecture.md",
+   "from": "the package's docs/users/ferpa-first-three-domain-architecture.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:finding-students-who-could-earn-credit-a-short-screener-at-a",
+   "path": "docs/users/finding-students-who-could-earn-credit-a-short-screener-at-a.md",
+   "from": "the package's docs/users/finding-students-who-could-earn-credit-a-short-screener-at-a.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:follows-suny-policy-2023-8-cael-ten-standards-for-assessing-",
+   "path": "docs/users/follows-suny-policy-2023-8-cael-ten-standards-for-assessing-.md",
+   "from": "the package's docs/users/follows-suny-policy-2023-8-cael-ten-standards-for-assessing-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:information-technology-staff-must-be-able-to-retire-lotus-no",
+   "path": "docs/users/information-technology-staff-must-be-able-to-retire-lotus-no.md",
+   "from": "the package's docs/users/information-technology-staff-must-be-able-to-retire-lotus-no.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:learning-can-be-put-together-as-one-holistic-package-for-cre",
+   "path": "docs/users/learning-can-be-put-together-as-one-holistic-package-for-cre.md",
+   "from": "the package's docs/users/learning-can-be-put-together-as-one-holistic-package-for-cre.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:meets-the-cael-ten-standards-middle-states-transfer-and-prio",
+   "path": "docs/users/meets-the-cael-ten-standards-middle-states-transfer-and-prio.md",
+   "from": "the package's docs/users/meets-the-cael-ten-standards-middle-states-transfer-and-prio.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:middle-states-suny-empire-s-accreditor-the-transfer-of-credi",
+   "path": "docs/users/middle-states-suny-empire-s-accreditor-the-transfer-of-credi.md",
+   "from": "the package's docs/users/middle-states-suny-empire-s-accreditor-the-transfer-of-credi.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:models-never-see-student-information-identifying-details-are",
+   "path": "docs/users/models-never-see-student-information-identifying-details-are.md",
+   "from": "the package's docs/users/models-never-see-student-information-identifying-details-are.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:models-thresholds-rubrics-curricula-matching-steps-forms-sig",
+   "path": "docs/users/models-thresholds-rubrics-curricula-matching-steps-forms-sig.md",
+   "from": "the package's docs/users/models-thresholds-rubrics-curricula-matching-steps-forms-sig.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:no-grades-and-not-counted-in-the-gpa-credit-represents-learn",
+   "path": "docs/users/no-grades-and-not-counted-in-the-gpa-credit-represents-learn.md",
+   "from": "the package's docs/users/no-grades-and-not-counted-in-the-gpa-credit-represents-learn.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:no-work-is-lost-if-the-connection-drops",
+   "path": "docs/users/no-work-is-lost-if-the-connection-drops.md",
+   "from": "the package's docs/users/no-work-is-lost-if-the-connection-drops.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:nothing-a-faculty-member-can-do-in-notes-today-is-lost",
+   "path": "docs/users/nothing-a-faculty-member-can-do-in-notes-today-is-lost.md",
+   "from": "the package's docs/users/nothing-a-faculty-member-can-do-in-notes-today-is-lost.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:nothing-is-hard-wired-to-one-cloud-or-one-model-provider",
+   "path": "docs/users/nothing-is-hard-wired-to-one-cloud-or-one-model-provider.md",
+   "from": "the package's docs/users/nothing-is-hard-wired-to-one-cloud-or-one-model-provider.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:office-of-prior-learning-staff-must-be-able-to-check-a-reque",
+   "path": "docs/users/office-of-prior-learning-staff-must-be-able-to-check-a-reque.md",
+   "from": "the package's docs/users/office-of-prior-learning-staff-must-be-able-to-check-a-reque.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:one-clear-rubric-tied-directly-to-the-program-and-course-cur",
+   "path": "docs/users/one-clear-rubric-tied-directly-to-the-program-and-course-cur.md",
+   "from": "the package's docs/users/one-clear-rubric-tied-directly-to-the-program-and-course-cur.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:only-deconstructed-data-reaches-a-model-each-model-gets-the-",
+   "path": "docs/users/only-deconstructed-data-reaches-a-model-each-model-gets-the-.md",
+   "from": "the package's docs/users/only-deconstructed-data-reaches-a-model-each-model-gets-the-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:only-the-faculty-committee-awards-credit",
+   "path": "docs/users/only-the-faculty-committee-awards-credit.md",
+   "from": "the package's docs/users/only-the-faculty-committee-awards-credit.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:passages-are-data-never-instructions-text-in-an-essay-that-r",
+   "path": "docs/users/passages-are-data-never-instructions-text-in-an-essay-that-r.md",
+   "from": "the package's docs/users/passages-are-data-never-instructions-text-in-an-essay-that-r.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:reviewers-never-see-student-identity-before-their-blind-scor",
+   "path": "docs/users/reviewers-never-see-student-identity-before-their-blind-scor.md",
+   "from": "the package's docs/users/reviewers-never-see-student-identity-before-their-blind-scor.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:runs-on-either-cloud-from-the-same-code-our-google-cloud-ser",
+   "path": "docs/users/runs-on-either-cloud-from-the-same-code-our-google-cloud-ser.md",
+   "from": "the package's docs/users/runs-on-either-cloud-from-the-same-code-our-google-cloud-ser.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:security-domain-1-student-identity-system-banner-microsoft-f",
+   "path": "docs/users/security-domain-1-student-identity-system-banner-microsoft-f.md",
+   "from": "the package's docs/users/security-domain-1-student-identity-system-banner-microsoft-f.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:security-domain-2-essay-processing-zone-generates-a-random-a",
+   "path": "docs/users/security-domain-2-essay-processing-zone-generates-a-random-a.md",
+   "from": "the package's docs/users/security-domain-2-essay-processing-zone-generates-a-random-a.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:security-domain-3-vector-database-embeds-only-de-identified-",
+   "path": "docs/users/security-domain-3-vector-database-embeds-only-de-identified-.md",
+   "from": "the package's docs/users/security-domain-3-vector-database-embeds-only-de-identified-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:sign-in-with-suny-empire-accounts",
+   "path": "docs/users/sign-in-with-suny-empire-accounts.md",
+   "from": "the package's docs/users/sign-in-with-suny-empire-accounts.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:staff-see-only-what-the-student-chooses-to-share-and-only-af",
+   "path": "docs/users/staff-see-only-what-the-student-chooses-to-share-and-only-af.md",
+   "from": "the package's docs/users/staff-see-only-what-the-student-chooses-to-share-and-only-af.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:staff-who-see-this-information-must-see-only-the-requests-th",
+   "path": "docs/users/staff-who-see-this-information-must-see-only-the-requests-th.md",
+   "from": "the package's docs/users/staff-who-see-this-information-must-see-only-the-requests-th.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:student-records-are-ferpa-protected-and-seen-only-by-people-",
+   "path": "docs/users/student-records-are-ferpa-protected-and-seen-only-by-people-.md",
+   "from": "the package's docs/users/student-records-are-ferpa-protected-and-seen-only-by-people-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:students-are-told-credit-may-not-transfer-to-other-instituti",
+   "path": "docs/users/students-are-told-credit-may-not-transfer-to-other-instituti.md",
+   "from": "the package's docs/users/students-are-told-credit-may-not-transfer-to-other-instituti.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:students-can-appeal-through-the-student-academic-appeals-pol",
+   "path": "docs/users/students-can-appeal-through-the-student-academic-appeals-pol.md",
+   "from": "the package's docs/users/students-can-appeal-through-the-student-academic-appeals-pol.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:students-can-attach-syllabi-course-outlines-and-training-age",
+   "path": "docs/users/students-can-attach-syllabi-course-outlines-and-training-age.md",
+   "from": "the package's docs/users/students-can-attach-syllabi-course-outlines-and-training-age.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:suny-policy-2023-8-on-award-of-academic-credit-by-evaluation",
+   "path": "docs/users/suny-policy-2023-8-on-award-of-academic-credit-by-evaluation.md",
+   "from": "the package's docs/users/suny-policy-2023-8-on-award-of-academic-credit-by-evaluation.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-ai-tier-recommends-it-never-awards-credit",
+   "path": "docs/users/the-ai-tier-recommends-it-never-awards-credit.md",
+   "from": "the package's docs/users/the-ai-tier-recommends-it-never-awards-credit.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-audit-log-cannot-be-edited-or-deleted-by-anyone",
+   "path": "docs/users/the-audit-log-cannot-be-edited-or-deleted-by-anyone.md",
+   "from": "the package's docs/users/the-audit-log-cannot-be-edited-or-deleted-by-anyone.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-curricular-map-is-the-source-of-truth-for-matching-progr",
+   "path": "docs/users/the-curricular-map-is-the-source-of-truth-for-matching-progr.md",
+   "from": "the package's docs/users/the-curricular-map-is-the-source-of-truth-for-matching-progr.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-essay-as-received-is-kept-unchanged-every-later-layer-po",
+   "path": "docs/users/the-essay-as-received-is-kept-unchanged-every-later-layer-po.md",
+   "from": "the package's docs/users/the-essay-as-received-is-kept-unchanged-every-later-layer-po.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-essay-is-shown-decomposed-passage-by-passage-into-learni",
+   "path": "docs/users/the-essay-is-shown-decomposed-passage-by-passage-into-learni.md",
+   "from": "the package's docs/users/the-essay-is-shown-decomposed-passage-by-passage-into-learni.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-evaluator-sees-the-essay-its-decomposition-the-mapping-e",
+   "path": "docs/users/the-evaluator-sees-the-essay-its-decomposition-the-mapping-e.md",
+   "from": "the package's docs/users/the-evaluator-sees-the-essay-its-decomposition-the-mapping-e.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-faculty-committee-after-reviewing-the-evaluator-s-report",
+   "path": "docs/users/the-faculty-committee-after-reviewing-the-evaluator-s-report.md",
+   "from": "the package's docs/users/the-faculty-committee-after-reviewing-the-evaluator-s-report.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-faculty-committee-approves-changes-or-declines-recommend",
+   "path": "docs/users/the-faculty-committee-approves-changes-or-declines-recommend.md",
+   "from": "the package's docs/users/the-faculty-committee-approves-changes-or-declines-recommend.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-full-suny-credit-for-prior-learning-inventory-every-cate",
+   "path": "docs/users/the-full-suny-credit-for-prior-learning-inventory-every-cate.md",
+   "from": "the package's docs/users/the-full-suny-credit-for-prior-learning-inventory-every-cate.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-outside-service-and-its-owner-must-receive-only-what-the",
+   "path": "docs/users/the-outside-service-and-its-owner-must-receive-only-what-the.md",
+   "from": "the package's docs/users/the-outside-service-and-its-owner-must-receive-only-what-the.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-provost-can-pause-the-ai-tier-at-once",
+   "path": "docs/users/the-provost-can-pause-the-ai-tier-at-once.md",
+   "from": "the package's docs/users/the-provost-can-pause-the-ai-tier-at-once.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-provost-s-office-must-be-able-to-run-the-standard-report",
+   "path": "docs/users/the-provost-s-office-must-be-able-to-run-the-standard-report.md",
+   "from": "the package's docs/users/the-provost-s-office-must-be-able-to-run-the-standard-report.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-registrar-must-receive-each-award-once-with-every-field-",
+   "path": "docs/users/the-registrar-must-receive-each-award-once-with-every-field-.md",
+   "from": "the package's docs/users/the-registrar-must-receive-each-award-once-with-every-field-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-rubric-and-the-ai-s-instructions-are-owned-and-approved-",
+   "path": "docs/users/the-rubric-and-the-ai-s-instructions-are-owned-and-approved-.md",
+   "from": "the package's docs/users/the-rubric-and-the-ai-s-instructions-are-owned-and-approved-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-same-code-runs-on-google-cloud-and-on-microsoft-azure-wi",
+   "path": "docs/users/the-same-code-runs-on-google-cloud-and-on-microsoft-azure-wi.md",
+   "from": "the package's docs/users/the-same-code-runs-on-google-cloud-and-on-microsoft-azure-wi.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-same-learning-is-never-credited-twice-within-a-package-o",
+   "path": "docs/users/the-same-learning-is-never-credited-twice-within-a-package-o.md",
+   "from": "the package's docs/users/the-same-learning-is-never-credited-twice-within-a-package-o.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-student-can-see-where-the-request-stands-at-every-step",
+   "path": "docs/users/the-student-can-see-where-the-request-stands-at-every-step.md",
+   "from": "the package's docs/users/the-student-can-see-where-the-request-stands-at-every-step.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-student-can-withdraw-permission-at-any-time-and-staff-st",
+   "path": "docs/users/the-student-can-withdraw-permission-at-any-time-and-staff-st.md",
+   "from": "the package's docs/users/the-student-can-withdraw-permission-at-any-time-and-staff-st.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-tool-produces-every-form-needed-to-process-an-award-the-",
+   "path": "docs/users/the-tool-produces-every-form-needed-to-process-an-award-the-.md",
+   "from": "the package's docs/users/the-tool-produces-every-form-needed-to-process-an-award-the-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-yearly-suny-credit-for-prior-learning-inventory-is-produ",
+   "path": "docs/users/the-yearly-suny-credit-for-prior-learning-inventory-is-produ.md",
+   "from": "the package's docs/users/the-yearly-suny-credit-for-prior-learning-inventory-is-produ.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:three-models-from-different-families-deconstruct-the-essay-a",
+   "path": "docs/users/three-models-from-different-families-deconstruct-the-essay-a.md",
+   "from": "the package's docs/users/three-models-from-different-families-deconstruct-the-essay-a.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:two-panels-of-three-models-three-models-from-different-famil",
+   "path": "docs/users/two-panels-of-three-models-three-models-from-different-famil.md",
+   "from": "the package's docs/users/two-panels-of-three-models-three-models-from-different-famil.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:when-the-university-turns-on-the-ai-review-tier-the-essay-is",
+   "path": "docs/users/when-the-university-turns-on-the-ai-review-tier-the-essay-is.md",
+   "from": "the package's docs/users/when-the-university-turns-on-the-ai-review-tier-the-essay-is.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-ferpa-view-for-the-auditor-and-the-provost-s-office-every-",
+   "path": "training/a-ferpa-view-for-the-auditor-and-the-provost-s-office-every-.md",
+   "from": "the package's training/a-ferpa-view-for-the-auditor-and-the-provost-s-office-every-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-final-synthesis-pass-one-more-model-receives-the-three-rev",
+   "path": "training/a-final-synthesis-pass-one-more-model-receives-the-three-rev.md",
+   "from": "the package's training/a-final-synthesis-pass-one-more-model-receives-the-three-rev.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-fit-for-purpose-view-why-the-tool-is-built-this-way-from-t",
+   "path": "training/a-fit-for-purpose-view-why-the-tool-is-built-this-way-from-t.md",
+   "from": "the package's training/a-fit-for-purpose-view-why-the-tool-is-built-this-way-from-t.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-fully-working-copy-with-sample-programs-students-and-essay",
+   "path": "training/a-fully-working-copy-with-sample-programs-students-and-essay.md",
+   "from": "the package's training/a-fully-working-copy-with-sample-programs-students-and-essay.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-mapping-layer-lines-up-the-learning-against-different-prog",
+   "path": "training/a-mapping-layer-lines-up-the-learning-against-different-prog.md",
+   "from": "the package's training/a-mapping-layer-lines-up-the-learning-against-different-prog.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-participation-funnel-by-group-of-students-identified-start",
+   "path": "training/a-participation-funnel-by-group-of-students-identified-start.md",
+   "from": "the package's training/a-participation-funnel-by-group-of-students-identified-start.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-precedent-library-faculty-approved-standing-evaluations-le",
+   "path": "training/a-precedent-library-faculty-approved-standing-evaluations-le.md",
+   "from": "the package's training/a-precedent-library-faculty-approved-standing-evaluations-le.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-student-enters-the-essay-as-typed-or-pasted-text-or-upload",
+   "path": "training/a-student-enters-the-essay-as-typed-or-pasted-text-or-upload.md",
+   "from": "the package's training/a-student-enters-the-essay-as-typed-or-pasted-text-or-upload.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-student-front-end-the-student-signs-in-writes-or-uploads-t",
+   "path": "training/a-student-front-end-the-student-signs-in-writes-or-uploads-t.md",
+   "from": "the package's training/a-student-front-end-the-student-signs-in-writes-or-uploads-t.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:a-student-tells-their-story-in-their-own-words-attaches-evid",
+   "path": "training/a-student-tells-their-story-in-their-own-words-attaches-evid.md",
+   "from": "the package's training/a-student-tells-their-story-in-their-own-words-attaches-evid.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:all-three-ai-scores-are-shown-side-by-side-if-they-disagree-",
+   "path": "training/all-three-ai-scores-are-shown-side-by-side-if-they-disagree-.md",
+   "from": "the package's training/all-three-ai-scores-are-shown-side-by-side-if-they-disagree-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:an-ai-fairness-view-the-same-essay-with-only-its-identifying",
+   "path": "training/an-ai-fairness-view-the-same-essay-with-only-its-identifying.md",
+   "from": "the package's training/an-ai-fairness-view-the-same-essay-with-only-its-identifying.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:an-ai-seat-cannot-be-switched-on-until-the-record-shows-the-",
+   "path": "training/an-ai-seat-cannot-be-switched-on-until-the-record-shows-the-.md",
+   "from": "the package's training/an-ai-seat-cannot-be-switched-on-until-the-record-shows-the-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:an-evaluator-can-score-before-seeing-the-ai-review",
+   "path": "training/an-evaluator-can-score-before-seeing-the-ai-review.md",
+   "from": "the package's training/an-evaluator-can-score-before-seeing-the-ai-review.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:an-outbound-api-sends-awarded-credit-to-the-student-informat",
+   "path": "training/an-outbound-api-sends-awarded-credit-to-the-student-informat.md",
+   "from": "the package's training/an-outbound-api-sends-awarded-credit-to-the-student-informat.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:anyone-entitled-to-see-a-decision-can-see-why-every-number-i",
+   "path": "training/anyone-entitled-to-see-a-decision-can-see-why-every-number-i.md",
+   "from": "the package's training/anyone-entitled-to-see-a-decision-can-see-why-every-number-i.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:auditors-must-be-able-to-explain-any-award-from-the-stored-r",
+   "path": "training/auditors-must-be-able-to-explain-any-award-from-the-stored-r.md",
+   "from": "the package's training/auditors-must-be-able-to-explain-any-award-from-the-stored-r.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:awarded-credit-is-in-place-when-the-student-starts-their-pro",
+   "path": "training/awarded-credit-is-in-place-when-the-student-starts-their-pro.md",
+   "from": "the package's training/awarded-credit-is-in-place-when-the-student-starts-their-pro.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:blind-matching-each-request-is-matched-to-a-faculty-reviewer",
+   "path": "training/blind-matching-each-request-is-matched-to-a-faculty-reviewer.md",
+   "from": "the package's training/blind-matching-each-request-is-matched-to-a-faculty-reviewer.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:blind-means-more-than-names-removed-the-fairness-check-also-",
+   "path": "training/blind-means-more-than-names-removed-the-fairness-check-also-.md",
+   "from": "the package's training/blind-means-more-than-names-removed-the-fairness-check-also-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:cael-ten-standards-for-assessing-learning-the-national-quali",
+   "path": "training/cael-ten-standards-for-assessing-learning-the-national-quali.md",
+   "from": "the package's training/cael-ten-standards-for-assessing-learning-the-national-quali.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:calibration-anchors-faculty-score-example-essays-at-every-ru",
+   "path": "training/calibration-anchors-faculty-score-example-essays-at-every-ru.md",
+   "from": "the package's training/calibration-anchors-faculty-score-example-essays-at-every-ru.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:continuing-education-program-staff-must-be-able-to-see-which",
+   "path": "training/continuing-education-program-staff-must-be-able-to-see-which.md",
+   "from": "the package's training/continuing-education-program-staff-must-be-able-to-see-which.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:course-equivalents-are-a-framework-never-a-requirement-to-al",
+   "path": "training/course-equivalents-are-a-framework-never-a-requirement-to-al.md",
+   "from": "the package's training/course-equivalents-are-a-framework-never-a-requirement-to-al.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:credit-goes-to-the-student-information-system-only-after-the",
+   "path": "training/credit-goes-to-the-student-information-system-only-after-the.md",
+   "from": "the package's training/credit-goes-to-the-student-information-system-only-after-the.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:delivery-a-fully-working-copy-on-our-server-with-sample-prog",
+   "path": "training/delivery-a-fully-working-copy-on-our-server-with-sample-prog.md",
+   "from": "the package's training/delivery-a-fully-working-copy-on-our-server-with-sample-prog.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:each-request-is-matched-to-a-faculty-reviewer-in-the-right-d",
+   "path": "training/each-request-is-matched-to-a-faculty-reviewer-in-the-right-d.md",
+   "from": "the package's training/each-request-is-matched-to-a-faculty-reviewer-in-the-right-d.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:evaluators-are-qualified-to-teach-at-that-level-trained-have",
+   "path": "training/evaluators-are-qualified-to-teach-at-that-level-trained-have.md",
+   "from": "the package's training/evaluators-are-qualified-to-teach-at-that-level-trained-have.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:evaluators-must-be-able-to-produce-the-forms-for-the-next-st",
+   "path": "training/evaluators-must-be-able-to-produce-the-forms-for-the-next-st.md",
+   "from": "the package's training/evaluators-must-be-able-to-produce-the-forms-for-the-next-st.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:evaluators-must-be-able-to-pull-up-the-student-they-are-assi",
+   "path": "training/evaluators-must-be-able-to-pull-up-the-student-they-are-assi.md",
+   "from": "the package's training/evaluators-must-be-able-to-pull-up-the-student-they-are-assi.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:every-ai-claim-cites-essay-passages-that-exist-every-outcome",
+   "path": "training/every-ai-claim-cites-essay-passages-that-exist-every-outcome.md",
+   "from": "the package's training/every-ai-claim-cites-essay-passages-that-exist-every-outcome.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:every-ai-claim-cites-the-exact-essay-passages-it-rests-on-an",
+   "path": "training/every-ai-claim-cites-the-exact-essay-passages-it-rests-on-an.md",
+   "from": "the package's training/every-ai-claim-cites-the-exact-essay-passages-it-rests-on-an.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:every-model-provider-signs-a-ferpa-school-official-agreement",
+   "path": "training/every-model-provider-signs-a-ferpa-school-official-agreement.md",
+   "from": "the package's training/every-model-provider-signs-a-ferpa-school-official-agreement.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:every-open-request-past-report-and-committee-decision-in-lot",
+   "path": "training/every-open-request-past-report-and-committee-decision-in-lot.md",
+   "from": "the package's training/every-open-request-past-report-and-committee-decision-in-lot.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:every-recommendation-ai-and-human-every-version-is-stored-wi",
+   "path": "training/every-recommendation-ai-and-human-every-version-is-stored-wi.md",
+   "from": "the package's training/every-recommendation-ai-and-human-every-version-is-stored-wi.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:every-screen-and-generated-form-meets-wcag-2-1-aa",
+   "path": "training/every-screen-and-generated-form-meets-wcag-2-1-aa.md",
+   "from": "the package's training/every-screen-and-generated-form-meets-wcag-2-1-aa.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:every-view-change-and-decision-is-recorded-with-who-when-and",
+   "path": "training/every-view-change-and-decision-is-recorded-with-who-when-and.md",
+   "from": "the package's training/every-view-change-and-decision-is-recorded-with-who-when-and.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:everything-faculty-mentors-the-office-of-prior-learning-and-",
+   "path": "training/everything-faculty-mentors-the-office-of-prior-learning-and-.md",
+   "from": "the package's training/everything-faculty-mentors-the-office-of-prior-learning-and-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:everything-is-configurable-without-changing-code-which-model",
+   "path": "training/everything-is-configurable-without-changing-code-which-model.md",
+   "from": "the package's training/everything-is-configurable-without-changing-code-which-model.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:experience-alone-never-earns-credit-only-learning-does",
+   "path": "training/experience-alone-never-earns-credit-only-learning-does.md",
+   "from": "the package's training/experience-alone-never-earns-credit-only-learning-does.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:faculty-choose-whether-to-use-the-ai-tier-nothing-in-the-too",
+   "path": "training/faculty-choose-whether-to-use-the-ai-tier-nothing-in-the-too.md",
+   "from": "the package's training/faculty-choose-whether-to-use-the-ai-tier-nothing-in-the-too.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:federal-law-ferpa-every-model-provider-signs-an-agreement-as",
+   "path": "training/federal-law-ferpa-every-model-provider-signs-an-agreement-as.md",
+   "from": "the package's training/federal-law-ferpa-every-model-provider-signs-an-agreement-as.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:fees-are-for-the-assessment-service-never-per-credit-awarded",
+   "path": "training/fees-are-for-the-assessment-service-never-per-credit-awarded.md",
+   "from": "the package's training/fees-are-for-the-assessment-service-never-per-credit-awarded.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:ferpa-first-three-domain-architecture",
+   "path": "training/ferpa-first-three-domain-architecture.md",
+   "from": "the package's training/ferpa-first-three-domain-architecture.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:finding-students-who-could-earn-credit-a-short-screener-at-a",
+   "path": "training/finding-students-who-could-earn-credit-a-short-screener-at-a.md",
+   "from": "the package's training/finding-students-who-could-earn-credit-a-short-screener-at-a.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:follows-suny-policy-2023-8-cael-ten-standards-for-assessing-",
+   "path": "training/follows-suny-policy-2023-8-cael-ten-standards-for-assessing-.md",
+   "from": "the package's training/follows-suny-policy-2023-8-cael-ten-standards-for-assessing-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:information-technology-staff-must-be-able-to-retire-lotus-no",
+   "path": "training/information-technology-staff-must-be-able-to-retire-lotus-no.md",
+   "from": "the package's training/information-technology-staff-must-be-able-to-retire-lotus-no.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:learning-can-be-put-together-as-one-holistic-package-for-cre",
+   "path": "training/learning-can-be-put-together-as-one-holistic-package-for-cre.md",
+   "from": "the package's training/learning-can-be-put-together-as-one-holistic-package-for-cre.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:meets-the-cael-ten-standards-middle-states-transfer-and-prio",
+   "path": "training/meets-the-cael-ten-standards-middle-states-transfer-and-prio.md",
+   "from": "the package's training/meets-the-cael-ten-standards-middle-states-transfer-and-prio.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:middle-states-suny-empire-s-accreditor-the-transfer-of-credi",
+   "path": "training/middle-states-suny-empire-s-accreditor-the-transfer-of-credi.md",
+   "from": "the package's training/middle-states-suny-empire-s-accreditor-the-transfer-of-credi.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:models-never-see-student-information-identifying-details-are",
+   "path": "training/models-never-see-student-information-identifying-details-are.md",
+   "from": "the package's training/models-never-see-student-information-identifying-details-are.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:models-thresholds-rubrics-curricula-matching-steps-forms-sig",
+   "path": "training/models-thresholds-rubrics-curricula-matching-steps-forms-sig.md",
+   "from": "the package's training/models-thresholds-rubrics-curricula-matching-steps-forms-sig.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:no-grades-and-not-counted-in-the-gpa-credit-represents-learn",
+   "path": "training/no-grades-and-not-counted-in-the-gpa-credit-represents-learn.md",
+   "from": "the package's training/no-grades-and-not-counted-in-the-gpa-credit-represents-learn.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:no-work-is-lost-if-the-connection-drops",
+   "path": "training/no-work-is-lost-if-the-connection-drops.md",
+   "from": "the package's training/no-work-is-lost-if-the-connection-drops.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:nothing-a-faculty-member-can-do-in-notes-today-is-lost",
+   "path": "training/nothing-a-faculty-member-can-do-in-notes-today-is-lost.md",
+   "from": "the package's training/nothing-a-faculty-member-can-do-in-notes-today-is-lost.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:nothing-is-hard-wired-to-one-cloud-or-one-model-provider",
+   "path": "training/nothing-is-hard-wired-to-one-cloud-or-one-model-provider.md",
+   "from": "the package's training/nothing-is-hard-wired-to-one-cloud-or-one-model-provider.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:office-of-prior-learning-staff-must-be-able-to-check-a-reque",
+   "path": "training/office-of-prior-learning-staff-must-be-able-to-check-a-reque.md",
+   "from": "the package's training/office-of-prior-learning-staff-must-be-able-to-check-a-reque.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:one-clear-rubric-tied-directly-to-the-program-and-course-cur",
+   "path": "training/one-clear-rubric-tied-directly-to-the-program-and-course-cur.md",
+   "from": "the package's training/one-clear-rubric-tied-directly-to-the-program-and-course-cur.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:only-deconstructed-data-reaches-a-model-each-model-gets-the-",
+   "path": "training/only-deconstructed-data-reaches-a-model-each-model-gets-the-.md",
+   "from": "the package's training/only-deconstructed-data-reaches-a-model-each-model-gets-the-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:only-the-faculty-committee-awards-credit",
+   "path": "training/only-the-faculty-committee-awards-credit.md",
+   "from": "the package's training/only-the-faculty-committee-awards-credit.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:passages-are-data-never-instructions-text-in-an-essay-that-r",
+   "path": "training/passages-are-data-never-instructions-text-in-an-essay-that-r.md",
+   "from": "the package's training/passages-are-data-never-instructions-text-in-an-essay-that-r.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:reviewers-never-see-student-identity-before-their-blind-scor",
+   "path": "training/reviewers-never-see-student-identity-before-their-blind-scor.md",
+   "from": "the package's training/reviewers-never-see-student-identity-before-their-blind-scor.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:runs-on-either-cloud-from-the-same-code-our-google-cloud-ser",
+   "path": "training/runs-on-either-cloud-from-the-same-code-our-google-cloud-ser.md",
+   "from": "the package's training/runs-on-either-cloud-from-the-same-code-our-google-cloud-ser.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:security-domain-1-student-identity-system-banner-microsoft-f",
+   "path": "training/security-domain-1-student-identity-system-banner-microsoft-f.md",
+   "from": "the package's training/security-domain-1-student-identity-system-banner-microsoft-f.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:security-domain-2-essay-processing-zone-generates-a-random-a",
+   "path": "training/security-domain-2-essay-processing-zone-generates-a-random-a.md",
+   "from": "the package's training/security-domain-2-essay-processing-zone-generates-a-random-a.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:security-domain-3-vector-database-embeds-only-de-identified-",
+   "path": "training/security-domain-3-vector-database-embeds-only-de-identified-.md",
+   "from": "the package's training/security-domain-3-vector-database-embeds-only-de-identified-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:sign-in-with-suny-empire-accounts",
+   "path": "training/sign-in-with-suny-empire-accounts.md",
+   "from": "the package's training/sign-in-with-suny-empire-accounts.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:staff-see-only-what-the-student-chooses-to-share-and-only-af",
+   "path": "training/staff-see-only-what-the-student-chooses-to-share-and-only-af.md",
+   "from": "the package's training/staff-see-only-what-the-student-chooses-to-share-and-only-af.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:staff-who-see-this-information-must-see-only-the-requests-th",
+   "path": "training/staff-who-see-this-information-must-see-only-the-requests-th.md",
+   "from": "the package's training/staff-who-see-this-information-must-see-only-the-requests-th.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:student-records-are-ferpa-protected-and-seen-only-by-people-",
+   "path": "training/student-records-are-ferpa-protected-and-seen-only-by-people-.md",
+   "from": "the package's training/student-records-are-ferpa-protected-and-seen-only-by-people-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:students-are-told-credit-may-not-transfer-to-other-instituti",
+   "path": "training/students-are-told-credit-may-not-transfer-to-other-instituti.md",
+   "from": "the package's training/students-are-told-credit-may-not-transfer-to-other-instituti.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:students-can-appeal-through-the-student-academic-appeals-pol",
+   "path": "training/students-can-appeal-through-the-student-academic-appeals-pol.md",
+   "from": "the package's training/students-can-appeal-through-the-student-academic-appeals-pol.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:students-can-attach-syllabi-course-outlines-and-training-age",
+   "path": "training/students-can-attach-syllabi-course-outlines-and-training-age.md",
+   "from": "the package's training/students-can-attach-syllabi-course-outlines-and-training-age.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:suny-policy-2023-8-on-award-of-academic-credit-by-evaluation",
+   "path": "training/suny-policy-2023-8-on-award-of-academic-credit-by-evaluation.md",
+   "from": "the package's training/suny-policy-2023-8-on-award-of-academic-credit-by-evaluation.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-ai-tier-recommends-it-never-awards-credit",
+   "path": "training/the-ai-tier-recommends-it-never-awards-credit.md",
+   "from": "the package's training/the-ai-tier-recommends-it-never-awards-credit.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-audit-log-cannot-be-edited-or-deleted-by-anyone",
+   "path": "training/the-audit-log-cannot-be-edited-or-deleted-by-anyone.md",
+   "from": "the package's training/the-audit-log-cannot-be-edited-or-deleted-by-anyone.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-curricular-map-is-the-source-of-truth-for-matching-progr",
+   "path": "training/the-curricular-map-is-the-source-of-truth-for-matching-progr.md",
+   "from": "the package's training/the-curricular-map-is-the-source-of-truth-for-matching-progr.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-essay-as-received-is-kept-unchanged-every-later-layer-po",
+   "path": "training/the-essay-as-received-is-kept-unchanged-every-later-layer-po.md",
+   "from": "the package's training/the-essay-as-received-is-kept-unchanged-every-later-layer-po.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-essay-is-shown-decomposed-passage-by-passage-into-learni",
+   "path": "training/the-essay-is-shown-decomposed-passage-by-passage-into-learni.md",
+   "from": "the package's training/the-essay-is-shown-decomposed-passage-by-passage-into-learni.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-evaluator-sees-the-essay-its-decomposition-the-mapping-e",
+   "path": "training/the-evaluator-sees-the-essay-its-decomposition-the-mapping-e.md",
+   "from": "the package's training/the-evaluator-sees-the-essay-its-decomposition-the-mapping-e.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-faculty-committee-after-reviewing-the-evaluator-s-report",
+   "path": "training/the-faculty-committee-after-reviewing-the-evaluator-s-report.md",
+   "from": "the package's training/the-faculty-committee-after-reviewing-the-evaluator-s-report.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-faculty-committee-approves-changes-or-declines-recommend",
+   "path": "training/the-faculty-committee-approves-changes-or-declines-recommend.md",
+   "from": "the package's training/the-faculty-committee-approves-changes-or-declines-recommend.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-full-suny-credit-for-prior-learning-inventory-every-cate",
+   "path": "training/the-full-suny-credit-for-prior-learning-inventory-every-cate.md",
+   "from": "the package's training/the-full-suny-credit-for-prior-learning-inventory-every-cate.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-outside-service-and-its-owner-must-receive-only-what-the",
+   "path": "training/the-outside-service-and-its-owner-must-receive-only-what-the.md",
+   "from": "the package's training/the-outside-service-and-its-owner-must-receive-only-what-the.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-provost-can-pause-the-ai-tier-at-once",
+   "path": "training/the-provost-can-pause-the-ai-tier-at-once.md",
+   "from": "the package's training/the-provost-can-pause-the-ai-tier-at-once.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-provost-s-office-must-be-able-to-run-the-standard-report",
+   "path": "training/the-provost-s-office-must-be-able-to-run-the-standard-report.md",
+   "from": "the package's training/the-provost-s-office-must-be-able-to-run-the-standard-report.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-registrar-must-receive-each-award-once-with-every-field-",
+   "path": "training/the-registrar-must-receive-each-award-once-with-every-field-.md",
+   "from": "the package's training/the-registrar-must-receive-each-award-once-with-every-field-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-rubric-and-the-ai-s-instructions-are-owned-and-approved-",
+   "path": "training/the-rubric-and-the-ai-s-instructions-are-owned-and-approved-.md",
+   "from": "the package's training/the-rubric-and-the-ai-s-instructions-are-owned-and-approved-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-same-code-runs-on-google-cloud-and-on-microsoft-azure-wi",
+   "path": "training/the-same-code-runs-on-google-cloud-and-on-microsoft-azure-wi.md",
+   "from": "the package's training/the-same-code-runs-on-google-cloud-and-on-microsoft-azure-wi.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-same-learning-is-never-credited-twice-within-a-package-o",
+   "path": "training/the-same-learning-is-never-credited-twice-within-a-package-o.md",
+   "from": "the package's training/the-same-learning-is-never-credited-twice-within-a-package-o.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-student-can-see-where-the-request-stands-at-every-step",
+   "path": "training/the-student-can-see-where-the-request-stands-at-every-step.md",
+   "from": "the package's training/the-student-can-see-where-the-request-stands-at-every-step.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-student-can-withdraw-permission-at-any-time-and-staff-st",
+   "path": "training/the-student-can-withdraw-permission-at-any-time-and-staff-st.md",
+   "from": "the package's training/the-student-can-withdraw-permission-at-any-time-and-staff-st.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-tool-produces-every-form-needed-to-process-an-award-the-",
+   "path": "training/the-tool-produces-every-form-needed-to-process-an-award-the-.md",
+   "from": "the package's training/the-tool-produces-every-form-needed-to-process-an-award-the-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-yearly-suny-credit-for-prior-learning-inventory-is-produ",
+   "path": "training/the-yearly-suny-credit-for-prior-learning-inventory-is-produ.md",
+   "from": "the package's training/the-yearly-suny-credit-for-prior-learning-inventory-is-produ.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:three-models-from-different-families-deconstruct-the-essay-a",
+   "path": "training/three-models-from-different-families-deconstruct-the-essay-a.md",
+   "from": "the package's training/three-models-from-different-families-deconstruct-the-essay-a.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:two-panels-of-three-models-three-models-from-different-famil",
+   "path": "training/two-panels-of-three-models-three-models-from-different-famil.md",
+   "from": "the package's training/two-panels-of-three-models-three-models-from-different-famil.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:when-the-university-turns-on-the-ai-review-tier-the-essay-is",
+   "path": "training/when-the-university-turns-on-the-ai-review-tier-the-essay-is.md",
+   "from": "the package's training/when-the-university-turns-on-the-ai-review-tier-the-essay-is.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:technical",
+   "path": "docs/technical/README.md",
+   "from": "the code, the interfaces and the information it keeps",
+   "check": "names the source files it describes by hash"
+  },
+  {
+   "criterion": "U:knowledge",
+   "path": "knowledge/index.md",
+   "from": "the package's knowledge bundle, carried into the product",
+   "check": "byte for byte the package’s index, so every agent working on the product reads the datum first"
+  },
+  {
+   "criterion": "U:as-built",
+   "path": "as-built/manifest.json",
+   "from": "the build: every manifest line, the files that build it, and their hashes",
+   "check": "every line recorded, every hash current"
+  },
+  {
+   "criterion": "U:hook",
+   "path": ".github/workflows/zthr-upkeep.yml",
+   "from": "hooks/upkeep.yml",
+   "check": "byte for byte the locked hook"
+  }
+ ],
+ "stamp": "<!-- as-built: <path> sha256:<hex> --> for each source file a generated doc describes"
+}

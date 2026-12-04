@@ -1,0 +1,111 @@
+# The adversarial review seat on Google Cloud Build: one pinned model (DeepSeek V4.1 Flash on Vertex, global) reviews
+# each pull request into main and signs its result with a Cloud KMS key no agent and no pull request can reach: only
+# the build's service account may sign with it, and every step runs one image pinned by digest, so no moved tag can
+# put other code in front of the key.
+#
+# This file is not read from the pull request. intent/tools/review-seat-setup.sh loads it into the zthr-review-seat
+# trigger as the trigger's own inline configuration (and loads it again on every run of the script), so a pull request
+# cannot change these steps; and these steps run the seat's code from the base branch's tip
+# (intent/src/governance/review-seat.ts there), so a pull request cannot change its reviewer.
+#
+# Cloud Build places the pull request's files in /workspace before the first step. The first step deletes all of
+# them: nothing the pull request ships (a .gitattributes, a planted .git directory, a script) is ever read, configured
+# or run. The change is fetched again into a bare repository, so no working tree exists whose attributes git could
+# read, and the seat reads it through git with fixed options only.
+#
+# The build's service account (zthr-review-seat) holds only: model calls on Vertex (roles/aiplatform.user), writing
+# its own logs (roles/logging.logWriter), signing with the one KMS key (roles/cloudkms.signer and
+# roles/cloudkms.publicKeyViewer, on that key only), and creating and reading objects
+# (roles/storage.objectCreator, which cannot overwrite or delete, and roles/storage.objectViewer, to read the earlier
+# runs of a tree and a pull request, and the tree's provenance), in the review bucket only. That bucket is the seat's
+# alone: its retention policy is locked, it keeps object versions, and no member but the seat and the project's owners
+# and viewers holds a role on it, so no other service account can write to it (review-seat-setup.sh). Its token comes from the
+# metadata server for each call; no key file exists anywhere.
+#
+# Every step runs node:22-bookworm (node 22 and git), pinned by the digest of its image index as Docker's official
+# images list it: https://github.com/docker-library/repo-info/blob/master/repos/node/remote/22-bookworm.md
+#
+# How the check on GitHub reads (the build log is sent with it):
+#   success   every chunk of the change was read whole by the pinned model, nothing would fail, and the record is
+#             signed and kept in the bucket
+#   failure   the seat blocks the change (or an earlier run of the same tree did, or an earlier finding of the pull
+#             request is not shown cleared), or the review is NOT RUN
+# A review that did not run is never green.
+
+substitutions:
+  _REPO_URL: 'https://github.com/russlittle/ZTHR.git'
+  _KMS_KEY: 'projects/zthr-ai/locations/global/keyRings/zthr-review/cryptoKeys/review-seat/cryptoKeyVersions/1'
+  _REVIEW_BUCKET: 'gs://zthr-ai-reviews'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitution_option: ALLOW_LOOSE
+
+timeout: 3600s
+
+steps:
+  - id: fetch
+    # The pull request's own files are deleted unread. The base branch and the pull request's head are fetched from
+    # the public repository into a bare repository; no credential. The head must be the commit this build was started
+    # for. The reviewer is the base branch's tip; the change is reviewed from the merge base.
+    name: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+    entrypoint: bash
+    env: ['PR=$_PR_NUMBER', 'HEAD_SHA=$COMMIT_SHA', 'BASE_BRANCH=$_BASE_BRANCH', 'REPO=$_REPO_URL', 'GIT_CONFIG_NOSYSTEM=1', 'GIT_CONFIG_GLOBAL=/dev/null']
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        find /workspace -mindepth 1 -delete
+        mkdir -p /workspace/out
+        notrun() { echo "NOT RUN: $$1" | tee /workspace/out/notrun; exit 0; }
+        [[ "$$PR" =~ ^[0-9]+$ ]] || notrun "this build was not started by a pull request"
+        [[ "$$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || notrun "no head commit was named"
+        [[ "$$BASE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || notrun "the base branch name is not one this seat reads"
+        git init -q --bare /workspace/zthr.git || notrun "no repository"
+        cd /workspace/zthr.git
+        git remote add origin "$$REPO"
+        # History without file contents; git fetches the files the review reads, from the same public repository.
+        git fetch -q --no-tags --filter=blob:none origin "+refs/heads/$$BASE_BRANCH:refs/remotes/origin/base" "+refs/pull/$$PR/head:refs/remotes/origin/pr" || notrun "the repository could not be fetched"
+        [ "$$(git rev-parse origin/pr)" = "$$HEAD_SHA" ] || notrun "the pull request moved while it was fetched"
+        reviewer=$$(git rev-parse origin/base)
+        base=$$(git merge-base origin/base origin/pr) || notrun "the pull request shares no history with $$BASE_BRANCH"
+        [ "$$reviewer" != "$$HEAD_SHA" ] || notrun "the base is the change itself"
+        git cat-file -e "$$reviewer:intent/src/governance/review-seat.ts" 2>/dev/null || notrun "the base has no review seat; a change does not review itself"
+        git worktree add -q --detach /workspace/reviewer "$$reviewer" || notrun "the reviewer could not be checked out"
+        printf 'BASE=%s\nHEAD_SHA=%s\nREVIEWER=%s\n' "$$base" "$$HEAD_SHA" "$$reviewer" > /workspace/out/range.env
+        echo "Change $$HEAD_SHA (pull request $$PR), from $$base; reviewer $$reviewer, the tip of $$BASE_BRANCH."
+
+  - id: review
+    # The seat, from the base's code, with no dependency installed: node and git only. It reads the earlier runs of
+    # the tree and the pull request and the tree's provenance, reviews, signs, keeps the record in the bucket
+    # (create-only, confirmed), and writes its status. It prints no text the model wrote.
+    name: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+    entrypoint: bash
+    env: ['PROJECT=$PROJECT_ID', 'KMS_KEY=$_KMS_KEY', 'BUCKET=$_REVIEW_BUCKET', 'BUILD=$BUILD_ID', 'PR=$_PR_NUMBER']
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        [ -f /workspace/out/notrun ] && exit 0
+        . /workspace/out/range.env
+        node /workspace/reviewer/intent/src/governance/review-seat.ts run --repo /workspace/zthr.git --base "$$BASE" --head "$$HEAD_SHA" --reviewer "$$REVIEWER" \
+          --project "$$PROJECT" --kms-key "$$KMS_KEY" --bucket "$$BUCKET" --out /workspace/out --pr "$$PR" --build "$$BUILD"
+        exit 0
+
+  - id: verdict
+    # Last, so the evidence is at the end of the log GitHub shows. Green only for a signed, kept pass.
+    name: node:22-bookworm@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        if [ -f /workspace/out/notrun ]; then cat /workspace/out/notrun; exit 1; fi
+        node /workspace/reviewer/intent/src/governance/review-seat.ts block --out /workspace/out
+        status=$$(cat /workspace/out/status 2>/dev/null || echo 3)
+        case "$$status" in
+          0) echo "PASS: the adversarial seat read the whole change, found nothing that would fail, and the record is signed and kept." ;;
+          1) echo "BLOCK: the adversarial seat, or an earlier run of this tree or pull request, found what would fail; the findings are in the signed record above." ;;
+          *) echo "NOT RUN: the review did not complete, or its record is not signed and kept. Not a pass." ;;
+        esac
+        [ "$$status" = 0 ]

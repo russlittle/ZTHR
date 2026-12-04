@@ -7,7 +7,7 @@ has no tool: an agent can only propose it.
 
 ```mermaid
 flowchart LR
-  P([A person's rough intent]) --> R[Readers<br>two families, apart]
+  P([A person's rough intent]) --> R[Readers<br>three families, apart]
   R --> S[Steward<br>questions, drafts, revisions]
   S -->|proposals| H{{A person signs}}
   H --> S
@@ -30,7 +30,7 @@ flowchart LR
 
 ## Duties kept apart
 
-<!-- fact:agents.roles -->7<!-- /fact --> roles, <!-- fact:agents.tools -->35<!-- /fact --> tools, and <!-- fact:agents.personOnly -->7<!-- /fact --> acts only a person takes, which have no tool at all. Each role and how many tools it sees:
+<!-- fact:agents.roles -->7<!-- /fact --> roles, <!-- fact:agents.tools -->36<!-- /fact --> tools, and <!-- fact:agents.personOnly -->7<!-- /fact --> acts only a person takes, which have no tool at all. Each role and how many tools it sees:
 
 <!-- gen:roles -->
 | Role | Does | Tools |
@@ -38,7 +38,7 @@ flowchart LR
 | reader | Reads the person's rough intent into the reading schema, independently of every other reader. | 8 |
 | steward | Keeps the intent moving: ranks the questions, drafts answers for the person to confirm, issues revisions, proposes journeys. | 13 |
 | builder | Builds to the released package: opens changes, runs the required checks, proposes journeys, takes defects. | 15 |
-| reviewer | Reviews changes from other families, and says what it checked as well as what it found. | 14 |
+| reviewer | Reviews changes from other families, and says what it checked as well as what it found. | 15 |
 | operator | Moves an admitted revision through delivery stage by stage, watches service levels, rolls back. | 12 |
 | triager | Sorts what people report: status, severity, duplicates, defects for builders and ideas for the person who holds the intent. | 11 |
 | pipeline | The build service's own identity: records what each delivery stage proved, with the build that proved it. | 8 |
@@ -189,7 +189,7 @@ The seats, from `catalog/models.json`:
 | Seat | Models, cheapest that fits first |
 | --- | --- |
 | steward | hydrogen (google) |
-| reader | deepseek-flash (deepseek), ollama-llama (llama), hydrogen (google) |
+| reader | deepseek-flash (deepseek), ollama-llama (llama), gpt-oss (openai), hydrogen (google) |
 | builder | ollama-qwen (qwen), deepseek-flash (deepseek) |
 | reviewer | deepseek-flash (deepseek), ollama-llama (llama), ollama-qwen (qwen), hydrogen (google) |
 | operator | deepseek-flash (deepseek) |
@@ -202,7 +202,7 @@ model that can do its job.
 | Seat | Model | Where | Per million tokens, in / out |
 | --- | --- | --- | --- |
 | Steward: planning and orchestration | Gemini 4 Hydrogen | Vertex, global | $1.50 ($0.075 cached) / $7.50 |
-| Readers | DeepSeek V4.1 Flash, then Llama | Vertex global; Ollama | $0.30 / $1.20; nothing |
+| Readers, until three families have read | DeepSeek V4.1 Flash, then Llama, then gpt-oss-120b, then Hydrogen | Vertex global; Ollama | $0.30 / $1.20; nothing; $0.09 / $0.36; $1.50 / $7.50 |
 | Builder | Qwen3 Coder, through any MCP coding agent | Ollama | nothing |
 | Reviewers | DeepSeek V4.1 Flash, then Llama, then Qwen | Vertex global; Ollama | $0.30 / $1.20; nothing |
 | Operator, triager | DeepSeek V4.1 Flash | Vertex global | $0.30 / $1.20 |

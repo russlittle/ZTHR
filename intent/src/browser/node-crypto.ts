@@ -1,6 +1,6 @@
 /**
  * What the factory's blocks take from node:crypto, for the browser: SHA-256 (the audit chain, the accounts block's
- * link keys) and random bytes. The site's bundler puts this in place of node:crypto for pages that run blocks, so
+ * link keys), HMAC-SHA256 (the audit chain's key) and random bytes. The site's bundler puts this in place of node:crypto for pages that run blocks, so
  * a block runs unchanged in Node and on a page. Anything else from node:crypto is refused at build time.
  */
 const K = new Uint32Array([
@@ -88,4 +88,47 @@ export function createHash(algorithm: string) {
     },
   };
   return hash;
+}
+
+/** HMAC-SHA256 (RFC 2104), for the audit block's keyed chain. */
+export function createHmac(algorithm: string, key: Uint8Array | string) {
+  if (algorithm !== 'sha256') throw new Error(`HMAC with ${algorithm} is not available in the browser`);
+  let k = typeof key === 'string' ? new TextEncoder().encode(key) : key;
+  if (k.length > 64) k = sha256(k);
+  const pad = (x: number) => new Uint8Array(64).map((_, i) => (k[i] ?? 0) ^ x);
+  const inner = createHash('sha256').update(pad(0x36));
+  const hmac = {
+    update(s: string | Uint8Array) {
+      inner.update(s);
+      return hmac;
+    },
+    digest(encoding: 'hex' | 'base64url' = 'hex') {
+      const h = inner.digest('hex');
+      const bytes = new Uint8Array(h.match(/../g)!.map((x) => parseInt(x, 16)));
+      return createHash('sha256').update(pad(0x5c)).update(bytes).digest(encoding);
+    },
+  };
+  return hmac;
+}
+
+export function hkdfSync(_digest: string, ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, keylen: number): ArrayBuffer {
+  const hmac = (k: Uint8Array, d: Uint8Array) => {
+    const key = k.length > 64 ? sha256(k) : k;
+    const ipad = new Uint8Array(64 + d.length), opad = new Uint8Array(64 + 32);
+    ipad.fill(0x36, 0, 64); opad.fill(0x5c, 0, 64);
+    for (let i = 0; i < key.length; i++) { ipad[i]! ^= key[i]!; opad[i]! ^= key[i]!; }
+    ipad.set(d, 64); opad.set(sha256(ipad), 64);
+    return sha256(opad);
+  };
+  const prk = hmac(salt.length ? salt : new Uint8Array(32), ikm);
+  const out = new Uint8Array(keylen);
+  let prev = new Uint8Array(0), off = 0;
+  for (let i = 1; off < keylen; i++) {
+    const inp = new Uint8Array(prev.length + info.length + 1);
+    inp.set(prev); inp.set(info, prev.length); inp[inp.length - 1] = i;
+    prev = new Uint8Array(hmac(prk, inp));
+    out.set(prev.subarray(0, Math.min(prev.length, keylen - off)), off);
+    off += prev.length;
+  }
+  return out.buffer;
 }

@@ -475,3 +475,24 @@ test('cron: a day-of-month field starting with * is unrestricted, so the weekday
   assert.equal(cron('0 0 */10 * 2').next(new Date('2026-12-02T00:00:00Z')).toISOString(), '2027-05-11T00:00:00.000Z');
   assert.equal(cron('0 0 1 * */2').next(new Date('2026-12-02T00:00:00Z')).toISOString(), '2027-04-01T00:00:00.000Z', 'the 1st, on an even weekday');
 });
+
+test('runOne runs one waiting, due job now, as tick would; nothing else, and nothing twice', async () => {
+  let t = 0;
+  const q = new Queue({ now: () => t });
+  const ran: string[] = [];
+  q.handle('k', async (p) => void ran.push(String(p)));
+  const a = q.enqueue('k', 'a');
+  const b = q.enqueue('k', 'b');
+  const later = q.enqueue('k', 'later', { runAt: 50 });
+  assert.equal(await q.runOne(a.id), true);
+  assert.deepEqual(ran, ['a'], 'only that job');
+  assert.equal(a.state, 'done');
+  assert.equal(b.state, 'waiting');
+  assert.equal(await q.runOne(a.id), false, 'a finished job is not run again');
+  assert.equal(await q.runOne(later.id), false, 'nor one not yet due');
+  assert.equal(await q.runOne('job-none'), false);
+  assert.deepEqual(ran, ['a']);
+  t = 50;
+  assert.equal(await q.runOne(later.id), true);
+  assert.deepEqual(ran, ['a', 'later']);
+});

@@ -208,3 +208,36 @@ test('every committed certificate compared with itself has no regressions', asyn
   }
   assert.ok(n > 0);
 });
+
+// ------------------------------------------------------------------ library homes
+
+test('a library package is run by its mutation id: its source files mutated, its own tests run with vitest', async () => {
+  const { mutationHome, mutationIdOf, strykerConfig, LIBRARY_TESTS_CONFIG } = await import('./lib.ts');
+  assert.equal(mutationIdOf('intent/library/packages/gates'), 'library.gates');
+  assert.equal(mutationIdOf('intent/blocks/money'), 'money');
+  assert.throws(() => mutationIdOf('intent/src'), /not a block home/);
+  const h = mutationHome('library.gates');
+  assert.equal(h.dir, 'library/packages/gates');
+  assert.ok(h.mutate.length > 1 && h.mutate.every((f) => f.startsWith('library/packages/gates/src/') && !/\.test\.ts$/.test(f)), h.mutate.join(', '));
+  const c = strykerConfig('library.gates', { out: 'o', tmp: 't' }) as { commandRunner: { command: string }; mutate: string[]; ignorePatterns: string[] };
+  assert.equal(c.commandRunner.command, `node_modules/.bin/vitest run --config ${LIBRARY_TESTS_CONFIG} library/packages/gates`);
+  assert.deepEqual(c.mutate, h.mutate);
+  assert.ok(!c.ignorePatterns.includes('library'), 'the sandbox must hold the package');
+});
+
+test('a block under intent/blocks is run exactly as before', async () => {
+  const { strykerConfig } = await import('./lib.ts');
+  const c = strykerConfig('money', { out: 'o', tmp: 't' }) as { commandRunner: { command: string }; mutate: string[]; ignorePatterns: string[] };
+  assert.equal(c.commandRunner.command, 'node --test blocks/money/money.test.ts');
+  assert.deepEqual(c.mutate, ['blocks/money/index.ts']);
+  assert.ok(c.ignorePatterns.includes('library'));
+});
+
+test('a report of several files gives each mutant its file, and a report of one file is parsed as before', () => {
+  const one = parseStryker(REPORT, 'b', 'x');
+  assert.ok(one.survivors.every((m) => m.file === undefined));
+  const two = parseStryker({ files: { ...REPORT.files, 'library/packages/p/src/b.ts': REPORT.files['blocks/b/index.ts'] } }, 'library.p', 'x');
+  assert.equal(two.mutants, one.mutants * 2);
+  assert.deepEqual([...new Set(two.survivors.map((m) => m.file))].sort(), ['blocks/b/index.ts', 'library/packages/p/src/b.ts']);
+  assert.equal(two.killedKeys!.length, one.killedKeys!.length * 2);
+});

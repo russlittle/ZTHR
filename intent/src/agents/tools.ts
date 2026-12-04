@@ -22,16 +22,24 @@ import { sha256 } from '../hash.ts';
 import { CLARIFICATIONS, type Given } from '../pipeline.ts';
 import { release } from '../release.ts';
 import { readingPrompt } from '../prompt.ts';
+import { deidentify } from '../../blocks/deidentify/index.ts';
 import { STAGES as INTENT_STAGES, stageOf } from '../progress.ts';
 import { ranked, readBack } from '../readback.ts';
 import { review } from '../review.ts';
 import { history, issue, load } from '../workspace.ts';
 import { REQUIRED_CHECKS, REVIEW_FAMILIES, TIERS, tierOf, UNWRITABLE, type Role, type Tier } from './duties.ts';
 import { caseOf, cases, classify, closeFixed, delegation, event, failure, type Cause, type DatumLike } from './correct.ts';
+import { validate, type Schema as McpSchema } from '../../blocks/mcp/index.ts';
 import { budgetState } from './cost.ts';
 import { familyOfModel } from './families.ts';
+import { catalogue, certChange, closureHash, codeDir } from '../certify.ts';
+import { CERT_NAMESPACE, certReviewMessage, repoId, reviewHash, type CertSigner } from './cert-signer.ts';
+import { realpathSync } from 'node:fs';
+import { relative as relativePath } from 'node:path';
+import { parseKey, signedData, unarmor } from '../governance/sshsig.ts';
+import { armor } from './armor.ts';
 import {
-  append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, openChange, propose, proposals, readLines, tickets,
+  append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, logEntries, openChange, propose, proposals, readLines, signers, tickets,
   type CheckRun, type DeployRecord, type Ledger, type ReviewEvidence, type ReviewRecord, type Session, type TicketEvent,
 } from './ledger.ts';
 
@@ -50,6 +58,8 @@ export interface Context {
    * review counts toward admission only with all of it.
    */
   readonly answer?: ModelCall;
+  /** The certifier-review key this API signs certification reviews with; without it they are refused. */
+  readonly certSigner?: CertSigner;
 }
 
 /** Who served a model call, the model id it answered as, and the provider's id for the response. */
@@ -298,7 +308,7 @@ export const TOOLS: readonly Tool[] = [
     description: 'The most recent calls to this API, by every agent, allowed and refused, and whether the hash chain holds.',
     next: 'Use it to see what others did before you act on the same work.',
     input: obj({ last: { type: 'integer', minimum: 1, description: 'How many entries, newest last (default 20).' } }),
-    handle: (c, i) => ({ entries: readLines(c.ledger, 'log.jsonl').slice(-Number(i['last'] ?? 20)) }),
+    handle: (c, i) => ({ entries: logEntries(c.ledger).slice(-Number(i['last'] ?? 20)) }),
   },
 
   // ---------------------------------------------------------------- intent: readers
@@ -310,7 +320,19 @@ export const TOOLS: readonly Tool[] = [
     description: "The person's rough intent and the reading schema, exactly as every family receives it. Other readings are never shown: a reading is only worth comparing if it is independent.",
     next: 'Read it, then call reading_submit with one JSON object in the schema.',
     input: NONE,
-    handle: (c) => ({ family: c.session.family, prompt: readingPrompt(prepared(c).model, c.session.family) }),
+    handle: (c) => {
+      // Only de-identified passages reach a model: the names the workspace knows are removed, then a leak check
+      // written apart from the removal proves none survives. A leak refuses the call; nothing is sent.
+      const known = knownIdentifiers(c);
+      let leak = false;
+      const prompt = readingPrompt(prepared(c).model, c.session.family, (t) => {
+        const d = deidentify(t, { known });
+        leak = !d.leak.ok;
+        return d.passages.map((p) => `[${p.n}] ${p.text}`).join('\n');
+      });
+      if (leak) return refuse('the description still holds an identifier after de-identification', 'A person removes it from the sources; no model reads it until then.');
+      return { family: c.session.family, prompt };
+    },
   },
   {
     name: 'reading_submit',
@@ -605,6 +627,68 @@ export const TOOLS: readonly Tool[] = [
         balloons: p.statements.filter((x) => x.slot === 'outcome' || x.slot === 'constraints' || x.slot === 'measures').map((x) => `[${x.balloon}] ${x.text}${x.tolerance ? ` (${x.tolerance})` : ''}${x.mark ? ` ${x.mark}` : ''}`),
         diff: diff.length > cap ? `${diff.slice(0, cap)}\n… ${diff.length - cap} more bytes; review the paths above for what is cut` : diff,
       };
+    },
+  },
+  {
+    name: 'cert_review_submit',
+    kind: 'act',
+    roles: ['reviewer'],
+    phase: 'review',
+    description: 'Your verdict on one block for certification, over its record hash: the hash the API computes from the block and everything it rests on. The API signs it with the certifier-review key. A pass says what you checked against each criterion of certification/STANDARD.md; a block names at least one finding. You review a block once per agent, and the hash must be the block as it is now.',
+    next: 'The certifier names you in the record; intent certify check counts your review if you neither wrote nor certified the block.',
+    input: obj(
+      {
+        block: text('The catalogue name of the block.', 80),
+        home: text('Its home, as the catalogue gives it, such as intent/blocks/money.', 300),
+        hash: text('The record hash you reviewed, as intent certify exports gives it.', 64),
+        verdict: { type: 'string', enum: ['pass', 'block'] },
+        checked: texts('What you checked: each criterion, gauge, path or rule you verified, in a line.', 50),
+        findings: { type: 'array', maxItems: 50, items: obj({ what: text('What is wrong.', 1000), severity: { type: 'string', enum: ['blocking', 'major', 'minor'] }, path: text('Where.', 300), line: { type: 'integer', minimum: 1 } }, ['what', 'severity']) },
+        equivalent: texts('Identity hashes of the surviving mutants you judge equivalent on this hash (as intent certify exports lists them): no caller can tell them from the code.', 200),
+      },
+      ['block', 'home', 'hash', 'verdict', 'checked', 'findings'],
+    ),
+    handle: (c, i) => {
+      if (!c.factory) return refuse('there is no factory checkout, so the block cannot be hashed', 'Start the server with --factory pointing at the repository.');
+      const roots = { intent: join(c.factory, 'intent'), control: join(c.factory, 'control') };
+      const block = String(i['block']);
+      const home = String(i['home']);
+      const entry = catalogue(roots).find((b) => b.name === block && b.home === home);
+      if (!entry) return refuse(`no catalogue entry ${block} at ${home}`, 'Use the name and home catalog/catalog.json gives.');
+      const dir = codeDir(roots, entry);
+      if (!dir) return refuse(`${block} at ${home} has no code to review`, 'Only a block with code can be certified.');
+      const hash = closureHash(roots, dir);
+      if (String(i['hash']) !== hash) return refuse(`${block} hashes ${hash.slice(0, 12)} now, not ${String(i['hash']).slice(0, 12)}`, 'Review the block as it is: run intent certify exports for its hash.');
+      if (!c.answer?.response) return refuse('a certification review counts only with the record of the model call that made it', 'Submit through a driver that records the provider, model and response id.');
+      const fam = familyOfModel(c.answer.model);
+      if (fam !== c.session.family) return refuse(`this session reviews for ${c.session.family}, but the call came from ${c.answer.model}${fam ? `, a ${fam} model` : ', whose family is not known'}`, 'Start the reviewer with the family of the model it runs.');
+      const change = certChange(block, home);
+      if (readLines<ReviewRecord>(c.ledger, 'reviews.jsonl').some((r) => r.change === change && r.evidence?.tree === hash && r.by.agent === c.session.agent)) return refuse(`${c.session.agent} has already reviewed ${block} at this hash`, 'If something new turned up, review it again after the block changes.');
+      const checked = i['checked'] as string[];
+      const findings = i['findings'] as ReviewRecord['findings'];
+      if (i['verdict'] === 'pass' && !checked.length) return refuse('a pass that says nothing about what was checked is not a review', 'List what you verified.');
+      if (i['verdict'] === 'block' && !findings.some((f) => f.severity === 'blocking')) return refuse('a block needs a blocking finding', 'Name it, or pass with the findings as major or minor.');
+      const signer = c.certSigner ?? refuse('this API holds no certifier-review key, so the review could not be signed and would not count', 'Run the API where the certifier-review key is (ZTHR_CERT_KMS_KEY and ZTHR_CERT_KEY).');
+      const key = parseKey(signer.key) ?? refuse('the certifier-review key is not an ssh-ed25519 key', 'Set ZTHR_CERT_KEY to the key printed when it was made.');
+      const evidence: ReviewEvidence = { provider: c.answer.provider, model: c.answer.model, response: c.answer.response, tree: hash, subject: 'block' };
+      // Its place in this key's chain in this ledger, the ledger itself and the repository: all signed.
+      const mine = readLines<ReviewRecord>(c.ledger, 'reviews.jsonl').filter((r) => {
+        try {
+          return !!r.signature && unarmor(r.signature).key?.fingerprint === key.fingerprint;
+        } catch {
+          return false;
+        }
+      });
+      const last = mine.at(-1);
+      const repo = repoId(c.factory) ?? refuse('the factory checkout has no history, so the review cannot be bound to its repository', 'Run the API on a git checkout.');
+      const ledgerPath = relativePath(realpathSync(roots.intent), realpathSync(c.workspace)).split('\\').join('/');
+      if (ledgerPath.startsWith('..')) return refuse('the ledger is outside the intent folder, so a certification review recorded there would not count', 'Serve from a workspace inside intent/, such as intent/certification/ledger.');
+      const chain = { seq: (last?.chain?.seq ?? 0) + 1, prev: last ? reviewHash(last) : 'genesis', ledger: ledgerPath, repo };
+      const equivalent = (i['equivalent'] as string[] | undefined) ?? [];
+      const row: ReviewRecord = { change, verdict: i['verdict'] as 'pass' | 'block', checked, findings, by: c.session, at: c.ledger.now(), evidence, chain, ...(equivalent.length ? { equivalent } : {}) };
+      const signature = armor(key, signer.sign(signedData(CERT_NAMESPACE, 'sha512', certReviewMessage(row))), CERT_NAMESPACE);
+      append(c.ledger, 'reviews.jsonl', { ...row, signature } satisfies ReviewRecord);
+      return { change, hash, verdict: i['verdict'] };
     },
   },
   {
@@ -943,6 +1027,33 @@ export const TOOLS: readonly Tool[] = [
 ];
 
 
+/** How many families read an intent through the seats before the readings are compared. */
+export const READERS = 3;
+
+/** The people the workspace names (its holder, and everyone who may sign), as identifiers to remove before a model reads. */
+export function knownIdentifiers(c: Context): { name: string[]; email: string[] } {
+  const name = new Set<string>();
+  const email = new Set<string>();
+  const add = (x: unknown) => {
+    if (!x || typeof x !== 'object') return;
+    for (const [k, v] of Object.entries(x as Record<string, unknown>)) {
+      if (typeof v === 'string' && k === 'name' && v.trim()) name.add(v.trim());
+      else if (typeof v === 'string' && /email/i.test(k) && v.includes('@')) email.add(v.trim());
+      else if (v && typeof v === 'object' && k !== 'tune') add(v);
+    }
+  };
+  const f = join(c.workspace, 'people.json');
+  if (existsSync(f)) {
+    try {
+      add(JSON.parse(readFileSync(f, 'utf8')));
+    } catch {
+      /* a file that does not parse names nobody */
+    }
+  }
+  for (const s of signers(c.ledger)) (s.includes('@') ? email : name).add(s);
+  return { name: [...name], email: [...email] };
+}
+
 /** What waits on the session's role, most urgent first. Empty means: do not wake this agent. */
 function agendaFor(c: Context) {
   const l = c.ledger;
@@ -953,8 +1064,10 @@ function agendaFor(c: Context) {
   const add = (x: { do: string; tool: string; ref?: string }) => items.push(x);
   if (role === 'reader') {
     const mine = existsSync(join(c.workspace, 'readings', `${c.session.family}.json`));
-    const n = readdirSync(join(c.workspace, 'readings')).filter((f) => f.endsWith('.json')).length;
-    if (!mine && n < 2) add({ do: 'read the intent', tool: 'reading_context' });
+    // Readings made outside the seats (a person's own, by hand) count for the comparison but not toward the seats'
+    // quota: the seats' readings carry the API's record of the family that made them.
+    const bySeats = new Set(logEntries(l).filter((e) => e.tool === 'reading_submit' && e.outcome === 'ok').map((e) => e.session.family));
+    if (!mine && bySeats.size < READERS) add({ do: 'read the intent', tool: 'reading_context' });
   }
   if (role === 'steward') {
     for (const k of ks.filter((x) => x.waiting === 'steward: clarify')) add({ do: `clarify for ${k.opened.summary ?? k.id}`, tool: 'clarify', ref: k.id });
@@ -1001,32 +1114,6 @@ export const setGuide = (g: (r: Role) => string) => {
   guideFor = g;
 };
 
-function validate(s: Schema, v: unknown, at: string, out: string[]): void {
-  const t = Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
-  const want = s.type === 'integer' ? 'number' : s.type;
-  if (t !== want || (s.type === 'integer' && !Number.isInteger(v))) {
-    out.push(`${at} must be ${s.type}`);
-    return;
-  }
-  if (s.enum && !s.enum.includes(v as string)) out.push(`${at} must be one of ${s.enum.join(', ')}`);
-  if (s.type === 'string' && s.maxLength && (v as string).length > s.maxLength) out.push(`${at} is longer than ${s.maxLength} characters`);
-  if (s.type === 'number' || s.type === 'integer') if (s.minimum !== undefined && (v as number) < s.minimum) out.push(`${at} must be at least ${s.minimum}`);
-  if (s.type === 'array') {
-    if (s.maxItems && (v as unknown[]).length > s.maxItems) out.push(`${at} has more than ${s.maxItems} items`);
-    (v as unknown[]).forEach((x, k) => s.items && validate(s.items, x, `${at}[${k}]`, out));
-  }
-  if (s.type === 'object' && s.properties) {
-    const o = v as Record<string, unknown>;
-    for (const r of s.required ?? []) if (o[r] === undefined) out.push(`${at}.${r} is required`);
-    for (const [k, x] of Object.entries(o)) {
-      const ps = s.properties[k];
-      if (!ps) {
-        if (s.additionalProperties === false) out.push(`${at}.${k} is not an input of this tool`);
-      } else validate(ps, x, `${at}.${k}`, out);
-    }
-  }
-}
-
 export type Result = { ok: true; value: unknown } | { ok: false; refused: true; why: string; instead: string } | { ok: false; refused: false; why: string };
 
 /** Call one tool as the session's role. Refuses tools the role does not have, bad input, and anything credential-shaped. */
@@ -1042,8 +1129,8 @@ export function call(c: Context, name: string, input: Record<string, unknown> = 
   if (tool.roles !== 'all' && !tool.roles.includes(c.session.role)) return no(`${/^[aeiou]/.test(c.session.role) ? 'an' : 'a'} ${c.session.role} does not ${name}`, `It belongs to: ${tool.roles.join(', ')}.`);
   const secret = scan(raw, 'input');
   if (secret.length) return no(`the input holds something shaped like a ${secret[0]!.shape}`, 'Never pass a credential. Name the secret by its Secret Manager name instead.');
-  const problems: string[] = [];
-  validate(tool.input, input, 'input', problems);
+  // The same check the MCP server and the agent loop make: the mcp block's.
+  const problems = validate(tool.input as unknown as McpSchema, input, 'input');
   if (problems.length) return no(problems.join('; '), 'Fix the input to match the tool’s schema.');
   try {
     const value = tool.handle(c, input);

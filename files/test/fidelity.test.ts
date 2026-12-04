@@ -121,9 +121,9 @@ test('OCS: version 2 leaves the paging fields out of meta, version 1 keeps them'
   const s = await start();
   const ana = s.as('ana', PASS);
   try {
-    const v2 = await (await ana('/ocs/v2.php/cloud/user?format=json')).json();
+    const v2 = await (await ana('/ocs/v2.php/cloud/user?format=json', { headers: { 'ocs-apirequest': 'true' } })).json();
     assert.deepEqual(v2.ocs.meta, { status: 'ok', statuscode: 200, message: 'OK' });
-    const v1 = await (await ana('/ocs/v1.php/cloud/user?format=json')).json();
+    const v1 = await (await ana('/ocs/v1.php/cloud/user?format=json', { headers: { 'ocs-apirequest': 'true' } })).json();
     assert.deepEqual(v1.ocs.meta, { status: 'ok', statuscode: 100, message: 'OK', totalitems: '', itemsperpage: '' });
   } finally {
     await s.close();
@@ -163,7 +163,7 @@ test('capabilities: an etag with 304, only features Files has, and the person\'s
 test('who am I: the profile fields Nextcloud lists for everyone are there, empty', async () => {
   const s = await start();
   try {
-    const d = (await (await s.as('ana', PASS)('/ocs/v2.php/cloud/user?format=json')).json()).ocs.data;
+    const d = (await (await s.as('ana', PASS)('/ocs/v2.php/cloud/user?format=json', { headers: { 'ocs-apirequest': 'true' } })).json()).ocs.data;
     for (const k of ['biography', 'bluesky', 'fediverse', 'headline', 'manager', 'organisation', 'pronouns', 'role', 'timezone']) assert.equal(d[k], '', k);
     assert.deepEqual(d.additional_mail, []);
     assert.equal(d.notify_email, null);
@@ -178,7 +178,7 @@ test('a share names its item as Nextcloud does: size, time, the asker\'s permiss
   const s = await start();
   const ana = s.as('ana', PASS);
   const ben = s.as('ben', PASS);
-  const form = { 'content-type': 'application/x-www-form-urlencoded' };
+  const form = { 'content-type': 'application/x-www-form-urlencoded', 'ocs-apirequest': 'true' };
   try {
     await ana('/remote.php/dav/files/ana/b.txt', { method: 'PUT', headers: { 'x-oc-mtime': '1700000100' }, body: 'hello again' });
     const link = (await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: form, body: 'path=/b.txt&shareType=3&permissions=1' })).json()).ocs.data;
@@ -190,7 +190,7 @@ test('a share names its item as Nextcloud does: size, time, the asker\'s permiss
     assert.equal(link.share_with_displayname, '(Shared link)');
     await ana('/remote.php/dav/files/ana/D', { method: 'MKCOL' });
     await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: form, body: 'path=/D&shareType=0&shareWith=ben&permissions=1' });
-    const mine = (await (await ben('/ocs/v2.php/apps/files_sharing/api/v1/shares?shared_with_me=true&format=json')).json()).ocs.data;
+    const mine = (await (await ben('/ocs/v2.php/apps/files_sharing/api/v1/shares?shared_with_me=true&format=json', { headers: form })).json()).ocs.data;
     assert.equal(mine[0].item_permissions, 1, 'what the recipient may do');
     assert.equal(mine[0]['is-mount-root'], true);
     assert.equal(mine[0]['mount-type'], 'shared');

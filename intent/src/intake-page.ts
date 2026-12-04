@@ -4,7 +4,7 @@
  * receiver (warning first, here, when a text file shows signs of student details), and sends the reply. Every
  * check is the same one the receiver makes (blocks/factory-intake), so the page and the receiver never disagree.
  */
-import { checkSubmission, delegations, loadDraft, progress, saveDraft, toSource, type FileRef, type IntakeDef, type Item, type Reply, type Submission } from '../blocks/factory-intake/index.ts';
+import { checkSubmission, delegations, loadDraft, pageReply, progress, saveDraft, toSource, type FileRef, type IntakeDef, type Item, type Reply, type Shown, type Submission } from '../blocks/factory-intake/index.ts';
 import { screen } from '../blocks/uploadsafe/index.ts';
 
 const def = JSON.parse(document.getElementById('intake-def')!.textContent!) as IntakeDef;
@@ -19,39 +19,43 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const val = (id: string) => ($<HTMLInputElement>(id)?.value ?? '').trim();
 const inputs = (name: string) => [...form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
 
-/** What the page shows for one item, as a reply. */
-function replyOf(i: Item): Reply {
+/** Items the person changed or picked themselves; every other item is the recommendation, untouched. */
+const chosen = new Set<string>();
+
+/** What the page shows for one item. */
+function shownOf(i: Item): Shown {
   const n = `q-${i.id}`;
-  const askName = val(`${n}-an`);
-  const askEmail = val(`${n}-ae`);
-  if (askName || askEmail) return { state: 'ask', name: askName, email: askEmail, ...(val(`${n}-ao`) ? { note: val(`${n}-ao`) } : {}) };
   const note = val(`${n}-note`);
-  const given = (value: Extract<Reply, { state: 'given' }>['value']): Reply => ({ state: 'given', value, ...(note ? { note } : {}) });
+  const base: Shown = { ask: { name: val(`${n}-an`), email: val(`${n}-ae`), ...(val(`${n}-ao`) ? { note: val(`${n}-ao`) } : {}) }, chosen: chosen.has(i.id), ...(note ? { note } : {}) };
   switch (i.kind) {
     case 'confirm': {
       const v = inputs(n).find((x) => x.checked)?.value;
-      return v === undefined ? { state: 'default' } : v === 'yes' && !note && i.default === true ? { state: 'default' } : given(v === 'yes');
+      return v === undefined ? base : { ...base, value: v === 'yes' };
     }
     case 'choice': {
       const v = inputs(n).find((x) => x.checked)?.value;
       const o = v === undefined ? undefined : i.options![Number(v)];
-      return o === undefined || (o === i.default && !note) ? { state: 'default' } : given(o);
+      return o === undefined ? base : { ...base, value: o };
     }
-    case 'choices': {
-      const picked = inputs(n)
-        .filter((x) => x.checked)
-        .map((x) => i.options![Number(x.value)]!);
-      const d = (i.default as readonly string[]) ?? [];
-      return picked.length === d.length && picked.every((p) => d.includes(p)) ? { state: 'default' } : given(picked);
-    }
+    case 'choices':
+      return { ...base, value: inputs(n).filter((x) => x.checked).map((x) => i.options![Number(x.value)]!) };
     case 'text':
-    case 'longtext': {
-      const el = $<HTMLInputElement | HTMLTextAreaElement>(n)!;
-      return el.value.trim() === String(i.default ?? '').trim() ? { state: 'default' } : given(el.value);
-    }
+    case 'longtext':
+      return { ...base, value: $<HTMLInputElement | HTMLTextAreaElement>(n)!.value };
     default:
-      return { state: 'default' };
+      return base;
   }
+}
+
+/** What the page sends for one item: the decision is pageReply's, the same one the tests hold. */
+const replyOf = (i: Item): Reply => pageReply(i, shownOf(i));
+
+/** The person touched an answer of their own: from now on it is theirs, even if it is the recommendation. */
+function mark(t: EventTarget | null) {
+  const el = t as HTMLInputElement | null;
+  if (!el || (el.type !== 'radio' && el.type !== 'checkbox' && el.tagName !== 'TEXTAREA' && el.type !== 'text')) return;
+  const i = all.find((x) => el.name === `q-${x.id}` || el.id === `q-${x.id}`);
+  if (i) chosen.add(i.id);
 }
 
 const replies = (): Record<string, Reply> => Object.fromEntries(all.map((i) => [i.id, replyOf(i)]).filter(([, r]) => (r as Reply).state !== 'default'));
@@ -103,6 +107,7 @@ function restore() {
       continue;
     }
     set(`${n}-note`, r.note ?? '');
+    chosen.add(i.id);
     if (i.kind === 'confirm') inputs(n).forEach((x) => (x.checked = x.value === (r.value ? 'yes' : 'no')));
     else if (i.kind === 'choice') inputs(n).forEach((x) => (x.checked = i.options![Number(x.value)] === r.value));
     else if (i.kind === 'choices') inputs(n).forEach((x) => (x.checked = (r.value as readonly string[]).includes(i.options![Number(x.value)]!)));
@@ -336,12 +341,14 @@ function reset() {
   location.reload();
 }
 
-form.addEventListener('input', () => {
+form.addEventListener('input', (ev) => {
+  mark(ev.target);
   showNotes();
   save();
 });
 form.addEventListener('change', (ev) => {
   const t = ev.target as HTMLInputElement;
+  mark(t);
   if (t.type === 'file') {
     const i = all.find((x) => `q-${x.id}` === t.id);
     if (i) void pick(i, t);
@@ -350,6 +357,13 @@ form.addEventListener('change', (ev) => {
   save();
 });
 form.addEventListener('click', (ev) => {
+  // Clicking the answer already chosen fires no change, but it is still the person choosing it. Clicking into a text
+  // box only puts the cursor there: that is not a choice until something is typed.
+  const t = ev.target as HTMLInputElement | null;
+  if (t?.type === 'radio' || t?.type === 'checkbox') {
+    mark(t);
+    save();
+  }
   const rm = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-remove]');
   if (!rm) return forward(ev);
   const f = files.find((x) => x.key === rm.dataset['remove']);

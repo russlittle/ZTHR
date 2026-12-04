@@ -24,7 +24,7 @@ import { LINE_CHOICES } from '../src/console/products.ts';
 import { CONNECTORS } from '../src/connectors.ts';
 import { AREAS, FLOWS, GLOSSARY, GROUPS, WORK_PATH, area, crewsFor, depthOf, docHref, pageHref, stepOf, type AreaKey } from '../src/console/plant-model.ts';
 import { GATES } from './gates.ts';
-import { KINDS, PRICES, STATIONS, usd } from '../src/console/crew.ts';
+import { KINDS, MODELS, PRICES, STATIONS, usd, type Tier } from '../src/console/crew.ts';
 import { costPerAccepted, performance, scoreLight, status as nightStatus, tagToFix } from '../src/console/night.ts';
 import { readNight } from './night.ts';
 import { PLANT, plantByArea } from './plant.ts';
@@ -38,6 +38,9 @@ import { gauges, release } from '../src/release.ts';
 import { schemaOf } from '../src/schema.ts';
 import { scopeOf } from '../src/compliance.ts';
 
+
+/** The crew's models at a tier, leaving out the retired. */
+const atLevel = (l: Tier) => MODELS.filter((m) => !m.price.retired && m.levels.includes(l)).map((m) => m.id).join(', ');
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (p: string) => readFileSync(join(HERE, p), 'utf8');
 const json = <T>(p: string): T => JSON.parse(read(p)) as T;
@@ -128,9 +131,9 @@ export const FACTS: Record<string, () => string> = {
   'audit.checked': () => CLAIMS_AUDIT.checked,
   'audit.summary': () => `${CLAIMS_AUDIT.claims} claims: ${CLAIMS_AUDIT.proven} proven, ${CLAIMS_AUDIT.partial} partial, ${CLAIMS_AUDIT.unproven} unproven`,
   'standards.summary': () => `${PLANT.length} functions: ${PLANT.filter((x) => x.standing === 'built and proven').length} built and proven, ${PLANT.filter((x) => x.standing === 'partial').length} partial, ${PLANT.filter((x) => x.standing === 'missing').length} missing`,
-  'crew.models': () => String(PRICES.models.length),
+  'crew.models': () => String(MODELS.filter((m) => !m.price.retired).length),
   'crew.checked': () => PRICES.checked,
-  'crew.where': () => PRICES.where,
+  'crew.where': () => `Google Cloud Vertex AI, ${(PRICES as unknown as { endpoint: string }).endpoint} endpoint, list prices read from ${[...new Set(MODELS.map((m) => m.price.source))].join(' and ')}`,
   'catalog.parts': () => n(parts),
   'catalog.groups': () => String(Object.keys(catalog.groups).length),
   'catalog.minimum': () => String(catalog.minimum),
@@ -217,7 +220,7 @@ export const TABLES: Record<string, () => string> = {
   glossary: () => table(['Term', 'What it means', 'Never called'], GLOSSARY.map((g) => [`**${g.term}**`, g.means, g.never.length ? g.never.join(', ') : 'nothing else'])),
   stations: () => table(['Station', 'What it checks', 'Tagged by'], STATIONS.map((x) => [x.label, x.checks, x.tags])),
   'task-kinds': () => table(['Kind, in round order', 'Stations', 'The task', 'Accepted when', 'Lowest tier'], KINDS.map((k) => [`\`${k.key}\``, k.station.map((st) => STATIONS.find((y) => y.key === st)!.label).join(', '), k.does, k.accepted, k.from])),
-  crew: () => table(['Model', 'Tier', 'Family', 'Input', 'Output', `A typical \`fix-bug\` task`], PRICES.models.map((m) => [m.name, m.tier, m.family, m.price.in.toFixed(2), `${m.price.out.toFixed(2)}${m.price.longContext ? ` (${m.price.longContext.in.toFixed(2)} in, ${m.price.longContext.out.toFixed(2)} out, from ${m.price.longContext.from / 1000}K input)` : ''}`, `$${usd(m.price, KINDS[0]!.tokens).toFixed(4)}`])),
+  crew: () => table(['Model', 'Tier', 'Family', 'Input', 'Output', `A typical \`fix-bug\` task`], MODELS.filter((m) => !m.price.retired).map((m) => [m.id, m.levels.join(', '), m.family, m.price.input.toFixed(2), `${m.price.output.toFixed(2)}${m.price.long ? ` (${m.price.long.input.toFixed(2)} in, ${m.price.long.output.toFixed(2)} out, above ${m.price.long.aboveInputTokens / 1000}K input)` : ''}`, `$${usd(m, KINDS[0]!.tokens).toFixed(4)}`])),
   'night-scores': () => (night.scores.length ? table(['Block', 'Score', 'Floor', 'Survived', 'Recorded equivalent'], night.scores.map((x) => [`\`${x.block}\``, x.score === null ? 'not measured' : `${x.score.toFixed(1)}%`, x.floor === null ? 'none' : `${x.floor}%`, x.survived, x.equivalent])) : table(['Block', 'Score'], [['No mutation run has reported a score yet', 'not measured']])),
   references: () => table(['Reference', 'What it is the standard for', 'Where it stands', 'Evidence'], REFERENCES.map((r) => [r.name, r.traces, r.standing, r.evidence])),
   measures: () => table(['Measure', 'Defined as', 'Unit', 'Traced to'], MEASURES.map((m) => [m.name, m.defined, m.unit, m.reference])),
@@ -230,9 +233,23 @@ export const TABLES: Record<string, () => string> = {
   'plant-map': () => table(['Plant function', 'Method or standard', 'In the software factory', 'Where it stands', 'Evidence'], PLANT.map((x) => [x.plant, x.standard, x.factory, x.standing, x.evidence])),
   'night-rates': () => {
     const p = performance(night);
-    return p.length ? table(['Model', 'Kind', 'Attempts', 'Accepted', 'Pass rate'], p.map((r) => [PRICES.models.find((m) => m.key === r.model)?.name ?? r.model, `\`${r.kind}\``, r.attempts, r.accepted, pct(r.accepted, r.attempts)])) : table(['Model', 'Pass rate'], [['No shift has run yet: every model starts on trial', 'not measured']]);
+    return p.length ? table(['Model', 'Kind', 'Attempts', 'Accepted', 'Pass rate'], p.map((r) => [r.model, `\`${r.kind}\``, r.attempts, r.accepted, pct(r.accepted, r.attempts)])) : table(['Model', 'Pass rate'], [['No shift has run yet: every model starts on trial', 'not measured']]);
   },
   'blocks-here': () => table(['Block', 'What it holds', 'Tests'], ownBlocks.map((b) => [`[${b.name}](${b.name}/index.ts)`, b.purpose, b.tests ?? 0])),
+  'catalog-foundations': () => {
+    const why: Record<string, string> = {
+      'Intent': 'Every part is measured against one locked datum',
+      'Identity and access': 'One permission evaluator decides who may do what, everywhere',
+      'Data': 'One data declaration says what every field means, how sensitive it is and where it came from',
+      'Work and integrations': 'Every outward action goes through one door and is recorded as a run',
+      'Trust and evidence': 'One hash-chained event stream records everything that happens',
+      'Content': 'Every surface and every piece of text has one controlled home, generated from the code',
+      'Experience': 'One component kit, so every delighter works on every surface',
+      'Appearance': 'One set of design tokens behind every visual choice',
+      'Data movement and reporting': 'Every load, export and report goes through the data dictionary, so meaning, sensitivity and permissions travel with the data',
+    };
+    return table(['Group', 'Parts', 'The one thing every part in it shares'], Object.entries(catalog.groups).map(([g, ps]) => [g, ps.length, why[g] ?? '']));
+  },
   compounding: () => table(['Area', 'What it adds that every later product inherits', 'Fixtures', 'In all, so far'], COMPOUND.map((c, i) => [area(c.area).label, c.adds, c.count || 'none', n(cumulative[i]!)])),
   'catalog-groups': () => table(['Group', 'Parts'], Object.entries(catalog.groups).map(([g, ps]) => [g, ps.length])),
   blocks: () => table(['Block', 'What it holds', 'Tests'], ownBlocks.map((b) => [`[${b.name}](../../blocks/${b.name}/index.ts)`, b.purpose, b.tests ?? 0])),
@@ -371,10 +388,10 @@ export const DIAGRAMS: Record<string, () => Diagram> = {
   'crew-routing': () => ({
     kind: 'flow',
     caption: 'The router: the cheapest model proven for the kind, a tier up on failure, a person past the top, and the day’s budget over all of it.',
-    nodes: [{ id: 't', label: 'Task', sub: 'a kind, an estimate' }, { id: 'w', label: 'Workers', sub: PRICES.models.filter((m) => m.tier === 'worker').map((m) => m.name).join(', ') }, { id: 'e', label: 'Escalation', sub: PRICES.models.filter((m) => m.tier === 'escalation').map((m) => m.name).join(', ') }, { id: 'j', label: 'Judgment', sub: PRICES.models.filter((m) => m.tier === 'judgment').map((m) => m.name).join(', ') }, { id: 'p', label: 'A person', sub: 'in the morning report' }],
+    nodes: [{ id: 't', label: 'Task', sub: 'a kind, an estimate' }, { id: 'w', label: 'Workers', sub: atLevel('worker') }, { id: 'e', label: 'Escalation', sub: atLevel('escalation') }, { id: 'j', label: 'Judgment', sub: atLevel('judgment') }, { id: 'p', label: 'A person', sub: 'in the morning report' }],
     edges: [{ from: 't', to: 'w' }, { from: 'w', to: 'e', label: 'failed' }, { from: 'e', to: 'j', label: 'failed' }, { from: 'j', to: 'p', label: 'failed' }, { from: 'w', to: 't', label: 'over the day’s budget: held for the next shift', back: true }],
   }),
-  'crew-prices': () => ({ kind: 'bars', caption: `What a typical fix-bug task costs on each model, in US cents, at the list prices read on ${PRICES.checked}.`, unit: 'cents', bars: PRICES.models.map((m) => ({ label: m.name, value: Number((100 * usd(m.price, KINDS[0]!.tokens)).toFixed(2)) })) }),
+  'crew-prices': () => ({ kind: 'bars', caption: `What a typical fix-bug task costs on each model, in US cents, at the list prices read on ${PRICES.checked}.`, unit: 'cents', bars: MODELS.filter((m) => !m.price.retired).map((m) => ({ label: m.id, value: Number((100 * usd(m, KINDS[0]!.tokens)).toFixed(2)) })) }),
   'night-erd': () => ({
     kind: 'erd',
     caption: 'What the night shift records, and how each record refers to the others.',
@@ -744,7 +761,7 @@ const HEAD = (k: LineDoc) => `<!-- Generated by tools/docs.ts from ${SRC}/${k}.m
 /** Every file the generator owns or rewrites, with what it should contain now. */
 export function plan(): { path: string; want: string }[] {
   const out: { path: string; want: string }[] = LINE_DOCS.map((k) => ({ path: `${OUT}/${outName(k)}`, want: HEAD(k) + resolve(k, 'md') }));
-  const marked = ['README.md', 'PAPER.md', 'blocks/README.md', ...readdirSync(join(HERE, 'papers')).filter((f) => f.endsWith('.md')).map((f) => `papers/${f}`), ...readdirSync(join(HERE, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`), '../README.md'];
+  const marked = ['README.md', 'PAPER.md', 'blocks/README.md', 'catalog/README.md', ...readdirSync(join(HERE, 'papers')).filter((f) => f.endsWith('.md')).map((f) => `papers/${f}`), ...readdirSync(join(HERE, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`), '../README.md'];
   for (const p of marked) {
     if (!existsSync(join(HERE, p))) continue;
     const text = read(p);

@@ -22,6 +22,7 @@ Generated from the registry the API serves (`src/agents/tools.ts`). A role sees 
 | `defects` | read | build |  |  | ✓ |  |  |  |  |
 | `review_queue` | read | review |  |  |  | ✓ |  |  |  |
 | `review_packet` | read | review |  |  |  | ✓ |  |  |  |
+| `cert_review_submit` | act | review |  |  |  | ✓ |  |  |  |
 | `review_submit` | act | review |  |  |  | ✓ |  |  |  |
 | `admission` | read | review | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `deploy_plan` | read | deliver |  |  |  |  | ✓ |  | ✓ |
@@ -217,6 +218,22 @@ Everything one review needs and nothing else: the diff of the change (capped), i
 | --- | --- | --- | --- |
 | `change` | string | yes | The change id. |
 | `maxBytes` | integer |  | Cap on the diff (default 40000). |
+
+## `cert_review_submit`
+
+Your verdict on one block for certification, over its record hash: the hash the API computes from the block and everything it rests on. The API signs it with the certifier-review key. A pass says what you checked against each criterion of certification/STANDARD.md; a block names at least one finding. You review a block once per agent, and the hash must be the block as it is now.
+
+**Then:** The certifier names you in the record; intent certify check counts your review if you neither wrote nor certified the block.
+
+| Input | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `block` | string | yes | The catalogue name of the block. |
+| `home` | string | yes | Its home, as the catalogue gives it, such as intent/blocks/money. |
+| `hash` | string | yes | The record hash you reviewed, as intent certify exports gives it. |
+| `verdict` | string: pass, block | yes |  |
+| `checked` | array | yes | What you checked: each criterion, gauge, path or rule you verified, in a line. |
+| `findings` | array | yes |  |
+| `equivalent` | array |  | Identity hashes of the surviving mutants you judge equivalent on this hash (as intent certify exports lists them): no caller can tell them from the code. |
 
 ## `review_submit`
 

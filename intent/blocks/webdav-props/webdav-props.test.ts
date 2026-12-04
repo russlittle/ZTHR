@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DAV, parseXml } from '../dav/index.ts';
+import { DAV, el, parseXml } from '../dav/index.ts';
 import type { El } from '../dav/index.ts';
 import { Tree, memoryNodes } from '../tree/index.ts';
 import { CS, OC, WebdavProps, hrefFor, like, relPath } from './index.ts';
@@ -427,4 +427,22 @@ test('owners are separate: one owner\'s search, listing and copy never reach ano
 test('El type is exported by dav for callers who read request bodies', () => {
   const e: El = parseXml('<a xmlns="urn:x"><b/></a>');
   assert.equal(e.children[0]!.name, 'b');
+});
+
+test('extension hooks (#70): resolve, children, extraProps, onProppatch, and onTransfer delegate to a host', async () => {
+  const moved: string[] = [];
+  const { tree: t, dav } = mk({
+    extraProps: async (n) => new Map([['{http://owncloud.org/ns}permissions', el('http://owncloud.org/ns', 'permissions', 'RGDNVW')]]),
+    onTransfer: async (m, _ctx, from, to) => {
+      moved.push(`${m}:${from}->${to}`);
+      return { status: 201, headers: { 'oc-fileid': '00000001' }, body: '' };
+    },
+  });
+  await t.put('ana', '/a.txt', { size: 3, blob: 'b1' });
+  const pf = await dav.propfind({ owner: 'ana', base: '/dav/ana' }, '/a.txt', { depth: '0', body: '<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:permissions/></d:prop></d:propfind>' });
+  assert.equal(pf.status, 207);
+  assert.match(pf.body, /RGDNVW/);
+  const mv = await dav.move({ owner: 'ana', base: '/dav/ana' }, '/a.txt', { destination: '/dav/ana/b.txt', host: 'localhost' });
+  assert.equal(mv.status, 201);
+  assert.deepEqual(moved, ['MOVE:/a.txt->/b.txt']);
 });

@@ -7,8 +7,13 @@
  * detection; and a confusable "skeleton" (the idea of UTS #39) so that "paypal" written with Cyrillic letters is
  * caught against the real one, with an identifier check that refuses invisible characters and bidirectional
  * controls. The confusable table is a curated subset of the commonly abused Latin, Cyrillic and Greek look-alikes,
- * not the full UTS #39 data file; full-width and compatibility characters are handled by NFKC first.
+ * not the full UTS #39 data file; full-width and compatibility characters are handled by NFKC first. For free text a
+ * person typed, textProblems names what cannot be kept (invisible, unassigned, private-use, broken and look-alike
+ * characters) and lets every script through, joiners included where the script needs them (UAX #31).
  */
+
+import { JOINS_AFTER, JOINS_BEFORE, REORDERED, TRANSPARENT, UNICODE_VERSION, VIRAMA, VOWEL_DEPENDENT, type Ranges } from './joining.ts';
+import { CONFUSABLE_ENTRIES, SCRIPT_EXTENSIONS } from './ucd-data.ts';
 
 export class BadText extends Error {
   constructor(why: string) {
@@ -146,10 +151,30 @@ const CHINESE = new Set(['Latin', 'Han', 'Bopomofo']);
 const KOREAN = new Set(['Latin', 'Han', 'Hangul']);
 
 /** UTS #39 "highly restrictive": one script, or Latin with one of the CJK combinations. */
+function scxOf(cp: number): readonly string[] | null {
+  let lo = 0, hi = SCRIPT_EXTENSIONS.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [a, b, sc] = SCRIPT_EXTENSIONS[mid]!;
+    if (cp < a) hi = mid - 1;
+    else if (cp > b) lo = mid + 1;
+    else return sc;
+  }
+  return null;
+}
+
+/** UTS #39 "highly restrictive" with Script_Extensions: one script (or allowed CJK set) covers every character. */
 export function isMixedScript(s: string): boolean {
-  const sc = scriptsOf(s);
-  if (sc.length <= 1) return false;
-  return ![JAPANESE, CHINESE, KOREAN].some((allowed) => sc.every((x) => allowed.has(x)));
+  const sets: (readonly string[])[] = [];
+  for (const ch of new Set(guard(s))) {
+    const ext = scxOf(ch.codePointAt(0)!);
+    if (ext) { sets.push(ext); continue; }
+    const sc = scriptOf(ch);
+    if (sc !== 'Common') sets.push([sc]);
+  }
+  if (sets.length <= 1) return false;
+  if (sets[0]!.some((x) => sets.every((st) => st.includes(x)))) return false;
+  return ![JAPANESE, CHINESE, KOREAN].some((allowed) => sets.every((st) => st.some((x) => allowed.has(x))));
 }
 
 // ---------------------------------------------------------------- confusables
@@ -166,7 +191,8 @@ const PAIRS: readonly [string, string][] = [
   // Digits and letters that look alike in many fonts
   ['0', 'O'], ['I', 'l'], ['1', 'l'], ['|', 'l'],
 ];
-const MAP = new Map(PAIRS);
+const MAP = new Map<string, string>(CONFUSABLE_ENTRIES.map(([cp, tgt]) => [String.fromCodePoint(cp), tgt]));
+for (const [k, v] of PAIRS) MAP.set(k, v);
 // A letter that imitates a letter which itself imitates another (Cyrillic І for I for l) goes straight to the last one.
 for (const [k, v] of MAP) MAP.set(k, MAP.get(v) ?? v);
 const SEQUENCES: readonly [string, string][] = [['rn', 'm'], ['vv', 'w'], ['cl', 'd']];
@@ -219,5 +245,133 @@ export function checkIdentifier(s: string, o: { maxGraphemes?: number } = {}): I
   if (/[\p{Co}\p{Cn}\p{Cs}]/u.test(t)) out.push({ code: 'unassigned-or-private', message: 'it has unassigned or private-use characters' });
   if (isMixedScript(t)) out.push({ code: 'mixed-script', message: `it mixes scripts (${scriptsOf(t).join(', ')}), which is how look-alike names are made` });
   if (/^\p{M}/u.test(t)) out.push({ code: 'starts-with-mark', message: 'it starts with a combining mark' });
+  return out;
+}
+
+// ---------------------------------------------------------------- free text a person typed
+
+export interface TextProblem {
+  readonly code: 'broken' | 'unassigned' | 'private-use' | 'invisible' | 'look-alike';
+  /** Where it is, counting characters (code points) from 1. */
+  readonly at: number;
+  /** The character, as U+XXXX. */
+  readonly char: string;
+  readonly message: string;
+}
+
+const within = (r: Ranges, c: number): boolean => {
+  let lo = 0;
+  let hi = r.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [a, b] = r[mid]!;
+    if (c < a) hi = mid - 1;
+    else if (c > b) lo = mid + 1;
+    else return true;
+  }
+  return false;
+};
+
+/** Every recommended emoji (RGI_Emoji, UTS #51: ZWJ sequences, keycaps, flags, tag sequences), with the v flag. */
+const EMOJI = new RegExp('\\p{RGI_Emoji}', 'gv');
+const EMOJI_ZWJ = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)+/gu;
+const ZWNJ = 0x200c;
+const ZWJ = 0x200d;
+const isLetter = (c: number | undefined) => c !== undefined && /\p{L}/u.test(String.fromCodePoint(c));
+const isMn = (c: number | undefined) => c !== undefined && /\p{Mn}/u.test(String.fromCodePoint(c));
+/** $M₁ of UAX #31: a nonspacing mark that reorders (Canonical_Combining_Class not 0). */
+const isM1 = (c: number | undefined) => isMn(c) && within(REORDERED, c!);
+
+/** UAX #31 A2 and B, looking back from a joiner at `k`: $L $M* $V $M₁* before it. */
+function afterVirama(cps: readonly number[], k: number): boolean {
+  for (let j = k - 1; j >= 0; j--) {
+    if (within(VIRAMA, cps[j]!)) {
+      let i = j - 1;
+      while (i >= 0 && isMn(cps[i])) i--;
+      if (isLetter(cps[i])) return true;
+    }
+    if (!isM1(cps[j])) return false;
+  }
+  return false;
+}
+
+/**
+ * Whether a zero width non-joiner or joiner at `k` is in a context where a script needs it (UAX #31 revision 38,
+ * section 2.3.1): A1, ZWNJ breaking a cursive join ($LJ $T* ZWNJ $T* $RJ, as in Persian and Urdu); A2, ZWNJ after a
+ * virama between letters ($L $M* $V $M₁* ZWNJ $M₁* $L); B, ZWJ after a virama not followed by a dependent vowel
+ * ($L $M* $V $M₁* ZWJ, as in Hindi half forms, Malayalam chillus and Sinhala ligatures).
+ */
+function joinerNeeded(cps: readonly number[], k: number): boolean {
+  if (cps[k] === ZWJ) return afterVirama(cps, k) && !within(VOWEL_DEPENDENT, cps[k + 1] ?? -1);
+  let b = k - 1;
+  while (b >= 0 && within(TRANSPARENT, cps[b]!)) b--;
+  let a = k + 1;
+  while (a < cps.length && within(TRANSPARENT, cps[a]!)) a++;
+  if (b >= 0 && a < cps.length && within(JOINS_AFTER, cps[b]!) && within(JOINS_BEFORE, cps[a]!)) return true;
+  let f = k + 1;
+  while (isM1(cps[f])) f++;
+  return isLetter(cps[f]) && afterVirama(cps, k);
+}
+
+const u = (c: number) => `U+${c.toString(16).toUpperCase().padStart(4, '0')}`;
+
+/** Why one character, outside an emoji sequence, cannot stand in free text, or null when it can. */
+function problemWith(cps: readonly number[], k: number): Omit<TextProblem, 'at' | 'char'> | null {
+  const c = cps[k]!;
+  const ch = String.fromCodePoint(c);
+  const at = `(${u(c)}) at position ${k + 1}`;
+  if (c >= 0xd800 && c <= 0xdfff) return { code: 'broken', message: `this has a broken character ${at}, half of a pair that is missing its other half; please type it again` };
+  if (/\p{Cn}/u.test(ch)) return { code: 'unassigned', message: `this has a character Unicode ${UNICODE_VERSION} does not assign ${at}, which shows as nothing or as a box; please type it again without it` };
+  if (/\p{Co}/u.test(ch)) return { code: 'private-use', message: `this has a private-use character ${at}, which means something only on the computer it was typed on; please type it again without it` };
+  if ((c === ZWNJ || c === ZWJ) && joinerNeeded(cps, k)) return null;
+  // A text or emoji presentation selector right after a character that has both looks.
+  if ((c === 0xfe0e || c === 0xfe0f) && k > 0 && /\p{Emoji}/u.test(String.fromCodePoint(cps[k - 1]!))) return null;
+  // IVS (U+E0100..U+E01EF) after a Han ideograph, and Mongolian FVS (U+180B..U+180D, U+180F) after Mongolian.
+  if (c >= 0xe0100 && c <= 0xe01ef && k > 0 && /\p{Unified_Ideograph}/u.test(String.fromCodePoint(cps[k - 1]!))) return null;
+  if ((c === 0x180b || c === 0x180c || c === 0x180d || c === 0x180f) && k > 0 && /\p{Script=Mongolian}/u.test(String.fromCodePoint(cps[k - 1]!))) return null;
+  const invisible = { code: 'invisible' as const, message: `this has an invisible character ${at}; please type it again without it` };
+  if (/[\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(ch)) return invisible;
+  // A part of an emoji that is a mark (the keycap), on its own; a character standing for an object that is not there;
+  // the blank braille pattern; a space that compatibility normalisation does not read as a space.
+  if (/\p{Emoji_Component}/u.test(ch) && /\p{M}/u.test(ch)) return invisible;
+  if (c === 0xfffc || c === 0x2800) return invisible;
+  if (/\p{Zs}/u.test(ch) && ch.normalize('NFKC') !== ' ') return invisible;
+  const compat = ch.normalize('NFKC');
+  if (compat !== ch && /[<>]/.test(compat)) return { code: 'look-alike', message: `this has a look-alike character “${ch}” ${at} that stands for “${compat}”; please type it plainly` };
+  const canonical = ch.normalize('NFC');
+  if (canonical !== ch && [...canonical].length === 1) return { code: 'look-alike', message: `this has a look-alike character “${ch}” ${at}: Unicode reads it as “${canonical}” (${u(canonical.codePointAt(0)!)}); please type that instead` };
+  if (/\p{L}/u.test(ch) && [...compat].length > 1 && /^\p{L}+$/u.test(compat)) return { code: 'look-alike', message: `this has a look-alike character “${ch}” ${at} that joins the letters “${compat}”; please type the letters` };
+  return null;
+}
+
+/**
+ * Everything in free text a person typed that cannot be kept as it is, so a form can say where and why; none means
+ * it can. Refused: broken (lone surrogate), unassigned (noncharacters included), private-use, every
+ * Default_Ignorable_Code_Point and format (Cf) character except a joiner in a context its script needs (UAX #31) and
+ * the parts of an emoji sequence (RGI_Emoji, UTS #51), and characters that pass for others: anything whose
+ * compatibility form holds an angle bracket, a canonical singleton (OHM SIGN for OMEGA), and a ligature of letters.
+ * Everything else a person types passes, in any script: fullwidth and halfwidth forms, compatibility jamo,
+ * decomposed accents, the ellipsis, the no-break space, ™, ℃, superscripts, circled and roman numerals. Store such
+ * text in NFC, never NFKC, so normalisation never changes what was meant.
+ */
+export function textProblems(s: string): TextProblem[] {
+  const text = String(s);
+  const inEmoji = new Set<number>();
+  for (const m of text.matchAll(EMOJI)) for (let i = m.index; i < m.index + m[0].length; i++) inEmoji.add(i);
+  for (const m of text.matchAll(EMOJI_ZWJ)) for (let i = m.index; i < m.index + m[0].length; i++) inEmoji.add(i);
+  const cps: number[] = [];
+  const units: number[] = [];
+  for (let i = 0; i < text.length; ) {
+    const c = text.codePointAt(i)!;
+    cps.push(c);
+    units.push(i);
+    i += c > 0xffff ? 2 : 1;
+  }
+  const out: TextProblem[] = [];
+  cps.forEach((c, k) => {
+    if (inEmoji.has(units[k]!)) return;
+    const p = problemWith(cps, k);
+    if (p) out.push({ ...p, at: k + 1, char: u(c) });
+  });
   return out;
 }

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from './tmp-dirs.ts';
 import { answering, expand, LIBRARY, MODIFY, reachable, sentences, type LibraryBlock } from '../src/answers.ts';
 import { draft, leadComment } from '../tools/answers.ts';
 
@@ -79,7 +79,7 @@ test('drafted answers come from the purpose clauses and the opening sentence, wi
 });
 
 test('the catalogue is generated: importing the reference library again changes nothing', () => {
-  const out = mkdtempSync(join(tmpdir(), 'catalog-'));
+  const out = tempDir('catalog-');
   copyFileSync(join(root, 'catalog', 'catalog.json'), join(out, 'catalog.json'));
   execFileSync(process.execPath, [join(root, 'tools', 'import-blocks.ts'), join(root, 'library'), out], { stdio: 'pipe' });
   assert.equal(readFileSync(join(out, 'catalog.json'), 'utf8'), readFileSync(join(root, 'catalog', 'catalog.json'), 'utf8'));

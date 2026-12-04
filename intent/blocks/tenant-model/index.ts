@@ -49,9 +49,15 @@ export class TooBusy extends TenantError {
 
 const TENANT_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
-/** A tenant id: lower-case letters, digits and hyphens, 2 to 63 long, starting with a letter or digit. */
+/**
+ * Whether a value is a tenant id: lower-case letters, digits and single hyphens, 2 to 63 long, starting with a letter
+ * or digit. The one rule for an id that names a tenant, a quota holder or anything keyed like one.
+ */
+export const isTenantId = (v: unknown): v is string => typeof v === 'string' && TENANT_ID.test(v) && !v.includes('--');
+
+/** A tenant id, or refused (isTenantId). */
 export function tenantId(v: string): string {
-  if (typeof v !== 'string' || !TENANT_ID.test(v) || v.includes('--')) throw new TenantError(`"${String(v).slice(0, 40)}" is not a tenant id (2-63 of a-z, 0-9 and single hyphens)`);
+  if (!isTenantId(v)) throw new TenantError(`"${String(v).slice(0, 40)}" is not a tenant id (2-63 of a-z, 0-9 and single hyphens)`);
   return v;
 }
 

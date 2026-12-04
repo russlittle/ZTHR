@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AccessPolicy, AccessPolicyError, DecisionLog, checkRegex, clientIp, inCidr, normalizeHost, normalizePath } from './index.ts';
+import { AccessPolicy, AccessPolicyError, DecisionLog, checkRegex, clientIp, clientIpByHops, inCidr, normalizeHost, normalizePath } from './index.ts';
 import type { AccessRequest, Config, Subject } from './index.ts';
 
 const cfg: Config = {
@@ -732,4 +732,20 @@ test('regular expressions: at most two unbounded repetitions, counting *, + and 
   const t = process.hrtime.bigint();
   new AccessPolicy({ rules: [{ pathRegex: '/.*.*x', policy: 'bypass' }] }).decide(req('h.example', `/${'a'.repeat(2000)}`), NOW);
   assert.ok(process.hrtime.bigint() - t < 500_000_000n, 'two wildcards are still fast');
+});
+
+test('clientIpByHops: the entry that many from the right, when it is an address; otherwise the connecting address', () => {
+  assert.equal(clientIpByHops('203.0.113.4', '10.0.0.5', 1), '203.0.113.4', 'one proxy in front (Cloud Run)');
+  assert.equal(clientIpByHops('1.1.1.1, 203.0.113.4', '10.0.0.5', 1), '203.0.113.4', 'what the client wrote on the left is ignored');
+  assert.equal(clientIpByHops('1.1.1.1, 203.0.113.4, 10.0.0.9', '10.0.0.5', 2), '203.0.113.4', 'two proxies');
+  assert.equal(clientIpByHops('2001:db8::9', 'fd00::1', 1), '2001:db8::9');
+  assert.equal(clientIpByHops('203.0.113.4', '10.0.0.5', 0), '10.0.0.5', 'no proxy: the header is not believed');
+  assert.equal(clientIpByHops(undefined, '10.0.0.5', 1), '10.0.0.5');
+  assert.equal(clientIpByHops('', '10.0.0.5', 1), '10.0.0.5');
+  assert.equal(clientIpByHops('203.0.113.4', '10.0.0.5', 2), '10.0.0.5', 'fewer entries than proxies: the connecting address');
+  assert.equal(clientIpByHops('not-an-ip', '10.0.0.5', 1), '10.0.0.5', 'an entry that is not an address is not believed');
+  assert.equal(clientIpByHops('10.0.0.1 x', '10.0.0.5', 1), '10.0.0.5');
+  assert.equal(clientIpByHops('203.0.113.4, ,', '10.0.0.5', 1), '203.0.113.4', 'an empty entry is not a hop');
+  assert.equal(clientIpByHops(' 203.0.113.4 ', '10.0.0.5', 1), '203.0.113.4', 'spaces around an entry are not part of it');
+  for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) assert.throws(() => clientIpByHops('203.0.113.4', '10.0.0.5', bad), (e: unknown) => e instanceof AccessPolicyError && e.message === 'hops is a whole number, 0 or more', String(bad));
 });

@@ -4,7 +4,7 @@
 // import type { JourneyContext } from '@zthr/intent';
 //
 // export async function otherSideAuditorsAndTheProvostSOffice(app: App, ctx: JourneyContext) {
-//   // Goal: As auditors and the provost's office: auditors must be able to explain any award from the stored record, without help.
+//   // Goal: As auditors and the provost's office: A FERPA view, for the auditor and the provost's office: every disclosure of a student's record (who saw it, when, why), every model call with proof that no identifying detail went out (the leak check's result for that call), and the model provider agreements on file.
 //   // Walk it as the auditors and the provost's office would, calling ctx.act() for every visible step (budget 5 actions, 3000 ms).
 //   ctx.forbid("a message is sent during quiet hours", /* did it happen? */);
 //   ctx.forbid("a message is sent to someone who has not agreed to be contacted", /* did it happen? */);

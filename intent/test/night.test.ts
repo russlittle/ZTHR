@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checker, judge, PRICES, route, usd, type Perf } from '../src/console/crew.ts';
+import { Router } from '../blocks/router/index.ts';
+import { checker, judge, KINDS, MODELS, PRICES, results, route, usd, type Perf } from '../src/console/crew.ts';
 import { certificate, limits, westernElectric } from '../src/console/lab.ts';
 import { DEPARTMENTS, lineBar, nextDept } from '../src/console/line.ts';
 import { costPerAccepted, emptyNight, headline, nightBody, parseNight, performance, queue, report, scoreLight, status, tagToFix, type Night } from '../src/console/night.ts';
@@ -27,11 +28,11 @@ test('planted: a model below the bar for a kind is left out of that kind', () =>
 });
 
 test('a failure moves the task a tier up; past the top it goes to a person', () => {
-  const up = route({ kind: 'fix-bug', failed: ['haiku-5.5'] });
+  const up = route({ kind: 'fix-bug', failed: ['claude-haiku-5-5'] });
   assert.equal(up.to === 'model' && up.model.tier, 'escalation');
-  const top = route({ kind: 'fix-bug', failed: ['sonnet-5.5'] });
-  assert.equal(top.to === 'model' && top.model.key, 'opus-5.5');
-  assert.equal(route({ kind: 'fix-bug', failed: ['opus-5.5'] }).to, 'person');
+  const top = route({ kind: 'fix-bug', failed: ['claude-sonnet-5-5'] });
+  assert.equal(top.to === 'model' && top.model.key, 'claude-opus-5-5');
+  assert.equal(route({ kind: 'fix-bug', failed: ['claude-opus-5-5'] }).to, 'person');
   assert.equal(route({ kind: 'renew' }).to === 'model' && (route({ kind: 'renew' }) as { model: { tier: string } }).model.tier, 'escalation', 'a kind starts at its own lowest tier');
 });
 
@@ -42,20 +43,44 @@ test('a task the day’s budget cannot cover is held, never skipped', () => {
 });
 
 test('the check and the ruling always come from another family', () => {
-  for (const m of PRICES.models) {
+  for (const m of MODELS) {
     const c = checker(m.key);
     assert.ok(c.to === 'model' && c.model.family !== m.family, `check on ${m.key}`);
     const j = judge(m.key);
     assert.ok(j.to === 'model' && j.model.family !== m.family, `ruling on ${m.key}`);
   }
-  assert.equal(judge('gpt-oss-120b').to === 'model' && (judge('gpt-oss-120b') as { model: { key: string } }).model.key, 'opus-5.5', 'the judgment tier when its family differs');
+  assert.equal(judge('gpt-oss-120b').to === 'model' && (judge('gpt-oss-120b') as { model: { key: string } }).model.key, 'claude-opus-5-5', 'the judgment tier when its family differs');
 });
 
 test('a long-context request is charged at the long rate on every token', () => {
-  const h = PRICES.models.find((m) => m.key === 'haiku-5.5')!.price;
+  const h = MODELS.find((m) => m.key === 'claude-haiku-5-5')!;
   assert.equal(usd(h, { in: 100_000, out: 1_000 }), (100_000 * 0.1 + 1_000 * 0.5) / 1e6);
   assert.equal(usd(h, { in: 200_000, out: 1_000 }), (200_000 * 0.5 + 1_000 * 2.5) / 1e6);
   assert.match(PRICES.checked, /^\d{4}-\d{2}-\d{2}$/, 'the table is dated');
+});
+
+test('the console routes by the router the crew runs: the same price table, and the same choice for every task the crew takes', async () => {
+  // Imported by its URL: tools/crew is typechecked with the tools it runs beside, not with this package.
+  const { loadPrices } = (await import(new URL('../../tools/crew/lib.ts', import.meta.url).href)) as { loadPrices: () => typeof PRICES };
+  assert.deepEqual(PRICES, loadPrices(), 'the console reads the file tools/crew routes by');
+  const perfs: Perf[][] = [[], [proven('deepseek-v4.1-flash')], [proven('claude-haiku-5-5', 'fix-bug'), { model: 'gpt-oss-120b', kind: 'fix-bug', attempts: 20, accepted: 2, usd: 0 }], [{ model: 'gemini-3.5-flash-lite', kind: 'simplify', attempts: 6, accepted: 6, usd: 0.01 }]];
+  for (const kind of ['kill-mutant', 'fix-bug', 'simplify'] as const) {
+    for (const perf of perfs) {
+      for (const failed of [[], ['gpt-oss-120b'], ['claude-sonnet-5-5'], ['gpt-oss-120b', 'claude-haiku-5-5'], ['gpt-oss-120b', 'claude-haiku-5-5', 'gemini-3.8-flash', 'claude-sonnet-5-5'], ['claude-opus-5-5'], ['x', 'y', 'z', 'w']]) {
+        const crew = new Router(loadPrices(), results(perf), { now: new Date(), random: () => 1 });
+        const k = KINDS.find((x) => x.key === kind)!;
+        const c = crew.choose(kind, { inputTokens: k.tokens.in, outputTokens: k.tokens.out }, Number.POSITIVE_INFINITY, { failed, avoid: failed });
+        const r = route({ kind, perf, failed });
+        assert.equal(r.to === 'model' ? r.model.key : r.to, c.stop ? 'person' : c.model.id, `${kind} after ${failed.length} failure(s) with ${JSON.stringify(perf)}`);
+      }
+    }
+  }
+  const crew = new Router(loadPrices(), [], { now: new Date(), random: () => 1 });
+  for (const m of MODELS) {
+    const j = judge(m.key);
+    const c = crew.chooseJudge(m.family, { inputTokens: KINDS.find((x) => x.key === 'rule')!.tokens.in, outputTokens: KINDS.find((x) => x.key === 'rule')!.tokens.out }, Number.POSITIVE_INFINITY, 'rule');
+    assert.equal(j.to === 'model' ? j.model.key : j.to, c.stop ? 'person' : c.model.id, `the ruling on ${m.key}`);
+  }
 });
 
 test('before any shift, the night shift says so and invents nothing', () => {

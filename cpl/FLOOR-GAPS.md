@@ -1,3 +1,52 @@
+# Floor gaps: where an order alone was not enough
+
+Each entry: the order, what the order and package did not say, what the crew did, and what the factory should
+provide so the next agent does not need to know it.
+
+```mermaid
+flowchart LR
+  O[work order] --> A{enough to build?}
+  A -- yes --> B[build, acceptance decides]
+  A -- no --> G[gap recorded here] --> F[factory fix or holder's next intent revision]
+```
+
+## Fixed in the factory (intent/src/floor.ts, with tests)
+
+| Order | Missing | Done | Factory now |
+| --- | --- | --- | --- |
+| every order with journeys | Acceptance runs `intent floor journey tests/journeys/<x>.ts`, but `intent` is not on the path where the floor runs acceptance (cwd is the product). | `run` rewrites a leading `intent` to this factory's own `node …/cli.ts`. | `withIntent` in floor.ts. |
+| every order with journeys | The journey check read the package's skeleton in `tests/journeys/`, which no order may edit, so no order with a journey could ever be accepted. | The check also accepts the product's implementation at `src/journeys/<same name>.ts`, exported from `src/journeys/index.ts`. | `journeyImplemented` in floor.ts. |
+| re-plan | Planning again left the last plan's order files beside the new ones (renumbered orders appeared twice). | Planning clears `orders/*.json` first. | floor.ts `planPackage`. |
+
+## Open: what the factory should provide
+
+| Order | Missing | Done |
+| --- | --- | --- |
+| all make-part orders | `blocks` is empty on every make-part, though the intent names essays from any text file (textfile), de-identification (deidentify), three families plus synthesis (model-panel), Word forms (docx-write), the registrar and Banner (sis-connector), versions (text-diff), the audit chain (audit). An average agent would hand-build these. | Imported the library blocks directly inside each part. The catalogue crew owns the routing fix. |
+| all make-part orders | `mayEdit` is only `src/parts/<slug>/**`, but each order must export its journeys from `src/journeys/index.ts` and implement them under `src/journeys/`, which it may not edit. | Edited `src/journeys/` anyway, as the scaffold's own comment says each part extends it. The order should list `src/journeys/<its journeys>.ts` and `src/journeys/index.ts`. |
+| all orders with journeys | The skeletons say `import type { JourneyContext } from '@zthr/intent'` and take `app: App`, but no package `@zthr/intent` exists in the repository, `JourneyContext` is defined nowhere, and `App` is not imported or said to be the scaffold's HTTP `App` or a domain service. | Defined `JourneyContext` (act, forbid) and `App` (the composed CPL service) in `src/journeys/context.ts`, and a runner that fails a journey when a forbidden thing happened or the budget was overrun. The factory should ship the type and the runner the gauges are scored with. |
+| all make-part orders | Part directory names are the first 30 characters of the sentence (`custom-assembly-the-essay-as-received-is-kept-un`): truncated mid-word, and two parts' imports become unreadable paths. | Used them as given. A short slug per part (from the bill of materials) would help. |
+| all make-part orders | Parts depend on one another (the package needs the mapping, the mapping needs the decomposition), but every make-part's `after` is only `000-scaffold`. Nothing says which part owns shared types (request, student, evaluator). | Built in dependency order by judgement; shared types live in the part that owns them and are imported by relative path. `uses` from the bill of materials should carry into `after`. |
+| wire orders (001, 023, 128-136 …) | Each wire order's acceptance lists every one of the package's 163+ journeys, so wiring one block cannot be accepted until the whole product is. | Not worked. A wire order should be judged by its block's own wiring test and the journeys that use it. |
+| no order | No wire orders exist for textfile, deidentify, model-panel, docx-write, sis-connector or text-diff, though the product needs each. | Used inside make-parts. |
+| 145 (fully working copy) | The order does not say where the composed service lives (the state every screen and journey shares), nor how a browser UAT is hosted. | The composed service is part 145; the browser surface is `src/web/`, outside any order. A `surface` order kind would cover it. |
+| 150 (three AI scores) | No sample seats or offline transport are described, and the factory has no deterministic stand-in for a model seat. | Sample seats that read only the prompt and answer by keyword rules, labelled as sample. A `model-panel` test-seat helper in the library would save every product this. |
+| 143 (synthesis) | model-panel has no fourth "synthesis" seat; the order does not say whether it is a panel of one or a separate block. | A deterministic synthesis in the part, with plain-code checks of citations, courses and that it never awards. A synthesis step in model-panel would be the reusable form. |
+| 191 (Office desk) | The fee amount, and the matching rule's limits (most requests an evaluator holds, most credit per student), are not in the package. | Flat 350 and limits of 8 requests and 16 credits, as settings with defaults. The spec sheet should carry them. |
+| 207, 147 (essay in) | Nothing says how short an essay may be before the request is "complete". | 100 words, in the completeness check and the student's missing list. |
+| no order (the UAT site) | Nothing plans the browser surface every role uses: screens, the guided demo, the per-role training, the About page and the as-built glass box. | Built in `src/web/` outside any order: `state.ts` (every action, through the composed service), `views.ts` (every screen titled with its intent, tested word for word against intent.md), `records.ts` (About, training and as-built generated from the records at build time), `build.ts` (called by `intent/tools/build-site.ts`, served at /cpl behind the invitation gate). A `surface` order kind, and a product registry the site build reads, would replace the hand edit to build-site.ts. |
+| no order (blocks in the browser) | The blocks the parts use import `node:zlib`, `node:net`, `node:dns/promises`, and `createHmac`, `randomUUID`, `timingSafeEqual` from `node:crypto`; the site's browser crypto covers only hashes and random bytes, and the earlier shim leaned on `fflate`, which is not a dependency. | Plain-code shims in `src/web/shims` (stored deflate and a full inflate, HMAC, net and dns stand-ins), each tested against Node itself. They belong in `intent/src/browser`, one set for every product. |
+| 143, 147, 153, 157 … (make-parts) | A make-part's acceptance lists every journey of every statement that shares a balloon (up to 50), so a part is held to journeys it does not walk. | Implemented 108 journeys; the floor log records each order's first failing check. Acceptance should list the part's own journeys. |
+| first-time / returning / by-text journeys | Each statement gets three skeletons whose names are cut at 56 characters, so the three ways of one statement end in different stems and cannot share code by name. | One walk per statement in `src/journeys/walks.ts`, matched by stem prefix; each journey file names its way. The skeleton should carry the statement's id. |
+| 170 (Notes migration) | No Lotus Notes export, sample or field list is in the package, so nothing can be carried over or checked against its original. | Not built; its three journeys stay skeletons (reported unknown, never passed). The intake should ask SUNY Empire IT for a Domino export and its field list. |
+| quiet hours, consent (missing-input, refusal) | The intent names notices but not whether the tool sends them, so the messaging journeys had nothing to walk. | The copy sends no messages: every notice is a Word document a person sends (`NOTICE_DELIVERY`, said on screen and walked). The spec sheet should say who sends notices and how. |
+| 191 (fee amount) | The research brief (data/process.json) gives a $700 flat iCPL fee; the part's default is 350. | Left as the part's setting default; the screen shows the amount posted. The fee should come from the research value through the spec sheet. |
+| as built (glass box) | The factory keeps no per-product record of mutation scores or walked journeys, so a product cannot show them without walking them itself. | The site build walks every journey and counts each part's tests into records.json. A factory evidence record per product would let every product show the same glass box. |
+| block use (all parts) | The make-part orders name no blocks, so the parts were hand-built where the library already covers them: the request's states and the committee's decisions (workflow), who may see and do what (rbac), evaluator matching (assignment-rules), the provost's reports (reports), the essay form and autosave (form-builder, drafts), recommendation versions (content-versions). | `src/custom.ts` lists every part with the blocks it imports and why it holds code of its own; parts a block covers are marked with the block to move onto, and the as-built page shows both. The browser surface composes uploadsafe (essay uploads) and accessibility-checks (every screen, in its tests). Moving the marked parts onto their blocks is the next order; the matcher fix on factory-gaps should route them. |
+| training per role | The package's training pages list journey names only. | Training is generated per role from the guided demo's steps, the intent's "never" lines and the journeys walked for that role, with each step the walk took. |
+
+## Factory-wide: from the intake, admin and block crews
+
 - compliance scope (factory: intent/src/compliance.ts): the word "contract" in an AI-provider sentence suggested NIST SP 800-171/CMMC for a product with no controlled unclassified information; the trigger should need CUI or federal-contract context, not the word alone.
 - intake (factory: intent/blocks/factory-intake, intent/src/intake-ask.ts): the factory had no way to ask the institution for what only it holds. Added a reusable intake part drawn from the walk plus a per-product overlay; the overlay still supplies by hand the research gaps and the recommended text for rule-derived prerequisites ("which staff, and which people each may see"), which the walk leaves without a recommendation.
 - walk CLI (intent/src/cli.ts walk): it reads sources, readings and answers but not options.json, people.json or journeys.json, unlike workspace load(); the intake walks with its own walkWorkspace that reads them.

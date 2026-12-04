@@ -1,19 +1,19 @@
 # Parts catalog
 
-217 parts to build, grouped by the shared foundation each one leans on, on top of the 23 parts already in the library. ✓ means a library part covers it today; ◐ means one covers part of it. Every part carries a manifest, purpose notes, tests and planted-defect proofs, and every part is in exactly one group.
+<!-- fact:catalog.parts -->219<!-- /fact --> parts to build, grouped by the shared foundation each one leans on, on top of the <!-- fact:catalog.library -->333<!-- /fact --> parts already in the library. ✓ means a library part covers it today; ◐ means one covers part of it. Every part carries a manifest, purpose notes, tests and planted-defect proofs, and every part is in exactly one group.
 
 ```mermaid
 flowchart TB
     G0["Intent: 15"]
     G1["Identity and access: 21"]
-    G2["Data: 33"]
-    G3["Work and integrations: 37"]
+    G2["Data: 34"]
+    G3["Work and integrations: 38"]
     G4["Trust and evidence: 40"]
     G5["Content: 13"]
     G6["Experience: 28"]
     G7["Appearance: 10"]
     G8["Data movement and reporting: 20"]
-    LIB["Library: 23 parts"] --> G1 & G2 & G3 & G4
+    LIB["Library: 329 parts"] --> G1 & G2 & G3 & G4
     G0 -. "measures every part against the datum" .-> G1 & G2 & G3 & G4 & G5 & G6 & G7 & G8
     G5 --> G6 & G7
     G1 -. "who may" .-> G2 & G3 & G4 & G5 & G6
@@ -22,17 +22,19 @@ flowchart TB
 
 ## Foundations
 
+<!-- gen:catalog-foundations -->
 | Group | Parts | The one thing every part in it shares |
 | --- | --- | --- |
 | Intent | 15 | Every part is measured against one locked datum |
 | Identity and access | 21 | One permission evaluator decides who may do what, everywhere |
-| Data | 33 | One data declaration says what every field means, how sensitive it is and where it came from |
-| Work and integrations | 37 | Every outward action goes through one door and is recorded as a run |
+| Data | 34 | One data declaration says what every field means, how sensitive it is and where it came from |
+| Work and integrations | 38 | Every outward action goes through one door and is recorded as a run |
 | Trust and evidence | 40 | One hash-chained event stream records everything that happens |
 | Content | 13 | Every surface and every piece of text has one controlled home, generated from the code |
 | Experience | 28 | One component kit, so every delighter works on every surface |
 | Appearance | 10 | One set of design tokens behind every visual choice |
 | Data movement and reporting | 20 | Every load, export and report goes through the data dictionary, so meaning, sensitivity and permissions travel with the data |
+<!-- /gen -->
 
 ## Intent
 
