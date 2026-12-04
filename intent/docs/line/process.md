@@ -65,6 +65,39 @@ The build package holds what the factory floor needs and nothing it has to inven
 | `tolerances.json` | 1 |
 | `training/` | 4 |
 
+### The measurement setup, locked before any code
+
+Before the floor sees an order, the station (`src/station.ts`, `intent station`) turns the released drawing into the measurement setup, in the package's `measurement/` folder:
+
+- every journey as an acceptance test against its locked card, walked only by a walker the setup itself lists and hashes (none is written yet, so every journey is pending, and pending fails the floor);
+- for each critical mark, four journeys that try to break it from each side of the activity, and an attempt that drives the app's interface with fresh people and a fresh secret (the owner and the person it was shared with must be shown it; anyone else, or the excluded person written another way, must not; after the owner takes it back, it must stay hidden; something that cannot be undone must need confirming), judged on what each caller was handed, never on what the app says about itself;
+- every time the intent names, taken over the walks, and every other measure set to its target and starting ratchet, to be judged in use;
+- each library block's own tests, locked by hash, or for an extension by its locked text, kept as the start of the file with only new tests after it;
+- the interface contracts (operation and channel ids read from the documents' structure, matched exactly), the signed information schema with migrations that may never drop or blank a record, and compliance evidence that must be a non-empty record of its own kind;
+- each outcome, the platform outcomes it introduces, refines or masters, and the criteria that assess it;
+- the docs, training and as-built records the product must generate from its own source and keep fresh, and the repository hooks that rerun them.
+
+Confirmed examples are listed as open items for the holder: signing the setup confirms them as stated, and each stays pending until an instrument independent of the builder walks it.
+
+```mermaid
+flowchart LR
+  R[Release] --> S[Station]
+  S --> M[measurement/]
+  M --> X[Signed content: the setup as released,<br>its blockers, gaps and open items,<br>and every package file by hash]
+  H[The intent's holder<br>key at the merge-base with main] -->|SSH signature| X
+  X --> F{Floor}
+  F -->|any package file moved| N1[Refused]
+  F -->|not signed as released| P[Pilot only]
+  F -->|released| O[Orders]
+  O --> W[Fixtures floor judges each order<br>plan sealed in its signed log]
+  W --> SC{Ship check}
+  SC -->|pilot, partial, or seal broken| N2[Does not ship]
+```
+
+A setup reads as released only when nothing stands in its way and the intent's holder has signed it as released, with a key listed in `control/people.json` at the merge-base with main (never a ref the caller names). The signature covers the status, the blockers, the gaps, the open items, the setup and every other file of the package, so a draft edited to say released, or any file changed, reads as a draft or is refused. A draft builds only a pilot. The floor seals its plan (the build record and every order) in its signed log before any worker runs, judges each order with the fixtures floor (a change outside the order's files is refused, a to-do is never a pass, a planted defect in the part must be caught), and its ship check refuses a pilot, a build with any order not accepted, and a broken seal.
+
+What this does not yet hold: no walker exists, so no journey can pass until one is written independently of the builder; a worker running as the same operating-system user as the floor could read the floor's key if it found it (the floor keeps it out of the worker's environment; a separate user or sandbox closes this); product code runs in the harness's process, so tampering with the setup during a run is detected after the fact, not prevented; and block criteria test the library, not the product's use of it.
+
 ### The routing
 
 Every product follows the same routing, written once and neutrally in `src/delivery.ts`, with each cloud as an adapter over it:

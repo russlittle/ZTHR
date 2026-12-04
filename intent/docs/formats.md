@@ -92,6 +92,7 @@ File by file:
 | `knowledge/` | One page per balloon, the end in mind, and an index, as an Open Knowledge Format bundle | Any agent working on the app, as its context |
 | `balloons.json` | The balloon register, so numbers stay stable across revisions | The next revision |
 | `change-notice.md` | From the second revision: what changed, balloon by balloon, and why | People and the factory |
+| `measurement/` | The locked measurement setup the station engineers before any code: criteria, each part's acceptance, gauges, the control plan's reach, red-team corpora, monitors, docs, training and as-built hooks, the harness, and its own manifest (see [manufacturing engineering](line/process.md)) | The floor, which accepts every order against it and lets no worker change it |
 | `manifest.json` | Title, revision, sources, lexicon versions, open questions, whether it is ready, every file's hash and the package hash | Everyone, first |
 
 ## The journey card

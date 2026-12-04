@@ -13,6 +13,10 @@
  *   intent readback|questions --workspace dir   as above, from the workspace
  *   intent release --workspace dir [--reason t] issue the next revision, with its zip
  *
+ * Manufacturing engineering: the measurement setup, locked before any product code exists (src/station.ts):
+ *   intent station --workspace dir --out dir [--revision n] [--signed sig.json] [--measurement-only]
+ *   intent floor ship-check --into dir      exit 0 only for a build from a released, signed setup, every order accepted
+ *
  * For the agents that run the factory, see src/agents/cli.ts:
  *   intent agents serve|guide|tools|proposals|sign|decline|verify ...
  */
@@ -38,13 +42,68 @@ if (cmd === 'intake') {
   const { intakeCli } = await import('./intake-cli.ts');
   process.exit(intakeCli(rest));
 }
+if (cmd === 'station') {
+  // The station: from a release to the locked measurement setup the floor builds to. Unsigned, it is a draft.
+  const { engineerWorkspace, writePackage, MEASUREMENT } = await import('./station.ts');
+  const arg = (k: string) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : undefined; };
+  const ws = arg('--workspace');
+  const out = arg('--out');
+  if (!ws || !out) {
+    process.stderr.write('usage: intent station --workspace <dir> --out <dir> [--revision n] [--signed <signature.json>] [--measurement-only]  (who may sign: control/people.json at the merge-base with main)\n');
+    process.exit(2);
+  }
+  const signed = arg('--signed');
+  // Who may sign is read from control/people.json at the trusted base (the merge-base with main), never from an argument.
+  const { trustedPeople } = await import('./station.ts');
+  const people = trustedPeople(process.cwd());
+  const e = await engineerWorkspace(ws, { ...(arg('--revision') ? { revision: Number(arg('--revision')) } : {}), signature: signed ? JSON.parse(readFileSync(signed, 'utf8')) : null, people });
+  writePackage(e.files, out, rest.includes('--measurement-only') ? (f) => f.startsWith(MEASUREMENT) : undefined);
+  const s = e.setup;
+  process.stdout.write(`${s.status === 'released' ? 'RELEASED' : 'DRAFT, not released'}: measurement setup ${s.hash.slice(0, 16)}, ${s.criteria.length} criteria, ${s.parts.length} parts, in ${out}\n`);
+  for (const w of s.why) process.stdout.write(`  draft because: ${w}\n`);
+  for (const p of s.problems) process.stdout.write(`  lacks: ${p}\n`);
+  process.exit(0);
+}
 if (cmd === 'floor') {
   // The factory floor: work orders from a build package, then each order through a worker and its acceptance.
-  const { planPackage, planWorkspace, run } = await import('./floor.ts');
+  const { planPackage, planWorkspace, run, runLocked, shipCheck, floorDir } = await import('./floor.ts');
   const arg = (k: string) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : undefined; };
   const into = arg('--into');
+  const { existsSync: ex } = await import('node:fs');
+  const { spawnSync: sp } = await import('node:child_process');
+  const floorKeys = async () => {
+    const { keysFrom } = await import('./governance/goalposts.ts');
+    const pub = process.env['ZTHR_FLOOR_PUB'];
+    return pub ? keysFrom(readFileSync(pub, 'utf8')) : [];
+  };
+  if (rest[0] === 'ship-check' && into) {
+    const r = await shipCheck(into, await floorKeys());
+    process.stdout.write(r.ok ? 'ships: released setup, every order accepted\n' : `does not ship:\n${r.why.map((w) => `  ${w}`).join('\n')}\n`);
+    process.exit(r.ok ? 0 : 1);
+  }
+  if (rest[0] === 'run' && into && ex(`${floorDir(into)}/build.json`)) {
+    // The locked floor: the fixtures floor judges each order, and signs its log with the floor's key.
+    const key = process.env['ZTHR_FLOOR_KEY'];
+    const worker = arg('--worker') ?? process.env['FLOOR_WORKER'];
+    if (!key || !worker) {
+      process.stderr.write('the locked floor needs ZTHR_FLOOR_KEY (the floor\'s signing key), ZTHR_FLOOR_PUB and --worker\n');
+      process.exit(2);
+    }
+    const signer = (text: string) => {
+      const r = sp('ssh-keygen', ['-Y', 'sign', '-f', key, '-n', 'zthr-floor', '-q'], { input: text, encoding: 'utf8' });
+      return { by: 'floor', signature: r.stdout };
+    };
+    // The worker never sees the floor's key: its environment is the floor's without it.
+    const workerEnv = { ...process.env };
+    delete workerEnv['ZTHR_FLOOR_KEY'];
+    const results = await runLocked(into, (repo, o) => sp('sh', ['-c', worker], { cwd: repo, env: workerEnv, input: JSON.stringify(o), stdio: ['pipe', 'inherit', 'inherit'] }), { signer, keys: await floorKeys(), only: (arg('--only') ?? '').split(',').filter(Boolean) });
+    for (const r of results) process.stdout.write(`${r.accepted ? 'accepted' : 'not accepted'}  ${r.order}${r.why.length ? `  (${r.why.join('; ')})` : ''}\n`);
+    process.exit(results.some((r) => !r.accepted) ? 1 : 0);
+  }
   if (rest[0] === 'plan' && arg('--package') && into) {
-    const orders = planPackage(arg('--package')!, into, rest.includes('--pilot'));
+    const { trustedPeople } = await import('./station.ts');
+    const people = trustedPeople(process.cwd());
+    const orders = planPackage(arg('--package')!, into, rest.includes('--pilot'), { people });
     process.stdout.write(`${orders.length} orders${orders[0]?.pilot ? ' (pilot: not signed and released, nothing ships)' : ''}, routing in ${into}/routing.md\n`);
     process.exit(0);
   }
