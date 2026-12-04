@@ -502,7 +502,7 @@ function renderSteps(p: Prepared) {
       case 'words':
         return has ? { text: `${lines} line${lines === 1 ? '' : 's'}`, done: true } : { text: 'start here' };
       case 'readings':
-        return p.unread.length ? { text: `${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'} unread`, cls: 'red' } : { text: readings ? `${readings} reading${readings === 1 ? '' : 's'}` : 'read by rule', done: true };
+        return p.unread.length ? { text: `${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'} need${p.unread.length === 1 ? 's' : ''} AI review`, cls: 'red' } : { text: readings ? `${readings} AI reading${readings === 1 ? '' : 's'}` : 'parsed by rules', done: true };
       case 'redlines':
         return q ? { text: `${q} to settle`, cls: 'red' } : { text: 'all settled', cls: 'ok', done: true };
       case 'sheet':
@@ -531,7 +531,7 @@ function renderSteps(p: Prepared) {
       return released ? '<a class="btn primary" href="/process">Go on to manufacturing engineering</a>' : `<button type="button" class="btn primary" data-go="release" data-focus="issue">Release revision ${(last?.revision ?? 0) + 1}</button>`;
     }
     if (!has) return '<button type="button" class="btn primary" data-go="words" data-focus="example">Try an example</button>';
-    if (s === 'read') return `<button type="button" class="btn primary" data-go="readings" data-focus="read-claude">Read ${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'}</button>`;
+    if (s === 'read') return `<button type="button" class="btn primary" data-go="readings" data-focus="read-claude" title="Open Step 2 (Readings) so AI models can interpret sentences the automatic rules could not parse">Ask AI to review ${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'} →</button>`;
     if (s === 'questions') return `<button type="button" class="btn primary" data-go="redlines" data-focus="redlines">Answer ${q === 1 ? 'the last question' : `${q} questions`}</button>`;
     if (s === 'readback') return '<button type="button" class="btn primary" data-go="sign" data-focus="sign">Check and sign</button>';
     return '<a class="btn primary" href="/engineering">Go on to product engineering</a>';
