@@ -327,9 +327,9 @@ footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; m
 .rel-matrix th, .rel-matrix td { border: 1px solid var(--rule); padding: 4px 6px; text-align: left; overflow-wrap: anywhere; }
 .rel-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .rel-list li { border: 1px solid var(--rule); border-radius: 4px; padding: 8px 12px; background: var(--sheet); }
-.rel-modal { width: min(96vw, 1320px); max-width: 96vw; max-height: 92vh; border: 2px solid var(--ink); border-radius: 6px; background: var(--sheet); color: var(--ink); padding: 14px 18px; }
-.rel-modal::backdrop { background: rgba(0, 0, 0, .55); }
-.rel-modal .canvas { max-height: 78vh; overflow: auto; }
+.rel-modal { width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; margin: 0; border: 0; border-radius: 0; background: var(--sheet); color: var(--ink); padding: 14px 20px; box-sizing: border-box; }
+.rel-modal::backdrop { background: rgba(0, 0, 0, .65); }
+.rel-modal .canvas { height: calc(100vh - 76px); max-height: calc(100vh - 76px); overflow: auto; }
 .rel-modal .canvas svg { width: auto; max-width: none; }
 .demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-left: 3px solid var(--blue); background: color-mix(in srgb, var(--blue) 7%, var(--sheet)); margin: 6px 0; font-size: 14px; }
 .rel-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
@@ -337,6 +337,40 @@ footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; m
 .assumptions { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
 .assumptions li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
 .assumptions .a-acts { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+/* ---------- 3 additional intent visualizations: Board, Outline, Table ---------- */
+.mboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; padding: 12px; align-items: start; }
+.mb-col { border: 1px solid var(--rule); border-radius: 6px; background: color-mix(in srgb, var(--board) 25%, var(--sheet)); padding: 10px; display: grid; gap: 10px; }
+.mb-col-h h3 { margin: 0; font: 600 16px/1.2 var(--letter); display: flex; align-items: center; justify-content: space-between; gap: 6px; border: 0; padding: 0; }
+.mb-col-h p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+.mb-sec-h { margin: 0 0 6px; font: 600 12px/1.2 var(--letter); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.mb-cards { display: grid; gap: 7px; }
+.mb-card { display: grid; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 5px; background: var(--sheet); color: var(--ink); font: inherit; cursor: pointer; }
+.mb-card:hover { border-color: var(--blue); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+.mb-card.s-assumed { border-style: dashed; border-color: var(--blue); }
+.mb-card.s-default { border-style: dotted; }
+.mb-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.mb-lbl { font-size: 13.5px; line-height: 1.35; }
+.mb-bal { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; border: 1.5px solid var(--ink); font: 700 11.5px/1 var(--letter); color: var(--ink); background: var(--sheet); }
+.mb-open { margin-left: auto; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); font: 700 11px/1.3 var(--letter); }
+.mb-more { justify-self: start; }
+.moutline { padding: 12px; display: grid; gap: 10px; }
+.mo-lane { border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); padding: 8px 12px; }
+.mo-lane > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15.5px; padding: 4px 0; }
+.mo-q { color: var(--muted); font-size: 13px; }
+.mo-sec { margin: 8px 0 4px 12px; padding-left: 10px; border-left: 2px solid var(--rule); }
+.mo-sec > summary { cursor: pointer; font: 600 13.5px/1.4 var(--letter); color: var(--muted); margin-bottom: 4px; }
+.mo-list { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
+.mo-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.mo-row:hover { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 5%, var(--sheet)); }
+.mo-lbl { flex: 1; }
+.mo-meta { font-size: 12px; color: var(--muted); }
+.mtable-wrap { overflow-x: auto; padding: 8px; }
+.mtable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.mtable th, .mtable td { border-bottom: 1px solid var(--rule); padding: 7px 8px; text-align: left; vertical-align: top; }
+.mtable th { font: 600 12.5px/1.2 var(--letter); color: var(--muted); background: color-mix(in srgb, var(--board) 30%, var(--sheet)); position: sticky; top: 0; }
+.mt-row { cursor: pointer; }
+.mt-row:hover { background: color-mix(in srgb, var(--blue) 6%, var(--sheet)); }
+.mt-lbl { display: flex; align-items: center; gap: 6px; }
 .map, .erd { font-family: var(--body); color: var(--ink); }
 .lane-label { font: 600 17px var(--letter); fill: var(--ink); }
 .lane-q { font: 13px var(--body); fill: var(--muted); }

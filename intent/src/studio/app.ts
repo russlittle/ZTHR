@@ -15,7 +15,7 @@ import { release } from '../release.ts';
 import { zip } from '../zip.ts';
 import { graph, type Graph } from '../graph.ts';
 import { suggestJourneys, type OwnJourney } from '../journeys.ts';
-import { buildView, specSheet, outcomesView, informationView, complianceView, operationsView, informationRollup, reviewView, type TrailStep, datumStructure, relationshipView, type RelViewMode, detail, entities, inspectionPlan, intentMap, lineDetail, releasePreview, icon } from './views.ts';
+import { buildView, specSheet, outcomesView, informationView, complianceView, operationsView, informationRollup, reviewView, type TrailStep, datumStructure, relationshipView, type RelViewMode, detail, entities, inspectionPlan, intentBoard, intentMap, intentOutline, intentTable, lineDetail, releasePreview, icon } from './views.ts';
 import { manifest, type Manifest, type Source } from '../manifest.ts';
 import { review, type Review } from '../review.ts';
 import type { Tune } from '../pipeline.ts';
@@ -89,7 +89,7 @@ interface State {
   wide: boolean;
   buildFilter: Source | 'all';
   /** Intent map layout: top-down by default so it is never half cut off, with wide and compact options. */
-  mapLayout?: 'topdown' | 'wide' | 'compact';
+  mapLayout?: 'board' | 'outline' | 'table' | 'topdown' | 'wide' | 'compact';
   /** Which relationship view is shown (diagram, matrix, or connections list). */
   relView?: RelViewMode;
   /** The record open on the Information view. */
@@ -556,6 +556,7 @@ let railCollapsed = false;
 function setRailCollapsed(next: boolean) {
   railCollapsed = next;
   document.body.classList.toggle('rail-collapsed', railCollapsed);
+  state.zoom = 0;
 }
 
 function renderReadings(p: Prepared) {
@@ -920,8 +921,11 @@ function renderSheet(p: Prepared) {
     if (lastViewShown !== state.view) svg.classList.add('enter');
     const natural = Number(svg.getAttribute('width'));
     const room = (document.getElementById('canvas')?.clientWidth ?? natural) - 2;
-    const z = state.zoom === 0 ? Math.max(svg.classList.contains('vertical') ? 0.3 : 0.72, Math.min(1.25, room / natural)) : state.zoom;
-    svg.style.width = `${natural * z}px`;
+    const isVert = svg.classList.contains('vertical');
+    const z = state.zoom === 0
+      ? Math.max(isVert ? 0.65 : 0.72, room / natural)
+      : state.zoom;
+    svg.style.width = state.zoom === 0 ? '100%' : `${natural * z}px`;
     const label = document.querySelector('[data-zoom="0"]');
     if (label) label.textContent = state.zoom === 0 ? `Fit ${Math.round(z * 100)}%` : `${Math.round(z * 100)}%`;
   }
@@ -987,19 +991,40 @@ function viewBody(p: Prepared, parts: string): string {
   const zoom = `${railBtn}${wide}<div class="zoom" role="group" aria-label="Zoom"><button type="button" class="btn quiet" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" class="btn quiet" data-zoom="0" aria-label="Fit to width, or full size">Fit</button><button type="button" class="btn quiet" data-zoom="1" aria-label="Zoom in">+</button></div>`;
   switch (state.view) {
     case 'map': {
-      const layout = state.mapLayout ?? 'topdown';
+      const rawLayout = state.mapLayout ?? 'board';
+      const layout = rawLayout === 'compact' ? 'topdown' : rawLayout;
       const vertical = layout !== 'wide';
-      const expanded = layout === 'compact' ? new Set<string>() : new Set(state.expanded);
+      const expanded = new Set(state.expanded);
       const layoutTabs = ([
-        ['topdown', 'Top-down'],
-        ['wide', 'Wide'],
-        ['compact', 'Compact'],
+        ['board', 'Board'],
+        ['outline', 'Outline'],
+        ['table', 'Table'],
+        ['topdown', 'Top-down SVG'],
+        ['wide', 'Wide SVG'],
       ] as const)
         .map(([k, label]) => `<button type="button" class="btn quiet small" data-map-layout="${k}" aria-pressed="${layout === k}">${label}</button>`)
         .join('');
-      const mapBar = `<div class="rel-bar"><div class="rel-tabs" role="group" aria-label="Schematic layout">${layoutTabs}</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn quiet small" data-export-svg>Export SVG</button><button type="button" class="btn quiet small" data-export-md>Export Spec</button><button type="button" class="btn quiet small" data-export-json>Export JSON</button><button type="button" class="btn quiet small" data-map-fullscreen>Full screen</button></div></div>`;
+      const mapBar = `<div class="rel-bar"><div class="rel-tabs" role="group" aria-label="Visualization method">${layoutTabs}</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn quiet small" data-export-svg>Export SVG</button><button type="button" class="btn quiet small" data-export-md>Export Spec</button><button type="button" class="btn quiet small" data-export-json>Export JSON</button><button type="button" class="btn quiet small" data-map-fullscreen>Full screen</button></div></div>`;
+      const isSvg = layout === 'topdown' || layout === 'wide';
+      const controls = isSvg ? zoom : `${railBtn}${wide}`;
+      const body = layout === 'board'
+        ? intentBoard(g, expanded)
+        : layout === 'outline'
+          ? intentOutline(g)
+          : layout === 'table'
+            ? intentTable(g)
+            : intentMap(g, { expanded, focus: null, vertical });
+      const lede = layout === 'board'
+        ? 'All five lanes side by side. Tap any card to inspect where it came from and what checks it.'
+        : layout === 'outline'
+          ? 'Collapsible tree by lane and section. Tap any item to inspect or expand.'
+          : layout === 'table'
+            ? 'Structured matrix of every statement, lane, origin, and open question. Tap any row to inspect.'
+            : vertical
+              ? 'Top-down 3-column schematic. Tap any box to see where it came from and what checks it.'
+              : 'Read right to left for how, left to right for why. Select any box to see where it came from and what checks it; hover to trace its lines.';
       const legend = `<ul class="legend" aria-label="Key"><li><span class="lg solid"></span>yours</li><li><span class="lg dashed"></span>read from your words</li><li><span class="lg dotted"></span>a default</li><li><svg width="26" height="14" aria-hidden="true"><path class="cloud" d="M2 12a4 4 0 0 1 4-8a5 5 0 0 1 9 0a4 4 0 0 1 9 4"/></svg>open question</li><li><span class="mini-balloon">7</span>balloon</li>${['gauge', 'forbidden', 'ratchet', 'scenario', 'control'].map((k) => `<li>${icon(k)}${k === 'gauge' ? 'journey' : k === 'forbidden' ? 'never' : k}</li>`).join('')}</ul>`;
-      return `<div class="view-bar"><p class="view-lede">${vertical ? 'Read down for how, up for why. Tap any box to see where it came from and what checks it.' : 'Read right to left for how, left to right for why. Select any box to see where it came from and what checks it; hover to trace its lines.'}</p>${zoom}</div>${mapBar}${legend}<div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${intentMap(g, { expanded, focus: null, vertical })}</div><dialog class="rel-modal" id="map-modal" aria-label="Intent map full screen"><div class="rel-modal-head"><strong>Intent map</strong><button type="button" class="btn quiet small" data-map-close>Close</button></div><div id="map-modal-body"></div></dialog>`;
+      return `<div class="view-bar"><p class="view-lede">${lede}</p>${controls}</div>${mapBar}${legend}<div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${body}</div><dialog class="rel-modal" id="map-modal" aria-label="Intent map full screen"><div class="rel-modal-head"><strong>Intent map</strong><button type="button" class="btn quiet small" data-map-close>Close</button></div><div id="map-modal-body"></div></dialog>`;
     }
     case 'structure': {
       const valid = state.readings.filter((r) => checkReading(r).ok) as { family: string }[];
@@ -1737,8 +1762,9 @@ function wire() {
       a.click();
     };
     if (d['exportSvg'] !== undefined) {
-      const svgEl = document.querySelector('#canvas svg');
-      if (svgEl) dl('intent-map.svg', svgEl.outerHTML, 'image/svg+xml');
+      const svgText = document.querySelector('#canvas svg')?.outerHTML
+        ?? (lastGraph ? intentMap(lastGraph, { expanded: new Set(state.expanded), focus: null, vertical: true }) : '');
+      if (svgText) dl('intent-map.svg', svgText, 'image/svg+xml');
       return;
     }
     if (d['exportMd'] !== undefined) {
@@ -1765,7 +1791,8 @@ function wire() {
       return;
     }
     if (d['mapLayout'] !== undefined) {
-      state.mapLayout = d['mapLayout'] as 'topdown' | 'wide' | 'compact';
+      state.mapLayout = d['mapLayout'] as 'board' | 'outline' | 'table' | 'topdown' | 'wide';
+      state.zoom = 0;
       scheduleSave();
       render();
       return;
