@@ -108,7 +108,7 @@ export function manifestOf(root: string, name: string, scope = '@zthr'): Manifes
   const tests = testFiles.reduce((n, f) => n + [...readFileSync(f, 'utf8').matchAll(/^\s*(?:it|test)(?:\.each\([^)]*\))?\s*\(/gm)].length, 0);
   const declared = (v: string[] | undefined): Declared<string[]> => (v === undefined ? { known: false } : { known: true, value: [...v].sort() });
   const hash = createHash('sha256');
-  for (const f of [join(dir, 'package.json'), ...src]) hash.update(f.slice(dir.length)).update(readFileSync(f));
+  for (const f of [join(dir, 'package.json'), ...src]) hash.update(f.slice(dir.length).replaceAll('\\', '/')).update(readFileSync(f, 'utf8').replaceAll('\r\n', '\n'));
   return {
     name,
     purpose: pkg.zthr?.purpose ?? pkg.description ?? '',

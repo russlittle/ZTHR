@@ -39,6 +39,6 @@
   "tests": 10,
   "source": {
     "path": "packages/twin-service",
-    "sha256": "ad2bcf778207f87ee4e515f1e27552621264cf8e17782ffc26e6fae0acdc1f8d"
+    "sha256": "ef6a172058ed789434aa154851fd6ab2cea30d8b8c77be0b16dd42a552806f2a"
   }
 }

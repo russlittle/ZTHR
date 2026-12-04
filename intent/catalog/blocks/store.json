@@ -32,6 +32,6 @@
   "tests": 8,
   "source": {
     "path": "packages/store",
-    "sha256": "47df8b384aff853d436fb077310b950051d5b5724534e89042ba92d91bc9b901"
+    "sha256": "749d350d1897a6825c89695aba7c769c8cc1212f9d99fd3634342407f02adb2e"
   }
 }

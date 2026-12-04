@@ -2,14 +2,14 @@
 
 **DRAFT: not released.** The holder, Russ Little, has not signed this setup (no person has signed the setup). Not yet read: the free-text parts need readings from two model families; only claude read them. The setup has 18 gap(s). The floor plans from a draft only as a pilot; a pilot build cannot pass the floor's ship check.
 
-Engineered from release `f4fc00d3de3e66e9` (datum `fdd6c468785c3f21`) before any product code exists. Every criterion here was set from that revision of the intent, which its holder has not signed: until they do, every criterion is a proposal. Journeys are walked only by walkers locked in this setup (`walkers/`, none yet: each journey stays pending, and a pending criterion fails the floor); the attempts at each critical mark are judged from what the app does and records. The floor checks this folder against its own manifest and against the setup hash in the release manifest before planning and around every order, and judges each order with the fixtures floor, which refuses any change outside the order's files. A worker's own tests count only in addition.
+Engineered from release `4b52a8eb1ccf9229` (datum `fdd6c468785c3f21`) before any product code exists. Every criterion here was set from that revision of the intent, which its holder has not signed: until they do, every criterion is a proposal. Journeys are walked only by walkers locked in this setup (`walkers/`, none yet: each journey stays pending, and a pending criterion fails the floor); the attempts at each critical mark are judged from what the app does and records. The floor checks this folder against its own manifest and against the setup hash in the release manifest before planning and around every order, and judges each order with the fixtures floor, which refuses any change outside the order's files. A worker's own tests count only in addition.
 
 ```mermaid
 flowchart LR
-  I[Signed intent] --> S[This setup<br>612 criteria]
-  S --> B[Before release<br>566]
+  I[Signed intent] --> S[This setup<br>613 criteria]
+  S --> B[Before release<br>567]
   S --> U[In use<br>46]
-  B --> F[Floor acceptance<br>278 parts]
+  B --> F[Floor acceptance<br>279 parts]
   U --> O[Reports and monitors]
 ```
 
@@ -21,7 +21,7 @@ flowchart LR
 | Times, taken over the journeys | 3 |
 | Measures judged in use, to a target and a starting floor | 30 |
 | Confirmed examples awaiting an instrument | 0 |
-| Library blocks' own tests, locked by hash and by name | 130 |
+| Library blocks' own tests, locked by hash and by name | 131 |
 | Controls holding the critical and significant marks | 35 |
 | Production monitors | 8 |
 | Docs, training and as-built, generated and kept fresh | 198 |

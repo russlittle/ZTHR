@@ -2400,6 +2400,31 @@
    "exact": true
   },
   {
+   "id": "B:fairness",
+   "kind": "block",
+   "when": "before release",
+   "block": "fairness",
+   "files": [
+    {
+     "test": "blocks/fairness/fairness.test.ts",
+     "sha256": "b2c9fea34538fe44e00865152ea3ae41499eba690a3ab64123960069ac42fc11",
+     "length": 4770,
+     "names": [
+      "swaps are whole words, any case, applied together",
+      "a score that ignores identity stays steady; one that reads it is caught, with how far it moved",
+      "a criterion scored on only one side counts from zero; a negative tolerance is refused",
+      "rates per group: small groups hidden and only counted, gaps beyond the tolerance flagged",
+      "no cases: an overall rate of zero and no groups",
+      "a gap exactly at the tolerance is not flagged",
+      "an empty swap, or none, leaves even a blank text as it was",
+      "moved criteria and groups come in a stable order, whatever order they arrived in"
+     ],
+     "runner": "node"
+    }
+   ],
+   "exact": true
+  },
+  {
    "id": "B:feedback",
    "kind": "block",
    "when": "before release",
@@ -15893,7 +15918,8 @@
     275,
     276,
     277,
-    278
+    278,
+    279
    ]
   },
   {

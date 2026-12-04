@@ -3711,8 +3711,47 @@
    ]
   },
   {
-   "id": "154-library-block-fuzzy-match",
+   "id": "154-library-block-fairness",
    "find": 154,
+   "part": "Library block: fairness",
+   "source": "stock",
+   "criteria": [
+    "B:fairness"
+   ],
+   "journeys": [
+    "a-fully-working-copy-with-sample-programs-studen",
+    "a-mapping-layer-lines-up-the-learning-against-di",
+    "a-student-enters-the-essay-as-typed-or-pasted-te",
+    "a-student-tells-their-story-in-their-own-words-a",
+    "all-three-ai-scores-are-shown-side-by-side-if-th",
+    "an-outbound-api-sends-awarded-credit-to-the-stud",
+    "anyone-entitled-to-see-a-decision-can-see-why-ev",
+    "awarded-credit-is-in-place-when-the-student-star",
+    "each-request-is-matched-to-a-faculty-reviewer-in",
+    "every-ai-claim-cites-the-exact-essay-passages-it",
+    "every-open-request-past-report-and-committee-dec",
+    "every-recommendation-ai-and-human-every-version-",
+    "every-view-change-and-decision-is-recorded-with-",
+    "everything-faculty-mentors-the-office-of-prior-l",
+    "learning-can-be-put-together-as-one-holistic-pac",
+    "models-thresholds-rubrics-curricula-matching-ste",
+    "one-clear-rubric-tied-directly-to-the-program-an",
+    "other-side-faculty-staff-at-the-college",
+    "other-side-the-outside-service-and-its-owner",
+    "the-essay-is-shown-decomposed-passage-by-passage",
+    "the-evaluator-sees-the-essay-its-decomposition-t",
+    "the-faculty-committee-approves-changes-or-declin",
+    "the-same-code-runs-on-google-cloud-and-on-micros",
+    "the-student-can-see-where-the-request-stands-at-",
+    "the-tool-produces-every-form-needed-to-process-a",
+    "the-yearly-suny-credit-for-prior-learning-invent",
+    "three-models-from-different-families-deconstruct",
+    "when-the-university-turns-on-the-ai-review-tier-"
+   ]
+  },
+  {
+   "id": "155-library-block-fuzzy-match",
+   "find": 155,
    "part": "Library block: fuzzy-match",
    "source": "stock",
    "criteria": [
@@ -3748,8 +3787,8 @@
    ]
   },
   {
-   "id": "155-library-block-html-sanitize",
-   "find": 155,
+   "id": "156-library-block-html-sanitize",
+   "find": 156,
    "part": "Library block: html-sanitize",
    "source": "stock",
    "criteria": [
@@ -3787,8 +3826,8 @@
    ]
   },
   {
-   "id": "156-library-block-icalendar",
-   "find": 156,
+   "id": "157-library-block-icalendar",
+   "find": 157,
    "part": "Library block: icalendar",
    "source": "stock",
    "criteria": [
@@ -3826,8 +3865,8 @@
    ]
   },
   {
-   "id": "157-library-block-llm-provider",
-   "find": 157,
+   "id": "158-library-block-llm-provider",
+   "find": 158,
    "part": "Library block: llm-provider",
    "source": "stock",
    "criteria": [
@@ -3867,8 +3906,8 @@
    ]
   },
   {
-   "id": "158-library-block-log-shipping",
-   "find": 158,
+   "id": "159-library-block-log-shipping",
+   "find": 159,
    "part": "Library block: log-shipping",
    "source": "stock",
    "criteria": [
@@ -3909,8 +3948,8 @@
    ]
   },
   {
-   "id": "159-library-block-mail-queue",
-   "find": 159,
+   "id": "160-library-block-mail-queue",
+   "find": 160,
    "part": "Library block: mail-queue",
    "source": "stock",
    "criteria": [
@@ -3948,8 +3987,8 @@
    ]
   },
   {
-   "id": "160-library-block-model-panel",
-   "find": 160,
+   "id": "161-library-block-model-panel",
+   "find": 161,
    "part": "Library block: model-panel",
    "source": "stock",
    "criteria": [
@@ -3996,8 +4035,8 @@
    ]
   },
   {
-   "id": "161-library-block-notifications-inbox",
-   "find": 161,
+   "id": "162-library-block-notifications-inbox",
+   "find": 162,
    "part": "Library block: notifications-inbox",
    "source": "stock",
    "criteria": [
@@ -4036,8 +4075,8 @@
    ]
   },
   {
-   "id": "162-library-block-object-versioning",
-   "find": 162,
+   "id": "163-library-block-object-versioning",
+   "find": 163,
    "part": "Library block: object-versioning",
    "source": "stock",
    "criteria": [
@@ -4077,8 +4116,8 @@
    ]
   },
   {
-   "id": "163-library-block-ocr-plan",
-   "find": 163,
+   "id": "164-library-block-ocr-plan",
+   "find": 164,
    "part": "Library block: ocr-plan",
    "source": "stock",
    "criteria": [
@@ -4118,8 +4157,8 @@
    ]
   },
   {
-   "id": "164-library-block-outbound",
-   "find": 164,
+   "id": "165-library-block-outbound",
+   "find": 165,
    "part": "Library block: outbound",
    "source": "stock",
    "criteria": [
@@ -4158,8 +4197,8 @@
    ]
   },
   {
-   "id": "165-library-block-pdf-forms",
-   "find": 165,
+   "id": "166-library-block-pdf-forms",
+   "find": 166,
    "part": "Library block: pdf-forms",
    "source": "stock",
    "criteria": [
@@ -4197,8 +4236,8 @@
    ]
   },
   {
-   "id": "166-library-block-prompt-store",
-   "find": 166,
+   "id": "167-library-block-prompt-store",
+   "find": 167,
    "part": "Library block: prompt-store",
    "source": "stock",
    "criteria": [
@@ -4234,8 +4273,8 @@
    ]
   },
   {
-   "id": "167-library-block-rag",
-   "find": 167,
+   "id": "168-library-block-rag",
+   "find": 168,
    "part": "Library block: rag",
    "source": "stock",
    "criteria": [
@@ -4274,8 +4313,8 @@
    ]
   },
   {
-   "id": "168-library-block-saml",
-   "find": 168,
+   "id": "169-library-block-saml",
+   "find": 169,
    "part": "Library block: saml",
    "source": "stock",
    "criteria": [
@@ -4313,8 +4352,8 @@
    ]
   },
   {
-   "id": "169-library-block-scim",
-   "find": 169,
+   "id": "170-library-block-scim",
+   "find": 170,
    "part": "Library block: scim",
    "source": "stock",
    "criteria": [
@@ -4352,8 +4391,8 @@
    ]
   },
   {
-   "id": "170-library-block-search",
-   "find": 170,
+   "id": "171-library-block-search",
+   "find": 171,
    "part": "Library block: search",
    "source": "stock",
    "criteria": [
@@ -4390,8 +4429,8 @@
    ]
   },
   {
-   "id": "171-library-block-signing-keys",
-   "find": 171,
+   "id": "172-library-block-signing-keys",
+   "find": 172,
    "part": "Library block: signing-keys",
    "source": "stock",
    "criteria": [
@@ -4429,8 +4468,8 @@
    ]
   },
   {
-   "id": "172-library-block-sis-connector",
-   "find": 172,
+   "id": "173-library-block-sis-connector",
+   "find": 173,
    "part": "Library block: sis-connector",
    "source": "stock",
    "criteria": [
@@ -4478,8 +4517,8 @@
    ]
   },
   {
-   "id": "173-library-block-snapshot-restore",
-   "find": 173,
+   "id": "174-library-block-snapshot-restore",
+   "find": 174,
    "part": "Library block: snapshot-restore",
    "source": "stock",
    "criteria": [
@@ -4515,8 +4554,8 @@
    ]
   },
   {
-   "id": "174-library-block-status-pages",
-   "find": 174,
+   "id": "175-library-block-status-pages",
+   "find": 175,
    "part": "Library block: status-pages",
    "source": "stock",
    "criteria": [
@@ -4552,8 +4591,8 @@
    ]
   },
   {
-   "id": "175-library-block-text-diff",
-   "find": 175,
+   "id": "176-library-block-text-diff",
+   "find": 176,
    "part": "Library block: text-diff",
    "source": "stock",
    "criteria": [
@@ -4594,8 +4633,8 @@
    ]
   },
   {
-   "id": "176-library-block-textfile",
-   "find": 176,
+   "id": "177-library-block-textfile",
+   "find": 177,
    "part": "Library block: textfile",
    "source": "stock",
    "criteria": [
@@ -4633,8 +4672,8 @@
    ]
   },
   {
-   "id": "177-library-block-token-count",
-   "find": 177,
+   "id": "178-library-block-token-count",
+   "find": 178,
    "part": "Library block: token-count",
    "source": "stock",
    "criteria": [
@@ -4670,8 +4709,8 @@
    ]
   },
   {
-   "id": "178-library-block-vector-index",
-   "find": 178,
+   "id": "179-library-block-vector-index",
+   "find": 179,
    "part": "Library block: vector-index",
    "source": "stock",
    "criteria": [
@@ -4710,8 +4749,8 @@
    ]
   },
   {
-   "id": "179-library-block-workflow",
-   "find": 179,
+   "id": "180-library-block-workflow",
+   "find": 180,
    "part": "Library block: workflow",
    "source": "stock",
    "criteria": [
@@ -4751,8 +4790,8 @@
    ]
   },
   {
-   "id": "180-locked-datum",
-   "find": 180,
+   "id": "181-locked-datum",
+   "find": 181,
    "part": "Locked datum",
    "source": "stock",
    "criteria": [
@@ -4761,8 +4800,8 @@
    "journeys": "all"
   },
   {
-   "id": "181-intent-completion-from-the-state-graph",
-   "find": 181,
+   "id": "182-intent-completion-from-the-state-graph",
+   "find": 182,
    "part": "Intent completion from the state graph",
    "source": "modify",
    "criteria": [
@@ -4771,8 +4810,8 @@
    "journeys": "all"
   },
   {
-   "id": "182-custom-assembly-a-ferpa-view-for-the-auditor-and",
-   "find": 182,
+   "id": "183-custom-assembly-a-ferpa-view-for-the-auditor-and",
+   "find": 183,
    "part": "Custom assembly: A FERPA view, for the auditor and the provost's office: every disclosure of a student's record (who saw it, when, why), every model call with proof that no identifying detail went out (the leak check's result for that call), and the model provider agreements on file.",
    "source": "make: new",
    "criteria": [
@@ -4807,8 +4846,8 @@
    ]
   },
   {
-   "id": "183-custom-assembly-a-final-synthesis-pass-one-more-",
-   "find": 183,
+   "id": "184-custom-assembly-a-final-synthesis-pass-one-more-",
+   "find": 184,
    "part": "Custom assembly: A final synthesis pass: one more model receives the three reviews, the passages and the curricular map for the program and its courses, makes its own review in that context, summarizes where the three agree and differ, and recommends credit, level and liberal arts status course by course. Every point it makes cites the student's own passages as the source, and every course it names comes from the curricular map; plain code rejects a citation or a course that does not exist. The synthesis recommends; it never awards.",
    "source": "make: new",
    "criteria": [
@@ -4912,8 +4951,8 @@
    ]
   },
   {
-   "id": "184-custom-assembly-a-fit-for-purpose-view-why-the-t",
-   "find": 184,
+   "id": "185-custom-assembly-a-fit-for-purpose-view-why-the-t",
+   "find": 185,
    "part": "Custom assembly: A fit for purpose view: why the tool is built this way, from the research brief (the standards it follows, the peers it learned from and where it chose differently), and how well it is doing against its measures.",
    "source": "make: new",
    "criteria": [],
@@ -4926,8 +4965,8 @@
    ]
   },
   {
-   "id": "185-custom-assembly-a-fully-working-copy-with-sample",
-   "find": 185,
+   "id": "186-custom-assembly-a-fully-working-copy-with-sample",
+   "find": 186,
    "part": "Custom assembly: A fully working copy with sample programs, students and essays runs on our server for review, and a download sets it up in SUNY Empire's own Azure subscription to run and test",
    "source": "make: new",
    "criteria": [],
@@ -4945,8 +4984,8 @@
    ]
   },
   {
-   "id": "186-custom-assembly-a-mapping-layer-lines-up-the-lea",
-   "find": 186,
+   "id": "187-custom-assembly-a-mapping-layer-lines-up-the-lea",
+   "find": 187,
    "part": "Custom assembly: A mapping layer lines up the learning against different programs and courses side by side, showing the outcomes each piece of learning meets and the gaps it leaves",
    "source": "make: new",
    "criteria": [],
@@ -4962,8 +5001,8 @@
    ]
   },
   {
-   "id": "187-custom-assembly-a-participation-funnel-by-group-",
-   "find": 187,
+   "id": "188-custom-assembly-a-participation-funnel-by-group-",
+   "find": 188,
    "part": "Custom assembly: A participation funnel by group of students (identified, started, submitted, awarded), published with the award rates.",
    "source": "make: new",
    "criteria": [],
@@ -4976,8 +5015,8 @@
    ]
   },
   {
-   "id": "188-custom-assembly-a-precedent-library-faculty-appr",
-   "find": 188,
+   "id": "189-custom-assembly-a-precedent-library-faculty-appr",
+   "find": 189,
    "part": "Custom assembly: A precedent library: faculty-approved standing evaluations (learning the committee has already credited, with its decision, rubric version and review date) are offered first in the mapping layer, so the same learning is not assessed from scratch twice.",
    "source": "make: new",
    "criteria": [],
@@ -4996,8 +5035,8 @@
    ]
   },
   {
-   "id": "189-custom-assembly-a-student-enters-the-essay-as-ty",
-   "find": 189,
+   "id": "190-custom-assembly-a-student-enters-the-essay-as-ty",
+   "find": 190,
    "part": "Custom assembly: A student enters the essay as typed or pasted text, or uploads any standard text file (Word, PDF, rich text, Markdown, OpenDocument or plain text), and sees it shown back exactly as received",
    "source": "make: new",
    "criteria": [
@@ -5075,8 +5114,8 @@
    ]
   },
   {
-   "id": "190-custom-assembly-a-student-front-end-the-student-",
-   "find": 190,
+   "id": "191-custom-assembly-a-student-front-end-the-student-",
+   "find": 191,
    "part": "Custom assembly: A student front end: the student signs in, writes or uploads the essay, attaches evidence, creates up to 25 simultaneous iCPL requests at the same time, picks the program they want to start, and follows each request to the end.",
    "source": "make: new",
    "criteria": [
@@ -5114,8 +5153,8 @@
    ]
   },
   {
-   "id": "191-custom-assembly-a-student-tells-their-story-in-t",
-   "find": 191,
+   "id": "192-custom-assembly-a-student-tells-their-story-in-t",
+   "find": 192,
    "part": "Custom assembly: A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
    "source": "make: new",
    "criteria": [
@@ -5155,8 +5194,8 @@
    ]
   },
   {
-   "id": "192-custom-assembly-all-three-ai-scores-are-shown-si",
-   "find": 192,
+   "id": "193-custom-assembly-all-three-ai-scores-are-shown-si",
+   "find": 193,
    "part": "Custom assembly: All three AI scores are shown side by side; if they disagree by more than an agreed amount the review reruns, and a remaining split is shown as a split",
    "source": "make: new",
    "criteria": [
@@ -5184,8 +5223,8 @@
    ]
   },
   {
-   "id": "193-custom-assembly-an-ai-fairness-view-the-same-ess",
-   "find": 193,
+   "id": "194-custom-assembly-an-ai-fairness-view-the-same-ess",
+   "find": 194,
    "part": "Custom assembly: An AI fairness view: the same essay with only its identifying details changed must score the same, checked by plain code on every request and shown; award rates and AI–evaluator agreement across groups of students, with small groups hidden; anything outside the agreed tolerance is flagged to the Office of Prior Learning.",
    "source": "make: new",
    "criteria": [
@@ -5226,8 +5265,8 @@
    ]
   },
   {
-   "id": "194-custom-assembly-an-ai-seat-cannot-be-switched-on",
-   "find": 194,
+   "id": "195-custom-assembly-an-ai-seat-cannot-be-switched-on",
+   "find": 195,
    "part": "Custom assembly: An AI seat cannot be switched on until the record shows the provider contract bars improving its models on the university's data, the seat is in the campus AI inventory, and a dated accuracy and bias test passed, with the next test date.",
    "source": "make: new",
    "criteria": [
@@ -5249,8 +5288,8 @@
    ]
   },
   {
-   "id": "195-custom-assembly-an-evaluator-can-score-before-se",
-   "find": 195,
+   "id": "196-custom-assembly-an-evaluator-can-score-before-se",
+   "find": 196,
    "part": "Custom assembly: An evaluator can score before seeing the AI review",
    "source": "make: new",
    "criteria": [
@@ -5274,8 +5313,8 @@
    ]
   },
   {
-   "id": "196-custom-assembly-an-outbound-api-sends-awarded-cr",
-   "find": 196,
+   "id": "197-custom-assembly-an-outbound-api-sends-awarded-cr",
+   "find": 197,
    "part": "Custom assembly: An outbound API sends awarded credit to the student information system (Banner today): title, credits, level, liberal arts status, General Education category, placement, term and SUNY source and method, sent once, retried safely, confirmed back and logged",
    "source": "make: new",
    "criteria": [
@@ -5349,8 +5388,8 @@
    ]
   },
   {
-   "id": "197-custom-assembly-anyone-entitled-to-see-a-decisio",
-   "find": 197,
+   "id": "198-custom-assembly-anyone-entitled-to-see-a-decisio",
+   "find": 198,
    "part": "Custom assembly: Anyone entitled to see a decision can see why every number is what it is",
    "source": "make: new",
    "criteria": [
@@ -5372,8 +5411,8 @@
    ]
   },
   {
-   "id": "198-custom-assembly-auditors-must-be-able-to-explain",
-   "find": 198,
+   "id": "199-custom-assembly-auditors-must-be-able-to-explain",
+   "find": 199,
    "part": "Custom assembly: auditors must be able to explain any award from the stored record, without help.",
    "source": "make: new",
    "criteria": [
@@ -5398,8 +5437,8 @@
    ]
   },
   {
-   "id": "199-custom-assembly-awarded-credit-is-in-place-when-",
-   "find": 199,
+   "id": "200-custom-assembly-awarded-credit-is-in-place-when-",
+   "find": 200,
    "part": "Custom assembly: Awarded credit is in place when the student starts their program, so they begin already part of the way there",
    "source": "make: new",
    "criteria": [
@@ -5439,8 +5478,8 @@
    ]
   },
   {
-   "id": "200-custom-assembly-blind-matching-each-request-is-m",
-   "find": 200,
+   "id": "201-custom-assembly-blind-matching-each-request-is-m",
+   "find": 201,
    "part": "Custom assembly: Blind matching: each request is matched to a faculty reviewer in the right discipline, by subject expertise, load and conflict of interest. The reviewer gets only the knowledge to be assessed: the cleaned essay passages, the evidence with identifying details removed, the decomposition and the target outcomes, never the student's name, demographics, employer or anything else that could invite cultural or racial bias. Identity is revealed only where the process needs it (for example the real-time interview SUNY Empire requires), and only after the blind score is recorded.",
    "source": "make: new",
    "criteria": [
@@ -5540,8 +5579,8 @@
    ]
   },
   {
-   "id": "201-custom-assembly-blind-means-more-than-names-remo",
-   "find": 201,
+   "id": "202-custom-assembly-blind-means-more-than-names-remo",
+   "find": 202,
    "part": "Custom assembly: Blind means more than names removed: the fairness check also re-scores each request after rewriting its passages into neutral prose, and a probe tries to guess the student's background from the cleaned passages; if it can, the passages are cleaned further before any model or evaluator sees them.",
    "source": "make: new",
    "criteria": [
@@ -5576,8 +5615,8 @@
    ]
   },
   {
-   "id": "202-custom-assembly-cael-ten-standards-for-assessing",
-   "find": 202,
+   "id": "203-custom-assembly-cael-ten-standards-for-assessing",
+   "find": 203,
    "part": "Custom assembly: CAEL Ten Standards for Assessing Learning (the national quality standard SUNY Empire's own policy cites): credit for evidence of learning, not experience or time; criteria for outcomes clearly stated and shared; awards decided by subject matter experts; assessment that advances equity and access; guidance and support for learners; policies made by inclusive deliberation and shared; fees for the service, not the credits; trained assessors; regular review of the whole program.",
    "source": "make: new",
    "criteria": [
@@ -5625,8 +5664,8 @@
    ]
   },
   {
-   "id": "203-custom-assembly-calibration-anchors-faculty-scor",
-   "find": 203,
+   "id": "204-custom-assembly-calibration-anchors-faculty-scor",
+   "find": 204,
    "part": "Custom assembly: Calibration anchors: faculty score example essays at every rubric level; a model seat must reproduce that spread before it is used, and each term the tool reports how often scores bunch at the middle.",
    "source": "make: new",
    "criteria": [],
@@ -5642,8 +5681,8 @@
    ]
   },
   {
-   "id": "204-custom-assembly-continuing-education-program-sta",
-   "find": 204,
+   "id": "205-custom-assembly-continuing-education-program-sta",
+   "find": 205,
    "part": "Custom assembly: continuing education program staff must be able to see which learning in a package counts toward each course of their program.",
    "source": "make: new",
    "criteria": [
@@ -5697,8 +5736,8 @@
    ]
   },
   {
-   "id": "205-custom-assembly-course-equivalents-are-a-framewo",
-   "find": 205,
+   "id": "206-custom-assembly-course-equivalents-are-a-framewo",
+   "find": 206,
    "part": "Custom assembly: Course equivalents are a framework, never a requirement to allow or refuse a request",
    "source": "make: new",
    "criteria": [
@@ -5778,8 +5817,8 @@
    ]
   },
   {
-   "id": "206-custom-assembly-credit-goes-to-the-student-infor",
-   "find": 206,
+   "id": "207-custom-assembly-credit-goes-to-the-student-infor",
+   "find": 207,
    "part": "Custom assembly: Credit goes to the student information system only after the committee awards it, and only once",
    "source": "make: new",
    "criteria": [
@@ -5817,8 +5856,8 @@
    ]
   },
   {
-   "id": "207-custom-assembly-delivery-a-fully-working-copy-on",
-   "find": 207,
+   "id": "208-custom-assembly-delivery-a-fully-working-copy-on",
+   "find": 208,
    "part": "Custom assembly: Delivery: a fully working copy on our server, with sample programs, sample students and sample essays, for the IT leader to review; and a download that SUNY Empire's IT can set up in their own Azure subscription with one set of instructions and run and test there, with nothing hard-wired to our server.",
    "source": "make: new",
    "criteria": [],
@@ -5834,8 +5873,8 @@
    ]
   },
   {
-   "id": "208-custom-assembly-each-request-is-matched-to-a-fac",
-   "find": 208,
+   "id": "209-custom-assembly-each-request-is-matched-to-a-fac",
+   "find": 209,
    "part": "Custom assembly: Each request is matched to a faculty reviewer in the right discipline who receives only the knowledge to be assessed, never the student's identity, until the blind score is recorded",
    "source": "make: new",
    "criteria": [
@@ -5937,8 +5976,8 @@
    ]
   },
   {
-   "id": "209-custom-assembly-evaluators-are-qualified-to-teac",
-   "find": 209,
+   "id": "210-custom-assembly-evaluators-are-qualified-to-teac",
+   "find": 210,
    "part": "Custom assembly: Evaluators are qualified to teach at that level, trained, have no conflict of interest and do not assess an excessive amount of credit for one student",
    "source": "make: new",
    "criteria": [
@@ -5974,8 +6013,8 @@
    ]
   },
   {
-   "id": "210-custom-assembly-evaluators-must-be-able-to-produ",
-   "find": 210,
+   "id": "211-custom-assembly-evaluators-must-be-able-to-produ",
+   "find": 211,
    "part": "Custom assembly: evaluators must be able to produce the forms for the next step, including a signed form for the registrar's office when Banner is not connected.",
    "source": "make: new",
    "criteria": [],
@@ -5993,8 +6032,8 @@
    ]
   },
   {
-   "id": "211-custom-assembly-evaluators-must-be-able-to-pull-",
-   "find": 211,
+   "id": "212-custom-assembly-evaluators-must-be-able-to-pull-",
+   "find": 212,
    "part": "Custom assembly: evaluators must be able to pull up the student they are assigned to after the blind score is recorded, and interview them with the essay, scores, evidence and recommendations on one screen.",
    "source": "make: new",
    "criteria": [
@@ -6034,8 +6073,8 @@
    ]
   },
   {
-   "id": "212-custom-assembly-every-ai-claim-cites-essay-passa",
-   "find": 212,
+   "id": "213-custom-assembly-every-ai-claim-cites-essay-passa",
+   "find": 213,
    "part": "Custom assembly: Every AI claim cites essay passages that exist; every outcome named exists in that program or course",
    "source": "make: new",
    "criteria": [],
@@ -6047,8 +6086,8 @@
    ]
   },
   {
-   "id": "213-custom-assembly-every-ai-claim-cites-the-exact-e",
-   "find": 213,
+   "id": "214-custom-assembly-every-ai-claim-cites-the-exact-e",
+   "find": 214,
    "part": "Custom assembly: Every AI claim cites the exact essay passages it rests on, and plain code rejects any answer whose citations or outcomes do not exist or whose scores fall outside the rubric",
    "source": "make: new",
    "criteria": [],
@@ -6062,8 +6101,8 @@
    ]
   },
   {
-   "id": "214-custom-assembly-every-model-provider-signs-a-fer",
-   "find": 214,
+   "id": "215-custom-assembly-every-model-provider-signs-a-fer",
+   "find": 215,
    "part": "Custom assembly: Every model provider signs a FERPA school official agreement, never trains on the data and deletes it on request",
    "source": "make: new",
    "criteria": [
@@ -6142,8 +6181,8 @@
    ]
   },
   {
-   "id": "215-custom-assembly-every-open-request-past-report-a",
-   "find": 215,
+   "id": "216-custom-assembly-every-open-request-past-report-a",
+   "find": 216,
    "part": "Custom assembly: Every open request, past report and committee decision in Lotus Notes is carried over with its history before Notes is turned off",
    "source": "make: new",
    "criteria": [],
@@ -6158,8 +6197,8 @@
    ]
   },
   {
-   "id": "216-custom-assembly-every-recommendation-ai-and-huma",
-   "find": 216,
+   "id": "217-custom-assembly-every-recommendation-ai-and-huma",
+   "find": 217,
    "part": "Custom assembly: Every recommendation, AI and human, every version, is stored with the rubric and curriculum version it used",
    "source": "make: new",
    "criteria": [],
@@ -6171,8 +6210,8 @@
    ]
   },
   {
-   "id": "217-custom-assembly-every-screen-and-generated-form-",
-   "find": 217,
+   "id": "218-custom-assembly-every-screen-and-generated-form-",
+   "find": 218,
    "part": "Custom assembly: Every screen and generated form meets WCAG 2.1 AA",
    "source": "make: new",
    "criteria": [
@@ -6183,8 +6222,8 @@
    ]
   },
   {
-   "id": "218-custom-assembly-every-view-change-and-decision-i",
-   "find": 218,
+   "id": "219-custom-assembly-every-view-change-and-decision-i",
+   "find": 219,
    "part": "Custom assembly: Every view, change and decision is recorded with who, when and why in a log nobody can edit or delete",
    "source": "make: new",
    "criteria": [],
@@ -6201,8 +6240,8 @@
    ]
   },
   {
-   "id": "219-custom-assembly-everything-faculty-mentors-the-o",
-   "find": 219,
+   "id": "220-custom-assembly-everything-faculty-mentors-the-o",
+   "find": 220,
    "part": "Custom assembly: Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
    "source": "make: new",
    "criteria": [
@@ -6235,8 +6274,8 @@
    ]
   },
   {
-   "id": "220-custom-assembly-everything-is-configurable-witho",
-   "find": 220,
+   "id": "221-custom-assembly-everything-is-configurable-witho",
+   "find": 221,
    "part": "Custom assembly: Everything is configurable without changing code: which models sit in each seat and from which provider, how far apart scores may be before a rerun, rubrics and curricula, programs and courses, matching rules, which steps are on (AI tier, interview, committee batch actions), forms and notices, sign-in, storage, email and the student information system connection.",
    "source": "make: new",
    "criteria": [
@@ -6287,8 +6326,8 @@
    ]
   },
   {
-   "id": "221-custom-assembly-experience-alone-never-earns-cre",
-   "find": 221,
+   "id": "222-custom-assembly-experience-alone-never-earns-cre",
+   "find": 222,
    "part": "Custom assembly: Experience alone never earns credit; only learning does",
    "source": "make: new",
    "criteria": [
@@ -6369,8 +6408,8 @@
    ]
   },
   {
-   "id": "222-custom-assembly-faculty-choose-whether-to-use-th",
-   "find": 222,
+   "id": "223-custom-assembly-faculty-choose-whether-to-use-th",
+   "find": 223,
    "part": "Custom assembly: Faculty choose whether to use the AI tier; nothing in the tool evaluates, ranks or disciplines faculty; changes to faculty terms of work go through UUP and shared governance",
    "source": "make: new",
    "criteria": [],
@@ -6381,8 +6420,8 @@
    ]
   },
   {
-   "id": "223-custom-assembly-federal-law-ferpa-every-model-pr",
-   "find": 223,
+   "id": "224-custom-assembly-federal-law-ferpa-every-model-pr",
+   "find": 224,
    "part": "Custom assembly: Federal law: FERPA (every model provider signs an agreement as a school official under the university's direct control, uses the data only for this, never trains on it, and deletes it on request, even though models get the essay without identifying details); ADA Title II (every screen and every generated form meets WCAG 2.1 AA, by the 26 April 2027 compliance date).",
    "source": "make: new",
    "criteria": [
@@ -6465,8 +6504,8 @@
    ]
   },
   {
-   "id": "224-custom-assembly-fees-are-for-the-assessment-serv",
-   "find": 224,
+   "id": "225-custom-assembly-fees-are-for-the-assessment-serv",
+   "find": 225,
    "part": "Custom assembly: Fees are for the assessment service, never per credit awarded",
    "source": "make: new",
    "criteria": [
@@ -6553,8 +6592,8 @@
    ]
   },
   {
-   "id": "225-custom-assembly-ferpa-first-three-domain-archite",
-   "find": 225,
+   "id": "226-custom-assembly-ferpa-first-three-domain-archite",
+   "find": 226,
    "part": "Custom assembly: FERPA-first three-domain architecture:",
    "source": "make: new",
    "criteria": [],
@@ -6565,8 +6604,8 @@
    ]
   },
   {
-   "id": "226-custom-assembly-finding-students-who-could-earn-",
-   "find": 226,
+   "id": "227-custom-assembly-finding-students-who-could-earn-",
+   "find": 227,
    "part": "Custom assembly: Finding students who could earn credit: a short screener at application or enrolment, and a list for staff of students likely to have creditable learning, so the college, not the student, carries the burden of noticing.",
    "source": "make: new",
    "criteria": [
@@ -6626,8 +6665,8 @@
    ]
   },
   {
-   "id": "227-custom-assembly-follows-suny-policy-2023-8-cael-",
-   "find": 227,
+   "id": "228-custom-assembly-follows-suny-policy-2023-8-cael-",
+   "find": 228,
    "part": "Custom assembly: Follows SUNY Policy 2023-8, CAEL Ten Standards for Assessing Learning, Middle States prior learning policy and NYSED guidance",
    "source": "make: new",
    "criteria": [],
@@ -6642,8 +6681,8 @@
    ]
   },
   {
-   "id": "228-custom-assembly-information-technology-staff-mus",
-   "find": 228,
+   "id": "229-custom-assembly-information-technology-staff-mus",
+   "find": 229,
    "part": "Custom assembly: information technology staff must be able to retire Lotus Notes once every record is moved and checked.",
    "source": "make: new",
    "criteria": [
@@ -6699,8 +6738,8 @@
    ]
   },
   {
-   "id": "229-custom-assembly-learning-can-be-put-together-as-",
-   "find": 229,
+   "id": "230-custom-assembly-learning-can-be-put-together-as-",
+   "find": 230,
    "part": "Custom assembly: Learning can be put together as one holistic package for credit across several courses as part of a continuing education program, moving through evaluation, award, forms and the student information system as one request with its parts kept separate",
    "source": "make: new",
    "criteria": [
@@ -6744,8 +6783,8 @@
    ]
   },
   {
-   "id": "230-custom-assembly-meets-the-cael-ten-standards-mid",
-   "find": 230,
+   "id": "231-custom-assembly-meets-the-cael-ten-standards-mid",
+   "find": 231,
    "part": "Custom assembly: Meets the CAEL Ten Standards, Middle States' transfer and prior learning policy and Standards for Accreditation, SUNY Policy 2023-8, the SUNY Systemwide AI Policy, NYSED's expectations for credit for experience and the State's acceptable use of AI policy",
    "source": "make: new",
    "criteria": [
@@ -6781,8 +6820,8 @@
    ]
   },
   {
-   "id": "231-custom-assembly-middle-states-suny-empire-s-accr",
-   "find": 231,
+   "id": "232-custom-assembly-middle-states-suny-empire-s-accr",
+   "find": 232,
    "part": "Custom assembly: Middle States (SUNY Empire's accreditor): the Transfer of Credit, Prior Learning and Articulation Agreements policy holds the university to consistency, fairness and transparency in credit decisions and to minimizing lost credit; the Standards for Accreditation (fifteenth edition, in effect from 1 July 2026) expect learning to be assessed by qualified professionals and assessment results to be looked at by student group and used to improve. The tool keeps the evidence an accreditation visit would ask for.",
    "source": "make: new",
    "criteria": [
@@ -6839,8 +6878,8 @@
    ]
   },
   {
-   "id": "232-custom-assembly-models-never-see-student-informa",
-   "find": 232,
+   "id": "233-custom-assembly-models-never-see-student-informa",
+   "find": 233,
    "part": "Custom assembly: Models never see student information; identifying details are removed by plain code before any model call",
    "source": "make: new",
    "criteria": [
@@ -6938,8 +6977,8 @@
    ]
   },
   {
-   "id": "233-custom-assembly-models-thresholds-rubrics-curric",
-   "find": 233,
+   "id": "234-custom-assembly-models-thresholds-rubrics-curric",
+   "find": 234,
    "part": "Custom assembly: Models, thresholds, rubrics, curricula, matching, steps, forms, sign-in, storage, email and the student information system connection are all configurable without code changes",
    "source": "make: new",
    "criteria": [
@@ -6988,8 +7027,8 @@
    ]
   },
   {
-   "id": "234-custom-assembly-no-grades-and-not-counted-in-the",
-   "find": 234,
+   "id": "235-custom-assembly-no-grades-and-not-counted-in-the",
+   "find": 235,
    "part": "Custom assembly: No grades and not counted in the GPA; credit represents learning at C or better (B or better for graduate)",
    "source": "make: new",
    "criteria": [],
@@ -7005,8 +7044,8 @@
    ]
   },
   {
-   "id": "235-custom-assembly-no-work-is-lost-if-the-connectio",
-   "find": 235,
+   "id": "236-custom-assembly-no-work-is-lost-if-the-connectio",
+   "find": 236,
    "part": "Custom assembly: No work is lost if the connection drops",
    "source": "make: new",
    "criteria": [
@@ -7015,8 +7054,8 @@
    "journeys": []
   },
   {
-   "id": "236-custom-assembly-nothing-a-faculty-member-can-do-",
-   "find": 236,
+   "id": "237-custom-assembly-nothing-a-faculty-member-can-do-",
+   "find": 237,
    "part": "Custom assembly: Nothing a faculty member can do in Notes today is lost",
    "source": "make: new",
    "criteria": [],
@@ -7026,8 +7065,8 @@
    ]
   },
   {
-   "id": "237-custom-assembly-nothing-is-hard-wired-to-one-clo",
-   "find": 237,
+   "id": "238-custom-assembly-nothing-is-hard-wired-to-one-clo",
+   "find": 238,
    "part": "Custom assembly: Nothing is hard-wired to one cloud or one model provider",
    "source": "make: new",
    "criteria": [],
@@ -7037,8 +7076,8 @@
    ]
   },
   {
-   "id": "238-custom-assembly-office-of-prior-learning-staff-m",
-   "find": 238,
+   "id": "239-custom-assembly-office-of-prior-learning-staff-m",
+   "find": 239,
    "part": "Custom assembly: Office of Prior Learning staff must be able to check a request, post the fee and assign a qualified evaluator from one screen.",
    "source": "make: new",
    "criteria": [
@@ -7113,8 +7152,8 @@
    ]
   },
   {
-   "id": "239-custom-assembly-one-clear-rubric-tied-directly-t",
-   "find": 239,
+   "id": "240-custom-assembly-one-clear-rubric-tied-directly-t",
+   "find": 240,
    "part": "Custom assembly: One clear rubric, tied directly to the program and course curriculum, is used by everyone who judges a request",
    "source": "make: new",
    "criteria": [],
@@ -7129,8 +7168,8 @@
    ]
   },
   {
-   "id": "240-custom-assembly-only-deconstructed-data-reaches-",
-   "find": 240,
+   "id": "241-custom-assembly-only-deconstructed-data-reaches-",
+   "find": 241,
    "part": "Custom assembly: Only deconstructed data reaches a model: each model gets the numbered, de-identified passages it needs, never the whole essay as written and never anything that identifies the student. At least three models from different families review those passages independently.",
    "source": "make: new",
    "criteria": [
@@ -7230,8 +7269,8 @@
    ]
   },
   {
-   "id": "241-custom-assembly-only-the-faculty-committee-award",
-   "find": 241,
+   "id": "242-custom-assembly-only-the-faculty-committee-award",
+   "find": 242,
    "part": "Custom assembly: Only the faculty committee awards credit",
    "source": "make: new",
    "criteria": [],
@@ -7245,8 +7284,8 @@
    ]
   },
   {
-   "id": "242-custom-assembly-passages-are-data-never-instruct",
-   "find": 242,
+   "id": "243-custom-assembly-passages-are-data-never-instruct",
+   "find": 243,
    "part": "Custom assembly: Passages are data, never instructions: text in an essay that reads like an instruction to a model is flagged, every passage is given to a model as quoted material, planted canaries detect a model that obeyed one, and any of these sends the request to the evaluator without an AI review.",
    "source": "make: new",
    "criteria": [
@@ -7329,8 +7368,8 @@
    ]
   },
   {
-   "id": "243-custom-assembly-reviewers-never-see-student-iden",
-   "find": 243,
+   "id": "244-custom-assembly-reviewers-never-see-student-iden",
+   "find": 244,
    "part": "Custom assembly: Reviewers never see student identity before their blind score is recorded",
    "source": "make: new",
    "criteria": [
@@ -7428,8 +7467,8 @@
    ]
   },
   {
-   "id": "244-custom-assembly-runs-on-either-cloud-from-the-sa",
-   "find": 244,
+   "id": "245-custom-assembly-runs-on-either-cloud-from-the-sa",
+   "find": 245,
    "part": "Custom assembly: Runs on either cloud from the same code: our Google Cloud server for review and demonstration, and Microsoft Azure / Microsoft Fabric where SUNY Empire will host it. It fits their Microsoft world: sign-in with Microsoft Entra ID (their SUNY Empire accounts), notices by Outlook email and Teams, forms as Word and PDF, and model seats that can use Azure OpenAI and the other Azure AI models as well as Google's. Integrates bi-directionally with Ellucian Banner via the Ellucian Ethos API, backed by our calibrated Ethos digital twin (sis-connector MockSis + ethosAdapter) for offline testing and demonstration before live Banner cutover.",
    "source": "make: new",
    "criteria": [],
@@ -7446,8 +7485,8 @@
    ]
   },
   {
-   "id": "245-custom-assembly-security-domain-1-student-identi",
-   "find": 245,
+   "id": "246-custom-assembly-security-domain-1-student-identi",
+   "find": 246,
    "part": "Custom assembly: Security Domain 1 (Student Identity System): Banner → Microsoft Fabric Data Warehouse → SQL Database with Row-Level Security (RLS), Microsoft Entra ID authentication, RBAC, and audit logging. No student PII ever enters the vector database.",
    "source": "make: new",
    "criteria": [
@@ -7480,8 +7519,8 @@
    ]
   },
   {
-   "id": "246-custom-assembly-security-domain-2-essay-processi",
-   "find": 246,
+   "id": "247-custom-assembly-security-domain-2-essay-processi",
+   "find": 247,
    "part": "Custom assembly: Security Domain 2 (Essay Processing Zone): Generates a random assessment identifier (e.g., CPL-883947) on upload and strips/masks student names, IDs, emails, phone numbers, and faculty references using Azure AI Language PII Detection, Microsoft Presidio, and custom FERPA entity detection before chunking or LLM calls.",
    "source": "make: new",
    "criteria": [
@@ -7517,8 +7556,8 @@
    ]
   },
   {
-   "id": "247-custom-assembly-security-domain-3-vector-databas",
-   "find": 247,
+   "id": "248-custom-assembly-security-domain-3-vector-databas",
+   "find": 248,
    "part": "Custom assembly: Security Domain 3 (Vector Database): Embeds only de-identified essay chunks, course outcomes, program competencies, rubrics, and approved CPL exemplars keyed by AssessmentID — never student names, Banner IDs, grades, advising notes, disability records, or financial aid data.",
    "source": "make: new",
    "criteria": [
@@ -7618,8 +7657,8 @@
    ]
   },
   {
-   "id": "248-custom-assembly-sign-in-with-suny-empire-account",
-   "find": 248,
+   "id": "249-custom-assembly-sign-in-with-suny-empire-account",
+   "find": 249,
    "part": "Custom assembly: Sign in with SUNY Empire accounts",
    "source": "make: new",
    "criteria": [],
@@ -7630,8 +7669,8 @@
    ]
   },
   {
-   "id": "249-custom-assembly-staff-see-only-what-the-student-",
-   "find": 249,
+   "id": "250-custom-assembly-staff-see-only-what-the-student-",
+   "find": 250,
    "part": "Custom assembly: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
    "source": "make: new",
    "criteria": [
@@ -7686,8 +7725,8 @@
    ]
   },
   {
-   "id": "250-custom-assembly-staff-who-see-this-information-m",
-   "find": 250,
+   "id": "251-custom-assembly-staff-who-see-this-information-m",
+   "find": 251,
    "part": "Custom assembly: staff who see this information must see only the requests they are assigned to.",
    "source": "make: new",
    "criteria": [
@@ -7740,8 +7779,8 @@
    ]
   },
   {
-   "id": "251-custom-assembly-student-records-are-ferpa-protec",
-   "find": 251,
+   "id": "252-custom-assembly-student-records-are-ferpa-protec",
+   "find": 252,
    "part": "Custom assembly: Student records are FERPA protected and seen only by people in the request",
    "source": "make: new",
    "criteria": [
@@ -7779,8 +7818,8 @@
    ]
   },
   {
-   "id": "252-custom-assembly-students-are-told-credit-may-not",
-   "find": 252,
+   "id": "253-custom-assembly-students-are-told-credit-may-not",
+   "find": 253,
    "part": "Custom assembly: Students are told credit may not transfer to other institutions",
    "source": "make: new",
    "criteria": [
@@ -7812,8 +7851,8 @@
    ]
   },
   {
-   "id": "253-custom-assembly-students-can-appeal-through-the-",
-   "find": 253,
+   "id": "254-custom-assembly-students-can-appeal-through-the-",
+   "find": 254,
    "part": "Custom assembly: Students can appeal through the Student Academic Appeals policy",
    "source": "make: new",
    "criteria": [
@@ -7847,8 +7886,8 @@
    ]
   },
   {
-   "id": "254-custom-assembly-students-can-attach-syllabi-cour",
-   "find": 254,
+   "id": "255-custom-assembly-students-can-attach-syllabi-cour",
+   "find": 255,
    "part": "Custom assembly: Students can attach syllabi, course outlines and training agendas from courses, employer training and certifications they completed as evidence. The tool reads them as evidence of what was taught, never as proof of what the student learned; the essay and the interview carry that.",
    "source": "make: new",
    "criteria": [
@@ -7948,8 +7987,8 @@
    ]
   },
   {
-   "id": "255-custom-assembly-suny-policy-2023-8-on-award-of-a",
-   "find": 255,
+   "id": "256-custom-assembly-suny-policy-2023-8-on-award-of-a",
+   "find": 256,
    "part": "Custom assembly: SUNY: Policy 2023-8 on Award of Academic Credit by Evaluation (faculty oversight, credit applying to General Education, Transfer Paths and majors, the yearly inventory, fees by service); Seamless Transfer and the General Education framework; and the SUNY Systemwide AI Policy, which puts ultimate accountability for anything AI touches on people, calls for bias reviews of higher-risk uses, asks that people affected understand how AI shaped a decision about them, and requires each campus to publish its AI policy by the end of 2026. The AI tier is built to pass SUNY Empire's review under that policy.",
    "source": "make: new",
    "criteria": [
@@ -8014,8 +8053,8 @@
    ]
   },
   {
-   "id": "256-custom-assembly-the-ai-tier-recommends-it-never-",
-   "find": 256,
+   "id": "257-custom-assembly-the-ai-tier-recommends-it-never-",
+   "find": 257,
    "part": "Custom assembly: The AI tier recommends; it never awards credit",
    "source": "make: new",
    "criteria": [
@@ -8093,8 +8132,8 @@
    ]
   },
   {
-   "id": "257-custom-assembly-the-audit-log-cannot-be-edited-o",
-   "find": 257,
+   "id": "258-custom-assembly-the-audit-log-cannot-be-edited-o",
+   "find": 258,
    "part": "Custom assembly: The audit log cannot be edited or deleted by anyone",
    "source": "make: new",
    "criteria": [
@@ -8123,8 +8162,8 @@
    ]
   },
   {
-   "id": "258-custom-assembly-the-curricular-map-is-the-source",
-   "find": 258,
+   "id": "259-custom-assembly-the-curricular-map-is-the-source",
+   "find": 259,
    "part": "Custom assembly: The curricular map is the source of truth for matching: programs, their courses, each course's learning outcomes, level, credits, liberal arts and General Education status, kept in the tool, versioned, and imported from the SUNY Empire catalog. Every course carries at least three common learning outcomes in Banner's course catalog, which the public catalog does not show, so outcomes are imported in this order: the Registrar's Banner course catalog export, then the CourseLeaf course records, then the SUNY General Education category outcomes for courses with a GE attribute, then the program outcomes. A department lead can upload a syllabus for a course still missing outcomes; the tool proposes the outcomes it finds with the page and line each came from, and the lead confirms or edits them before any match uses them. A course with no confirmed outcomes is matched on its catalog description only, and every recommendation for it says so.",
    "source": "make: new",
    "criteria": [],
@@ -8143,8 +8182,8 @@
    ]
   },
   {
-   "id": "259-custom-assembly-the-essay-as-received-is-kept-un",
-   "find": 259,
+   "id": "260-custom-assembly-the-essay-as-received-is-kept-un",
+   "find": 260,
    "part": "Custom assembly: The essay as received is kept unchanged; every later layer points back to it",
    "source": "make: new",
    "criteria": [],
@@ -8155,8 +8194,8 @@
    ]
   },
   {
-   "id": "260-custom-assembly-the-essay-is-shown-decomposed-pa",
-   "find": 260,
+   "id": "261-custom-assembly-the-essay-is-shown-decomposed-pa",
+   "find": 261,
    "part": "Custom assembly: The essay is shown decomposed, passage by passage, into learning (knowledge, skills, abilities) and experience (what was done, where, for how long), so everyone can see what can earn credit and what is context",
    "source": "make: new",
    "criteria": [
@@ -8218,8 +8257,8 @@
    ]
   },
   {
-   "id": "261-custom-assembly-the-evaluator-sees-the-essay-its",
-   "find": 261,
+   "id": "262-custom-assembly-the-evaluator-sees-the-essay-its",
+   "find": 262,
    "part": "Custom assembly: The evaluator sees the essay, its decomposition, the mapping, evidence, degree plan and any AI review side by side, interviews the student in real time, and submits a recommendation report that starts pre-filled and cannot be sent without every required section",
    "source": "make: new",
    "criteria": [
@@ -8301,8 +8340,8 @@
    ]
   },
   {
-   "id": "262-custom-assembly-the-faculty-committee-approves-c",
-   "find": 262,
+   "id": "263-custom-assembly-the-faculty-committee-approves-c",
+   "find": 263,
    "part": "Custom assembly: The faculty committee approves, changes or declines recommendations and packages, one or many at a time, sets level, liberal arts status, General Education status and placement in the degree, and the reasons are kept",
    "source": "make: new",
    "criteria": [
@@ -8329,8 +8368,8 @@
    ]
   },
   {
-   "id": "263-custom-assembly-the-faculty-committee-after-revi",
-   "find": 263,
+   "id": "264-custom-assembly-the-faculty-committee-after-revi",
+   "find": 264,
    "part": "Custom assembly: The faculty committee, after reviewing the evaluator's report; only then is credit sent to Banner, once, and the student is notified",
    "source": "make: new",
    "criteria": [
@@ -8398,8 +8437,8 @@
    ]
   },
   {
-   "id": "264-custom-assembly-the-full-suny-credit-for-prior-l",
-   "find": 264,
+   "id": "265-custom-assembly-the-full-suny-credit-for-prior-l",
+   "find": 265,
    "part": "Custom assembly: The full SUNY credit for prior learning inventory, every category in SUNY's data definitions (individual assessment, military, industry credentials, exams, service programmes), with awards the tool did not make imported from Banner, and the trend narrative SUNY asks for.",
    "source": "make: new",
    "criteria": [],
@@ -8416,8 +8455,8 @@
    ]
   },
   {
-   "id": "265-custom-assembly-the-outside-service-and-its-owne",
-   "find": 265,
+   "id": "266-custom-assembly-the-outside-service-and-its-owne",
+   "find": 266,
    "part": "Custom assembly: the outside service and its owner must receive only what the agreement allows: essays without identifying details, never a student's record.",
    "source": "make: new",
    "criteria": [
@@ -8516,8 +8555,8 @@
    ]
   },
   {
-   "id": "266-custom-assembly-the-provost-can-pause-the-ai-tie",
-   "find": 266,
+   "id": "267-custom-assembly-the-provost-can-pause-the-ai-tie",
+   "find": 267,
    "part": "Custom assembly: The provost can pause the AI tier at once",
    "source": "make: new",
    "criteria": [],
@@ -8528,8 +8567,8 @@
    ]
   },
   {
-   "id": "267-custom-assembly-the-provost-s-office-must-be-abl",
-   "find": 267,
+   "id": "268-custom-assembly-the-provost-s-office-must-be-abl",
+   "find": 268,
    "part": "Custom assembly: the provost's office must be able to run the standard reports and export them.",
    "source": "make: new",
    "criteria": [],
@@ -8543,8 +8582,8 @@
    ]
   },
   {
-   "id": "268-custom-assembly-the-registrar-must-receive-each-",
-   "find": 268,
+   "id": "269-custom-assembly-the-registrar-must-receive-each-",
+   "find": 269,
    "part": "Custom assembly: the registrar must receive each award once, with every field Banner needs, and confirms it back.",
    "source": "make: new",
    "criteria": [],
@@ -8557,8 +8596,8 @@
    ]
   },
   {
-   "id": "269-custom-assembly-the-rubric-and-the-ai-s-instruct",
-   "find": 269,
+   "id": "270-custom-assembly-the-rubric-and-the-ai-s-instruct",
+   "find": 270,
    "part": "Custom assembly: The rubric and the AI's instructions are owned and approved by the faculty",
    "source": "make: new",
    "criteria": [],
@@ -8568,8 +8607,8 @@
    ]
   },
   {
-   "id": "270-custom-assembly-the-same-code-runs-on-google-clo",
-   "find": 270,
+   "id": "271-custom-assembly-the-same-code-runs-on-google-clo",
+   "find": 271,
    "part": "Custom assembly: The same code runs on Google Cloud and on Microsoft Azure, with Entra ID sign-in, Outlook and Teams notices, Word and PDF forms, Azure or Google model seats, and Banner as the student information system",
    "source": "make: new",
    "criteria": [
@@ -8607,8 +8646,8 @@
    ]
   },
   {
-   "id": "271-custom-assembly-the-same-learning-is-never-credi",
-   "find": 271,
+   "id": "272-custom-assembly-the-same-learning-is-never-credi",
+   "find": 272,
    "part": "Custom assembly: The same learning is never credited twice, within a package or across requests",
    "source": "make: new",
    "criteria": [
@@ -8688,8 +8727,8 @@
    ]
   },
   {
-   "id": "272-custom-assembly-the-student-can-see-where-the-re",
-   "find": 272,
+   "id": "273-custom-assembly-the-student-can-see-where-the-re",
+   "find": 273,
    "part": "Custom assembly: The student can see where the request stands at every step",
    "source": "make: new",
    "criteria": [
@@ -8725,8 +8764,8 @@
    ]
   },
   {
-   "id": "273-custom-assembly-the-student-can-withdraw-permiss",
-   "find": 273,
+   "id": "274-custom-assembly-the-student-can-withdraw-permiss",
+   "find": 274,
    "part": "Custom assembly: the student can withdraw permission at any time, and staff stop seeing it at once",
    "source": "make: new",
    "criteria": [
@@ -8781,8 +8820,8 @@
    ]
   },
   {
-   "id": "274-custom-assembly-the-tool-produces-every-form-nee",
-   "find": 274,
+   "id": "275-custom-assembly-the-tool-produces-every-form-nee",
+   "find": 275,
    "part": "Custom assembly: The tool produces every form needed to process an award: the student request, the evaluator report, the committee decision, the award notice with the transfer notice, the fee notice, the appeal form and the registrar record",
    "source": "make: new",
    "criteria": [
@@ -8860,8 +8899,8 @@
    ]
   },
   {
-   "id": "275-custom-assembly-the-yearly-suny-credit-for-prior",
-   "find": 275,
+   "id": "276-custom-assembly-the-yearly-suny-credit-for-prior",
+   "find": 276,
    "part": "Custom assembly: The yearly SUNY credit for prior learning inventory is produced from the system",
    "source": "make: new",
    "criteria": [],
@@ -8880,8 +8919,8 @@
    ]
   },
   {
-   "id": "276-custom-assembly-three-models-from-different-fami",
-   "find": 276,
+   "id": "277-custom-assembly-three-models-from-different-fami",
+   "find": 277,
    "part": "Custom assembly: Three models from different families deconstruct the essay and three review it, cheap by default and upgradeable seat by seat",
    "source": "make: new",
    "criteria": [],
@@ -8897,8 +8936,8 @@
    ]
   },
   {
-   "id": "277-custom-assembly-two-panels-of-three-models-three",
-   "find": 277,
+   "id": "278-custom-assembly-two-panels-of-three-models-three",
+   "find": 278,
    "part": "Custom assembly: Two panels of three models: three models from different families do the deconstruction (story into learning and experience, learning into skills, abilities and knowledge), and three models do the review (alignment with outcomes, rubric scores, recommendation with cited evidence), so no single model's read decides anything. Cheap models by default so the cost stays low; the college can upgrade any seat to a stronger model.",
    "source": "make: new",
    "criteria": [
@@ -8928,8 +8967,8 @@
    ]
   },
   {
-   "id": "278-custom-assembly-when-the-university-turns-on-the",
-   "find": 278,
+   "id": "279-custom-assembly-when-the-university-turns-on-the",
+   "find": 279,
    "part": "Custom assembly: When the university turns on the AI review tier, the essay is stripped of identifying details by plain code, decomposed by three models from different families, aligned with program and course outcomes, and scored against the rubric",
    "source": "make: new",
    "criteria": [

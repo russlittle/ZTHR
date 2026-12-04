@@ -30,6 +30,6 @@
   "tests": 12,
   "source": {
     "path": "packages/egress",
-    "sha256": "21ce2315da6f671fc40d379065c123771c7253148bd9b55fb48b818660afd21f"
+    "sha256": "20337333607632bc7fa4f1f70ed9fe84b42375bbf2da89e3d270559391c31450"
   }
 }
