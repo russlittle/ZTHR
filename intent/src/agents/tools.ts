@@ -22,6 +22,7 @@ import { sha256 } from '../hash.ts';
 import { CLARIFICATIONS, type Given } from '../pipeline.ts';
 import { release } from '../release.ts';
 import { readingPrompt } from '../prompt.ts';
+import { deidentify } from '../../blocks/deidentify/index.ts';
 import { STAGES as INTENT_STAGES, stageOf } from '../progress.ts';
 import { ranked, readBack } from '../readback.ts';
 import { review } from '../review.ts';
@@ -31,7 +32,7 @@ import { caseOf, cases, classify, closeFixed, delegation, event, failure, type C
 import { budgetState } from './cost.ts';
 import { familyOfModel } from './families.ts';
 import {
-  append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, openChange, propose, proposals, readLines, tickets,
+  append, changeOf, changes, decisionOn, fileTicket, head, ledgerOf, log, openChange, propose, proposals, readLines, signers, tickets,
   type CheckRun, type DeployRecord, type Ledger, type ReviewEvidence, type ReviewRecord, type Session, type TicketEvent,
 } from './ledger.ts';
 
@@ -310,7 +311,19 @@ export const TOOLS: readonly Tool[] = [
     description: "The person's rough intent and the reading schema, exactly as every family receives it. Other readings are never shown: a reading is only worth comparing if it is independent.",
     next: 'Read it, then call reading_submit with one JSON object in the schema.',
     input: NONE,
-    handle: (c) => ({ family: c.session.family, prompt: readingPrompt(prepared(c).model, c.session.family) }),
+    handle: (c) => {
+      // Only de-identified passages reach a model: the names the workspace knows are removed, then a leak check
+      // written apart from the removal proves none survives. A leak refuses the call; nothing is sent.
+      const known = knownIdentifiers(c);
+      let leak = false;
+      const prompt = readingPrompt(prepared(c).model, c.session.family, (t) => {
+        const d = deidentify(t, { known });
+        leak = !d.leak.ok;
+        return d.passages.map((p) => `[${p.n}] ${p.text}`).join('\n');
+      });
+      if (leak) return refuse('the description still holds an identifier after de-identification', 'A person removes it from the sources; no model reads it until then.');
+      return { family: c.session.family, prompt };
+    },
   },
   {
     name: 'reading_submit',
@@ -943,6 +956,33 @@ export const TOOLS: readonly Tool[] = [
 ];
 
 
+/** How many families read an intent through the seats before the readings are compared. */
+export const READERS = 3;
+
+/** The people the workspace names (its holder, and everyone who may sign), as identifiers to remove before a model reads. */
+export function knownIdentifiers(c: Context): { name: string[]; email: string[] } {
+  const name = new Set<string>();
+  const email = new Set<string>();
+  const add = (x: unknown) => {
+    if (!x || typeof x !== 'object') return;
+    for (const [k, v] of Object.entries(x as Record<string, unknown>)) {
+      if (typeof v === 'string' && k === 'name' && v.trim()) name.add(v.trim());
+      else if (typeof v === 'string' && /email/i.test(k) && v.includes('@')) email.add(v.trim());
+      else if (v && typeof v === 'object' && k !== 'tune') add(v);
+    }
+  };
+  const f = join(c.workspace, 'people.json');
+  if (existsSync(f)) {
+    try {
+      add(JSON.parse(readFileSync(f, 'utf8')));
+    } catch {
+      /* a file that does not parse names nobody */
+    }
+  }
+  for (const s of signers(c.ledger)) (s.includes('@') ? email : name).add(s);
+  return { name: [...name], email: [...email] };
+}
+
 /** What waits on the session's role, most urgent first. Empty means: do not wake this agent. */
 function agendaFor(c: Context) {
   const l = c.ledger;
@@ -953,8 +993,10 @@ function agendaFor(c: Context) {
   const add = (x: { do: string; tool: string; ref?: string }) => items.push(x);
   if (role === 'reader') {
     const mine = existsSync(join(c.workspace, 'readings', `${c.session.family}.json`));
-    const n = readdirSync(join(c.workspace, 'readings')).filter((f) => f.endsWith('.json')).length;
-    if (!mine && n < 2) add({ do: 'read the intent', tool: 'reading_context' });
+    // Readings made outside the seats (a person's own, by hand) count for the comparison but not toward the seats'
+    // quota: the seats' readings carry the API's record of the family that made them.
+    const bySeats = new Set(readLines<{ tool: string; outcome: string; session: { family: string } }>(l, 'log.jsonl').filter((e) => e.tool === 'reading_submit' && e.outcome === 'ok').map((e) => e.session.family));
+    if (!mine && bySeats.size < READERS) add({ do: 'read the intent', tool: 'reading_context' });
   }
   if (role === 'steward') {
     for (const k of ks.filter((x) => x.waiting === 'steward: clarify')) add({ do: `clarify for ${k.opened.summary ?? k.id}`, tool: 'clarify', ref: k.id });

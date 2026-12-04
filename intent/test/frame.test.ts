@@ -94,3 +94,27 @@ test('planted: a family name that is not a plain name makes the reading unknown'
   assert.equal(checkReading(r).ok, false);
   assert.equal(checkReading({ ...r, family: 'gemini 2.5' }).ok, true);
 });
+
+import { corroborate } from '../src/diff.ts';
+
+test('a third family votes on what the first two split on: a clear majority is recommended, a tie recommends nothing new', () => {
+  const b: Reading = { ...base, family: 'b', why: 'avoid late fees', outcomes: ['no shut-off from a missed due date', 'staff see who is struggling'], measures: [{ text: 'shut-offs avoided', tolerance: 'fewer than last term' }] };
+  const d = diffReadings(base, b);
+  const third: Reading = { ...base, family: 'c', why: 'avoid the late fees', outcomes: ['staff can see who is struggling'], measures: [{ text: 'shut-offs avoided', tolerance: 'none in a term' }] };
+  const q = corroborate(d.questions, [third]);
+  const why = q.find((x) => x.slot === 'why')!;
+  assert.deepEqual(why.suggest!.picks, ['avoid late fees'], 'two of three read it this way');
+  assert.deepEqual(why.suggest!.from, { 'stay housed and in school': ['a'], 'avoid late fees': ['b', 'c'] });
+  assert.match(why.suggest!.why, /^2 of 3 families read it this way \(b, c\)/);
+  const tol = q.find((x) => x.slot === 'measures')!;
+  assert.deepEqual(tol.suggest!.picks, ['none in a term'], 'the third family sides with the stricter tolerance');
+  assert.deepEqual(tol.suggest!.from!['none in a term'], ['a', 'c']);
+  const out = q.find((x) => x.slot === 'outcome')!;
+  assert.deepEqual(out.suggest!.picks, d.questions.find((x) => x.slot === 'outcome')!.suggest!.picks, 'a pick-any question keeps every option');
+  assert.deepEqual(out.suggest!.from!['staff see who is struggling'], ['b', 'c']);
+  assert.match(out.suggest!.why, /3 families read your words/);
+  const split: Reading = { ...base, family: 'c', why: 'something else entirely', measures: [] };
+  const tie = corroborate(d.questions, [split]).find((x) => x.slot === 'why')!;
+  assert.deepEqual(tie.suggest!.picks, d.questions.find((x) => x.slot === 'why')!.suggest!.picks, 'one each: the diff’s own recommendation stands');
+  assert.deepEqual(corroborate(d.questions, []), d.questions, 'no further family, no change');
+});

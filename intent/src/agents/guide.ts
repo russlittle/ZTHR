@@ -11,7 +11,7 @@ import { setGuide, toolsFor, TOOLS, type Tool } from './tools.ts';
 
 export const LOOP = `\`\`\`mermaid
 flowchart LR
-  P([A person's rough intent]) --> R[Readers<br>two families, apart]
+  P([A person's rough intent]) --> R[Readers<br>three families, apart]
   R --> S[Steward<br>questions, drafts, revisions]
   S -->|proposals| H{{A person signs}}
   H --> S

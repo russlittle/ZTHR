@@ -1,0 +1,169 @@
+# The plant's model seats on Google Cloud Build.
+#
+# A push to a branch whose name matches _SEATS_BRANCHES (seats..., plant...) wakes the seats that have work in one workspace (the reader, then the steward,
+# then the rest, in the order intent/src/agents/driver.ts gives) on the cheap plan in intent/catalog/models.json.
+# The seats call Vertex AI as this build's own service account: its token comes from the metadata server for each
+# call and is never written to the log or to a file. No key is stored anywhere, and the build holds no GitHub
+# credential: what the seats wrote comes back through the evidence bucket and a delimited block in the build log.
+#
+# A push to any other branch passes at once and costs nothing: the readings a build makes stay in the bucket, not the
+# repository, so waking the seats on every crew's push would pay for the same work again. An empty agenda wakes nobody. The daily ceiling the cost
+# meter enforces (agents/acts.jsonl, else one dollar a day) holds across builds: each build starts from the spend
+# kept in the bucket and puts its own back.
+#
+# How the check on GitHub reads:
+#   success    a family other than Anthropic has read the workspace's intent (its reading is in readings/)
+#   cancelled  Vertex refused this build's service account (HTTP 403): it needs roles/aiplatform.user
+#   failure    anything else; the build log and the bucket say what
+#
+# Substitutions:
+#   _SEATS_BRANCHES   the branches that wake the seats (an extended regular expression)
+#   _WORKSPACE        the workspace the seats work on, from the repository root
+#   _ROUNDS           most rounds of waking the seats
+#   _EVIDENCE_BUCKET  where each run's results are kept: seats/runs/<build>/, seats/latest/, seats/spend.jsonl
+#
+# Setup and reading the results: intent/factory/walks/cpl-suny-empire.md, Running the plant. To bring readings straight
+# into the repository, run the seats from Cloud Shell instead: bash intent/tools/seats.sh
+
+substitutions:
+  _SEATS_BRANCHES: '^(seats|plant)'
+  _WORKSPACE: 'intent/factory/walks/cpl/ws'
+  _ROUNDS: '3'
+  _EVIDENCE_BUCKET: 'gs://zthr-ai-evidence'
+
+options:
+  # The default machine: the seats wait on the models, not the CPU, and its build-minutes have a free tier.
+  substitution_option: ALLOW_LOOSE
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1800s
+
+steps:
+  - id: gate
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    env: ['BRANCH=$BRANCH_NAME', 'SEATS=$_SEATS_BRANCHES']
+    args:
+      - -c
+      - |
+        mkdir -p seats-out
+        if [[ "$$BRANCH" =~ $$SEATS ]]; then echo "Branch $$BRANCH wakes the seats."; else touch seats-out/skip; echo "Branch $$BRANCH does not wake the seats; nothing to do."; fi
+
+  - id: install
+    name: node:22-bookworm
+    entrypoint: bash
+    args: ['-c', '[ -f seats-out/skip ] || npm ci --prefix intent --no-audit --no-fund']
+
+  - id: fetch-spend
+    # Today's spend so far, from every earlier build: the ceiling is a day's, not a build's.
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    env: ['BUCKET=$_EVIDENCE_BUCKET', 'WS=$_WORKSPACE']
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        [ -f seats-out/skip ] && exit 0
+        mkdir -p seats-out
+        cp -r "$$WS" seats-out/before
+        if gcloud storage cp "$$BUCKET/seats/spend.jsonl" seats-out/prior-spend.jsonl 2>/dev/null; then
+          touch "$$WS/agents/spend.jsonl"
+          cat seats-out/prior-spend.jsonl "$$WS/agents/spend.jsonl" | awk 'NF && !seen[$$0]++' > seats-out/spend.jsonl
+          cp seats-out/spend.jsonl "$$WS/agents/spend.jsonl"
+          echo "Spend carried from earlier builds: $$(wc -l < seats-out/prior-spend.jsonl) row(s)."
+        else
+          echo "No spend kept from earlier builds."
+        fi
+        curl -sf -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email > seats-out/identity.txt || echo unknown > seats-out/identity.txt
+        echo "The seats call Vertex as $$(cat seats-out/identity.txt)."
+
+  - id: seats
+    # The driver reads a Vertex token with `gcloud auth print-access-token`; here that command is answered by the
+    # metadata server, for this build's service account, one token per call.
+    name: node:22-bookworm
+    entrypoint: bash
+    env: ['GOOGLE_CLOUD_PROJECT=$PROJECT_ID', 'WS=$_WORKSPACE', 'ROUNDS=$_ROUNDS']
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        [ -f seats-out/skip ] && exit 0
+        mkdir -p /tmp/seats-bin
+        cat > /tmp/seats-bin/gcloud <<'EOF'
+        #!/bin/sh
+        [ "$$1 $$2" = "auth print-access-token" ] || { echo "this build answers only: gcloud auth print-access-token" >&2; exit 2; }
+        curl -sf -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token \
+          | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).access_token))'
+        EOF
+        chmod +x /tmp/seats-bin/gcloud
+        export PATH="/tmp/seats-bin:$$PATH"
+        {
+          echo "## agenda before"; node intent/src/cli.ts agents agenda --workspace "$$WS"
+          echo "## drive"; node intent/src/cli.ts agents drive --workspace "$$WS" --rounds "$$ROUNDS"; echo "drive exit $$?"
+          echo "## agenda after"; node intent/src/cli.ts agents agenda --workspace "$$WS"
+          echo "## status"; node intent/src/cli.ts status --workspace "$$WS"
+        } 2>&1 | tee seats-out/drive.log
+        exit 0
+
+  - id: keep
+    # What the seats wrote: every file of the workspace that changed or is new, as files and as one archive.
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    env: ['BUCKET=$_EVIDENCE_BUCKET', 'WS=$_WORKSPACE', 'BUILD=$BUILD_ID', 'COMMIT=$COMMIT_SHA', 'BRANCH=$BRANCH_NAME']
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        [ -f seats-out/skip ] && exit 0
+        ( cd "$$WS" && find . -type f | sort ) | while read -r f; do
+          cmp -s "$$WS/$$f" "seats-out/before/$$f" || echo "$${f#./}"
+        done > seats-out/changed.txt
+        tar -czf seats-out/workspace-changes.tgz -C "$$WS" -T seats-out/changed.txt
+        printf '{"build":"%s","commit":"%s","branch":"%s","workspace":"%s","identity":"%s"}\n' "$$BUILD" "$$COMMIT" "$$BRANCH" "$$WS" "$$(cat seats-out/identity.txt)" > seats-out/run.json
+        [ -f "$$WS/agents/spend.jsonl" ] && gcloud storage cp "$$WS/agents/spend.jsonl" "$$BUCKET/seats/spend.jsonl"
+        gcloud storage cp -r seats-out/drive.log seats-out/changed.txt seats-out/workspace-changes.tgz seats-out/run.json "$$BUCKET/seats/runs/$$BUILD/"
+        if [ -d "$$WS/readings" ]; then gcloud storage cp -r "$$WS/readings" "$$BUCKET/seats/runs/$$BUILD/"; fi
+        gcloud storage cp -r "$$BUCKET/seats/runs/$$BUILD/*" "$$BUCKET/seats/latest/"
+        echo "Kept in $$BUCKET/seats/runs/$$BUILD/"
+
+  - id: report
+    # The same results in the log, between markers, so they can be read without the bucket. The archive applies
+    # with: base64 -d | tar -xz -C <workspace>
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    env: ['WS=$_WORKSPACE']
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        [ -f seats-out/skip ] && exit 0
+        echo "===== BEGIN ZTHR SEATS RESULT ====="
+        cat seats-out/run.json
+        echo "--- changed files"; cat seats-out/changed.txt
+        for f in $$(grep '^readings/' seats-out/changed.txt || true); do echo "--- $$f"; cat "$$WS/$$f"; echo; done
+        echo "--- agents/spend.jsonl (today)"; grep "\"at\":\"$$(date -u +%F)" "$$WS/agents/spend.jsonl" 2>/dev/null || echo "(none)"
+        echo "--- drive"; sed -n '/^## drive/,/^## status/p' seats-out/drive.log
+        echo "--- workspace-changes.tgz (base64)"; base64 -w 120 seats-out/workspace-changes.tgz
+        echo "===== END ZTHR SEATS RESULT ====="
+
+  - id: verdict
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    env: ['WS=$_WORKSPACE', 'BUILD=$BUILD_ID', 'PROJECT=$PROJECT_ID', 'REGION=$LOCATION']
+    args:
+      - -c
+      - |
+        set -uo pipefail
+        [ -f seats-out/skip ] && exit 0
+        read=$$(ls "$$WS/readings" 2>/dev/null | grep -E '\.json$$' | grep -viE 'claude|anthropic' || true)
+        if [ -n "$$read" ]; then echo "Read by a family other than Anthropic: $$read"; exit 0; fi
+        if grep -q 'model answered 403' seats-out/drive.log; then
+          grep 'model answered 403' seats-out/drive.log | head -3
+          echo "Vertex refused $$(cat seats-out/identity.txt). In Cloud Shell, the owner grants it model calls with:"
+          echo "  gcloud projects add-iam-policy-binding $$PROJECT --member=serviceAccount:$$(cat seats-out/identity.txt) --role=roles/aiplatform.user --condition=None"
+          # Cancelled, not failed: the check on GitHub tells a refusal apart from any other failure without the log.
+          gcloud builds cancel "$$BUILD" --region "$${REGION:-us-central1}" --project "$$PROJECT" --quiet && sleep 60
+          exit 1
+        fi
+        echo "No family other than Anthropic has read the intent; the drive above says why."
+        exit 1

@@ -596,3 +596,37 @@ test('the builder runs the existing tests on the base, then on its commit, befor
   assert.deepEqual(prepushGaps(x.ledger, [{ sha, tree: tree(sha) }]), [], 'a commit the API saw pass may be pushed');
   assert.match(prepushGaps(x.ledger, [{ sha: red, tree: tree(red) }]).join(), /typecheck has not passed/, 'a red one may not');
 });
+
+import { READERS } from '../src/agents/tools.ts';
+
+test('three families read through the seats; a reading made by hand counts for the comparison, not toward the seats', () => {
+  const w = world();
+  const reading = JSON.parse(readFileSync(fixture('reading-a.json'), 'utf8'));
+  writeFileSync(join(w.ws, 'readings', 'reading-hand.json'), JSON.stringify({ ...reading, family: 'claude' }));
+  const waiting = (family: string) => (v(call(w.as('reader', family), 'agenda')) as { items: { tool: string }[] }).items.map((i) => i.tool);
+  assert.equal(READERS, 3);
+  for (const family of ['deepseek', 'openai']) {
+    assert.deepEqual(waiting(family), ['reading_context']);
+    assert.ok(call(w.as('reader', family), 'reading_submit', { reading: { ...reading, family } }).ok);
+    assert.deepEqual(waiting(family), [], 'a family that has read has nothing waiting');
+  }
+  assert.deepEqual(waiting('google'), ['reading_context'], 'two seats and a hand reading are not yet three seats');
+  assert.ok(call(w.as('reader', 'google'), 'reading_submit', { reading: { ...reading, family: 'google' } }).ok);
+  assert.deepEqual(waiting('llama'), [], 'three families have read through the seats: a fourth sleeps');
+  const p = prepare({ files: [{ path: 'rough.md', text: readFileSync(fixture('rough.md'), 'utf8') }], readings: ['claude', 'deepseek', 'openai', 'google'].map((family) => ({ ...reading, family })) });
+  assert.ok(!p.unread.some((u) => /two model families/.test(u)));
+});
+
+test('a model reads only de-identified passages; the names the workspace knows never reach it', () => {
+  const w = world();
+  const src = join(w.ws, 'sources', 'rough.md');
+  writeFileSync(src, `${readFileSync(src, 'utf8')}\nMary Lopez in the bursar's office (mary.lopez@college.example) wants it by spring.\n`);
+  writeFileSync(join(w.ws, 'people.json'), JSON.stringify({ holder: { name: 'Mary Lopez', role: 'Holder' }, tune: { students: { name: 'not a person' } } }));
+  writeFileSync(join(w.ws, 'agents', 'people.json'), JSON.stringify({ signers: ['russ@example.com'], keys: {} }));
+  const prompt = String((v(call(w.as('reader', 'deepseek'), 'reading_context')) as { prompt: string }).prompt);
+  assert.doesNotMatch(prompt, /Lopez|Mary|mary\.lopez|college\.example/);
+  assert.match(prompt, /\[NAME\]/);
+  assert.match(prompt, /^\[1\] /m, 'the description arrives as numbered passages');
+  assert.match(prompt, /"family": "deepseek"/, 'the schema around the passages is untouched');
+  assert.match(prompt, /bursar/, 'ordinary words survive');
+});
