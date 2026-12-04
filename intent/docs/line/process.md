@@ -117,7 +117,7 @@ The routing is defined for every product; which stages a product has run is reco
 
 ### Gates proven able to fail
 
-There are 9 structural gates. A gate counts only while its planted defects still make it fail, so each names the tests that plant them and how many there must be at least; a proof that matches no test, or fewer than it did, fails the run instead of passing quietly.
+There are 10 structural gates. A gate counts only while its planted defects still make it fail, so each names the tests that plant them and how many there must be at least; a proof that matches no test, or fewer than it did, fails the run instead of passing quietly.
 
 ### Required checks
 

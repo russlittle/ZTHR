@@ -62612,7 +62612,6 @@
         "invite people",
         "user admin"
       ],
-      "tests": 24,
       "home": "intent/blocks/factory-intake",
       "contract": {
         "exports": [
