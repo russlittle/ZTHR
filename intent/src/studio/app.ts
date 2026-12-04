@@ -1774,13 +1774,14 @@ function wire() {
   });
   const onPick = (e: Event) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-not-quite], [data-node], [data-entity], [data-view], [data-file], [data-zoom], [data-journey], [data-add-first], [data-filter], [data-answer], [data-wide], [data-rail-toggle], [data-src], [data-baseline], [data-add-words], [data-record], [data-provided-remove], [data-comp-add], [data-rel-view], [data-rel-fullscreen], [data-rel-close], [data-map-layout], [data-map-fullscreen], [data-map-close], [data-export-svg], [data-export-md], [data-export-json], [data-clear-demo]');
-    if (!t || !prepared) return;
+    if (!t) return;
     const d = t.dataset;
     if (d['railToggle'] !== undefined) {
       setRailCollapsed(!railCollapsed);
       render();
       return;
     }
+    if (!prepared) return;
     const dl = (name: string, text: string, type: string) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([text], { type }));
@@ -2121,6 +2122,10 @@ function wire() {
   });
   document.getElementById('rail-collapse')?.addEventListener('click', () => {
     setRailCollapsed(true);
+    render();
+  });
+  document.getElementById('rail-expand')?.addEventListener('click', () => {
+    setRailCollapsed(false);
     render();
   });
   document.getElementById('model-checklist')?.addEventListener('click', (e) => {

@@ -85,8 +85,12 @@ main.desk { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr
 /* One vertical scroll per view: the work column sits beside the schematic without its own inner vertical scroll. */
 @media (min-width: 961px) and (min-height: 600px) { .col-work { position: sticky; top: 10px; border-radius: 10px; } }
 /* The schematic tab gives the sheet the whole desk. */
-body[data-tab=sheet] main.desk, body.rail-collapsed main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sheet"; }
+body[data-tab=sheet] main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sheet"; }
+body.rail-collapsed main.desk { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "expand sheet"; }
 body[data-tab=sheet] .col-work, body.rail-collapsed .col-work { display: none; }
+.rail-expand-bar { grid-area: expand; display: none; align-items: flex-start; }
+body.rail-collapsed .rail-expand-bar { display: flex; position: sticky; top: 10px; z-index: 5; }
+body[data-tab=sheet].rail-collapsed .rail-expand-bar { display: none; }
 .rail-bar { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 6px; }
 .rail-collapse-btn { font-size: 13px; padding: 3px 9px; min-height: 30px; }
 .opt-tag { font: 600 12px/1 var(--letter); color: var(--muted); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
@@ -109,7 +113,7 @@ body[data-tab=sheet] .col-work, body.rail-collapsed .col-work { display: none; }
 .model-opt .done-badge { margin-left: auto; font: 600 11px/1.2 var(--letter); color: var(--done); }
 .model-opt .m-rm { margin-left: 6px; padding: 0 4px; font-size: 12px; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: none; }
 .model-opt .m-rm:hover { text-decoration: underline; color: var(--ink); }
-@media (max-width: 960px) { main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "work" "sheet"; } .col-work { margin-bottom: 18px; } }
+@media (max-width: 960px) { main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "work" "sheet"; } body.rail-collapsed main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "expand" "sheet"; } body.rail-collapsed .rail-expand-bar { position: static; margin-bottom: 10px; } .col-work { margin-bottom: 18px; } }
 .panel-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .panel-h h2 { margin: 0; }
 .words-meta { color: var(--blue); font-size: 14.5px; font-weight: 600; }
@@ -191,6 +195,8 @@ details textarea:not(.words) { width: 100%; min-height: 120px; border: 1px solid
 .unsure { margin-top: 6px; font-size: 15px; }
 /* The questions, master and detail: every open question in one short list, the one you are on beside it. */
 body[data-tab=redlines] main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "work" "sheet"; }
+body[data-tab=redlines].rail-collapsed main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "expand" "sheet"; }
+body[data-tab=redlines].rail-collapsed .rail-expand-bar { position: static; margin-bottom: 10px; }
 body[data-tab=redlines] .col-work { position: static; max-height: none; overflow: visible; margin-bottom: 18px; }
 .rl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .rl-head h2 { margin: 0; }
@@ -778,6 +784,7 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
     </section>
     <section class="panel release" id="release" role="tabpanel" aria-labelledby="h-release"></section>
   </div>
+  <div class="rail-expand-bar" id="rail-expand-bar"><button type="button" class="btn quiet rail-collapse-btn" id="rail-expand" aria-label="Show left panel" title="Show left work panel">▶ Show panel</button></div>
   <article class="sheet" id="sheet" aria-labelledby="sheet-title"></article>
 </main>
 <div id="handoff-slot"></div>
