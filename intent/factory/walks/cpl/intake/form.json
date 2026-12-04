@@ -319,6 +319,13 @@
           "default": true
         },
         {
+          "id": "rfp-scope",
+          "kind": "confirm",
+          "label": "Include these capabilities from RFP 211891481: up to 25 simultaneous iCPL requests per student, English & Spanish forms, SUNY Empire branding, mobile-responsive UI, and audited admin role impersonation.",
+          "why": "Confirming these up front keeps the build aligned with your RFP specification without making you re-enter it.",
+          "default": true
+        },
+        {
           "id": "people",
           "kind": "choices",
           "label": "Everyone the tool is for or touches (untick anyone who should not be there)",
@@ -363,23 +370,23 @@
           "id": "hosting",
           "kind": "choice",
           "label": "Where should the tool run?",
-          "why": "We can show you a working copy first and hand over a package for Azure after.",
+          "why": "We can show a working review copy first, then hand over the package for SUNY Empire’s Azure & Microsoft Fabric environment (Student Identity SQL/RLS + isolated Vector DB).",
           "options": [
-            "A review copy on our servers first, then a package to run in SUNY Empire’s Azure",
-            "In SUNY Empire’s Azure from the start"
+            "A review copy on our servers first, then a package to run in SUNY Empire’s Azure & Microsoft Fabric",
+            "In SUNY Empire’s Azure & Microsoft Fabric from the start"
           ],
-          "default": "A review copy on our servers first, then a package to run in SUNY Empire’s Azure"
+          "default": "A review copy on our servers first, then a package to run in SUNY Empire’s Azure & Microsoft Fabric"
         },
         {
           "id": "banner-connection",
           "kind": "choice",
           "label": "How should awarded credit reach Banner?",
-          "why": "A filled-in form needs nothing from IT on day one; the connection can follow.",
+          "why": "We use a calibrated Ellucian Ethos digital twin for offline review and testing, and switch to live bi-directional Ethos API when SUNY Empire connects Banner.",
           "options": [
-            "Start with the filled-in registrar form, and turn on the Banner connection later",
-            "Connect to Banner from the start"
+            "Start with our calibrated Ethos digital twin & registrar form, then switch on live bi-directional Ellucian Ethos API",
+            "Connect live bi-directional Ellucian Ethos API from the start"
           ],
-          "default": "Start with the filled-in registrar form, and turn on the Banner connection later"
+          "default": "Start with our calibrated Ethos digital twin & registrar form, then switch on live bi-directional Ellucian Ethos API"
         },
         {
           "id": "notes-design",
@@ -603,6 +610,13 @@
       "who": "Information security and the FERPA officer",
       "intro": "Who may see what, the laws it lives under, and what must never happen.",
       "items": [
+        {
+          "id": "ferpa-domains",
+          "kind": "confirm",
+          "label": "Keep the 3-domain FERPA isolation: Student Identity (Banner / Fabric Warehouse / SQL with RLS + Entra ID) separated from the Essay Processing Zone (random CPL-XXXXXX AssessmentID + Azure AI PII / Presidio scrubber) and a PII-free Vector DB, re-linked only after Faculty Review.",
+          "why": "Ensures zero student PII ever enters the vector store or an LLM call.",
+          "default": true
+        },
         {
           "id": "ferpa-agreement",
           "kind": "files",
