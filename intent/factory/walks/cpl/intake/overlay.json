@@ -566,6 +566,23 @@
   "needs-a-way-to-reach-each-person-and-their-consent-to": "Use university email addresses from sign-in; students choose in their settings whether they also get Teams or text messages.",
   "needs-quiet-hours-and-each-person-s-time-zone": "No messages between 9 pm and 8 am Eastern time, except to staff who choose otherwise."
  },
+ "skip": [
+  "needs-where-the-amounts-and-due-dates-come-from-and-ho",
+  "needs-quiet-hours-and-each-person-s-time-zone",
+  "needs-access-to-the-outside-service-under-its-own-cred",
+  "needs-a-way-to-reach-each-person-and-their-consent-to",
+  "needs-which-staff-and-which-people-each-may-see",
+  "meant-constraints-responsive-read-as-every-tap-answers",
+  "meant-constraints-easy-read-as-one-main-action-on-each",
+  "meant-constraints-human-read-as-plain-warm-words-that",
+  "meant-constraints-on-a-phone-read-as-works-one-handed",
+  "meant-measures-each-screen-ready",
+  "meant-measures-a-first-time-person-finishes-the-main-t",
+  "meant-measures-messages-that-pass-the-tone-check",
+  "meant-measures-works-on-a-screen-320-pixels-wide",
+  "meant-measures-usable-on-a-slow-connection",
+  "meant-measures-visible-response-to-every-tap"
+ ],
  "words": {
   "the outside service and its owner": "the student information system (Banner) and the registrar"
  }
