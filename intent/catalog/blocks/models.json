@@ -27,7 +27,7 @@
   },
   "usedFor": "The one model client: metered, swappable for a twin, and used only inside a deterministic sandwich.",
   "notFor": "Decisions that must be right every time (use deterministic code), or calling a provider directly.",
-  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/models/test/models-more.test.ts`](../../packages/models/test/models-more.test.ts) (7 test definitions)\r\n- [`packages/models/test/models.test.ts`](../../packages/models/test/models.test.ts) (2 test definitions)\r\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/models/test/models-more.test.ts`](../../packages/models/test/models-more.test.ts) (7 test definitions)\n- [`packages/models/test/models.test.ts`](../../packages/models/test/models.test.ts) (2 test definitions)\n<!-- verified-by:end -->",
   "mutationFloor": 80,
   "tests": 9,
   "source": {

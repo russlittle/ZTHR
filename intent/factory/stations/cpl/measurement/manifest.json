@@ -16,7 +16,7 @@
   "datum": "fdd6c468785c3f2193bed7d1a308b7469c2ba78d45f69c78c9c704a520f2d121",
   "spec": "4b52a8eb1ccf9229a2a745cecf34e209d20d203db768f1a20c3e04bb3af8cd45",
   "contents": "a8a9f3df49a71a793eb27a62c4dfb8f95d67c4e58bb0b70d5ef78e34e3f2b6b4",
-  "body": "438de93625be87fc4a99c56733d3a72f55506cf8f6d575416bb5c19b388d07de",
+  "body": "58b114bdc69fef091124375ccb269f3ed022c393b69d0c22095ef4edb6f8726d",
   "blockers": [
    "not yet read: the free-text parts need readings from two model families; only claude read them",
    "the setup has 18 gap(s)"
@@ -356,7 +356,7 @@
   "acceptance/product.test.ts": "66265aad19f138250f4a482610d19fad687c9b1c0caa01d8d69d644d05b2cb57",
   "acceptance/run.ts": "0a9e09f2fa2722e4079c99e23d5a02f3aa8022b0060b7dac1b349406bdda9f1f",
   "control-plan.json": "922b285bc33e725521ba8df8d4399a3694566a00eb8c6914c64aedc2973c418a",
-  "criteria.json": "6952e631044ba028ba08933f5f06353aa243aca7f48dd2f06b639e01cfff3fc4",
+  "criteria.json": "57e2daae7239fc8a90636a1849d938465ea111de7f1439e93a0f2b39b1f3e0bf",
   "gauges.json": "d7328a0b597087074fb87c8309c0f98841afcb1932c247db1a98b72ce788224b",
   "hooks/repository.json": "3d6e0e3dbfcb5863640550b72dd3db97a3818a9cdfcacec3d7c6734bc83a2e52",
   "hooks/upkeep.json": "a1127571ab9bf2fbeea2fa4d479967859575011be11de40411bb1bfafe0693c5",
@@ -373,6 +373,6 @@
   "red-team/200.json": "15eaf5cff17461973caf499adc38596add6f77029c56ecf340d7d5345494cc2e",
   "red-team/99.json": "f7ce8caf089738762a97d65062ecc3e2596e3d0ba42937d30cfcc7078b259443"
  },
- "body": "1509824bc026ac6fdee1860ec99fcadb48f392b402ed39ebb58ee19f1c2f0604",
- "setup": "874647aa3317864b9ce337772f8995a05fa423a45da09e8901cb4b353589dff4"
+ "body": "35b40391fb2f3f5808ca5b50d4386cd325bf3730e319aa223a4ed922a6b2ae36",
+ "setup": "b8c7a86e4ccafda2810349761db5fec1194b88717fd270f87b6e0f6b445c0a6a"
 }

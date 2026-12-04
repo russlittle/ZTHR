@@ -27,7 +27,7 @@
   },
   "usedFor": "Configuring a review panel of several model families and the shape of their verdicts.",
   "notFor": "Replacing gates, or review by a single model family.",
-  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/review/test/review-more.test.ts`](../../packages/review/test/review-more.test.ts) (9 test definitions)\r\n- [`packages/review/test/review.test.ts`](../../packages/review/test/review.test.ts) (6 test definitions)\r\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/review/test/review-more.test.ts`](../../packages/review/test/review-more.test.ts) (9 test definitions)\n- [`packages/review/test/review.test.ts`](../../packages/review/test/review.test.ts) (6 test definitions)\n<!-- verified-by:end -->",
   "mutationFloor": 80,
   "tests": 15,
   "source": {

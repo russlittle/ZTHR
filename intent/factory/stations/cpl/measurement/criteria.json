@@ -285,8 +285,8 @@
    "files": [
     {
      "test": "library/packages/evidence/test/evidence.test.ts",
-     "sha256": "071c3715e2da240d88840f6c3e8b62da4604da9f7a27a3ad5d0d6635f0da136c",
-     "length": 2605,
+     "sha256": "b105b2c6f4033f46ce7871835e2e572839918825756cef75009d5d7d0a632b1d",
+     "length": 2551,
      "names": [
       "is append-only",
       "computes intent completion from the latest run per journey",
@@ -308,8 +308,8 @@
    "files": [
     {
      "test": "library/packages/explore/test/explore.test.ts",
-     "sha256": "2305a462162cca9bc09877b9dc40f3385d43ea9235cc77fa83e2ab346af9224d",
-     "length": 2680,
+     "sha256": "270330e2ee4d7f5167d3caf63fc521e11d2bdbfc0c87e5b7ea26bed604e0eb44",
+     "length": 2617,
      "names": [
       "reaches every state and stops at the fixpoint",
       "reports a crash with the exact path that reached it",
@@ -386,8 +386,8 @@
    "files": [
     {
      "test": "library/packages/intent/test/intent-more.test.ts",
-     "sha256": "cba715e5b4a936e42bde7d1e9a3107a60d87ea20ff0ef52581212c5cf7759496",
-     "length": 5994,
+     "sha256": "b744a3643b195d867073cd944909787b8eb6d50a2afb12a5a798cdf48559292a",
+     "length": 5916,
      "names": [
       "fill in defaults for modes, channels, requirements and time",
       "refuse bad ids, phases, short goals and no forbidden outcomes",
@@ -406,8 +406,8 @@
     },
     {
      "test": "library/packages/intent/test/intent.test.ts",
-     "sha256": "cee2d28651c85c706ba17eb3e584aa65e76cbfd02b28e13ba09bd5904516838a",
-     "length": 1944,
+     "sha256": "2ae46d442e06a777c068b4a9e533103efcd39c4cb92e67489473038853e5b54e",
+     "length": 1908,
      "names": [
       "an unlocked card is unknown",
       "passes when the goal is met and every forbidden outcome is checked",
@@ -611,8 +611,8 @@
    "files": [
     {
      "test": "library/packages/plain-language/test/plain-language.test.ts",
-     "sha256": "25d47b54a337af0786018effc6d8510e7293ba603a3c8316e454232d34c660eb",
-     "length": 3442,
+     "sha256": "1f1be794c77aa0bc224f7d8e6e055676ade8ca2f3a4b8e341ffee50b902d53eb",
+     "length": 3378,
      "names": [
       "counts vowel groups (a heuristic: beautiful reads as four), with short words as one and empty as none",
       "never counts fewer than one for a real word",
@@ -721,8 +721,8 @@
    "files": [
     {
      "test": "library/packages/runtime/test/hardening.test.ts",
-     "sha256": "010eaee9c5dd90368b16455001b6685e756f43ac78e0438e2aeff6d99941b7b5",
-     "length": 1892,
+     "sha256": "a223c39a5be4fc856fff81b1a031037360c516abeb5929a0845cb3b76627b283",
+     "length": 1860,
      "names": [
       "non-wrapping window: start inclusive, end exclusive",
       "wrapping window across midnight",
@@ -733,8 +733,8 @@
     },
     {
      "test": "library/packages/runtime/test/runtime.test.ts",
-     "sha256": "72ff219f1f4e73fd9051c157073859403acd153e18daa5afd71860e1a2eac62e",
-     "length": 29066,
+     "sha256": "e9ebf3405de186e7400c8eacb24d0afc7538c0b27156f6537998739e2bb546b6",
+     "length": 28521,
      "names": [
       "admits exactly the approved action once",
       "refuses changed content, other recipients, other students and forgeries",
@@ -817,8 +817,8 @@
    "files": [
     {
      "test": "library/packages/store/test/store.test.ts",
-     "sha256": "5836b7f4b304a75e98c393c3d143d158eb0f1055017040ed0bcc870d2cfecea9",
-     "length": 4077,
+     "sha256": "f4e0dea1dadd1b3cd78ecf8081c6b6ad9819ffff3baf35fed1be9dd5368c410d",
+     "length": 4001,
      "names": [
       "puts, gets, lists in order, and removes",
       "exports, counts and deletes one owner's whole record and nobody else's",
@@ -864,8 +864,8 @@
    "files": [
     {
      "test": "library/packages/twin-service/test/twin-service.test.ts",
-     "sha256": "d67ca4f97f43582bdae9364fc1dba08d33d1c43a3ba4441e0a42cafaa3b17461",
-     "length": 5918,
+     "sha256": "3812eec098796c804e232b9c462fe539a9f9f2b1253b593f655baf7222ded31a",
+     "length": 5817,
      "names": [
       "rng is seeded: same seed same sequence, values in [0,1)",
       "pick chooses by the generator",
@@ -891,8 +891,8 @@
    "files": [
     {
      "test": "library/packages/twins/test/twins-more.test.ts",
-     "sha256": "3a25139b18c43f3e1ac5ba719389cf1f6ff6fafb0df3e20ffafb82dc1142e564",
-     "length": 3120,
+     "sha256": "c81f45f93e0a92bbad42eb3a3b8001c21246e2bab9715422ba20356cb26c2cce",
+     "length": 3068,
      "names": [
       "queues with sequential ids and records each message",
       "refuses an empty body",
@@ -904,8 +904,8 @@
     },
     {
      "test": "library/packages/twins/test/twins.test.ts",
-     "sha256": "d4c3773bd4413e7b07d51e2431104e8c4221c06f8332714c7e9b07e8782fa452",
-     "length": 1099,
+     "sha256": "fc75268401b8582500c1371c81625646f9eefd314d51fa38bb8a3ca383c4d04e",
+     "length": 1078,
      "names": [
       "honors carrier opt-out keywords like the real providers",
       "serves a calendar feed",
@@ -924,15 +924,15 @@
    "files": [
     {
      "test": "library/packages/ui/test/contrast.test.ts",
-     "sha256": "4089be7bc5b351752ea363b0d9656cfbf57b9dd4a333aed5b22a656f822cffd7",
-     "length": 2528,
+     "sha256": "d9a5ca2878ea0c0b1b8256a52a7140d2a2cf0748fcfce63a05d5ee5f9d827fd8",
+     "length": 2493,
      "names": [],
      "runner": "vitest"
     },
     {
      "test": "library/packages/ui/test/ui.test.ts",
-     "sha256": "e4ac87a346be8ac9af33f104b246c95f62a2728b20a3081eaff3a97c95183f86",
-     "length": 3993,
+     "sha256": "325ce5026fbff227458da9cbb6c1573ba2691940af7c47d4445915723400a19a",
+     "length": 3943,
      "names": [
       "marks the current tab",
       "every form control has a label",
@@ -2170,8 +2170,8 @@
    "files": [
     {
      "test": "library/packages/egress/test/door.test.ts",
-     "sha256": "21660c286181bad2f176c30b691b768afa9e7835cc9af29a23cd755595a40927",
-     "length": 4931,
+     "sha256": "2a97aeab3fbb97ddbdffaf5af552d9802a123fa61865a00158b51b1506a9c269",
+     "length": 4853,
      "names": [
       "a wildcard needs at least one label before the domain",
       "sends to an allowed host with the request as given, never following redirects, and records it",
@@ -2186,8 +2186,8 @@
     },
     {
      "test": "library/packages/egress/test/egress.test.ts",
-     "sha256": "22bb78d1c30ea10efe875cdc17d53f507e8faa4a28e934edcde8ab7d38995bd9",
-     "length": 1788,
+     "sha256": "04579a2851073be844a2b5722169155a47b55339292e859cb20876759f1accb1",
+     "length": 1758,
      "names": [
       "refuses plain http before any request",
       "refuses and records a host off the list without a request",
@@ -2846,8 +2846,8 @@
    "files": [
     {
      "test": "library/packages/intent/test/intent-more.test.ts",
-     "sha256": "cba715e5b4a936e42bde7d1e9a3107a60d87ea20ff0ef52581212c5cf7759496",
-     "length": 5994,
+     "sha256": "b744a3643b195d867073cd944909787b8eb6d50a2afb12a5a798cdf48559292a",
+     "length": 5916,
      "names": [
       "fill in defaults for modes, channels, requirements and time",
       "refuse bad ids, phases, short goals and no forbidden outcomes",
@@ -2866,8 +2866,8 @@
     },
     {
      "test": "library/packages/intent/test/intent.test.ts",
-     "sha256": "cee2d28651c85c706ba17eb3e584aa65e76cbfd02b28e13ba09bd5904516838a",
-     "length": 1944,
+     "sha256": "2ae46d442e06a777c068b4a9e533103efcd39c4cb92e67489473038853e5b54e",
+     "length": 1908,
      "names": [
       "an unlocked card is unknown",
       "passes when the goal is met and every forbidden outcome is checked",
@@ -3215,8 +3215,8 @@
    "files": [
     {
      "test": "library/packages/models/test/models-more.test.ts",
-     "sha256": "45daa7a73c1107140f864d2f11c95e0fff3a2e0481b6e13f971cb7888a297492",
-     "length": 5152,
+     "sha256": "2aee72688bf39ee3285fd51b0c2c184f64aa40264d2949fc09d641cf81def708",
+     "length": 5085,
      "names": [
       "answers by rule and estimates tokens at four characters each, rounding up",
       "posts the conversation with defaults and reads text, model and usage",
@@ -3230,8 +3230,8 @@
     },
     {
      "test": "library/packages/models/test/models.test.ts",
-     "sha256": "fe6cca2c59200915aafa5287a8e4475e001b0682f2b2148b3a1a1f9bd4552694",
-     "length": 1138,
+     "sha256": "db153f5206c55b6dacb38166867d2ffd93341a711d05ba1491b08fcac061c432",
+     "length": 1121,
      "names": [
       "records every call and enforces budgets",
       "a missing key is reported as unavailable, not as an empty answer"
@@ -3685,8 +3685,8 @@
    "files": [
     {
      "test": "library/packages/plain-language/test/plain-language.test.ts",
-     "sha256": "25d47b54a337af0786018effc6d8510e7293ba603a3c8316e454232d34c660eb",
-     "length": 3442,
+     "sha256": "1f1be794c77aa0bc224f7d8e6e055676ade8ca2f3a4b8e341ffee50b902d53eb",
+     "length": 3378,
      "names": [
       "counts vowel groups (a heuristic: beautiful reads as four), with short words as one and empty as none",
       "never counts fewer than one for a real word",
@@ -4029,8 +4029,8 @@
    "files": [
     {
      "test": "library/packages/runtime/test/hardening.test.ts",
-     "sha256": "010eaee9c5dd90368b16455001b6685e756f43ac78e0438e2aeff6d99941b7b5",
-     "length": 1892,
+     "sha256": "a223c39a5be4fc856fff81b1a031037360c516abeb5929a0845cb3b76627b283",
+     "length": 1860,
      "names": [
       "non-wrapping window: start inclusive, end exclusive",
       "wrapping window across midnight",
@@ -4041,8 +4041,8 @@
     },
     {
      "test": "library/packages/runtime/test/runtime.test.ts",
-     "sha256": "72ff219f1f4e73fd9051c157073859403acd153e18daa5afd71860e1a2eac62e",
-     "length": 29066,
+     "sha256": "e9ebf3405de186e7400c8eacb24d0afc7538c0b27156f6537998739e2bb546b6",
+     "length": 28521,
      "names": [
       "admits exactly the approved action once",
       "refuses changed content, other recipients, other students and forgeries",
@@ -4583,8 +4583,8 @@
    "files": [
     {
      "test": "library/packages/store/test/store.test.ts",
-     "sha256": "5836b7f4b304a75e98c393c3d143d158eb0f1055017040ed0bcc870d2cfecea9",
-     "length": 4077,
+     "sha256": "f4e0dea1dadd1b3cd78ecf8081c6b6ad9819ffff3baf35fed1be9dd5368c410d",
+     "length": 4001,
      "names": [
       "puts, gets, lists in order, and removes",
       "exports, counts and deletes one owner's whole record and nobody else's",
@@ -4921,15 +4921,15 @@
    "files": [
     {
      "test": "library/packages/ui/test/contrast.test.ts",
-     "sha256": "4089be7bc5b351752ea363b0d9656cfbf57b9dd4a333aed5b22a656f822cffd7",
-     "length": 2528,
+     "sha256": "d9a5ca2878ea0c0b1b8256a52a7140d2a2cf0748fcfce63a05d5ee5f9d827fd8",
+     "length": 2493,
      "names": [],
      "runner": "vitest"
     },
     {
      "test": "library/packages/ui/test/ui.test.ts",
-     "sha256": "e4ac87a346be8ac9af33f104b246c95f62a2728b20a3081eaff3a97c95183f86",
-     "length": 3993,
+     "sha256": "325ce5026fbff227458da9cbb6c1573ba2691940af7c47d4445915723400a19a",
+     "length": 3943,
      "names": [
       "marks the current tab",
       "every form control has a label",

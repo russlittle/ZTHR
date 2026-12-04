@@ -24,7 +24,7 @@
   },
   "usedFor": "Walking a deterministic model to a fixpoint: every action from every reachable state, with invariants checked on every step and frozen snapshots instead of replays.",
   "notFor": "Systems that talk to the network or depend on the clock mid-walk (feed them fixtures first), load testing, or random fuzzing.",
-  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/explore/test/explore.test.ts`](../../packages/explore/test/explore.test.ts) (5 test definitions)\r\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/explore/test/explore.test.ts`](../../packages/explore/test/explore.test.ts) (5 test definitions)\n<!-- verified-by:end -->",
   "mutationFloor": 62,
   "tests": 5,
   "source": {

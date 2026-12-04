@@ -30,7 +30,7 @@
   },
   "usedFor": "Journey cards: whole user goals with forbidden outcomes and budgets, locked by hash and run in every mode and channel.",
   "notFor": "Unit-level assertions, or editing a goal so that a change passes.",
-  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/intent/test/intent-more.test.ts`](../../packages/intent/test/intent-more.test.ts) (12 test definitions)\r\n- [`packages/intent/test/intent.test.ts`](../../packages/intent/test/intent.test.ts) (6 test definitions)\r\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/intent/test/intent-more.test.ts`](../../packages/intent/test/intent-more.test.ts) (12 test definitions)\n- [`packages/intent/test/intent.test.ts`](../../packages/intent/test/intent.test.ts) (6 test definitions)\n<!-- verified-by:end -->",
   "mutationFloor": 79,
   "tests": 18,
   "source": {

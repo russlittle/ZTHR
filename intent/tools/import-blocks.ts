@@ -62,7 +62,7 @@ export function importsOf(code: string, scope: string): { blocks: string[]; exte
 
 /** The text of one "## Heading" section of a markdown page, up to the next heading of the same level. */
 export function section(md: string, title: string): string {
-  const lines = md.split('\n');
+  const lines = md.replaceAll('\r\n', '\n').split('\n');
   const start = lines.findIndex((l) => l.trim().toLowerCase() === `## ${title}`.toLowerCase());
   if (start < 0) return '';
   const end = lines.findIndex((l, i) => i > start && /^##\s/.test(l));

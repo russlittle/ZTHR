@@ -22,7 +22,7 @@
   },
   "usedFor": "Any text a person will read from an automated system: reading grade against their chosen level, phrase rules for tone, and catching careless output. `sentence()` closes a sentence once, so \"5 p.m.\" never becomes \"5 p.m..\".",
   "notFor": "Languages other than English for the grade (the formula is English-only; the app records Spanish grade as not measured), judging meaning or accuracy, or translation.",
-  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/plain-language/test/plain-language.test.ts`](../../packages/plain-language/test/plain-language.test.ts) (11 test definitions)\r\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/plain-language/test/plain-language.test.ts`](../../packages/plain-language/test/plain-language.test.ts) (11 test definitions)\n<!-- verified-by:end -->",
   "mutationFloor": 80,
   "tests": 11,
   "source": {

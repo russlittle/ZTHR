@@ -34,7 +34,7 @@
   },
   "usedFor": "Standing in for a service you do not own (dining, transit, room booking, a job board, a learning platform) so tests, walks and demos can rely on it, with a contract that a real vendor can later be checked against.",
   "notFor": "Production data, services you do own (test the real one), or load testing (it answers in-process and fast).",
-  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/twin-service/test/twin-service.test.ts`](../../packages/twin-service/test/twin-service.test.ts) (10 test definitions)\r\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/twin-service/test/twin-service.test.ts`](../../packages/twin-service/test/twin-service.test.ts) (10 test definitions)\n<!-- verified-by:end -->",
   "mutationFloor": 85,
   "tests": 10,
   "source": {

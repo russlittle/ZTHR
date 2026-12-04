@@ -27,7 +27,7 @@
   },
   "usedFor": "Any app that keeps records about people and must be able to hand a person their whole record or erase it. Declare every collection once with `field(name, type, class)`; draw it with `erd()`; check it with `unclassified()`.",
   "notFor": "Shared reference data with no owner (give it a system owner, as the operator does with `_operator`), append-only logs (use the evidence block or a ledger), or facts that must be encrypted at rest (seal them with the runtime block's sealed store).",
-  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/store/test/store.test.ts`](../../packages/store/test/store.test.ts) (8 test definitions)\r\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/store/test/store.test.ts`](../../packages/store/test/store.test.ts) (8 test definitions)\n<!-- verified-by:end -->",
   "mutationFloor": 85,
   "tests": 8,
   "source": {

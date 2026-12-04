@@ -23,7 +23,7 @@
   },
   "usedFor": "Behavioral clones of services you do not own, fitted to recorded probes, with a calibration check that fails the twin when the real service changes.",
   "notFor": "Services you own: test those where they live.",
-  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/twins/test/twins-more.test.ts`](../../packages/twins/test/twins-more.test.ts) (5 test definitions)\r\n- [`packages/twins/test/twins.test.ts`](../../packages/twins/test/twins.test.ts) (3 test definitions)\r\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/twins/test/twins-more.test.ts`](../../packages/twins/test/twins-more.test.ts) (5 test definitions)\n- [`packages/twins/test/twins.test.ts`](../../packages/twins/test/twins.test.ts) (3 test definitions)\n<!-- verified-by:end -->",
   "mutationFloor": 80,
   "tests": 8,
   "source": {

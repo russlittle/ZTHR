@@ -61,7 +61,7 @@
   },
   "usedFor": "Escaped HTML components, light and dark tokens, and the shells for the app and the consoles, shared by every screen.",
   "notFor": "Client-side state, frameworks, or anything that renders unescaped input.",
-  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/ui/test/ui.test.ts`](../../packages/ui/test/ui.test.ts) (16 test definitions)\r\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/ui/test/ui.test.ts`](../../packages/ui/test/ui.test.ts) (16 test definitions)\n<!-- verified-by:end -->",
   "mutationFloor": 12,
   "tests": 18,
   "source": {
