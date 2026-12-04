@@ -7,10 +7,14 @@
  */
 import { createHash } from 'node:crypto';
 import { Devices, NotSignedIn } from '../../intent/blocks/devices/index.ts';
-import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, SHARE, UPDATE, checkPassword, hashPassword, type Grant } from '../../intent/blocks/grants/index.ts';
+import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, SHARE, UPDATE, checkPassword, reaches, type Grant } from '../../intent/blocks/grants/index.ts';
 import { Leases, memoryLeases } from '../../intent/blocks/leases/index.ts';
 import type { ObjectStore } from '../../intent/blocks/objects/index.ts';
+import { PasswordHasher } from '../../intent/blocks/password-hash/index.ts';
+import { evaluatePreconditions } from '../../intent/blocks/http-cache/index.ts';
+import { evaluate, type Policy as PasswordPolicy } from '../../intent/blocks/password-policy/index.ts';
 import { sweep as plan, type Item, type Policy } from '../../intent/blocks/retention/index.ts';
+import { Sessions } from '../../intent/blocks/sessions/index.ts';
 import { Exists, MissingParent, NotFound, Tree, steps, type Node } from '../../intent/blocks/tree/index.ts';
 import { checkName as safeName } from '../../intent/blocks/uploadsafe/index.ts';
 import { NEXTCLOUD_RULES, Uploads } from '../../intent/blocks/uploads/index.ts';
@@ -60,7 +64,26 @@ export interface Options {
   readonly defaultQuota?: number | null;
   /** The largest chunk a client may send; Cloud Run's HTTP/1 limit is 32 MiB, so it runs with 30. */
   readonly maxChunk?: number;
+  /** How people's login passwords are hashed; by default scrypt at N=2^14, r=8, p=1. */
+  readonly passwords?: PasswordHasher;
 }
+
+/**
+ * Login passwords are scrypt at N=2^14, r=8, p=1 unless configured otherwise: the cost they were kept at before the
+ * password-hash block, so signing in takes what it took. Raising it later needs no flag day: each stored hash is
+ * replaced with one at the new cost the next time its person signs in.
+ */
+export const LOGIN_PASSWORDS = { algorithm: 'scrypt', scrypt: { ln: 14, r: 8, p: 1 } } as const;
+
+/**
+ * What a login password must be, by the password-policy block: at least 10 characters (Files' rule before the block),
+ * at most 256, and plain text. Strength scoring and the breach check are off: Files has no breach service to ask, and
+ * passwords it accepted before stay acceptable.
+ */
+export const LOGIN_PASSWORD_POLICY: PasswordPolicy = { minLength: 10, maxLength: 256, minScore: 0, blockContext: false, blockBreached: false, historySize: 0 };
+
+/** A password kept by the grants block's link-password hash, the form people's passwords had before. */
+const EARLIER = /^scrypt\$/;
 
 const DAY = 86_400_000;
 const FAVORITE = '{http://owncloud.org/ns}favorite';
@@ -73,6 +96,9 @@ export class Files {
   readonly leases: Leases;
   readonly grants: Grants;
   readonly devices: Devices;
+  readonly passwords: PasswordHasher;
+  /** Browser sessions of the web interface: ended after 30 minutes unused or 12 hours in all, and by a new password. */
+  readonly sessions: Sessions;
   readonly now: () => number;
   private readonly o: Options;
   /** Bytes each person's old versions and trash take, kept up to date by every change to either. */
@@ -86,8 +112,17 @@ export class Files {
     this.tree = new Tree(state.nodes, { now: () => Math.floor(this.now() / 1000) });
     this.uploads = new Uploads(objects, state.sessions, { now: this.now, free: (u) => this.room(u), rules: { ...NEXTCLOUD_RULES, maxBytes: o.maxChunk ?? NEXTCLOUD_RULES.maxBytes } });
     this.leases = new Leases(memoryLeases(), { now: this.now });
-    this.grants = new Grants(state.grants, { now: this.now });
+    const grants = new Grants(state.grants, { now: this.now, passwordPolicy: LOGIN_PASSWORD_POLICY });
+    const revoke = grants.revoke.bind(grants);
+    const leave = grants.leave.bind(grants);
+    const update = grants.update.bind(grants);
+    grants.revoke = async (id, by) => { await revoke(id, by); await this.pruneDeadLinks(); };
+    grants.leave = async (id, person, groups) => { await leave(id, person, groups); await this.pruneDeadLinks(); };
+    grants.update = async (id, by, giverHas, change) => { const out = await update(id, by, giverHas, change); await this.pruneDeadLinks(); return out; };
+    this.grants = grants;
     this.devices = new Devices(state.devices, { now: this.now });
+    this.passwords = o.passwords ?? new PasswordHasher(LOGIN_PASSWORDS);
+    this.sessions = new Sessions({ now: this.now });
     this.keptTotals = this.recountKept();
   }
 
@@ -113,8 +148,8 @@ export class Files {
   async addPerson(id: string, password: string, o: { display?: string; quota?: number | null; admin?: boolean; groups?: string[]; email?: string } = {}): Promise<Person> {
     if (!/^[a-zA-Z0-9_.@-]{1,64}$/.test(id)) throw new Denied('a login name is 1 to 64 letters, digits, dots, dashes, underscores or @', 400);
     if (this.state.doc.people[id]) throw new Exists(id);
-    if (password.length < 10) throw new Denied('a password needs at least 10 characters', 400);
-    const p: Person = { id, display: o.display ?? id, passwordHash: await hashPassword(password), quota: o.quota === undefined ? (this.o.defaultQuota ?? null) : o.quota, admin: !!o.admin, groups: o.groups ?? [], ...(o.email ? { email: o.email } : {}), created: this.now() };
+    this.checkPassword(password);
+    const p: Person = { id, display: o.display ?? id, passwordHash: await this.passwords.hash(password), quota: o.quota === undefined ? (this.o.defaultQuota ?? null) : o.quota, admin: !!o.admin, groups: o.groups ?? [], ...(o.email ? { email: o.email } : {}), created: this.now() };
     this.state.doc.people[id] = p;
     this.state.mark('people', id);
     await this.tree.root(id);
@@ -143,11 +178,12 @@ export class Files {
   async setPassword(id: string, password: string): Promise<void> {
     const p = this.state.doc.people[id];
     if (!p) throw new NotFound(id);
-    if (password.length < 10) throw new Denied('a password needs at least 10 characters', 400);
-    const hash = await hashPassword(password);
+    this.checkPassword(password);
+    const hash = await this.passwords.hash(password);
     const now = this.state.doc.people[id]!;
-    this.state.doc.people[id] = { ...now, passwordHash: hash, epoch: (now.epoch ?? 0) + 1 };
+    this.state.doc.people[id] = { ...now, passwordHash: hash };
     this.state.mark('people', id);
+    this.sessions.endAll(id);
   }
 
   /**
@@ -161,7 +197,8 @@ export class Files {
       const { disabled: _, ...rest } = p;
       this.state.doc.people[id] = rest;
     } else {
-      this.state.doc.people[id] = { ...p, disabled: true, epoch: (p.epoch ?? 0) + 1 };
+      this.state.doc.people[id] = { ...p, disabled: true };
+      this.sessions.endAll(id);
       for (const d of await this.devices.list(id)) if (!d.wipe) await this.devices.revoke(id, d.id);
     }
     this.state.mark('people', id);
@@ -201,6 +238,7 @@ export class Files {
     for (const u of await this.uploads.of(id)) await this.uploads.abort(id, u.id);
     delete this.state.doc.people[id];
     this.state.mark('people', id);
+    this.sessions.endAll(id);
     this.keptTotals.delete(id);
   }
 
@@ -227,30 +265,32 @@ export class Files {
     if (node.owner === user && node.props?.[FAVORITE] !== undefined) await this.tree.setProps(node.owner, await this.tree.pathOf(node), {}, [FAVORITE]);
   }
 
-  /** A login name and either the person's password or one of their app passwords. */
   /**
-   * A login password is checked with a deliberately slow hash; a success is remembered for five minutes, keyed by a
-   * fast hash of the password and the stored hash, so a changed password or a removed person signs nothing in.
+   * A login name and either the person's password or one of their app passwords. The login password goes through the
+   * password-hash block every time: a login that does not exist, or a disabled one, is checked against nothing at the
+   * same cost, so how long a refusal takes does not tell which accounts exist. A hash in the earlier form is checked
+   * as it was made and replaced on that sign-in; a hash below the configured cost is replaced the same way.
    */
-  private readonly recent = new Map<string, number>();
-
   async signIn(user: string, password: string): Promise<{ person: Person; device?: number }> {
     const p = this.person(user);
-    if (!p) throw new NotSignedIn();
-    try {
-      const d = await this.devices.verify(user, password);
-      return { person: p, device: d.id };
-    } catch {
-      const key = createHash('sha256').update(`${user}\u0000${p.passwordHash}\u0000${password}`).digest('hex');
-      const until = this.recent.get(key);
-      if (until && until > this.now()) return { person: p };
-      if (await checkPassword(password, p.passwordHash)) {
-        if (this.recent.size > 10_000) this.recent.clear();
-        this.recent.set(key, this.now() + 5 * 60_000);
-        return { person: p };
-      }
-      throw new NotSignedIn();
+    if (p) {
+      const d = await this.devices.verify(user, password).catch(() => undefined);
+      if (d) return { person: p, device: d.id };
     }
+    let rehash: string | undefined;
+    if (p && EARLIER.test(p.passwordHash)) {
+      if (!(await checkPassword(password, p.passwordHash))) throw new NotSignedIn();
+      rehash = await this.passwords.hash(password);
+    } else {
+      const v = await this.passwords.verify(password, p?.passwordHash);
+      if (!v.ok || !p) throw new NotSignedIn();
+      rehash = v.rehash;
+    }
+    if (rehash) {
+      this.state.doc.people[user] = { ...this.state.doc.people[user]!, passwordHash: rehash };
+      this.state.mark('people', user);
+    }
+    return { person: this.state.doc.people[user]! };
   }
 
   // ---------------------------------------------------------------- space
@@ -379,7 +419,7 @@ export class Files {
     const taken = new Set((await this.tree.list(own)).map((n) => n.name));
     const out: { name: string; grant: Grant; node: Node }[] = [];
     const seen = new Set<number>();
-    for (const g of await this.grants.live((g) => g.by !== user && ((g.kind === 'person' && g.to === user) || (g.kind === 'group' && !!g.to && p.groups.includes(g.to))))) {
+    for (const g of await this.grants.live((g) => g.by !== user && reaches(g, user, p.groups))) {
       if (seen.has(g.resource)) continue;
       const node = await this.tree.get(g.resource);
       if (!node || !this.person(node.owner) || node.owner === user) continue;
@@ -498,8 +538,13 @@ export class Files {
     try {
       this.safe(path);
       if (before?.kind === 'folder') throw new Exists(path);
-      if (o.ifNoneMatch === '*' && before) throw new PreconditionFailed('the file exists');
-      if (o.ifMatch && (!before || (o.ifMatch !== '*' && o.ifMatch.replace(/"/g, '') !== before.etag))) throw new PreconditionFailed('the file changed since you last read it');
+      if (o.ifMatch != null || o.ifNoneMatch != null) {
+        const cond = evaluatePreconditions('PUT', {
+          ...(o.ifMatch != null ? { 'if-match': o.ifMatch } : {}),
+          ...(o.ifNoneMatch != null ? { 'if-none-match': o.ifNoneMatch } : {}),
+        }, { exists: !!before, ...(before ? { etag: `"${before.etag}"` } : {}) });
+        if (cond.status === 412) throw new PreconditionFailed(cond.decidedBy === 'if-none-match' ? 'the file exists' : 'the file changed since you last read it');
+      }
       if (before) this.need(w, UPDATE, 'change this file');
       else this.need(await this.parentWhere(user, path), CREATE, 'add files');
       await this.checkLock(w, user, o.tokens ?? []);
@@ -547,10 +592,11 @@ export class Files {
     const s = steps(path);
     const { w, node } = await this.resolve(user, path);
     if (!node) throw new NotFound(path);
-    // Deleting a shared item at your own root leaves the share; the owner keeps it.
+    // Deleting a shared item at your own root leaves it: every grant that brings it to you, for you alone, as
+    // Nextcloud's delete-from-self does; the owner and the rest of a group keep it.
     if (w.via && s.length === 1) {
-      if (w.via.grant.kind === 'person') await this.state.grants.delete(w.via.grant.id);
-      else throw new Denied('a group share cannot be left by one member', 403);
+      const groups = this.person(user)?.groups ?? [];
+      for (const g of await this.grants.live((g) => g.resource === node.id && g.by !== user && reaches(g, user, groups))) await this.grants.leave(g.id, user, groups);
       return;
     }
     this.need(w, DELETE, 'delete this');
@@ -789,10 +835,38 @@ export class Files {
     return this.grants.create({ resource: node.id, resourceKind: node.kind, by: user, giverHas: w.perms, kind: i.kind, ...(i.to ? { to: i.to } : {}), ...(i.permissions !== undefined ? { permissions: i.permissions } : {}), ...(i.password ? { password: i.password } : {}), ...(i.expires !== undefined ? { expires: i.expires } : {}), ...(i.note ? { note: i.note } : {}), ...(i.label ? { label: i.label } : {}) });
   }
 
+  /** Refuses a login password the policy does not accept, saying why in the block's words. */
+  private checkPassword(password: string): void {
+    const v = evaluate(password, { policy: LOGIN_PASSWORD_POLICY });
+    if (!v.ok) throw new Denied(v.problems.join(' '), 400);
+  }
+
+  /**
+   * Whether a public link still works: what it points to and its owner are there, and whoever made it may still read
+   * it. A link a person made of something shared with them stops when that share is taken back or left, as a reshare
+   * to a person or group does through permsOn. (Nextcloud instead hands such links to the owner.)
+   */
+  /** Permanently ends any public link whose maker or owner can no longer sustain it, so re-granting never revives it. */
+  async pruneDeadLinks(): Promise<void> {
+    for (const g of await this.grants.live((x) => x.kind === 'link')) {
+      const node = await this.tree.get(g.resource);
+      if (!node || !this.person(node.owner) || ((await this.permsOn(g.by, node)) & READ) === 0) {
+        await this.state.grants.delete(g.id);
+      }
+    }
+  }
+
+  async linkLive(g: Grant, node: Node): Promise<boolean> {
+    const ok = !!this.person(node.owner) && ((await this.permsOn(g.by, node)) & READ) !== 0;
+    if (!ok && g.kind === 'link') await this.state.grants.delete(g.id);
+    return ok;
+  }
+
   /**
    * What a person may do on a node, wherever it sits: everything on their own; otherwise what the grants block
    * works out from the grants that reach them on it or above it, each limited to what its giver may still do there.
-   * So a reshare loses what its giver loses: lowering or revoking a share lowers or ends every share made from it.
+   * So a reshare to a person or group loses what its giver loses: lowering or revoking a share lowers or ends every
+   * such share made from it. Public links made from it are held to the same rule when they are opened (linkLive).
    */
   async permsOn(user: string, node: Node): Promise<number> {
     if (node.owner === user) return ALL;

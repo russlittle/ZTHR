@@ -3,54 +3,76 @@
  * and share by link. Pages are rendered on the server and work without script; uploading uses a small script
  * that sends each file straight to WebDAV, so there is no form parsing and no size limit beyond the server's.
  *
- * A browser signs in once and keeps a session cookie. Every change it makes carries the session's request token
- * (a form field, or the requesttoken header for WebDAV), so another site cannot act with the cookie.
+ * A browser signs in once and keeps a session cookie (the sessions block: ended after 30 minutes unused, after 12
+ * hours in all, and by a new password). Every change it makes must come from this site's own pages and carry the
+ * session's request token (a form field, or the requesttoken header for WebDAV), so another site cannot act with
+ * the cookie: the cookie and the token are the security headers block's, the Cookie header is read by the
+ * cors-cookies block.
  */
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { parseCookieHeader } from '../../intent/blocks/cors-cookies/index.ts';
+import { randomId } from '../../intent/blocks/crypto/index.ts';
 import { encodePath } from '../../intent/blocks/dav/index.ts';
+import { csrf, csrfToken, headers as security, sessionCookie } from '../../intent/blocks/secheaders/index.ts';
+import { Expired } from '../../intent/blocks/sessions/index.ts';
 import { NotFound } from '../../intent/blocks/tree/index.ts';
 import type { Files } from './app.ts';
 import { esc, fields, header, signInAs, statusOf, type Reply, type Req } from './http.ts';
 import type { Person } from './state.ts';
 
-interface WebSession {
-  readonly user: string;
+/** Sent as __Host-files_session: Secure, Path=/, no Domain. */
+const COOKIE = 'files_session';
+const SENT = `__Host-${COOKIE}`;
+const HOURS = 12;
+
+/** The key request tokens are derived with: made at start, as the sessions it protects live in this process. */
+const secrets = new WeakMap<Files, string>();
+const secretOf = (files: Files) => {
+  let k = secrets.get(files);
+  if (!k) secrets.set(files, (k = randomId(32)));
+  return k;
+};
+
+interface Who {
+  readonly person: Person;
   readonly csrf: string;
-  readonly until: number;
-  /** The person's epoch at sign-in: a password change or disabling raises it, which ends this session. */
-  readonly epoch: number;
+  readonly id: string;
 }
 
-const COOKIE = 'files_session';
-const HOURS = 12;
-const sessions = new Map<string, WebSession>();
+const cookieOf = (r: Req) => parseCookieHeader(header(r, 'cookie') ?? '').find((c) => c.name === SENT)?.value;
 
-const cookieOf = (r: Req) => (header(r, 'cookie') ?? '').split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
-const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-
-/** The session a request's cookie names, if it is still good. */
-export function webSession(files: Files, r: Req): { person: Person; csrf: string } | null {
+/** The session a request's cookie names, if it is still good; using it counts as activity. */
+export function webSession(files: Files, r: Req): Who | null {
   const id = cookieOf(r);
-  const s = id ? sessions.get(id) : undefined;
-  if (!s || s.until < Date.now()) return null;
-  const person = files.person(s.user);
-  if (!person || (person.epoch ?? 0) !== s.epoch) {
-    sessions.delete(id!);
+  if (!id) return null;
+  let user: string;
+  try {
+    user = files.sessions.use(id).user;
+  } catch (e) {
+    if (e instanceof Expired) return null;
+    throw e;
+  }
+  const person = files.person(user);
+  if (!person) {
+    files.sessions.end(id);
     return null;
   }
-  return { person, csrf: s.csrf };
+  return { person, csrf: csrfToken(secretOf(files), id), id };
 }
 
-/** For WebDAV from the browser: the cookie signs in only together with the session's request token. */
-export function cookieAuth(files: Files, r: Req): boolean {
+/** Why a change from this browser may not go ahead, or null: it must come from this site and carry the token. */
+const refused = (files: Files, r: Req, who: Who, token: string | undefined, origin: string, method = r.method) =>
+  csrf({ method, ...(header(r, 'origin') ? { origin: header(r, 'origin')! } : {}), ...(header(r, 'referer') ? { referer: header(r, 'referer')! } : {}), ...(token ? { token } : {}), sessionId: who.id }, secretOf(files), [origin]);
+
+/**
+ * For WebDAV from the browser: the cookie signs in only together with the session's request token, from this site.
+ * Every WebDAV request made with the cookie is held to the rules for a change, reads included, as before.
+ */
+export function cookieAuth(files: Files, r: Req, origin: string): boolean {
   const s = webSession(files, r);
-  const token = header(r, 'requesttoken');
-  if (!s || !token || !same(token, s.csrf)) return false;
+  if (!s || refused(files, r, s, header(r, 'requesttoken'), origin, 'POST')) return false;
   r.person = s.person;
   return true;
 }
-
-const CSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 const shell = (title: string, body: string, who?: { person: Person; csrf: string }) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Files</title>
@@ -77,9 +99,12 @@ label{display:block;font-size:.85rem;font-weight:600;margin-bottom:.2rem}input[t
 <header><strong>Files</strong>${who ? `<form method="post" action="/logout"><input type="hidden" name="requesttoken" value="${esc(who.csrf)}"><span class="muted">${esc(who.person.display)}</span> <button type="submit">Sign out</button></form>` : ''}</header>
 <main>${body}</main>${who ? `<script src="/apps/files/files.js" defer></script>` : ''}</body></html>`;
 
+/** What the web interface's pages load: their own script, its WebDAV uploads, their inline styles and images. */
+const POLICY = security({ only: true, allow: { 'script-src': ["'self'"], 'style-src': ["'unsafe-inline'"], 'img-src': ["'self'", 'data:'], 'connect-src': ["'self'"] }, referrer: 'no-referrer' });
+
 const page = (status: number, title: string, body: string, who?: { person: Person; csrf: string }, headers: Record<string, string> = {}): Reply => ({
   status,
-  headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP, 'cache-control': 'no-store', ...headers },
+  headers: { ...POLICY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...headers },
   body: shell(title, body, who),
 });
 
@@ -100,7 +125,7 @@ const dirOf = (r: Req) => {
   return `/${d.split('/').filter(Boolean).join('/')}`;
 };
 
-export async function web(files: Files, r: Req): Promise<Reply> {
+export async function web(files: Files, r: Req, origin: string): Promise<Reply> {
   const p = r.path;
   if (p === '/login' && r.method === 'GET') return webSession(files, r) ? { status: 303, headers: { location: '/apps/files' } } : loginForm(safeNext(r.url.searchParams.get('next') ?? undefined));
   if (p === '/login' && r.method === 'POST') {
@@ -108,10 +133,8 @@ export async function web(files: Files, r: Req): Promise<Reply> {
     try {
       const s = await signInAs(files, r, f['user'] ?? '', f['password'] ?? '');
       if (s.device !== undefined) return loginForm(safeNext(f['next']), 'Sign in here with your account password, not an app password.', f['user'] ?? '');
-      const id = randomBytes(32).toString('base64url');
-      sessions.set(id, { user: s.person.id, csrf: randomBytes(24).toString('base64url'), until: Date.now() + HOURS * 3600_000, epoch: s.person.epoch ?? 0 });
-      if (sessions.size > 10_000) for (const [k, v] of sessions) if (v.until < Date.now()) sessions.delete(k);
-      return { status: 303, headers: { location: safeNext(f['next']), 'set-cookie': `${COOKIE}=${id}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${HOURS * 3600}` } };
+      const session = files.sessions.start(s.person.id, header(r, 'user-agent') ?? 'browser');
+      return { status: 303, headers: { location: safeNext(f['next']), 'set-cookie': sessionCookie(COOKIE, session.id, HOURS * 3600) } };
     } catch (e) {
       const st = statusOf(e);
       if (st.status === 429) return loginForm(safeNext(f['next']), 'Too many failed sign-ins. Wait a minute and try again.', f['user'] ?? '', 429, { 'retry-after': String(st.retryAfter ?? 60) });
@@ -120,10 +143,9 @@ export async function web(files: Files, r: Req): Promise<Reply> {
   }
   const who = webSession(files, r);
   if (p === '/logout' && r.method === 'POST') {
-    const id = cookieOf(r);
     const f = await fields(r);
-    if (who && id && f['requesttoken'] && same(f['requesttoken'], who.csrf)) sessions.delete(id);
-    return { status: 303, headers: { location: '/login', 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` } };
+    if (who && !refused(files, r, who, f['requesttoken'], origin)) files.sessions.end(who.id);
+    return { status: 303, headers: { location: '/login', 'set-cookie': sessionCookie(COOKIE, '', 0) } };
   }
   if (p === '/apps/files/files.js') return { status: 200, headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' }, body: SCRIPT };
   if (!who) return { status: 303, headers: { location: `/login?next=${encodeURIComponent(r.url.pathname + r.url.search)}` } };
@@ -131,7 +153,7 @@ export async function web(files: Files, r: Req): Promise<Reply> {
 
   if (r.method === 'POST') {
     const f = await fields(r);
-    if (!f['requesttoken'] || !same(f['requesttoken'], who.csrf)) return page(403, 'Not allowed', '<h1>That request could not be checked</h1><p>Go back, reload the page and try again.</p>', who);
+    if (refused(files, r, who, f['requesttoken'], origin)) return page(403, 'Not allowed', '<h1>That request could not be checked</h1><p>Go back, reload the page and try again.</p>', who);
     const dir = `/${(f['dir'] ?? '/').normalize('NFC').split('/').filter(Boolean).join('/')}`;
     const pathField = (f['path'] ?? '').normalize('NFC');
     const back = (note = '') => ({ status: 303, headers: { location: `/apps/files?dir=${encodeURIComponent(dir)}${note ? `&note=${encodeURIComponent(note)}` : ''}` } });
@@ -220,7 +242,7 @@ ${kids.length ? `<table><caption class="sr">Files and folders in ${esc(steps.at(
  * The apps signed in to an account, each with its own app password: sign one out, or have it erase the account
  * from itself (remote wipe) the next time it connects. An admin sees anyone's with ?user=.
  */
-async function devicesPage(files: Files, r: Req, who: { person: Person; csrf: string }): Promise<Reply> {
+async function devicesPage(files: Files, r: Req, who: Who): Promise<Reply> {
   const asked = r.url.searchParams.get('user');
   if (asked && asked !== who.person.id && !who.person.admin) return page(403, 'Not allowed', '<h1>Only an admin sees other people’s devices</h1>', who);
   const whose = asked ?? who.person.id;

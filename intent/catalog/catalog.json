@@ -48184,7 +48184,7 @@
       "requires": [
         "grants"
       ],
-      "tests": 16,
+      "tests": 47,
       "home": "intent/blocks/ocs-share-api",
       "answers": [
         "nextcloud's sharing API (OCS v1 and v2, XML or JSON) over grants",

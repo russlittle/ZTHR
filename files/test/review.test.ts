@@ -4,7 +4,10 @@
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { test } from 'node:test';
+import { NotSignedIn } from '../../intent/blocks/devices/index.ts';
+import { hashPassword } from '../../intent/blocks/grants/index.ts';
 import { memoryObjects } from '../../intent/blocks/objects/index.ts';
+import { PasswordHasher } from '../../intent/blocks/password-hash/index.ts';
 import { State, memoryPersist } from '../src/state.ts';
 import { PASS, start } from './helpers.ts';
 
@@ -411,6 +414,173 @@ test('behind a proxy, an entry that is not an address is not believed: the conne
       limited = r.status === 429;
     }
     assert.ok(limited, 'a made-up entry per request does not escape the limit');
+  } finally {
+    await s.close();
+  }
+});
+
+test('OCS refuses a request without the OCS-APIRequest header, as Nextcloud does against cross-site requests', async () => {
+  const s = await start();
+  const ana = s.as('ana', PASS);
+  const plain = { 'content-type': 'application/x-www-form-urlencoded' };
+  try {
+    await ana('/remote.php/dav/files/ana/p.txt', { method: 'PUT', body: 'x' });
+    const made = await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: plain, body: 'path=/p.txt&shareType=3' });
+    assert.equal(made.status, 412, 'no share is made without the header');
+    assert.equal((await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { headers: ocsForm })).json()).ocs.data.length, 0);
+    assert.equal((await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json')).status, 412);
+    assert.equal((await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { headers: { 'ocs-apirequest': 'false' } })).status, 412);
+    assert.equal((await ana('/ocs/v2.php/cloud/users?format=json', { method: 'POST', headers: plain, body: 'userid=cy&password=a%20long%20password' })).status, 412);
+    assert.equal(s.files.person('cy'), undefined, 'nobody is added without the header');
+    assert.equal((await ana('/ocs/v2.php/cloud/user?format=json')).status, 412);
+    assert.equal((await ana('/ocs/v2.php/core/getapppassword?format=json')).status, 412);
+    const v1 = await (await ana('/ocs/v1.php/cloud/user?format=json')).json();
+    assert.equal(v1.ocs.meta.statuscode, 412);
+    assert.equal(v1.ocs.meta.status, 'failure');
+    assert.equal((await s.anon('/ocs/v2.php/cloud/capabilities?format=json')).status, 200, 'what the server can do is public, as in Nextcloud');
+    assert.equal((await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { headers: ocsForm })).status, 200);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a login that does not exist costs the same password check as one that does, so timing does not reveal accounts', async () => {
+  const seen: (string | undefined | null)[] = [];
+  class Counting extends PasswordHasher {
+    override async verify(password: string, stored: string | undefined | null) {
+      seen.push(stored);
+      return super.verify(password, stored);
+    }
+  }
+  const s = await start({ passwords: new Counting({ algorithm: 'scrypt', scrypt: { ln: 10, r: 8, p: 1 } }) });
+  try {
+    assert.equal((await s.as('nobody', 'a guess at it')('/remote.php/dav/files/nobody/', { method: 'PROPFIND', headers: { depth: '0' } })).status, 401);
+    assert.deepEqual(seen, [undefined], 'an unknown login still goes through one full check, against nothing');
+    s.files.updatePerson('ben', { disabled: true });
+    assert.equal((await s.as('ben', PASS)('/remote.php/dav/files/ben/', { method: 'PROPFIND', headers: { depth: '0' } })).status, 401);
+    assert.deepEqual(seen, [undefined, undefined], 'a disabled one too, whatever the password');
+    assert.equal((await s.as('ana', 'a guess at it')('/remote.php/dav/files/ana/', { method: 'PROPFIND', headers: { depth: '0' } })).status, 401);
+    assert.match(String(seen[2]), /^zthr1:/, 'a known one is checked against its own stored hash');
+    await assert.rejects(s.files.signIn('nobody', 'x'), NotSignedIn);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a login password is checked every time, never remembered from an earlier sign-in', async () => {
+  let checks = 0;
+  class Counting extends PasswordHasher {
+    override async verify(password: string, stored: string | undefined | null) {
+      checks++;
+      return super.verify(password, stored);
+    }
+  }
+  const s = await start({ passwords: new Counting({ algorithm: 'scrypt', scrypt: { ln: 10, r: 8, p: 1 } }) });
+  try {
+    for (let i = 0; i < 3; i++) assert.equal((await s.as('ana', PASS)('/remote.php/dav/files/ana/', { method: 'PROPFIND', headers: { depth: '0' } })).status, 207);
+    assert.equal(checks, 3);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a password kept in the earlier scrypt form still signs in, and is upgraded on that sign-in', async () => {
+  const s = await start();
+  try {
+    s.files.state.doc.people['ana'] = { ...s.files.state.doc.people['ana']!, passwordHash: await hashPassword(PASS) };
+    await assert.rejects(s.files.signIn('ana', 'not the password'), NotSignedIn);
+    assert.match(s.files.state.doc.people['ana']!.passwordHash, /^scrypt\$/, 'a wrong password changes nothing');
+    assert.equal((await s.files.signIn('ana', PASS)).person.id, 'ana');
+    assert.match(s.files.state.doc.people['ana']!.passwordHash, /^zthr1:-:\$scrypt\$/, 'kept in the password-hash form from now on');
+    assert.equal((await s.files.signIn('ana', PASS)).person.id, 'ana');
+    await assert.rejects(s.files.signIn('ana', 'not the password'), NotSignedIn);
+  } finally {
+    await s.close();
+  }
+});
+
+test('people’s passwords are kept by the password-hash block, never in the link-password form', async () => {
+  const s = await start({ people: [{ id: 'ana' }] });
+  try {
+    assert.match(s.files.state.doc.people['ana']!.passwordHash, /^zthr1:-:\$scrypt\$ln=\d+,r=8,p=1\$/);
+    await s.files.setPassword('ana', 'another long password');
+    assert.match(s.files.state.doc.people['ana']!.passwordHash, /^zthr1:/);
+    await assert.rejects(s.files.signIn('ana', PASS), NotSignedIn);
+    assert.equal((await s.files.signIn('ana', 'another long password')).person.id, 'ana');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a member of a group leaves a group share for herself alone, over WebDAV or the sharing API', async () => {
+  const s = await start({ people: [{ id: 'ana' }, { id: 'ben', groups: ['team'] }, { id: 'cy', groups: ['team'] }] });
+  const ana = s.as('ana', PASS);
+  const ben = s.as('ben', PASS);
+  const cy = s.as('cy', PASS);
+  const names = async (who: typeof ana, user: string) => (await (await who(`/remote.php/dav/files/${user}/`, { method: 'PROPFIND', headers: { depth: '1' } })).text()).match(/Team/g)?.length ?? 0;
+  try {
+    await ana('/remote.php/dav/files/ana/Team', { method: 'MKCOL' });
+    await ana('/remote.php/dav/files/ana/Team/plan.txt', { method: 'PUT', body: 'plan' });
+    const sh = await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: 'path=/Team&shareType=1&shareWith=team&permissions=1' })).json();
+    assert.ok(await names(cy, 'cy'));
+    assert.equal((await cy('/remote.php/dav/files/cy/Team', { method: 'DELETE' })).status, 204, 'cy leaves it from her files');
+    assert.equal(await names(cy, 'cy'), 0, 'it is gone from her files');
+    assert.equal(await (await ben('/remote.php/dav/files/ben/Team/plan.txt')).text(), 'plan', 'ben, in the same group, keeps it');
+    const left = await ben(`/ocs/v2.php/apps/files_sharing/api/v1/shares/${sh.ocs.data.id}?format=json`, { method: 'DELETE', headers: ocsForm });
+    assert.equal(left.status, 200, 'ben leaves it through the sharing API');
+    assert.equal((await ben('/remote.php/dav/files/ben/Team/plan.txt')).status, 404);
+    assert.equal(await (await ana('/remote.php/dav/files/ana/Team/plan.txt')).text(), 'plan', 'her files stay');
+    const still = await (await ana(`/ocs/v2.php/apps/files_sharing/api/v1/shares/${sh.ocs.data.id}?format=json`, { headers: ocsForm })).json();
+    assert.equal(still.ocs.data[0].share_with, 'team', 'the share itself stays, for anyone who joins the group');
+  } finally {
+    await s.close();
+  }
+});
+
+test('a public link a person made of something shared with them stops when they lose it, as reshares do', async () => {
+  const s = await start({ people: [{ id: 'ana' }, { id: 'ben', groups: ['team'] }, { id: 'cy', groups: ['team'] }] });
+  const ana = s.as('ana', PASS);
+  const ben = s.as('ben', PASS);
+  const link = async (who: typeof ana, path: string) => (await (await who('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: `path=${path}&shareType=3` })).json()).ocs.data.token as string;
+  const opens = async (t: string) => (await s.anon(`/s/${t}/download/plan.txt`)).status === 200;
+  try {
+    await ana('/remote.php/dav/files/ana/Team', { method: 'MKCOL' });
+    await ana('/remote.php/dav/files/ana/Team/plan.txt', { method: 'PUT', body: 'plan' });
+    const toBen = (await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: 'path=/Team&shareType=0&shareWith=ben&permissions=17' })).json()).ocs.data;
+    const t1 = await link(ben, '/Team');
+    assert.equal(await opens(t1), true, 'ben’s link works while he has the folder');
+    await ana(`/ocs/v2.php/apps/files_sharing/api/v1/shares/${toBen.id}?format=json`, { method: 'DELETE', headers: ocsForm });
+    assert.equal(await opens(t1), false, 'ana took it back from ben, so his link stops too');
+    const toBen2 = (await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: 'path=/Team&shareType=0&shareWith=ben&permissions=17' })).json()).ocs.data;
+    const t2 = await link(ben, '/Team');
+    assert.equal((await ben('/remote.php/dav/files/ben/Team', { method: 'DELETE' })).status, 204);
+    assert.equal(await opens(t2), false, 'ben left it, so his link stops');
+    assert.ok(toBen2.id);
+    await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: ocsForm, body: 'path=/Team&shareType=1&shareWith=team&permissions=17' });
+    const t3 = await link(ben, '/Team');
+    const t4 = await link(s.as('cy', PASS), '/Team');
+    assert.equal((await ben('/remote.php/dav/files/ben/Team', { method: 'DELETE' })).status, 204, 'ben leaves the group share');
+    assert.equal(await opens(t3), false, 'his link stops');
+    assert.equal(await opens(t4), true, 'cy, still in the group, keeps hers');
+    const own = await link(ana, '/Team');
+    assert.equal(await opens(own), true, 'the owner’s own link is untouched');
+  } finally {
+    await s.close();
+  }
+});
+
+test('people’s passwords follow the password-policy block: long enough, not too long, plain text only', async () => {
+  const s = await start({ people: [{ id: 'ana', admin: true }] });
+  try {
+    await assert.rejects(s.files.addPerson('cy', 'nine char'), /Use at least 10 characters\./);
+    await assert.rejects(s.files.addPerson('cy', 'x'.repeat(257)), /Use at most 256 characters\./);
+    await assert.rejects(s.files.addPerson('cy', 'ten chars\u0007!'), /Remove control characters\./);
+    assert.equal((await s.files.addPerson('cy', 'ten chars!')).id, 'cy', 'ten characters are enough, as before');
+    assert.equal((await s.files.addPerson('dee', 'x'.repeat(256))).id, 'dee');
+    await assert.rejects(s.files.setPassword('cy', 'too short'), /Use at least 10 characters\./);
+    const r = await s.as('ana', PASS)('/ocs/v2.php/cloud/users?format=json', { method: 'POST', headers: ocsForm, body: 'userid=eve&password=short' });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).ocs.meta.message, /Use at least 10 characters\./);
   } finally {
     await s.close();
   }

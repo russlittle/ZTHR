@@ -3,9 +3,11 @@
  * resource and everything under it. A grant can never give more than the giver has; a link can carry a password
  * (stored only as a salted hash) and an expiry, and wrong passwords are throttled per link. What a person may do on a
  * resource is the union of every grant that reaches them on it or on any resource above it, each capped by what its
- * giver may still do there.
+ * giver may still do there. The person a grant names may leave it, which ends it; a member of a group may leave a
+ * group grant for herself alone, and it goes on for the rest of the group.
  */
 import { randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { evaluate, type Policy as PasswordPolicy } from '../password-policy/index.ts';
 import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -38,6 +40,8 @@ export interface Grant {
   readonly note?: string;
   readonly label?: string;
   readonly created: number;
+  /** Members of the group who left a group grant: it no longer reaches them. */
+  readonly left?: readonly string[];
 }
 
 export interface GrantStore {
@@ -113,6 +117,7 @@ export interface GrantsOptions {
   /** A password a link must have, when the deployment requires one. */
   readonly requireLinkPassword?: boolean;
   readonly minPasswordLength?: number;
+  readonly passwordPolicy?: PasswordPolicy;
 }
 
 export interface EffectiveOptions {
@@ -124,7 +129,12 @@ export interface EffectiveOptions {
   readonly maxDepth?: number;
 }
 
-const reaches = (g: Grant, person: string, groups: readonly string[]) => (g.kind === 'person' && g.to === person) || (g.kind === 'group' && !!g.to && groups.includes(g.to));
+/**
+ * Whether a grant is with this person: it names them, or names a group of theirs that they have not left. A link names
+ * no one, so no group includes it.
+ */
+export const reaches = (g: Grant, person: string, groups: readonly string[]): boolean =>
+  g.kind === 'person' ? g.to === person : groups.includes(g.to!) && !g.left?.includes(person);
 
 export class Grants {
   private readonly store: GrantStore;
@@ -155,7 +165,13 @@ export class Grants {
       if (this.o.requireLinkPassword) throw new Refused('a link needs a password here');
       return undefined;
     }
-    if (pw.length < (this.o.minPasswordLength ?? 8)) throw new Refused(`a link password needs at least ${this.o.minPasswordLength ?? 8} characters`);
+    const min = this.o.minPasswordLength ?? 8;
+    const policy: PasswordPolicy = this.o.passwordPolicy ?? { minLength: min, maxLength: 256, minScore: 0, blockContext: false, blockBreached: false, historySize: 0 };
+    const v = evaluate(pw, { policy });
+    if (!v.ok) {
+      if (!this.o.passwordPolicy && pw.length < min) throw new Refused(`a link password needs at least ${min} characters`);
+      throw new Refused(v.problems.join(' '));
+    }
     return hashPassword(pw);
   }
 
@@ -163,7 +179,7 @@ export class Grants {
     if (!(i.giverHas & SHARE)) throw new Refused('the giver may not share this');
     if (i.kind !== 'link' && !i.to) throw new Refused('a grant to a person or group names them');
     if (i.kind === 'person' && i.to === i.by) throw new Refused('a person cannot share with themselves');
-    if (i.expires !== undefined && i.expires <= this.now()) throw new Refused('the expiry is in the past');
+    if ((i.expires ?? Infinity) <= this.now()) throw new Refused('the expiry is in the past');
     const permissions = this.shape(i.resourceKind, i.permissions ?? (i.kind === 'link' ? READ : i.resourceKind === 'file' ? FILE_MAX : ALL), i.giverHas);
     const passwordHash = i.kind === 'link' ? await this.checkLinkPassword(i.password) : undefined;
     const g: Grant = {
@@ -217,6 +233,17 @@ export class Grants {
     await this.store.delete(id);
   }
 
+  /**
+   * The person a grant is with stops receiving it: a grant to them ends; a group grant goes on for the rest of the group.
+   * Refused when the grant is not with them (or they already left it).
+   */
+  async leave(id: number, person: string, groups: readonly string[]): Promise<void> {
+    const g = await this.get(id);
+    if (!g || !reaches(g, person, groups)) throw new Refused('no such grant to you');
+    if (g.kind === 'person') await this.store.delete(id);
+    else await this.store.set({ ...g, left: [...(g.left ?? []), person] });
+  }
+
   /** Grants still in force; expired ones are left in the store for the sweep and never returned. */
   async live(filter: (g: Grant) => boolean = () => true): Promise<Grant[]> {
     const t = this.now();
@@ -238,7 +265,7 @@ export class Grants {
     if (!g) throw new Refused('no such link, or it expired');
     if (!g.passwordHash) return g;
     const t = this.now();
-    const recent = (this.failures.get(token) ?? []).filter((x) => t - x < this.windowMs);
+    const recent = this.failures.get(token)?.filter((x) => t - x < this.windowMs) ?? [];
     if (recent.length >= this.attempts) throw new Throttled(this.windowMs - (t - recent[0]!));
     if (password !== undefined && (await checkPassword(password, g.passwordHash))) {
       this.failures.delete(token);
@@ -293,7 +320,7 @@ export class Grants {
     const t = this.now();
     let n = 0;
     for (const g of await this.store.all())
-      if ((g.expires !== undefined && g.expires <= t) || !(await exists(g.resource))) {
+      if ((g.expires ?? Infinity) <= t || !(await exists(g.resource))) {
         await this.store.delete(g.id);
         n++;
       }

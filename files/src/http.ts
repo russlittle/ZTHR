@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { NotSignedIn } from '../../intent/blocks/devices/index.ts';
 import { BadIf, BadXml } from '../../intent/blocks/dav/index.ts';
 import { Refused, Throttled } from '../../intent/blocks/grants/index.ts';
+import { headers as security } from '../../intent/blocks/secheaders/index.ts';
 import { Held } from '../../intent/blocks/leases/index.ts';
 import { Missing, TooLarge } from '../../intent/blocks/objects/index.ts';
 import { Limited, SignInFailures } from '../../intent/blocks/ratelimit/index.ts';
@@ -94,20 +95,33 @@ export async function signInAs(files: Files, r: Req, user: string, password: str
   }
 }
 
-/** Signs the request in from its Basic credentials; returns false when it carries none. */
-export async function authenticate(files: Files, r: Req): Promise<boolean> {
+/**
+ * The login name and password of HTTP Basic (RFC 7617), the one reader of that header in Files: undefined without
+ * one, null when it is malformed. The password is taken as sent; the login name is percent-decoded when it can be, as
+ * Nextcloud's apps send names with an @ or a space that way. No block reads Basic this way: client-registry's reader
+ * form-decodes both parts for OAuth clients (RFC 6749), which would change a password holding + or %.
+ */
+export function basicCredentials(r: Req): { user: string; password: string } | null | undefined {
   const h = header(r, 'authorization');
-  if (!h?.startsWith('Basic ')) return false;
+  if (!h?.startsWith('Basic ')) return undefined;
   const raw = Buffer.from(h.slice(6), 'base64').toString('utf8');
   const i = raw.indexOf(':');
-  if (i < 0) throw new NotSignedIn();
+  if (i < 0) return null;
   let user: string;
   try {
     user = decodeURIComponent(raw.slice(0, i));
   } catch {
     user = raw.slice(0, i);
   }
-  const s = await signInAs(files, r, user, raw.slice(i + 1));
+  return { user, password: raw.slice(i + 1) };
+}
+
+/** Signs the request in from its Basic credentials; returns false when it carries none. */
+export async function authenticate(files: Files, r: Req): Promise<boolean> {
+  const c = basicCredentials(r);
+  if (c === undefined) return false;
+  if (c === null) throw new NotSignedIn();
+  const s = await signInAs(files, r, c.user, c.password);
   r.person = s.person;
   if (s.device !== undefined) r.device = s.device;
   return true;
@@ -133,8 +147,17 @@ export function statusOf(e: unknown): { status: number; message: string; retryAf
   return { status: 500, message: 'something went wrong on the server' };
 }
 
+/**
+ * The security headers block's headers, no referrer sent: for a page, a policy that loads nothing it does not name
+ * (only the inline styles the pages carry; no script, no framing, HTTPS only, no powerful features); for anything
+ * else, its policy for answers that are not pages, which loads nothing. The web interface's pages name more.
+ */
+const PAGE = security({ only: true, allow: { 'style-src': ["'unsafe-inline'"] }, referrer: 'no-referrer' });
+const API = security({ api: true, referrer: 'no-referrer' });
+
 export async function send(res: ServerResponse, method: string, out: Reply): Promise<void> {
-  const h: Record<string, string> = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...(out.headers ?? {}) };
+  const page = (out.headers?.['content-type'] ?? '').startsWith('text/html') && out.body !== undefined && out.body !== '';
+  const h: Record<string, string> = { ...(page ? PAGE : API), ...(out.headers ?? {}) };
   const b = out.body;
   if (typeof b === 'string' || b instanceof Uint8Array) {
     const buf = typeof b === 'string' ? Buffer.from(b) : b;
@@ -153,7 +176,7 @@ export async function send(res: ServerResponse, method: string, out: Reply): Pro
 
 export const xml = (status: number, body: string, headers: Record<string, string> = {}): Reply => ({ status, headers: { 'content-type': 'application/xml; charset=utf-8', ...headers }, body });
 export const json = (status: number, body: unknown, headers: Record<string, string> = {}): Reply => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers }, body: JSON.stringify(body) });
-export const html = (status: number, body: string, headers: Record<string, string> = {}): Reply => ({ status, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", ...headers }, body });
+export const html = (status: number, body: string, headers: Record<string, string> = {}): Reply => ({ status, headers: { 'content-type': 'text/html; charset=utf-8', ...headers }, body });
 
 export const esc = (s: string) => s.replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[c]!);
 

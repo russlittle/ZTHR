@@ -29,7 +29,7 @@ export interface Person {
   readonly email?: string;
   readonly created: number;
   readonly disabled?: boolean;
-  /** Raised on a password change and on disabling: a web session made before it no longer signs in. */
+  /** In records written before web sessions were the sessions block's; no longer written or read. */
   readonly epoch?: number;
   /** Ids of the files and folders this person marked as favourites: each person's own, as in Nextcloud. */
   readonly favorites?: readonly number[];

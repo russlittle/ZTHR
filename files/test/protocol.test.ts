@@ -340,3 +340,64 @@ test('names the apps cannot hold are refused before anything is kept, and failed
     await s.close();
   }
 });
+
+test('a reshared public link ends for good when its maker loses access, and does not revive after a re-grant or re-join', async () => {
+  const s = await start();
+  try {
+    await s.files.addPerson('cy', 'cy-pass-1234', { groups: ['eng'] });
+    const ana = s.as('ana', PASS);
+    const ben = s.as('ben', PASS);
+    const cy = s.as('cy', 'cy-pass-1234');
+    await ana('/remote.php/dav/files/ana/Shared', { method: 'MKCOL' });
+    await ana('/remote.php/dav/files/ana/Shared/note.txt', { method: 'PUT', body: 'for now' });
+    await ana('/remote.php/dav/files/ana/Team', { method: 'MKCOL' });
+    await ana('/remote.php/dav/files/ana/Team/plan.txt', { method: 'PUT', body: 'team plan' });
+
+    const form = { 'ocs-apirequest': 'true', 'content-type': 'application/x-www-form-urlencoded' };
+    const pGrant = (await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: form, body: 'path=%2FShared&shareType=0&shareWith=ben&permissions=17' })).json()).ocs.data.id;
+    const gGrant = (await (await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: form, body: 'path=%2FTeam&shareType=1&shareWith=eng&permissions=17' })).json()).ocs.data.id;
+
+    const l1 = (await (await ben('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: form, body: 'path=%2FShared%2Fnote.txt&shareType=3' })).json()).ocs.data;
+    const l2 = (await (await cy('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: form, body: 'path=%2FTeam%2Fplan.txt&shareType=3' })).json()).ocs.data;
+    assert.equal((await s.anon(`/s/${l1.token}/download`)).status, 200);
+    assert.equal((await s.anon(`/s/${l2.token}/download`)).status, 200);
+
+    // 1. Revoke Ben's share, then re-grant without anyone opening l1 in between: l1 must stay dead.
+    assert.equal((await ana(`/ocs/v2.php/apps/files_sharing/api/v1/shares/${pGrant}?format=json`, { method: 'DELETE', headers: { 'ocs-apirequest': 'true' } })).status, 200);
+    await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: form, body: 'path=%2FShared&shareType=0&shareWith=ben&permissions=17' });
+    assert.equal((await s.anon(`/s/${l1.token}/download`)).status, 404, 're-granting does not revive a revoked reshared link');
+
+    // 2. Cy leaves the group share, then is re-granted / re-joins: l2 must stay dead.
+    assert.equal((await cy(`/ocs/v2.php/apps/files_sharing/api/v1/shares/${gGrant}?format=json`, { method: 'DELETE', headers: { 'ocs-apirequest': 'true' } })).status, 200);
+    await ana('/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', { method: 'POST', headers: form, body: 'path=%2FTeam&shareType=0&shareWith=cy&permissions=17' });
+    assert.equal((await s.anon(`/s/${l2.token}/download`)).status, 404, 're-granting after leaving does not revive a reshared link');
+  } finally {
+    await s.close();
+  }
+});
+
+test('If-Match and If-None-Match follow RFC 9110 via http-cache (412 on ETag match/weak tag, 204 on list, 304 on OCS)', async () => {
+  const s = await start();
+  try {
+    const ana = s.as('ana', PASS);
+    const put = await ana('/remote.php/dav/files/ana/cond.txt', { method: 'PUT', body: 'v1' });
+    assert.equal(put.status, 201);
+    const etag = put.headers.get('etag')!;
+    assert.ok(etag);
+
+    // If-None-Match with the current ETag (not just *) must fail with 412.
+    assert.equal((await ana('/remote.php/dav/files/ana/cond.txt', { method: 'PUT', headers: { 'if-none-match': etag }, body: 'v2' })).status, 412);
+    // If-Match with a weak ETag must fail with 412 (strong comparison required for writes).
+    assert.equal((await ana('/remote.php/dav/files/ana/cond.txt', { method: 'PUT', headers: { 'if-match': `W/${etag}` }, body: 'v2' })).status, 412);
+    // If-Match with a comma-separated list containing the current ETag must succeed.
+    const listPut = await ana('/remote.php/dav/files/ana/cond.txt', { method: 'PUT', headers: { 'if-match': `"stale-tag", ${etag}` }, body: 'v2' });
+    assert.equal(listPut.status, 204);
+
+    // OCS GET If-None-Match with a weak/list ETag returns 304.
+    const cap = await ana('/ocs/v2.php/cloud/capabilities?format=json');
+    const capTag = cap.headers.get('etag')!;
+    assert.equal((await ana('/ocs/v2.php/cloud/capabilities?format=json', { headers: { 'if-none-match': `"other", W/${capTag}` } })).status, 304);
+  } finally {
+    await s.close();
+  }
+});
