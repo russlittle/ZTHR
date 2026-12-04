@@ -643,11 +643,10 @@
         </div>
         <div class="card">
           <span class="tag">ACADEMIC ARCHIVE</span>
-          <h3 style="margin-top:10px;">Zenodo &amp; v1 Crosswalk</h3>
-          <p style="font-size:0.93rem;color:var(--ink-2);">Cite the published series (DOI <code>10.5281/zenodo.23826734</code>), inspect the v1&rarr;v2 map, or open the archived v1 front door.</p>
+          <h3 style="margin-top:10px;">Zenodo &amp; v1 Archive</h3>
+          <p style="font-size:0.93rem;color:var(--ink-2);">Cite the published series (DOI <code>10.5281/zenodo.23826734</code>) or view the archived v1 front door.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <a class="btn btn-outline btn-sm" href="https://doi.org/10.5281/zenodo.23826734" target="_blank" rel="noopener">Zenodo &nearr;</a>
-            <button class="btn btn-outline btn-sm" id="openXwalkBtn" type="button">v1&rarr;v2 Map</button>
             <a class="btn btn-outline btn-sm" href="/legacy/home-v1">v1 Front Door</a>
           </div>
         </div>
@@ -821,19 +820,6 @@
     <p><strong>Roles:</strong> <span id="mRoles" class="pill-row"></span></p>
     <p><strong>Comes After:</strong> <span id="mUp" class="pill-row"></span></p>
     <p><strong>Feeds Into:</strong> <span id="mDown" class="pill-row"></span></p>
-  </dialog>
-
-  <dialog id="xwalkModal" aria-label="v1 to v2 Crosswalk">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3>ZTHR v1 (P1–P33) to v2.0 Crosswalk</h3>
-      <button class="btn btn-outline btn-sm" id="xwalkClose" type="button">Close</button>
-    </div>
-    <div style="max-height:65vh; overflow:auto;">
-      <table>
-        <thead><tr><th>v1</th><th>v1 Name</th><th>v2 IDs</th><th>Volume</th><th>Disposition</th></tr></thead>
-        <tbody id="xwalkBody"></tbody>
-      </table>
-    </div>
   </dialog>
 
   <button class="guide-fab" id="openGuideFab" type="button">Ask a Question</button>
