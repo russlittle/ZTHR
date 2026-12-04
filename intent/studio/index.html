@@ -86,6 +86,13 @@ body[data-tab=sheet] .col-work, body.rail-collapsed .col-work { display: none; }
 .rail-bar { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 6px; }
 .rail-collapse-btn { font-size: 13px; padding: 3px 9px; min-height: 30px; }
 .opt-tag { font: 600 12px/1 var(--letter); color: var(--muted); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
+.info-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--field); background: transparent; color: var(--ink); font: 700 14px/1 var(--body); cursor: pointer; flex: none; margin-left: 6px; }
+.info-icon:hover { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.help-modal { width: min(92vw, 560px); max-width: 92vw; border: 2px solid var(--ink); border-radius: 8px; background: var(--sheet); color: var(--ink); padding: 18px 22px; }
+.help-modal::backdrop { background: rgba(0, 0, 0, .55); }
+.help-modal h3 { margin: 0 0 10px; font: 600 20px/1.2 var(--letter); }
+.help-modal p, .help-modal li { font-size: 15px; line-height: 1.5; margin: 0 0 10px; }
+.help-modal ul { padding-left: 20px; margin: 0 0 12px; }
 .prompt-preview { margin: 6px 0; padding: 8px; border: 1px solid var(--rule); border-radius: 4px; background: color-mix(in srgb, var(--board) 25%, var(--sheet)); font: 12px/1.4 ui-monospace, monospace; max-height: 110px; overflow: auto; white-space: pre-wrap; color: var(--muted); }
 .model-list { list-style: none; padding: 0; margin: 8px 0 10px; display: grid; gap: 4px; }
 .model-opt { display: flex; align-items: center; gap: 8px; padding: 5px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); font-size: 13.5px; cursor: pointer; }
@@ -146,6 +153,7 @@ textarea.words { width: 100%; min-height: 220px; resize: vertical; border: 1px s
 .btn.quiet { border-color: transparent; color: var(--blue); padding-inline: 8px; }
 .btn.quiet:hover { text-decoration: underline; text-underline-offset: 3px; }
 a:not(.btn):not(.wtab) { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+header.top a:not(.btn), header.top .btn.quiet, .open-source a:not(.btn), footer a:not(.btn) { color: var(--ink); }
 .btn[disabled] { opacity: .55; cursor: not-allowed; }
 .btn.mic[aria-pressed=true] { border-color: var(--red); color: var(--red); }
 .drop { border: 2px dashed var(--rule); border-radius: 8px; padding: 10px 12px; color: var(--muted); font-size: 15px; margin-top: 10px; }
@@ -724,7 +732,18 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
       <div class="row" style="margin-bottom:8px;">
         <button class="btn primary" id="read-claude" type="button" hidden>Read with Claude</button>
         <button class="btn" id="skip-readings" type="button" data-go="redlines">Skip to #3 Redlines →</button>
+        <button class="btn quiet" id="readings-help-btn" type="button">What does this do?</button>
       </div>
+      <dialog class="help-modal" id="readings-help-modal" aria-labelledby="rh-title">
+        <div class="rel-modal-head"><h3 id="rh-title">What Step 2 (Readings) does</h3><button type="button" class="btn quiet small" id="readings-help-close">Close</button></div>
+        <p><strong>1. Built-in rules already parsed your spec:</strong> As you type in Step 1, deterministic rules extract who, outcomes, measures, and constraints into your schematic automatically.</p>
+        <p><strong>2. Readings is an optional second opinion:</strong> If you want extra confidence (or have complex prose rules couldn’t parse), you can have <strong>2+ independent AI model families</strong> (3 recommended per Pattern B20) read your words:</p>
+        <ul>
+          <li>Where independent models <strong>agree</strong>, the interpretation is confirmed.</li>
+          <li>Where they <strong>disagree</strong>, it creates a <strong>Redline</strong> question in Step 3 for you to decide instead of guessing.</li>
+        </ul>
+        <p><strong>3. Why copy/paste?</strong> This page runs 100% locally in your browser with no AI API keys. Use <em>Copy request</em> to ask ChatGPT, Gemini, Claude, or DeepSeek, paste its JSON reply, or click <strong>Skip to #3 Redlines →</strong> to continue right away.</p>
+      </dialog>
       <ul class="model-list" id="model-checklist" aria-label="Model families"></ul>
       <ul class="readings" id="readings"></ul>
       <details id="other-reading-details">
