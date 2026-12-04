@@ -487,7 +487,6 @@ async function init() {
   roles.forEach((r) => roleSel.add(new Option(r, r)));
 
   document.getElementById("glossaryBody").innerHTML = STATE.eco.glossary.map((g) => `<tr><td><strong>${escHtml(g.term)}</strong></td><td class="mono">${escHtml(g.vol)}</td><td>${escHtml(g.def)}</td></tr>`).join("");
-  document.getElementById("xwalkBody").innerHTML = STATE.eco.v1_crosswalk.map((r) => `<tr><td class="mono">v1 ${escHtml(r.v1)}</td><td>${escHtml(r.v1_name)}</td><td class="mono">${escHtml(r.v2.join(", "))}</td><td class="mono">${escHtml(r.vol)}</td><td>${escHtml(r.note)}</td></tr>`).join("");
 
   renderL0();
   renderL1();
@@ -615,8 +614,6 @@ document.getElementById("mCopy").addEventListener("click", async () => {
   }
 });
 document.getElementById("mClose").addEventListener("click", () => document.getElementById("patModal").close());
-document.getElementById("openXwalkBtn").addEventListener("click", () => document.getElementById("xwalkModal").showModal());
-document.getElementById("xwalkClose").addEventListener("click", () => document.getElementById("xwalkModal").close());
 
 const drawer = document.getElementById("guideDrawer");
 document.getElementById("openGuideTop").addEventListener("click", () => drawer.classList.add("open"));
