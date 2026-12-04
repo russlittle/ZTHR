@@ -62580,8 +62580,9 @@
     },
     {
       "name": "factory-intake",
-      "purpose": "One page a product's people fill in for the factory: every question pre-answered with the recommendation, sections to forward, questions handed to a named person, drafts, every reply checked the same way on the page and where it lands, and written back as a source the walk reads",
+      "purpose": "One page a product's people fill in for the factory: every question pre-answered with the recommendation, sections to forward, questions handed to a named person, drafts, every reply checked the same way on the page and where it lands, and written back as two sources the walk reads: what each sender chose, as theirs and in their name, and what nobody chose, as the factory's assumptions. A sender is the name and email they typed, not an authenticated identity",
       "requires": [
+        "unicode-text",
         "validate"
       ],
       "tests": 17,

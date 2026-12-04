@@ -147,7 +147,8 @@ test('an answer that differs is a correction, one that matches is the recommenda
 test('a complete reply from an untouched page is accepted', () => {
   assert.deepEqual(checkSubmission(def, sub()), []);
   assert.deepEqual(checkSubmission(def, sub({ files: [file()], note: 'Thanks' })), []);
-  assert.deepEqual(checkSubmission(def, { ...sub(), replies: undefined as never, files: undefined as never }), []);
+  // The page always sends its answers and its list of files, even when both are empty: a reply without them is not one it makes.
+  assert.deepEqual(checkSubmission(def, { ...sub(), replies: undefined as never, files: undefined as never }).map((p) => p.path), ['replies', 'files']);
 });
 
 test('who it is from, and which form and version, are checked', () => {
@@ -280,7 +281,7 @@ Note from Cheryl: Two things / to add
 ## Registrar and Banner
 
 - Approved credit is posted to Banner by the registrar: no (corrected; the factory had recommended “yes”).
-- Where is the fee charged?: In Banner (the factory’s recommendation, accepted).
+- Where is the fee charged?: In Banner (the factory’s recommendation; not confirmed by Cheryl: an assumption).
 - Banner field list: 3 files sent.
   - fields.xlsx (application/zip, 2 KB, sha256 aaaaaaaaaaaaaaaa, key ${key(1)})
   - map.pdf (application/pdf, 3.0 MB, sha256 aaaaaaaaaaaaaaaa, key ${key(2)}), checked by the sender for student details
@@ -304,13 +305,13 @@ test('a source file says when no files came, when one did, and who will send the
   assert.ok(!none.includes('Note from'));
   assert.ok(toSource(def, sub({ replies: { fields: { state: 'ask', name: 'Reg', email: 'r@e.edu', note: 'has\nthem' } } }), 't').includes('To be sent by Reg <r@e.edu> (has / them).'));
   assert.ok(toSource(def, sub({ replies: { office: { state: 'ask', name: 'Pat', email: 'p@e.edu' } } }), 't').includes('- Office name: not answered yet; to be asked of Pat <p@e.edu>.\n'));
-  assert.ok(toSource(def, sub(), 't').includes('- Approved credit is posted to Banner by the registrar: yes (the factory’s recommendation, accepted).'));
-  assert.ok(toSource(def, sub(), 't').endsWith('(the factory’s recommendation, accepted).\n'));
+  assert.ok(toSource(def, sub(), 't').includes('- Approved credit is posted to Banner by the registrar: yes (the factory’s recommendation; not confirmed by Cheryl: an assumption).'));
+  assert.ok(toSource(def, sub(), 't').endsWith('(the factory’s recommendation; not confirmed by Cheryl: an assumption).\n'));
   const odd = { ...def, sections: [{ ...def.sections[1]!, items: [{ id: 'n', kind: 'longtext', label: 'N', why: 'w', default: '' } as Item] }] };
   assert.ok(toSource(odd, sub({ replies: { n: { state: 'given', value: 'new' } } }), 't').includes('- N: new (corrected; the factory had recommended “”).'));
   const nodefault = { ...def, sections: [{ ...def.sections[1]!, items: [{ id: 'n', kind: 'text', label: 'N', why: 'w' } as Item] }] };
   assert.ok(toSource(nodefault, sub({ replies: { n: { state: 'given', value: 'new' } } }), 't').includes('- N: new (corrected; the factory had recommended “”).'));
-  assert.ok(toSource(nodefault, sub(), 't').includes('- N: (left blank) (the factory’s recommendation, accepted).'));
+  assert.ok(toSource(nodefault, sub(), 't').includes('- N: (left blank) (the factory’s recommendation; not confirmed by Cheryl: an assumption).'));
 });
 
 test('everyone a reply hands questions to is listed once, with their items', () => {
@@ -350,14 +351,30 @@ test('edges a mutant would blur: version 1, item ids, choices without options, o
   assert.equal(loadDraft(def, JSON.stringify('cpl'), 1), null);
 });
 
-test('what the factory proposed and the person accepted is confirmed by id, not restated', () => {
+test('what the factory proposed is listed by id, not restated: confirmed only when the person chose it, otherwise an assumption', () => {
   const drawnDef = { ...def, sections: [{ ...def.sections[0]!, items: [{ ...def.sections[0]!.items[0]!, from: 'walk' }, { ...def.sections[0]!.items[1]!, from: 'walk' }, def.sections[0]!.items[2]!] }] };
   const src = toSource(drawnDef, sub(), 't');
-  assert.ok(src.includes('## Registrar and Banner\n\n- Confirmed as the factory proposed: posts, fee.\n- Banner field list: none sent.\n'), src);
+  assert.ok(src.includes('## Registrar and Banner\n\n- Not confirmed by Cheryl; the factory\'s proposals stand as assumptions: posts, fee.\n- Banner field list: none sent.\n'), src);
   assert.ok(!src.includes('Approved credit is posted'));
   const changed = toSource(drawnDef, sub({ replies: { posts: { state: 'given', value: false } } }), 't');
-  assert.ok(changed.includes('- Confirmed as the factory proposed: fee.\n- Approved credit is posted to Banner by the registrar: no (corrected;'), changed);
+  assert.ok(changed.includes('- Not confirmed by Cheryl; the factory\'s proposals stand as assumptions: fee.\n- Approved credit is posted to Banner by the registrar: no (corrected;'), changed);
   const noted = toSource(drawnDef, sub({ replies: { fee: { state: 'given', value: 'In Banner', note: 'via the bursar' } } }), 't');
-  assert.ok(noted.includes('- Confirmed as the factory proposed: posts.\n- Where is the fee charged?: In Banner (the factory’s recommendation, accepted). Note: via the bursar'), noted);
+  assert.ok(noted.includes('- Not confirmed by Cheryl; the factory\'s proposals stand as assumptions: posts.\n- Where is the fee charged?: In Banner (the factory’s recommendation, confirmed by Cheryl). Note: via the bursar'), noted);
   assert.ok(!toSource(drawnDef, sub({ replies: { posts: { state: 'ask', name: 'P', email: 'p@e.edu' }, fee: { state: 'given', value: 'In the tool' } } }), 't').includes('Confirmed as'));
+  const chosen = toSource(drawnDef, sub({ replies: { posts: { state: 'given', value: true } } }), 't');
+  assert.ok(chosen.includes('- Confirmed as the factory proposed: posts (by Cheryl).\n- Not confirmed by Cheryl; the factory\'s proposals stand as assumptions: fee.\n'), chosen);
+});
+
+test('a recommendation the sender never touched is written as an assumption, never as their answer', () => {
+  const md = toSource(def, sub(), 't');
+  assert.ok(!/accepted|confirmed as/i.test(md.replace(/not confirmed by Cheryl/g, '')), md);
+  for (const label of ['Approved credit is posted to Banner by the registrar', 'Where is the fee charged?', 'Languages students write in', 'Anything about the rubric', 'Office name']) {
+    assert.ok(md.includes(`- ${label}: `) && md.split(`- ${label}: `)[1]!.split('\n')[0]!.endsWith('(the factory’s recommendation; not confirmed by Cheryl: an assumption).'), `${label}\n${md}`);
+  }
+});
+
+test('a recommendation the sender chose explicitly is written as confirmed by them', () => {
+  const md = toSource(def, sub({ replies: { fee: { state: 'given', value: 'In Banner' } } }), 't');
+  assert.ok(md.includes('- Where is the fee charged?: In Banner (the factory’s recommendation, confirmed by Cheryl).'), md);
+  assert.ok(md.includes('- Office name: Office of Prior Learning (the factory’s recommendation; not confirmed by Cheryl: an assumption).'), md);
 });

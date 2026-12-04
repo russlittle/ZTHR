@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -52,7 +53,7 @@ test('a reply the receiver kept is written into the workspace as a source the wa
     mkdirSync(join(from, 'files'));
     const key = '00000000-0000-4000-8000-000000000001';
     writeFileSync(join(from, 'files', key), 'field,meaning\n');
-    const sub = { form: 'cpl', version: committed.version, from: { name: 'Cheryl', email: 'cheryl@example.edu' }, replies: { 'fee-when': { state: 'given', value: committed.sections[0]!.items.find((i) => i.id === 'fee-when')!.options![1] } }, files: [{ key, item: 'banner-fields', name: 'Banner fields.csv', size: 14, sha256: 'b'.repeat(64), type: 'text/plain' }] };
+    const sub = { form: 'cpl', version: committed.version, from: { name: 'Cheryl', email: 'cheryl@example.edu' }, replies: { 'fee-when': { state: 'given', value: committed.sections[0]!.items.find((i) => i.id === 'fee-when')!.options![1] } }, files: [{ key, item: 'banner-fields', name: 'Banner fields.csv', size: 14, sha256: createHash('sha256').update('field,meaning\n').digest('hex'), type: 'text/plain' }] };
     writeFileSync(join(from, 'replies', 'r1'), JSON.stringify({ submission: sub, receivedAt: '2026-12-01T10:00:00Z' }));
     writeFileSync(join(from, 'replies', 'r0'), JSON.stringify({ submission: { ...sub, from: { name: '', email: '' } }, receivedAt: '2026-12-02T10:00:00Z' }));
     const r = applyReply(ws, from, committed);
@@ -68,6 +69,31 @@ test('a reply the receiver kept is written into the workspace as a source the wa
     rmSync(join(from, 'files', key));
     assert.throws(() => applyReply(ws, from, committed), /was not copied/);
     assert.throws(() => applyReply(ws, join(dir, 'none'), committed), /no accepted reply/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('every reply is kept: a later reply never erases an earlier answer, and each answer names who gave it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'intake-'));
+  try {
+    const ws = join(dir, 'ws');
+    cpSync(join(CPL, 'ws'), ws, { recursive: true });
+    const from = join(dir, 'copy');
+    mkdirSync(join(from, 'replies'), { recursive: true });
+    mkdirSync(join(from, 'files'));
+    const fee = committed.sections[0]!.items.find((i) => i.id === 'fee-when')!;
+    const other = items(committed).find((x) => x.item.id !== 'fee-when' && (x.item.kind === 'text' || x.item.kind === 'longtext'))!.item;
+    const base = { form: 'cpl', version: committed.version, files: [] };
+    writeFileSync(join(from, 'replies', 'a'), JSON.stringify({ submission: { ...base, from: { name: 'Cheryl', email: 'cheryl@example.edu' }, replies: { 'fee-when': { state: 'given', value: fee.options![1] } } }, receivedAt: '2026-12-01T10:00:00Z' }));
+    writeFileSync(join(from, 'replies', 'b'), JSON.stringify({ submission: { ...base, from: { name: 'Pat', email: 'pat@example.edu' }, replies: { [other.id]: { state: 'given', value: 'Written by Pat' } } }, receivedAt: '2026-12-02T10:00:00Z' }));
+    const r = applyReply(ws, from, committed);
+    assert.equal(r.all.length, 2, 'both replies are kept');
+    const md = readFileSync(join(ws, 'sources', 'intake-cpl.md'), 'utf8');
+    assert.ok(md.includes(`${fee.label}: ${fee.options![1]} (corrected`), 'the earlier correction survives a later reply that left it untouched');
+    assert.match(md, new RegExp(`${fee.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: [^\n]*Cheryl <cheryl@example\.edu>`));
+    assert.ok(md.includes('Written by Pat') && /Written by Pat[^\n]*Pat <pat@example\.edu>/.test(md), 'each answer names who gave it');
+    assert.ok(!/\(the factory’s recommendation, accepted\)/.test(md), 'an untouched recommendation is never written as accepted');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
