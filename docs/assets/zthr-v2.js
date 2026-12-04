@@ -529,6 +529,15 @@ document.getElementById("schemFullBtn").addEventListener("click", () => {
   modal.showModal();
 });
 document.getElementById("schemModalClose").addEventListener("click", () => document.getElementById("schematicModal").close());
+document.getElementById("schemDownloadBtn")?.addEventListener("click", () => {
+  const svg = document.getElementById("plantSvg");
+  if (!svg) return;
+  const blob = new Blob([svg.outerHTML], { type: "image/svg+xml" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "zthr-factory-map.svg";
+  a.click();
+});
 
 ["patSearch", "patVol", "patRole", "patStage"].forEach((id) => document.getElementById(id).addEventListener("input", renderPatterns));
 document.getElementById("stage1QuickBtn").addEventListener("click", () => {

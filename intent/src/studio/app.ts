@@ -961,7 +961,7 @@ function viewBody(p: Prepared, parts: string): string {
       ] as const)
         .map(([k, label]) => `<button type="button" class="btn quiet small" data-map-layout="${k}" aria-pressed="${layout === k}">${label}</button>`)
         .join('');
-      const mapBar = `<div class="rel-bar"><div class="rel-tabs" role="group" aria-label="Schematic layout">${layoutTabs}</div><button type="button" class="btn quiet small" data-map-fullscreen>Full screen</button></div>`;
+      const mapBar = `<div class="rel-bar"><div class="rel-tabs" role="group" aria-label="Schematic layout">${layoutTabs}</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn quiet small" data-export-svg>Export SVG</button><button type="button" class="btn quiet small" data-export-md>Export Spec</button><button type="button" class="btn quiet small" data-export-json>Export JSON</button><button type="button" class="btn quiet small" data-map-fullscreen>Full screen</button></div></div>`;
       const legend = `<ul class="legend" aria-label="Key"><li><span class="lg solid"></span>yours</li><li><span class="lg dashed"></span>read from your words</li><li><span class="lg dotted"></span>a default</li><li><svg width="26" height="14" aria-hidden="true"><path class="cloud" d="M2 12a4 4 0 0 1 4-8a5 5 0 0 1 9 0a4 4 0 0 1 9 4"/></svg>open question</li><li><span class="mini-balloon">7</span>balloon</li>${['gauge', 'forbidden', 'ratchet', 'scenario', 'control'].map((k) => `<li>${icon(k)}${k === 'gauge' ? 'journey' : k === 'forbidden' ? 'never' : k}</li>`).join('')}</ul>`;
       return `<div class="view-bar"><p class="view-lede">${vertical ? 'Read down for how, up for why. Tap any box to see where it came from and what checks it.' : 'Read right to left for how, left to right for why. Select any box to see where it came from and what checks it; hover to trace its lines.'}</p>${zoom}</div>${mapBar}${legend}<div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${intentMap(g, { expanded, focus: null, vertical })}</div><dialog class="rel-modal" id="map-modal" aria-label="Intent map full screen"><div class="rel-modal-head"><strong>Intent map</strong><button type="button" class="btn quiet small" data-map-close>Close</button></div><div id="map-modal-body"></div></dialog>`;
     }
@@ -1686,9 +1686,30 @@ function wire() {
     }
   });
   const onPick = (e: Event) => {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-not-quite], [data-node], [data-entity], [data-view], [data-file], [data-zoom], [data-journey], [data-add-first], [data-filter], [data-answer], [data-wide], [data-src], [data-baseline], [data-add-words], [data-record], [data-provided-remove], [data-comp-add], [data-rel-view], [data-rel-fullscreen], [data-rel-close], [data-map-layout], [data-map-fullscreen], [data-map-close], [data-clear-demo]');
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-not-quite], [data-node], [data-entity], [data-view], [data-file], [data-zoom], [data-journey], [data-add-first], [data-filter], [data-answer], [data-wide], [data-src], [data-baseline], [data-add-words], [data-record], [data-provided-remove], [data-comp-add], [data-rel-view], [data-rel-fullscreen], [data-rel-close], [data-map-layout], [data-map-fullscreen], [data-map-close], [data-export-svg], [data-export-md], [data-export-json], [data-clear-demo]');
     if (!t || !prepared) return;
     const d = t.dataset;
+    const dl = (name: string, text: string, type: string) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type }));
+      a.download = name;
+      a.click();
+    };
+    if (d['exportSvg'] !== undefined) {
+      const svgEl = document.querySelector('#canvas svg');
+      if (svgEl) dl('intent-map.svg', svgEl.outerHTML, 'image/svg+xml');
+      return;
+    }
+    if (d['exportMd'] !== undefined) {
+      const md = lastFiles['schematic.md'] ?? lastFiles['intent.md'] ?? state.words;
+      dl('intent-spec.md', md, 'text/markdown');
+      return;
+    }
+    if (d['exportJson'] !== undefined) {
+      const js = lastFiles['datum.json'] ?? JSON.stringify({ prepared, files: lastFiles }, null, 2);
+      dl('intent-datum.json', js, 'application/json');
+      return;
+    }
     if (d['clearDemo'] !== undefined) {
       state.words = '';
       state.readings = [];
