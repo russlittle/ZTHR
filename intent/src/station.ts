@@ -55,6 +55,7 @@ import { chosenJourneys, walks } from './journeys.ts';
 import type { Prepared } from './pipeline.ts';
 import { gauges, release, type Gauge, type Release, type ReleaseInput } from './release.ts';
 import { startingRatchets, workingRanges } from './tolerance.ts';
+import { buildSpecOutputs } from './spec-output.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** The folder in a package, and in a product built from it, that holds the locked setup. No worker writes it. */
@@ -166,6 +167,8 @@ export interface Engineered {
   readonly files: Readonly<Record<string, string>>;
   readonly release: Release;
   readonly setup: Setup;
+  readonly spec: { readonly md: string; readonly chainsJson: string };
+  readonly specZip: { readonly bytes: Uint8Array; readonly sha256: string };
 }
 
 const slug = (s: string, n = 48) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, n) || 'x';
@@ -501,11 +504,25 @@ ${problems.length ? problems.map((x) => `- ${x}`).join('\n') : '_Nothing: every 
   // The release manifest hashes every file, the setup's included, and names the setup.
   const files: Record<string, string> = { ...rel.files };
   for (const [k, v] of Object.entries(mfiles)) files[`${MEASUREMENT}${k}`] = v;
+  const specOut = buildSpecOutputs({
+    title: spec.title,
+    revision: spec.revision,
+    status,
+    datumSha,
+    specHash: spec.package,
+    setupHash: hash,
+    prepared: p,
+    outcomeMap,
+    criteria: list,
+    byBalloon,
+    parts,
+    files,
+  });
   delete files['manifest.json'];
   const all = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, sha256(v)]));
   const record = { ...(JSON.parse(rel.files['manifest.json']!) as Record<string, unknown>), files: all, package: sha256(JSON.stringify(all)), spec: spec.package, measurement: { setup: hash, status } };
   files['manifest.json'] = `${JSON.stringify(record, null, 2)}\n`;
-  return { files, release: rel, setup: { status, why, problems, hash, criteria: list, parts } };
+  return { files, release: rel, setup: { status, why, problems, hash, criteria: list, parts }, spec: { md: specOut.specMd, chainsJson: specOut.chainsJson }, specZip: specOut.specZip };
 }
 
 /** Write a package to a folder, replacing what was there. */
