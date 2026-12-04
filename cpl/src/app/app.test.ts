@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { envSecrets } from '../../../intent/blocks/config/index.ts';
 import { App } from './app.ts';
+import { ethosTwinPart } from './ethos-twin.ts';
 import { settings } from './settings.ts';
 
 const req = (method: string, path: string) => ({ method, path, headers: {}, body: '' });
@@ -37,4 +38,31 @@ test('planted: the service will not start on an unknown choice, a missing tenant
   await assert.rejects(settings(noSecret, envSecrets(noSecret), false), /CPL_IDENTITY_CLIENT_SECRET is required/);
   await assert.rejects(settings({ ...ENV, CPL_DEMO: 'true' }, envSecrets(ENV), true), /sample data is for review copies only/);
   assert.equal((await settings({ ...ENV, CPL_DEMO: 'true' }, envSecrets(ENV), false)).demo, true, 'a review copy may carry sample data');
+});
+
+test('ethos digital twin: sends an award through ethosAdapter into MockSis once per idempotency key', async () => {
+  const { part, twin, logs } = ethosTwinPart({ now: () => 1_700_000_000_000 });
+  const app = new App('1.0.0').register(part);
+  const award = {
+    id: 'CPL-2026-0001',
+    student: 'B00123456',
+    title: 'Prior Learning: Retail Operations',
+    credits: 3,
+    level: 'lower',
+    liberalArts: false,
+    placement: 'elective',
+    term: '202609',
+    source: 'icpl',
+    method: 'essay',
+  };
+  const res = await app.handle({ method: 'POST', path: '/api/ethos/award', headers: {}, body: JSON.stringify(award) });
+  assert.equal(res.status, 201);
+  const body = JSON.parse(res.body) as { ok: boolean; twin: string; receipt: { reference: string } };
+  assert.equal(body.ok, true);
+  assert.equal(body.twin, 'ethos-digital-twin');
+  assert.equal(twin.records.size, 1);
+  assert.equal(logs.length, 2);
+  const sends = await app.handle(req('GET', '/api/ethos/sends'));
+  assert.equal(sends.status, 200);
+  assert.equal(JSON.parse(sends.body).records.length, 1);
 });
