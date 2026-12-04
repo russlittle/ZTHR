@@ -406,11 +406,11 @@ const TABS: readonly TabDef[] =
         { key: 'release', panel: 'release', n: 3, name: 'Release' },
       ]
     : [
-        { key: 'words', panel: 'words-box', n: 1, name: 'Your words' },
-        { key: 'readings', panel: 'readings-box', n: 2, name: 'Readings' },
-        { key: 'redlines', panel: 'redlines-panel', n: 3, name: 'Redlines' },
-        { key: 'sheet', panel: 'sheet', n: 4, name: 'Schematic' },
-        { key: 'sign', panel: 'release', n: 5, name: 'Sign' },
+        { key: 'words', panel: 'words-box', n: 1, name: 'Describe goal' },
+        { key: 'readings', panel: 'readings-box', n: 2, name: 'AI review' },
+        { key: 'redlines', panel: 'redlines-panel', n: 3, name: 'Open questions' },
+        { key: 'sheet', panel: 'sheet', n: 4, name: 'Spec map' },
+        { key: 'sign', panel: 'release', n: 5, name: 'Approve & lock' },
       ];
 const tabOfHash = (): Tab | null => {
   const h = location.hash.slice(1);

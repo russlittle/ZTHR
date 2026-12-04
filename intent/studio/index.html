@@ -701,8 +701,8 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
   <div class="col-work" id="col-work">
     <div class="rail-bar"><button type="button" class="btn quiet rail-collapse-btn" id="rail-collapse" aria-label="Collapse left panel" title="Collapse left panel to widen workspace">◀ Collapse panel</button></div>
     <section class="panel words-box" id="words-box" role="tabpanel" aria-labelledby="h-words">
-      <div class="panel-h"><h2 id="h-words"><span class="proc" data-step="1">1</span>Your words</h2><span class="words-meta" id="words-meta"></span></div>
-      <p class="lede">Rough is fine: a few lines, a pasted spec, or a page. Metaphors are welcome.</p>
+      <div class="panel-h"><h2 id="h-words"><span class="proc" data-step="1">1</span>Describe your goal</h2><span class="words-meta" id="words-meta"></span></div>
+      <p class="lede">Write or paste what you want to build in plain English (or click <em>Try an example</em> below). Your spec map on the right updates automatically as you type.</p>
       <label class="sr" for="words">Describe what you want</label>
       <textarea id="words" class="words" spellcheck="true" placeholder="For example: I want students to stop getting their power shut off. Make it feel calm, not scary."></textarea>
       <div class="row">
@@ -761,11 +761,11 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
     </section>
     <section class="panel redlines" id="redlines-panel" role="tabpanel" aria-labelledby="h-redlines">
       <div class="rl-head">
-        <h2 id="h-redlines"><span class="proc" data-step="3">3</span>Redlines: questions to settle</h2>
+        <h2 id="h-redlines"><span class="proc" data-step="3">3</span>Open questions to decide</h2>
         <p class="count" id="redlines-count"></p>
         <p class="note kbd">J and K move between questions, 1 to 5 choose, Enter confirms.</p>
       </div>
-      <p class="lede" id="redlines-lede">Each one changes what gets built. Tap an answer; "Other" is always there.</p>
+      <p class="lede" id="redlines-lede">Pick an answer for each item on the left (or type your own under "Other"). Every answer updates your spec map and removes that question.</p>
       <p class="status" id="redlines-status" role="status"></p>
       <div class="qwrap">
         <nav class="qnav" aria-label="Questions to settle">
