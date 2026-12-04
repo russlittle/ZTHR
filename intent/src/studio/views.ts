@@ -438,7 +438,50 @@ export function datumStructure(es: Entity[], focus: string | null): string {
   const mk = (id: string, path: string) => `<marker id="${id}" viewBox="0 0 16 16" refX="16" refY="8" markerWidth="16" markerHeight="16" orient="auto-start-reverse" markerUnits="userSpaceOnUse">${path}</marker>`;
   return `<svg class="erd" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="group" aria-label="Datum structure: the parts of this intent, how many of each, and how they relate. Each part opens its list.">
 <defs>${mk('er-one', one)}${mk('er-many', many)}</defs>
-<g class="rels">${rels}</g>${boxes}</svg>`;
+<g class="rels">${rels}</g>${boxes}</svg><footer class="drawing-footer" aria-label="Drawing title footer"><span>DWG: INTENT-RELATIONS</span><span>NODES: ${es.length} · LINKS: ${RELS.length}</span><span>SCALE: FIT</span></footer>`;
+}
+
+export type RelViewMode = 'diagram' | 'matrix' | 'list';
+
+export function relationshipView(es: Entity[], mode: string, focus: string | null): string {
+  const m: RelViewMode = mode === 'matrix' || mode === 'list' ? mode : 'diagram';
+  const tabs = ([
+    ['diagram', 'Diagram'],
+    ['matrix', 'Matrix'],
+    ['list', 'Connections'],
+  ] as const)
+    .map(([k, label]) => `<button type="button" class="btn quiet small" data-rel-view="${k}" aria-pressed="${m === k}">${label}</button>`)
+    .join('');
+  const bar = `<div class="rel-bar"><div class="rel-tabs" role="group" aria-label="Relationship views">${tabs}</div><button type="button" class="btn quiet small" data-rel-fullscreen="${m}">Full screen</button></div>`;
+  const footer = (viewName: string) => `<footer class="drawing-footer" aria-label="Drawing title footer"><span>DWG: INTENT-RELATIONS · ${viewName.toUpperCase()}</span><span>NODES: ${es.length} · LINKS: ${RELS.length}</span><span>SCALE: FIT</span></footer>`;
+  if (m === 'matrix') {
+    const byId = new Map(es.map((e) => [e.id, e]));
+    const head = `<tr><th>Part</th><th>Count</th><th>Connects to</th></tr>`;
+    const rows = es
+      .map((e) => {
+        const links = RELS.filter((r) => r[0] === e.id || r[1] === e.id)
+          .map((r) => {
+            const other = r[0] === e.id ? r[1] : r[0];
+            return `${esc(byId.get(other)?.name ?? other)} (${esc(r[4])})`;
+          })
+          .join(', ');
+        return `<tr><td><button type="button" class="link" data-entity="${e.id}">${esc(e.name)}</button></td><td>${e.count}</td><td>${links || '—'}</td></tr>`;
+      })
+      .join('');
+    return `${bar}<div class="rel-view-body"><table class="rel-matrix"><thead>${head}</thead><tbody>${rows}</tbody></table>${footer('matrix')}</div>`;
+  }
+  if (m === 'list') {
+    const byId = new Map(es.map((e) => [e.id, e]));
+    const items = es
+      .map((e) => {
+        const out = RELS.filter((r) => r[0] === e.id).map((r) => `${esc(r[4])} → ${esc(byId.get(r[1])?.name ?? r[1])}`);
+        const inc = RELS.filter((r) => r[1] === e.id).map((r) => `${esc(byId.get(r[0])?.name ?? r[0])} (${esc(r[4])})`);
+        return `<li><strong><button type="button" class="link" data-entity="${e.id}">${esc(e.name)}</button></strong> (${e.count})<br><span class="src">${esc(e.what)}</span>${out.length ? `<br><span class="src">Out: ${out.join('; ')}</span>` : ''}${inc.length ? `<br><span class="src">In: ${inc.join('; ')}</span>` : ''}</li>`;
+      })
+      .join('');
+    return `${bar}<div class="rel-view-body"><ul class="rel-list">${items}</ul>${footer('connections')}</div>`;
+  }
+  return `${bar}<div class="canvas" id="canvas" tabindex="-1">${datumStructure(es, focus)}</div>`;
 }
 
 // ---------------------------------------------------------------- the inspection plan

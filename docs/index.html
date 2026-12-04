@@ -131,31 +131,22 @@
     h3 { font-size: 1.08rem; font-weight: 700; }
     .lead { color: var(--ink-2); max-width: var(--measure); margin: 0 0 26px; font-size: 1.08rem; line-height: 1.65; }
 
-    /* Hero: 3/4 Intro + 1/4 Compact Spec Card */
-    .hero-grid {
-      display: grid; grid-template-columns: 3fr 1fr; gap: 24px; align-items: stretch; margin-bottom: 28px;
-    }
-    @media (max-width: 880px) { .hero-grid { grid-template-columns: 1fr; } }
+    /* Hero: Clean Full-Width Sheet with Integrated Summary Strip */
+    .hero-grid { margin-bottom: 32px; }
     .hero-main {
       background: radial-gradient(circle at top right, var(--layout-soft), transparent 55%), var(--sheet);
-      border: 1px solid var(--rule); border-radius: 14px; padding: 42px 40px; box-shadow: var(--shadow-md);
+      border: 1px solid var(--rule); border-radius: 14px; padding: 44px 44px 32px; box-shadow: var(--shadow-md);
       display: flex; flex-direction: column; justify-content: center;
     }
-    @media (max-width: 640px) { .hero-main { padding: 28px 22px; } }
-    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-
-    .spec-card {
-      background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 20px;
-      box-shadow: var(--shadow-md); font-size: 13px; display: flex; flex-direction: column; justify-content: space-between;
+    @media (max-width: 640px) { .hero-main { padding: 28px 20px 24px; } }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 28px; }
+    .hero-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+      padding-top: 20px; border-top: 1px solid var(--rule);
     }
-    .spec-head {
-      font-family: var(--font-display); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--ink-2); border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 8px;
-    }
-    .spec-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--sheet-2); }
-    .spec-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .spec-k { color: var(--ink-2); }
-    .spec-v { color: var(--ink); font-weight: 600; text-align: right; }
+    @media (max-width: 720px) { .hero-strip { grid-template-columns: repeat(2, 1fr); } }
+    .hero-stat strong { display: block; font-family: var(--font-display); font-size: 1.2rem; color: var(--ink); }
+    .hero-stat span { font-size: 13px; color: var(--ink-2); }
 
     /* Value strip */
     .value-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 80px; }
@@ -163,8 +154,11 @@
     .value-card {
       background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 24px;
       box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 8px;
+      color: var(--ink); text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s;
     }
+    .value-card:hover { border-color: var(--layout); box-shadow: var(--shadow-md); text-decoration: none; }
     .value-card p { margin: 0; font-size: 0.95rem; color: var(--ink-2); }
+    .value-cta { margin-top: auto; padding-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--layout); }
 
     /* Depth Switcher & 4-Step Story */
     .depth-bar {
@@ -336,7 +330,7 @@
   <main id="main-content">
     <div id="loadError" class="alert-banner" role="alert"></div>
 
-    <!-- ==================== 1. BRING THEM IN (3/4 HERO + 1/4 SPEC CARD) ==================== -->
+    <!-- ==================== 1. BRING THEM IN (CLEAN FULL-WIDTH HERO) ==================== -->
     <section id="start" class="hero-grid">
       <div class="hero-main">
         <span class="eyebrow">For Builders, Leaders &amp; Teams Adopting AI Software</span>
@@ -350,23 +344,13 @@
           <a class="btn btn-outline" href="#evidence">Inspect Live Evidence &rarr;</a>
           <a class="btn btn-outline" href="#studio-factory">Open Intent Studio &amp; Factory</a>
         </div>
+        <div class="hero-strip">
+          <div class="hero-stat"><strong>4 Volumes</strong><span>Free Like a Puppy &rarr; Field</span></div>
+          <div class="hero-stat"><strong id="tbCounts">114 Rules</strong><span>Verified orthogonal patterns</span></div>
+          <div class="hero-stat"><strong>14 Papers</strong><span>Area PDFs + visual guides</span></div>
+          <div class="hero-stat"><strong>1 Live App</strong><span>Student Advocate (<a href="/reference">evidence</a>)</span></div>
+        </div>
       </div>
-
-      <aside class="spec-card" aria-label="ZTHR Overview Card">
-        <div>
-          <div class="spec-head">ZTHR 2.0 Reference</div>
-          <div class="spec-row"><span class="spec-k">Patterns</span><span class="spec-v" id="tbCounts">114 Rules</span></div>
-          <div class="spec-row"><span class="spec-k">Papers</span><span class="spec-v"><a href="/papers/">14 PDFs</a></span></div>
-          <div class="spec-row"><span class="spec-k">Evidence</span><span class="spec-v"><a href="/reference.html">Advocate</a></span></div>
-          <div class="spec-row"><span class="spec-k">Studio</span><span class="spec-v"><a href="/intent">/intent</a></span></div>
-          <div class="spec-row"><span class="spec-k">Factory</span><span class="spec-v"><a href="/plant">/plant</a></span></div>
-          <div class="spec-row"><span class="spec-k">Source</span><span class="spec-v"><a href="https://github.com/russlittle/ZTHR" target="_blank" rel="noopener">GitHub</a></span></div>
-          <div class="spec-row"><span class="spec-k">Forum</span><span class="spec-v"><a href="https://github.com/russlittle/ZTHR/discussions" target="_blank" rel="noopener">Discussions</a></span></div>
-        </div>
-        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--rule);color:var(--ink-2);font-size:11px;">
-          SHA: <span id="tbSha">...</span>
-        </div>
-      </aside>
     </section>
 
     <!-- ==================== 2. WHY THEY CARE & HOW IT HELPS THEM ==================== -->
@@ -374,21 +358,24 @@
       <span class="eyebrow">Why It Matters</span>
       <h2>What ZTHR actually solves for you</h2>
       <div class="value-grid">
-        <div class="value-card">
+        <a class="value-card" href="#workbench" data-open-wb="estimator">
           <span class="step-num">FOR DECISION MAKERS</span>
           <h3>Know what it costs and whether it works</h3>
           <p>Stop paying for surprise rewrites and hidden cloud bills. ZTHR budgets real monthly operating costs up front and requires live proof before launch.</p>
-        </div>
-        <div class="value-card">
+          <span class="value-cta">Open Cost Estimator &rarr;</span>
+        </a>
+        <a class="value-card" href="#studio-factory">
           <span class="step-num">FOR PRODUCT &amp; DOMAIN OWNERS</span>
           <h3>Sign off in plain English, not code</h3>
           <p>Turn rough ideas into a numbered checklist you understand and approve. The factory checks that the live app matches what you signed.</p>
-        </div>
-        <div class="value-card">
+          <span class="value-cta">See Intent Studio &amp; Factory &rarr;</span>
+        </a>
+        <a class="value-card" href="#workbench" data-open-wb="patterns">
           <span class="step-num">FOR ENGINEERING &amp; QA</span>
           <h3>Stop grading the AI's homework by hand</h3>
           <p>Assemble from pre-tested FSL-1.1-ALv2 (Apache-2.0 in 2 years) blocks, test the tests themselves with planted bugs, and keep an independent lab watching for drift.</p>
-        </div>
+          <span class="value-cta">Browse 114 Patterns &amp; Checks &rarr;</span>
+        </a>
       </div>
     </section>
 
@@ -490,6 +477,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-outline btn-sm" id="schemModeBtn" type="button">Top-Down View</button>
             <button class="btn btn-outline btn-sm" id="schemFullBtn" type="button">Full-Screen Diagram</button>
+            <button class="btn btn-outline btn-sm" id="schemDownloadBtn" type="button">Download Map SVG</button>
           </div>
         </div>
 
@@ -573,8 +561,8 @@
           </p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
             <a class="btn btn-primary btn-sm" href="/reference.html">Inspect Reference Evidence</a>
-            <a class="btn btn-outline btn-sm" href="/advocate.html">Open Live Advocate App</a>
-            <a class="btn btn-outline btn-sm" href="https://reference.zthr.ai" target="_blank" rel="noopener">reference.zthr.ai &nearr;</a>
+            <a class="btn btn-outline btn-sm" href="/advocate.html">Open Advocate App</a>
+            <a class="btn btn-outline btn-sm" href="/studentadvocate">Live Cloud Run App &nearr;</a>
             <a class="btn btn-outline btn-sm" href="https://github.com/russlittle/ZTHR/tree/reference-implementation" target="_blank" rel="noopener">Reference Source &nearr;</a>
           </div>
         </div>
@@ -590,29 +578,74 @@
     <!-- ==================== 5. ARTIFACTS OF THE PATTERNS ==================== -->
     <section id="artifacts" class="section-block">
       <span class="eyebrow">Pattern Artifacts &amp; Publications</span>
-      <h2>Read the papers, browse the line docs, or search all 114 patterns</h2>
-      <p class="lead">Whether you want a 1-page visual overview, an area-by-area PDF handbook, or the full 114-pattern canon, every artifact is published here.</p>
+      <h2>The Four Core Papers &amp; Plant Handbooks</h2>
+      <p class="lead">ZTHR is documented as four core pattern papers—starting with <em>Free Like a Puppy</em>—alongside 14 illustrated plant-area handbooks and the full 114-pattern registry.</p>
+
+      <div class="pipeline-grid" style="margin-bottom:20px;">
+        <div class="card">
+          <span class="tag">PAPER I · C1–C27</span>
+          <h3 style="margin-top:10px;">Free Like a Puppy</h3>
+          <p style="font-size:0.93rem;color:var(--ink-2);">Why AI-built software is never free to own: chartering the job, pricing real monthly meters, gating open-source licenses, and scaling human support honestly.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <a class="btn btn-primary btn-sm" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_I_Free_Like_a_Puppy_v2.0.md" target="_blank" rel="noopener">Read Paper I &rarr;</a>
+            <a class="btn btn-outline btn-sm" href="#workbench" data-open-wb="patterns">Browse C1–C27</a>
+          </div>
+        </div>
+        <div class="card">
+          <span class="tag">PAPER II · I1–I28</span>
+          <h3 style="margin-top:10px;">Intent as the Datum</h3>
+          <p style="font-size:0.93rem;color:var(--ink-2);">Turning rough human words into numbered, toleranced, and signed requirements so code becomes disposable while the specification stays fixed.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <a class="btn btn-outline btn-sm" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_II_Intent_as_the_Datum_v2.0.md" target="_blank" rel="noopener">Read Paper II &rarr;</a>
+            <a class="btn btn-outline btn-sm" href="#workbench" data-open-wb="patterns">Browse I1–I28</a>
+          </div>
+        </div>
+        <div class="card">
+          <span class="tag">PAPER III · B1–B35</span>
+          <h3 style="margin-top:10px;">The Fixture Inversion</h3>
+          <p style="font-size:0.93rem;color:var(--ink-2);">Moving quality out of prompt luck into governed jigs, falsification-proven gauges, independent multi-family checks, and calibrated digital twins.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <a class="btn btn-outline btn-sm" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_III_The_Fixture_Inversion_v2.0.md" target="_blank" rel="noopener">Read Paper III &rarr;</a>
+            <a class="btn btn-outline btn-sm" href="#workbench" data-open-wb="patterns">Browse B1–B35</a>
+          </div>
+        </div>
+        <div class="card">
+          <span class="tag">PAPER IV · P1–P24</span>
+          <h3 style="margin-top:10px;">Shipped Is Not Done</h3>
+          <p style="font-size:0.93rem;color:var(--ink-2);">Separating Metrology calibration from QA, proving live Serving/UAT commissioning before release, and governing fleet recalls cleanly.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <a class="btn btn-outline btn-sm" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_IV_Shipped_Is_Not_Done_v2.0.md" target="_blank" rel="noopener">Read Paper IV &rarr;</a>
+            <a class="btn btn-outline btn-sm" href="#workbench" data-open-wb="patterns">Browse P1–P24</a>
+          </div>
+        </div>
+      </div>
 
       <div class="artifact-grid">
+        <div class="card">
+          <span class="tag">OVERALL PAPER &amp; DATA</span>
+          <h3 style="margin-top:10px;">Series Overview &amp; Pattern JSON</h3>
+          <p style="font-size:0.93rem;color:var(--ink-2);">Start with the single-page series overview or download the complete 114-pattern JSON registry.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-primary btn-sm" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_Series_Overview_v2.0.md" target="_blank" rel="noopener">Series Overview &rarr;</a>
+            <a class="btn btn-outline btn-sm" href="/registry/ecosystem.json">114-Pattern JSON</a>
+          </div>
+        </div>
         <div class="card">
           <span class="tag">14 AREA HANDBOOKS</span>
           <h3 style="margin-top:10px;">Plant Pattern Papers (PDF)</h3>
           <p style="font-size:0.93rem;color:var(--ink-2);">14 illustrated papers covering every station on the line, each with Plain-English, Developer, and Full Pattern views.</p>
-          <a class="btn btn-primary btn-sm" href="/papers/">Open 14 Papers &rarr;</a>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-primary btn-sm" href="/papers/">Open 14 Papers &rarr;</a>
+            <a class="btn btn-outline btn-sm" href="/line/">Station Line Docs</a>
+          </div>
         </div>
         <div class="card">
-          <span class="tag">STATION DOCS</span>
-          <h3 style="margin-top:10px;">How the Line Works</h3>
-          <p style="font-size:0.93rem;color:var(--ink-2);">Step-by-step documentation for every station's inputs, outputs, and handoffs—generated directly from the codebase.</p>
-          <a class="btn btn-outline btn-sm" href="/line/">Read Line Docs &rarr;</a>
-        </div>
-        <div class="card">
-          <span class="tag">ACADEMIC ARCHIVE</span>
-          <h3 style="margin-top:10px;">Zenodo &amp; v1 Crosswalk</h3>
-          <p style="font-size:0.93rem;color:var(--ink-2);">Cite the published series (DOI <code>10.5281/zenodo.23826734</code>), view the v1&rarr;v2 map, or read the original v1 paper.</p>
+          <span class="tag">PUBLICATION</span>
+          <h3 style="margin-top:10px;">Zenodo Series Record</h3>
+          <p style="font-size:0.93rem;color:var(--ink-2);">Cite the ZTHR publication series (DOI <code>10.5281/zenodo.23826734</code>) or join open peer review in GitHub Discussions.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <a class="btn btn-outline btn-sm" href="https://doi.org/10.5281/zenodo.23826734" target="_blank" rel="noopener">Zenodo &nearr;</a>
-            <button class="btn btn-outline btn-sm" id="openXwalkBtn" type="button">v1&rarr;v2 Map</button>
+            <a class="btn btn-outline btn-sm" href="https://github.com/russlittle/ZTHR/discussions" target="_blank" rel="noopener">Discussions &nearr;</a>
           </div>
         </div>
       </div>
@@ -787,19 +820,6 @@
     <p><strong>Feeds Into:</strong> <span id="mDown" class="pill-row"></span></p>
   </dialog>
 
-  <dialog id="xwalkModal" aria-label="v1 to v2 Crosswalk">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3>ZTHR v1 (P1–P33) to v2.0 Crosswalk</h3>
-      <button class="btn btn-outline btn-sm" id="xwalkClose" type="button">Close</button>
-    </div>
-    <div style="max-height:65vh; overflow:auto;">
-      <table>
-        <thead><tr><th>v1</th><th>v1 Name</th><th>v2 IDs</th><th>Volume</th><th>Disposition</th></tr></thead>
-        <tbody id="xwalkBody"></tbody>
-      </table>
-    </div>
-  </dialog>
-
   <button class="guide-fab" id="openGuideFab" type="button">Ask a Question</button>
   <aside class="drawer" id="guideDrawer" aria-label="ZTHR Help Guide">
     <div class="drawer-head">
@@ -810,10 +830,10 @@
       <button class="btn btn-outline btn-sm" id="closeGuideBtn" type="button">Close</button>
     </div>
     <div class="drawer-starters" aria-label="Common questions">
+      <button class="btn btn-outline btn-sm guide-starter" data-q="How does this work?" type="button">How does this work?</button>
       <button class="btn btn-outline btn-sm guide-starter" data-q="Why 114 patterns?" type="button">Why 114 rules?</button>
       <button class="btn btn-outline btn-sm guide-starter" data-q="Can 2 devs run Google?" type="button">Small team limits?</button>
       <button class="btn btn-outline btn-sm guide-starter" data-q="P5" type="button">Live testing (P5)</button>
-      <button class="btn btn-outline btn-sm guide-starter" data-q="P3" type="button">Explain P3</button>
     </div>
     <div class="drawer-body" id="guideBody" aria-live="polite">
       <div class="msg msg-bot">
@@ -830,18 +850,18 @@
     <div class="footer-grid">
       <div>
         <strong class="mono">ZTHR</strong> — Zero Trust, High Reliability.<br />
-        &copy; 2026 Russ Little · CC BY 4.0 · Single-source surface driven by <code>registry/ecosystem.json</code>.
+        &copy; 2026 Russ Little · CC BY 4.0 · Single-source surface driven by <code>registry/ecosystem.json</code> (<span class="mono" id="tbSha">...</span>).
       </div>
       <div>
         <div class="mono" style="margin-bottom:6px; color:var(--ink);">Evidence &amp; Publications</div>
-        <div><a href="/reference.html">Reference Evidence</a> &middot; <a href="https://reference.zthr.ai" target="_blank" rel="noopener">reference.zthr.ai</a></div>
+        <div><a href="/reference.html">Reference Evidence</a> &middot; <a href="/studentadvocate">Student Advocate App</a></div>
         <div><a href="/papers/">14 Area Papers</a> &middot; <a href="https://doi.org/10.5281/zenodo.23826734" target="_blank" rel="noopener">Zenodo DOI</a></div>
         <div><a href="/plant">Live Plant</a> &middot; <a href="/intent">Intent Studio</a></div>
       </div>
       <div>
-        <div class="mono" style="margin-bottom:6px; color:var(--ink);">Source, Forum &amp; Archive</div>
+        <div class="mono" style="margin-bottom:6px; color:var(--ink);">Source &amp; Community</div>
         <div><a href="https://github.com/russlittle/ZTHR" target="_blank" rel="noopener">GitHub Repository</a> &middot; <a href="https://github.com/russlittle/ZTHR/discussions" target="_blank" rel="noopener">Discussions</a></div>
-        <div><a href="/legacy/home-v1">Legacy v1 Front Door (/legacy/home-v1)</a></div>
+        <div><a href="/registry/ecosystem.json">114-Pattern Registry JSON</a></div>
       </div>
     </div>
   </footer>

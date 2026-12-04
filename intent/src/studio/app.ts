@@ -15,7 +15,7 @@ import { release } from '../release.ts';
 import { zip } from '../zip.ts';
 import { graph, type Graph } from '../graph.ts';
 import { suggestJourneys, type OwnJourney } from '../journeys.ts';
-import { buildView, specSheet, outcomesView, informationView, complianceView, operationsView, informationRollup, reviewView, type TrailStep, datumStructure, detail, entities, inspectionPlan, intentMap, lineDetail, releasePreview, icon } from './views.ts';
+import { buildView, specSheet, outcomesView, informationView, complianceView, operationsView, informationRollup, reviewView, type TrailStep, datumStructure, relationshipView, type RelViewMode, detail, entities, inspectionPlan, intentMap, lineDetail, releasePreview, icon } from './views.ts';
 import { manifest, type Manifest, type Source } from '../manifest.ts';
 import { review, type Review } from '../review.ts';
 import type { Tune } from '../pipeline.ts';
@@ -88,6 +88,10 @@ interface State {
   zoom: number;
   wide: boolean;
   buildFilter: Source | 'all';
+  /** Intent map layout: top-down by default so it is never half cut off, with wide and compact options. */
+  mapLayout?: 'topdown' | 'wide' | 'compact';
+  /** Which relationship view is shown (diagram, matrix, or connections list). */
+  relView?: RelViewMode;
   /** The record open on the Information view. */
   record?: string | null;
   /** A schema the team already has, brought in as a Prisma file: kept as provided. */
@@ -243,6 +247,27 @@ function isSigned(p: Prepared): boolean {
 function render(fromAnswer = false) {
   prepared = compute();
   const has = !!state.words.trim();
+  const wordsEl = document.getElementById('words') as HTMLTextAreaElement | null;
+  if (wordsEl) {
+    wordsEl.placeholder = has || state.releases.length ? '' : 'Describe what you want in plain words, or try an example below.';
+  }
+  const exBtn = document.getElementById('example');
+  if (exBtn) {
+    exBtn.classList.toggle('primary', !has);
+    exBtn.classList.toggle('quiet', has);
+  }
+  const wordsBox = document.getElementById('words-box');
+  if (wordsBox) {
+    let banner = wordsBox.querySelector<HTMLElement>('.demo-banner');
+    if (has && untouchedExample(state)) {
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.className = 'demo-banner';
+        banner.innerHTML = '<span>Showing demo text (an untouched example).</span><button type="button" class="btn quiet small" data-clear-demo>Clear demo text</button>';
+        wordsEl?.parentElement?.insertBefore(banner, wordsEl);
+      }
+    } else banner?.remove();
+  }
   document.body.classList.toggle('has-words', has);
   lastGraph = graph(prepared);
   lastManifest = manifest(prepared);
@@ -440,6 +465,27 @@ function renderSteps(p: Prepared) {
   document.body.dataset['step'] = String(i + 1);
   document.body.dataset['view'] = state.view;
   const has = !!state.words.trim();
+  const wordsEl = document.getElementById('words') as HTMLTextAreaElement | null;
+  if (wordsEl) {
+    wordsEl.placeholder = has || state.releases.length ? '' : 'Describe what you want in plain words, or try an example below.';
+  }
+  const exBtn = document.getElementById('example');
+  if (exBtn) {
+    exBtn.classList.toggle('primary', !has);
+    exBtn.classList.toggle('quiet', has);
+  }
+  const wordsBox = document.getElementById('words-box');
+  if (wordsBox) {
+    let banner = wordsBox.querySelector<HTMLElement>('.demo-banner');
+    if (has && untouchedExample(state)) {
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.className = 'demo-banner';
+        banner.innerHTML = '<span>Showing demo text (an untouched example).</span><button type="button" class="btn quiet small" data-clear-demo>Clear demo text</button>';
+        wordsEl?.parentElement?.insertBefore(banner, wordsEl);
+      }
+    } else banner?.remove();
+  }
   const signed = isSigned(p);
   const released = s === 'released';
   if (!tab || (!has && tab !== 'words' && DEPT === 'intent')) tab = stageTab(p, s, signed);
@@ -497,6 +543,21 @@ function renderSteps(p: Prepared) {
 
 // ---------------------------------------------------------------- readings
 
+const SUGGESTED_MODELS: ReadonlyArray<{ id: string; label: string; recommended?: boolean }> = [
+  { id: 'claude', label: 'Claude (Anthropic)', recommended: true },
+  { id: 'gpt', label: 'GPT (OpenAI)', recommended: true },
+  { id: 'gemini', label: 'Gemini (Google)', recommended: true },
+  { id: 'deepseek', label: 'DeepSeek' },
+  { id: 'llama', label: 'Llama (Meta)' },
+];
+let selectedFamily = 'gemini';
+let railCollapsed = false;
+
+function setRailCollapsed(next: boolean) {
+  railCollapsed = next;
+  document.body.classList.toggle('rail-collapsed', railCollapsed);
+}
+
 function renderReadings(p: Prepared) {
   const items = state.readings.map((r, i) => {
     const c = checkReading(r);
@@ -505,7 +566,27 @@ function renderReadings(p: Prepared) {
   });
   $('readings').innerHTML = items.join('') || '<li class="note">No readings yet. Your words are checked by rule as you type; readings add what rules cannot.</li>';
   const families = new Set(state.readings.filter((r) => checkReading(r).ok).map((r) => (r as { family: string }).family));
-  if (p.unread.length && state.words.trim()) say('read-status', families.size === 1 ? 'One family has read this. Its reading shows as proposals for you to confirm; a second family turns agreement into fact.' : '');
+  const metaEl = document.getElementById('readings-meta');
+  if (metaEl) {
+    metaEl.textContent = families.size >= 3
+      ? `${families.size} families read ✓ (3+ recommended met)`
+      : families.size >= 2
+        ? `${families.size} families read ✓ (2 min met; 3 recommended)`
+        : `${families.size} / 2 min (3 recommended)`;
+  }
+  const checklistEl = document.getElementById('model-checklist');
+  if (checklistEl) {
+    checklistEl.innerHTML = SUGGESTED_MODELS.map((m) => {
+      const done = families.has(m.id);
+      const badge = done
+        ? '<span class="done-badge">Read</span>'
+        : m.recommended
+          ? '<span class="rec-badge">Recommended</span>'
+          : '';
+      return `<li><label class="model-opt"><input type="checkbox" data-model-family="${esc(m.id)}" ${done ? 'checked' : ''}><span class="m-name">${esc(m.label)}</span>${badge}</label></li>`;
+    }).join('');
+  }
+  if (p.unread.length && state.words.trim()) say('read-status', families.size === 1 ? 'One family has read this. Its reading shows as proposals for you to confirm; add a second family (3 recommended) to turn agreement into fact.' : '');
 }
 
 // ---------------------------------------------------------------- redlines
@@ -901,12 +982,24 @@ function people(p: Prepared): string[] {
 
 function viewBody(p: Prepared, parts: string): string {
   const g = lastGraph!;
+  const railBtn = `<button type="button" class="btn quiet rail-collapse-btn" data-rail-toggle aria-pressed="${railCollapsed}" title="${railCollapsed ? 'Show left work panel' : 'Collapse left work panel'}">${railCollapsed ? '▶ Show panel' : '◀ Hide panel'}</button>`;
   const wide = `<button type="button" class="btn quiet wide-toggle" data-wide aria-pressed="${tab === 'sheet'}">${tab === 'sheet' ? `Back to ${TABS.find((x) => x.key === workTab)!.name.toLowerCase()}` : 'Full width'}</button>`;
-  const zoom = `${wide}<div class="zoom" role="group" aria-label="Zoom"><button type="button" class="btn quiet" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" class="btn quiet" data-zoom="0" aria-label="Fit to width, or full size">Fit</button><button type="button" class="btn quiet" data-zoom="1" aria-label="Zoom in">+</button></div>`;
+  const zoom = `${railBtn}${wide}<div class="zoom" role="group" aria-label="Zoom"><button type="button" class="btn quiet" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" class="btn quiet" data-zoom="0" aria-label="Fit to width, or full size">Fit</button><button type="button" class="btn quiet" data-zoom="1" aria-label="Zoom in">+</button></div>`;
   switch (state.view) {
     case 'map': {
+      const layout = state.mapLayout ?? 'topdown';
+      const vertical = layout !== 'wide';
+      const expanded = layout === 'compact' ? new Set<string>() : new Set(state.expanded);
+      const layoutTabs = ([
+        ['topdown', 'Top-down'],
+        ['wide', 'Wide'],
+        ['compact', 'Compact'],
+      ] as const)
+        .map(([k, label]) => `<button type="button" class="btn quiet small" data-map-layout="${k}" aria-pressed="${layout === k}">${label}</button>`)
+        .join('');
+      const mapBar = `<div class="rel-bar"><div class="rel-tabs" role="group" aria-label="Schematic layout">${layoutTabs}</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn quiet small" data-export-svg>Export SVG</button><button type="button" class="btn quiet small" data-export-md>Export Spec</button><button type="button" class="btn quiet small" data-export-json>Export JSON</button><button type="button" class="btn quiet small" data-map-fullscreen>Full screen</button></div></div>`;
       const legend = `<ul class="legend" aria-label="Key"><li><span class="lg solid"></span>yours</li><li><span class="lg dashed"></span>read from your words</li><li><span class="lg dotted"></span>a default</li><li><svg width="26" height="14" aria-hidden="true"><path class="cloud" d="M2 12a4 4 0 0 1 4-8a5 5 0 0 1 9 0a4 4 0 0 1 9 4"/></svg>open question</li><li><span class="mini-balloon">7</span>balloon</li>${['gauge', 'forbidden', 'ratchet', 'scenario', 'control'].map((k) => `<li>${icon(k)}${k === 'gauge' ? 'journey' : k === 'forbidden' ? 'never' : k}</li>`).join('')}</ul>`;
-      return `<div class="view-bar"><p class="view-lede">${narrow() ? 'Read down for how, up for why. Tap any box to see where it came from and what checks it.' : 'Read right to left for how, left to right for why. Select any box to see where it came from and what checks it; hover to trace its lines.'}</p>${zoom}</div>${legend}<div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${intentMap(g, { expanded: new Set(state.expanded), focus: null, vertical: narrow() })}</div>`;
+      return `<div class="view-bar"><p class="view-lede">${vertical ? 'Read down for how, up for why. Tap any box to see where it came from and what checks it.' : 'Read right to left for how, left to right for why. Select any box to see where it came from and what checks it; hover to trace its lines.'}</p>${zoom}</div>${mapBar}${legend}<div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${intentMap(g, { expanded, focus: null, vertical })}</div><dialog class="rel-modal" id="map-modal" aria-label="Intent map full screen"><div class="rel-modal-head"><strong>Intent map</strong><button type="button" class="btn quiet small" data-map-close>Close</button></div><div id="map-modal-body"></div></dialog>`;
     }
     case 'structure': {
       const valid = state.readings.filter((r) => checkReading(r).ok) as { family: string }[];
@@ -922,7 +1015,7 @@ function viewBody(p: Prepared, parts: string): string {
         questions: p.questions.length,
         suggested: suggestJourneys(p).filter((x) => !state.journeys.accepted.includes(x.id)).length,
       });
-      return `<div class="view-bar"><p class="view-lede">The parts of this intent, how many of each, and how they relate. One statement, many journeys; each part opens its list.</p>${zoom}</div><div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${datumStructure(es, null)}</div>`;
+      return `<div class="view-bar"><p class="view-lede">The parts of this intent, how many of each, and how they relate. One statement, many journeys; each part opens its list.</p>${zoom}</div>${relationshipView(es, state.relView ?? 'diagram', null)}<dialog class="rel-modal" id="rel-modal" aria-label="Relationship view full screen"><div class="rel-modal-head"><strong>Relationships</strong><button type="button" class="btn quiet small" data-rel-close>Close</button></div><div id="rel-modal-body"></div></dialog>`;
     }
     case 'plan':
       return inspectionPlan(g, suggestJourneys(p), new Set(state.journeys.accepted), state.planFilter, people(p));
@@ -1139,7 +1232,17 @@ function renderRelease(p: Prepared) {
   const eng = DEPT === 'engineering';
   panel.innerHTML = `<h2 id="h-release"><span class="proc" data-step="5">${eng ? 6 : 5}</span>${eng ? 'Release the package' : 'Sign it'}</h2>
 <p class="lede">${eng ? 'The release hands the product spec to manufacturing engineering: the schematic, the specification, the gauges in the factory’s own format, the control plan, working ranges and starting ratchets, pending tests, and the knowledge bundle. Manufacturing engineering builds the build package from it.' : 'Your signature says the schematic means what you mean. Product engineering then specifies it in full and releases the product spec.'}</p>
-${Object.keys(state.unsure).length ? `<p class="note">You were not sure about ${Object.keys(state.unsure).length} answer${Object.keys(state.unsure).length === 1 ? '' : 's'}; ${Object.keys(state.unsure).length === 1 ? 'it is' : 'they are'} released on the recommended answer and listed in Your answers so you can come back.</p>` : ''}
+${(() => {
+  const keys = Object.keys(state.unsure);
+  if (!keys.length) return '';
+  const items = keys.map((id) => {
+    const a = state.answers[id];
+    const said = a ? ([a.pick, ...(a.picks ?? []), a.yes ? 'Yes' : undefined, a.other].filter(Boolean).join(', ') || 'recommended') : 'recommended';
+    const q = (state.asked[id] ?? id).replace(/\s*Pick any it got right.*$/, '');
+    return `<li><span>${esc(q)} <strong>${esc(said)}</strong> <span class="state assumed">assumption</span></span><span class="a-acts"><button type="button" class="btn quiet small" data-confirm-assumption="${esc(id)}">Confirm</button><button type="button" class="btn quiet small" data-reject-assumption="${esc(id)}">Reject</button></span></li>`;
+  }).join('');
+  return `<section class="assumptions-review"><h3>Assumptions to confirm (${keys.length})</h3><p class="note">Answers taken on a suggestion are marked as assumptions until you confirm or reject them.</p><ul class="assumptions">${items}</ul></section>`;
+})()}
 ${ready ? '<p class="ok"><strong>Ready to release.</strong> Nothing that changes what gets built is open.</p>' : `<p class="todo"><strong>Not ready yet.</strong> You can still issue a draft revision to share or keep.</p><ol>${problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`}
 ${lastReview ? `<div class="bom-mini"><p><strong>Review: ${lastReview.overall} overall.</strong> ${lastReview.panel.map((x) => `${esc(x.name)} ${x.grade}`).join(', ')}; ${lastReview.people.map((x) => `${esc(x.name)} ${x.grade}`).join(', ')}.</p><button class="btn" type="button" data-view="review">Open the review</button></div>` : ''}
 ${(() => {
@@ -1497,23 +1600,29 @@ function wire() {
       return;
     }
     if (t.dataset['takeAll'] !== undefined && prepared) {
-      // One tap settles every open question of this kind on its own recommendation: each is still the person's act.
+      // One tap settles every open question of this kind on its recommendation, marked as an assumption to confirm on Sign.
       const kin = prepared.questions.filter((q) => familyOf(q) === t.dataset['takeAll'] && q.suggest?.picks.length);
       for (const q of kin) {
         state.answers[q.id] = { pick: q.suggest!.picks[0]! };
         state.asked[q.id] = q.text;
-        delete state.unsure[q.id];
+        state.unsure[q.id] = true;
       }
       scheduleSave();
       render(true);
-      say('redlines-status', `${kin.length} settled on the recommended answer. Change any of them under Settled.`);
+      say('redlines-status', `${kin.length} taken as assumptions. Confirm or reject them on the Sign tab.`);
       return;
     }
     if (t.dataset['take'] !== undefined && fsOf) {
       const want = t.dataset['take'];
       const yes = fsOf.querySelector<HTMLInputElement>(':scope > .opt input[value="__yes__"]');
       const pick = [...fsOf.querySelectorAll<HTMLInputElement>(':scope > .opt input[type=radio]')].find((i) => i.value === want) ?? yes;
+      const qId = fsOf.closest<HTMLElement>('.qcard')?.dataset['qid'] ?? pick?.name;
       pick?.click();
+      if (qId) {
+        state.unsure[qId] = true;
+        scheduleSave();
+        render(true);
+      }
       return;
     }
     if (t.dataset['gall'] !== undefined && fsOf) {
@@ -1594,10 +1703,107 @@ function wire() {
     e.preventDefault();
     o.click();
   });
+  $('release').addEventListener('click', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-confirm-assumption], [data-reject-assumption]');
+    if (!t) return;
+    const ca = t.dataset['confirmAssumption'];
+    if (ca) {
+      delete state.unsure[ca];
+      scheduleSave();
+      render();
+      return;
+    }
+    const ra = t.dataset['rejectAssumption'];
+    if (ra) {
+      delete state.unsure[ra];
+      delete state.answers[ra];
+      scheduleSave();
+      render();
+    }
+  });
   const onPick = (e: Event) => {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-not-quite], [data-node], [data-entity], [data-view], [data-file], [data-zoom], [data-journey], [data-add-first], [data-filter], [data-answer], [data-wide], [data-src], [data-baseline], [data-add-words], [data-record], [data-provided-remove], [data-comp-add]');
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-not-quite], [data-node], [data-entity], [data-view], [data-file], [data-zoom], [data-journey], [data-add-first], [data-filter], [data-answer], [data-wide], [data-rail-toggle], [data-src], [data-baseline], [data-add-words], [data-record], [data-provided-remove], [data-comp-add], [data-rel-view], [data-rel-fullscreen], [data-rel-close], [data-map-layout], [data-map-fullscreen], [data-map-close], [data-export-svg], [data-export-md], [data-export-json], [data-clear-demo]');
     if (!t || !prepared) return;
     const d = t.dataset;
+    if (d['railToggle'] !== undefined) {
+      setRailCollapsed(!railCollapsed);
+      render();
+      return;
+    }
+    const dl = (name: string, text: string, type: string) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type }));
+      a.download = name;
+      a.click();
+    };
+    if (d['exportSvg'] !== undefined) {
+      const svgEl = document.querySelector('#canvas svg');
+      if (svgEl) dl('intent-map.svg', svgEl.outerHTML, 'image/svg+xml');
+      return;
+    }
+    if (d['exportMd'] !== undefined) {
+      const md = lastFiles['schematic.md'] ?? lastFiles['intent.md'] ?? state.words;
+      dl('intent-spec.md', md, 'text/markdown');
+      return;
+    }
+    if (d['exportJson'] !== undefined) {
+      const js = lastFiles['datum.json'] ?? JSON.stringify({ prepared, files: lastFiles }, null, 2);
+      dl('intent-datum.json', js, 'application/json');
+      return;
+    }
+    if (d['clearDemo'] !== undefined) {
+      state.words = '';
+      state.readings = [];
+      state.answers = {};
+      state.unsure = {};
+      state.asked = {};
+      state.skipped = [];
+      state.signed = null;
+      scheduleSave();
+      render();
+      ($('words') as HTMLTextAreaElement).focus();
+      return;
+    }
+    if (d['mapLayout'] !== undefined) {
+      state.mapLayout = d['mapLayout'] as 'topdown' | 'wide' | 'compact';
+      scheduleSave();
+      render();
+      return;
+    }
+    if (d['mapFullscreen'] !== undefined) {
+      const modal = document.getElementById('map-modal') as HTMLDialogElement | null;
+      const body = document.getElementById('map-modal-body');
+      const src = document.querySelector('#view .canvas');
+      if (modal && body && src) {
+        body.innerHTML = src.outerHTML;
+        modal.showModal?.();
+      }
+      return;
+    }
+    if (d['mapClose'] !== undefined) {
+      (document.getElementById('map-modal') as HTMLDialogElement | null)?.close?.();
+      return;
+    }
+    if (d['relView'] !== undefined) {
+      state.relView = d['relView'] as RelViewMode;
+      scheduleSave();
+      render();
+      return;
+    }
+    if (d['relFullscreen'] !== undefined) {
+      const modal = document.getElementById('rel-modal') as HTMLDialogElement | null;
+      const body = document.getElementById('rel-modal-body');
+      const src = document.querySelector('#view .canvas, #view .rel-view-body');
+      if (modal && body && src) {
+        body.innerHTML = src.outerHTML;
+        modal.showModal?.();
+      }
+      return;
+    }
+    if (d['relClose'] !== undefined) {
+      (document.getElementById('rel-modal') as HTMLDialogElement | null)?.close?.();
+      return;
+    }
     if (d['compAdd'] !== undefined) {
       state.options = { ...state.options, compliance: [...new Set([...(state.options.compliance ?? []), d['compAdd']!])] };
       scheduleSave();
@@ -1716,6 +1922,9 @@ function wire() {
     }
   };
   $('sheet').addEventListener('click', onPick);
+  $('words-box')?.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-clear-demo]')) onPick(e);
+  });
   $('sheet').addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
     if (t.dataset['tune']) {
@@ -1851,11 +2060,40 @@ function wire() {
     scheduleSave();
     render();
   });
+  document.getElementById('rail-collapse')?.addEventListener('click', () => {
+    setRailCollapsed(true);
+    render();
+  });
+  document.getElementById('model-checklist')?.addEventListener('change', (e) => {
+    const input = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-model-family]');
+    if (!input) return;
+    const fam = input.dataset['modelFamily'];
+    if (!fam) return;
+    if (!input.checked) {
+      state.readings = state.readings.filter((r) => (r as { family?: string }).family !== fam);
+      scheduleSave();
+      render();
+      say('read-status', `Removed reading from ${fam}.`);
+      return;
+    }
+    if (fam === 'claude' && !document.getElementById('read-claude')?.hasAttribute('hidden')) {
+      void readWithClaude();
+      return;
+    }
+    selectedFamily = fam;
+    const details = document.getElementById('other-reading-details') as HTMLDetailsElement | null;
+    if (details) details.open = true;
+    const copyBtn = document.getElementById('copy-prompt');
+    if (copyBtn) copyBtn.textContent = `Copy request for ${fam}`;
+    const pasteBox = document.getElementById('paste-reading') as HTMLTextAreaElement | null;
+    if (pasteBox) pasteBox.placeholder = `{"family": "${fam}", ...}`;
+    say('read-status', `Selected ${fam}. Click "Copy request for ${fam}", run it in ${fam}, and paste its JSON answer below.`);
+  });
   $('copy-prompt').addEventListener('click', async () => {
     if (!prepared) return;
     try {
-      await navigator.clipboard.writeText(readingPrompt(prepared.model, 'the name of your model family, for example gemini'));
-      say('read-status', 'Copied. Paste it into another model, then paste its answer below.');
+      await navigator.clipboard.writeText(readingPrompt(prepared.model, selectedFamily));
+      say('read-status', `Copied request for ${selectedFamily}. Paste it into ${selectedFamily}, then paste its JSON answer below.`);
     } catch {
       say('read-status', 'Copying is not allowed here. Select the text in your words box instead.', true);
     }

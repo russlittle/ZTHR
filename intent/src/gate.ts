@@ -51,7 +51,7 @@ function panel(): HTMLElement {
 
 function show(title: string, text: string, action?: { label: string; run: () => void }, secondary?: { label: string; run: () => void }) {
   const el = panel();
-  el.innerHTML = `<div class="zgate-card"><h1>${esc(title)}</h1><p>${esc(text)}</p><div class="zgate-actions">${action ? `<button type="button" class="zgate-go" id="zgate-go">${esc(action.label)}</button>` : ''}${secondary ? `<button type="button" class="zgate-quiet" id="zgate-alt">${esc(secondary.label)}</button>` : ''}</div><p class="zgate-small">ZTHR is open source under Apache 2.0. The code is public on GitHub; this hosted copy is for invited people while it is being proved.</p></div>`;
+  el.innerHTML = `<div class="zgate-card"><h1>${esc(title)}</h1><p>${esc(text)}</p><div class="zgate-actions">${action ? `<button type="button" class="zgate-go" id="zgate-go">${esc(action.label)}</button>` : ''}${secondary ? `<button type="button" class="zgate-quiet" id="zgate-alt">${esc(secondary.label)}</button>` : ''}</div><p class="zgate-small">ZTHR is source-available under FSL-1.1-ALv2 (becomes Apache-2.0 after two years). The code is public on GitHub; this hosted copy is for invited people while it is being proved.</p></div>`;
   if (action) document.getElementById('zgate-go')!.addEventListener('click', action.run);
   if (secondary) document.getElementById('zgate-alt')!.addEventListener('click', secondary.run);
   (document.getElementById('zgate-go') ?? el).focus?.();

@@ -36,6 +36,7 @@ const PRESETS = {
 };
 
 const SKEPTIC_FAQ = [
+  { re: /how does (this|it|zthr) work|start here|what is zthr/i, reply: "ZTHR works in 4 steps: <strong>1) Charter &amp; Budget</strong> (set monthly cost limits &amp; check licenses), <strong>2) Signed Intent</strong> (turn plain English into a numbered checklist you approve), <strong>3) Governed Build</strong> (assemble pre-tested <code>FSL-1.1-ALv2</code> blocks while automated checks try to break them), and <strong>4) Live Verification</strong> (nothing ships until tested end-to-end on the real live site).<br><br><em>About this chat:</em> Answers are resolved locally in your browser against the 114-pattern registry—no account or external API call needed." },
   { re: /114|too many|heavy|bureaucra|complex/i, reply: "Human working memory struggles past 7 rules; machines do not. Under <strong>B26 (Zero-Fatigue Exhaustiveness)</strong> and <strong>P3 (Joint Fixture Satisfiability)</strong>, the plant enforces all 114 orthogonal checks while humans interact only with filtered department views and Disposable Probes (C5) for unproven ideas." },
   { re: /shoe ?box|2 devs|two people|google|magic|headcount/i, reply: "ZTHR explicitly rejects '2 devs in a shoebox running Google.' <strong>C6 (Step-Function Walls)</strong> compresses code labor while respecting real scaling walls in domain authority, Metrology, exception desks (C20), and 24/7 adversarial defense across 4 honest tiers." },
   { re: /metrology|qa|same thing/i, reply: "<strong>P1 (Separate Inspector From Calibration Lab)</strong> splits QA (runs locked gauges on builds) from Metrology (calibrates, runs Gage R&R P2, proves Joint Satisfiability P3, and executes fleet Calibration Recalls P4). Neither can self-certify." },
@@ -486,7 +487,6 @@ async function init() {
   roles.forEach((r) => roleSel.add(new Option(r, r)));
 
   document.getElementById("glossaryBody").innerHTML = STATE.eco.glossary.map((g) => `<tr><td><strong>${escHtml(g.term)}</strong></td><td class="mono">${escHtml(g.vol)}</td><td>${escHtml(g.def)}</td></tr>`).join("");
-  document.getElementById("xwalkBody").innerHTML = STATE.eco.v1_crosswalk.map((r) => `<tr><td class="mono">v1 ${escHtml(r.v1)}</td><td>${escHtml(r.v1_name)}</td><td class="mono">${escHtml(r.v2.join(", "))}</td><td class="mono">${escHtml(r.vol)}</td><td>${escHtml(r.note)}</td></tr>`).join("");
 
   renderL0();
   renderL1();
@@ -529,6 +529,15 @@ document.getElementById("schemFullBtn").addEventListener("click", () => {
   modal.showModal();
 });
 document.getElementById("schemModalClose").addEventListener("click", () => document.getElementById("schematicModal").close());
+document.getElementById("schemDownloadBtn")?.addEventListener("click", () => {
+  const svg = document.getElementById("plantSvg");
+  if (!svg) return;
+  const blob = new Blob([svg.outerHTML], { type: "image/svg+xml" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "zthr-factory-map.svg";
+  a.click();
+});
 
 ["patSearch", "patVol", "patRole", "patStage"].forEach((id) => document.getElementById(id).addEventListener("input", renderPatterns));
 document.getElementById("stage1QuickBtn").addEventListener("click", () => {
@@ -614,8 +623,6 @@ document.getElementById("mCopy").addEventListener("click", async () => {
   }
 });
 document.getElementById("mClose").addEventListener("click", () => document.getElementById("patModal").close());
-document.getElementById("openXwalkBtn").addEventListener("click", () => document.getElementById("xwalkModal").showModal());
-document.getElementById("xwalkClose").addEventListener("click", () => document.getElementById("xwalkModal").close());
 
 const drawer = document.getElementById("guideDrawer");
 document.getElementById("openGuideTop").addEventListener("click", () => drawer.classList.add("open"));
