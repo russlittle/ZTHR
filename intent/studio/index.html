@@ -96,7 +96,8 @@ body[data-tab=sheet] .col-work, body.rail-collapsed .col-work { display: none; }
 .model-opt .m-name { font-weight: 600; }
 .model-opt .rec-badge { margin-left: auto; font: 600 11px/1.2 var(--letter); color: var(--blue); }
 .model-opt .done-badge { margin-left: auto; font: 600 11px/1.2 var(--letter); color: var(--done); }
-.model-opt .m-rm { margin-left: 6px; padding: 0 4px; font-size: 12px; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+.model-opt .m-rm { margin-left: 6px; padding: 0 4px; font-size: 12px; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: none; }
+.model-opt .m-rm:hover { text-decoration: underline; color: var(--ink); }
 @media (max-width: 960px) { main.desk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "work" "sheet"; } .col-work { margin-bottom: 18px; } }
 .panel-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .panel-h h2 { margin: 0; }
@@ -140,9 +141,11 @@ button.link:hover { background: color-mix(in srgb, var(--sheet) 70%, transparent
 .panel .lede { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
 textarea.words { width: 100%; min-height: 220px; resize: vertical; border: 1px solid var(--field); border-radius: 8px; padding: 12px; background: transparent; line-height: 1.5; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-.btn { min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--field); background: transparent; cursor: pointer; font-weight: 600; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--field); background: transparent; cursor: pointer; font-weight: 600; text-decoration: none; color: inherit; }
 .btn.primary { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .btn.quiet { border-color: transparent; color: var(--blue); padding-inline: 8px; }
+.btn.quiet:hover { text-decoration: underline; text-underline-offset: 3px; }
+a:not(.btn):not(.wtab) { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
 .btn[disabled] { opacity: .55; cursor: not-allowed; }
 .btn.mic[aria-pressed=true] { border-color: var(--red); color: var(--red); }
 .drop { border: 2px dashed var(--rule); border-radius: 8px; padding: 10px 12px; color: var(--muted); font-size: 15px; margin-top: 10px; }
@@ -342,12 +345,12 @@ footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; m
 .assumptions li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
 .assumptions .a-acts { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 /* ---------- 3 additional intent visualizations: Board, Outline, Table ---------- */
-.mboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; padding: 12px; align-items: start; }
-.mb-col { border: 1px solid var(--rule); border-radius: 6px; background: color-mix(in srgb, var(--board) 25%, var(--sheet)); padding: 10px; display: grid; gap: 10px; }
+.mboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; }
+.mb-col { border: 1px solid var(--rule); border-radius: 6px; background: color-mix(in srgb, var(--board) 25%, var(--sheet)); padding: 12px; display: grid; gap: 10px; }
 .mb-col-h h3 { margin: 0; font: 600 16px/1.2 var(--letter); display: flex; align-items: center; justify-content: space-between; gap: 6px; border: 0; padding: 0; }
 .mb-col-h p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
 .mb-sec-h { margin: 0 0 6px; font: 600 12px/1.2 var(--letter); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-.mb-cards { display: grid; gap: 7px; }
+.mb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .mb-card { display: grid; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 5px; background: var(--sheet); color: var(--ink); font: inherit; cursor: pointer; }
 .mb-card:hover { border-color: var(--blue); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
 .mb-card.s-assumed { border-style: dashed; border-color: var(--blue); }
