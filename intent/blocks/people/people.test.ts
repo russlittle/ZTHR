@@ -77,7 +77,10 @@ test('apply refuses with the reason: a role, an area, a length, and what account
   await assert.rejects(p.apply(by, { op: 'invite', email: 'n@example.com', areas: ['cpl', 'payroll'] }), refused('payroll is not an area here'));
   await assert.rejects(p.apply(by, { op: 'invite', email: 'n@example.com', name: 'x'.repeat(321) }), refused('a name or address is at most 320 characters'));
   await assert.rejects(p.apply(by, { op: 'invite', email: `${'x'.repeat(309)}@example.com` }), refused('a name or address is at most 320 characters'));
-  assert.equal((await p.apply(by, { op: 'invite', email: `${'x'.repeat(308)}@example.com`, name: ` ${'y'.repeat(320)} ` })).mode, 'create', 'exactly the limit, after trimming');
+  const longest = `${'x'.repeat(64)}@${['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63), 'd'.repeat(57), 'com'].join('.')}`;
+  assert.equal(longest.length, 318, 'the longest address there is: 64 before @, 253 after');
+  assert.equal((await p.apply(by, { op: 'invite', email: longest, name: ` ${'y'.repeat(320)} ` })).mode, 'create', 'a name of exactly the limit, after trimming');
+  await assert.rejects(p.apply(by, { op: 'invite', email: `${'x'.repeat(65)}@example.com` }), refused('give an email address'), 'more than 64 before @ is no address');
   await assert.rejects(p.apply(by, { op: 'invite', email: 'not an address' }), refused('give an email address'));
   await assert.rejects(p.apply(by, { op: 'invite' }), refused('give an email address'));
   await assert.rejects(p.apply(by, { op: 'pause' }), refused('not a member here'));

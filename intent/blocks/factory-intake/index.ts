@@ -12,6 +12,7 @@
  * an answer "from Cheryl" means a reply that said it was from Cheryl.
  */
 import { isMixedScript, lookalikes, scriptsOf, textProblems } from '../unicode-text/index.ts';
+import { isTenantId } from '../tenant-model/index.ts';
 import { email as emailSchema, text as textSchema } from '../validate/index.ts';
 
 export type Kind = 'confirm' | 'choice' | 'choices' | 'text' | 'longtext' | 'files';
@@ -116,7 +117,8 @@ export const items = (def: IntakeDef): { readonly item: Item; readonly section: 
 /** Mistakes in a definition, before anyone sees it: each one a sentence. None means it is ready. */
 export function checkIntake(def: IntakeDef): string[] {
   const out: string[] = [];
-  if (!ID.test(def.id)) out.push(`the form id "${def.id}" must be lower case letters, digits and dashes`);
+  // A form's id also names what its receiver keeps for it (a quota holder): one rule for both (tenant-model).
+  if (!isTenantId(def.id)) out.push(`the form id "${def.id}" must be lower case letters, digits and dashes`);
   if (!Number.isInteger(def.version) || def.version < 1) out.push('the version must be a whole number from 1');
   if (!def.sections.length) out.push('there are no sections');
   const seen = new Set<string>();

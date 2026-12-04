@@ -24,7 +24,21 @@ flowchart LR
 | --- | --- |
 | `POST /v1/<form>/files?item=<id>&name=<name>` | Keeps one file after its checks; a file with signs of student details is refused (422, with the kinds found) unless sent with `x-confirm-no-student-details: yes` |
 | `POST /v1/<form>/submit` | Keeps a reply the definition accepts whose files were all received |
-| `GET /healthz` | Health |
+| `GET /health` | Readiness (health block): each store answers, and the revision serving; 503 when a store does not or while shutting down (not `/healthz`, which Cloud Run keeps for itself) |
+
+Only the listed pages may send (cors-cookies), every answer carries the API security headers (secheaders), an unexpected failure is logged as one redacted line with the request's trace (observe), and the settings are declared once (`src/settings.ts`, the config block):
+
+| Setting | Default | What it is |
+| --- | --- | --- |
+| `INTAKE_STORE` | `disk` | `gcs` (a Cloud Storage bucket) or `disk` (a local folder, for trying it out; refused in production) |
+| `INTAKE_BUCKET` | | The bucket, needed with `gcs` |
+| `INTAKE_DIR` | `/tmp/intake` | The folder, with `disk` |
+| `INTAKE_ORIGINS` | `https://zthr.ai` | The pages that may send here, comma separated; https only in production |
+| `INTAKE_PROXY_HOPS` | `1` | Proxies in front whose X-Forwarded-For entry is trusted |
+| `PORT` | `8080` | Where to listen |
+| `K_REVISION` | `local` | The revision serving; Cloud Run sets it |
+
+A missing, malformed or (with `NODE_ENV=production`) unsafe setting stops the receiver before it listens, naming the setting.
 
 Deploy from a cold Cloud Shell with `bash intake/deploy/cloudshell.sh`. Read what arrived into the workspace:
 

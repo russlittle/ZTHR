@@ -5,6 +5,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { clientIpByHops } from '../../intent/blocks/access-policy/index.ts';
 import type { Files } from './app.ts';
 import { authenticate, davError, header, json, send, statusOf, type Reply, type Req } from './http.ts';
 import { ocs, ocsRoute } from './ocs.ts';
@@ -22,16 +23,6 @@ export interface ServeOptions {
    * written by the client and is never trusted. With 0 the header is ignored and the connection's address is used.
    */
   readonly proxyHops?: number;
-}
-
-/** The address a request came from, as far as the deployment's own proxies vouch for it. */
-export function clientAddress(forwarded: string | undefined, socket: string | undefined, hops: number): string {
-  if (hops > 0 && forwarded) {
-    const list = forwarded.split(',').map((x) => x.trim()).filter(Boolean);
-    const at = list[list.length - hops];
-    if (at) return at;
-  }
-  return socket ?? '';
 }
 
 const READS = new Set(['GET', 'HEAD', 'PROPFIND', 'OPTIONS', 'REPORT']);
@@ -54,7 +45,7 @@ export function handler(files: Files, o: ServeOptions = {}) {
     }
     // The apps reach some endpoints with and without index.php; both mean the same.
     const path = url.pathname.replace(/^\/index\.php(?=\/(apps|ocs|s)\/)/, '');
-    const r: Req = { method: (raw.method ?? 'GET').toUpperCase(), url, path, headers, ip: clientAddress(headers['x-forwarded-for'], raw.socket.remoteAddress, o.proxyHops ?? 0), raw };
+    const r: Req = { method: (raw.method ?? 'GET').toUpperCase(), url, path, headers, ip: clientIpByHops(headers['x-forwarded-for'], raw.socket.remoteAddress ?? '', o.proxyHops ?? 0), raw };
     let out: Reply;
     try {
       out = await route(files, r, origin);
@@ -127,6 +118,8 @@ async function route(files: Files, r: Req, origin: string): Promise<Reply> {
 }
 
 export function serve(files: Files, port: number, o: ServeOptions = {}): Promise<Server> {
+  // A hop count that is not a whole number, 0 or more, stops the server here rather than failing every request.
+  clientIpByHops(undefined, '', o.proxyHops ?? 0);
   return new Promise((ok) => {
     const s = createServer(handler(files, o));
     s.requestTimeout = 0;

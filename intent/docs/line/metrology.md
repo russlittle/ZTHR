@@ -95,7 +95,7 @@ The 306 blocks calibrated so far, of 317:
 | `ratelimit` | not certified: 2 planted defects not rejected, and not ruled equivalent | 97.8% | 2 | 0 | 2026-11-29 |
 | `uploadsafe` | not certified: 3 planted defects not rejected, and not ruled equivalent | 99.0% | 3 | 0 | 2026-11-30 |
 | `validate` | not certified: 8 planted defects not rejected, and not ruled equivalent | 97.9% | 8 | 0 | 2026-11-29 |
-| `config` | not certified: 5 planted defects not rejected, and not ruled equivalent | 97.0% | 5 | 0 | 2026-11-29 |
+| `config` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-12-01 |
 | `observe` | not certified: 17 planted defects not rejected, and not ruled equivalent | 95.5% | 17 | 0 | 2026-11-29 |
 | `health` | not certified: 37 planted defects not rejected, and not ruled equivalent | 75.8% | 37 | 0 | 2026-11-29 |
 | `jobs` | not certified: 2 planted defects not rejected, and not ruled equivalent | 99.4% | 2 | 0 | 2026-11-29 |
@@ -104,7 +104,7 @@ The 306 blocks calibrated so far, of 317:
 | `rbac` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.5% | 3 | 0 | 2026-11-29 |
 | `secheaders` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.0% | 3 | 0 | 2026-11-29 |
 | `apikeys` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-29 |
-| `accounts` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
+| `accounts` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-12-01 |
 | `sessions` | not certified: 5 planted defects not rejected, and not ruled equivalent | 98.3% | 5 | 0 | 2026-11-29 |
 | `oidc` | not certified: 4 planted defects not rejected, and not ruled equivalent | 98.3% | 4 | 0 | 2026-11-29 |
 | `webhooks` | not certified: 7 planted defects not rejected, and not ruled equivalent | 97.4% | 7 | 0 | 2026-11-29 |
@@ -183,7 +183,7 @@ The 306 blocks calibrated so far, of 317:
 | `iam-policy` | not certified: 60 planted defects not rejected, and not ruled equivalent | 94.8% | 60 | 0 | 2026-11-29 |
 | `identity-brokering` | not certified: 87 planted defects not rejected, and not ruled equivalent | 81.1% | 87 | 0 | 2026-11-29 |
 | `columnar-agg` | not certified: 162 planted defects not rejected, and not ruled equivalent | 81.5% | 162 | 0 | 2026-11-29 |
-| `access-policy` | not certified: 34 planted defects not rejected, and not ruled equivalent | 96.6% | 34 | 0 | 2026-11-29 |
+| `access-policy` | not certified: 34 planted defects not rejected, and not ruled equivalent | 96.7% | 34 | 0 | 2026-12-01 |
 | `email-threading` | not certified: 242 planted defects not rejected, and not ruled equivalent | 75.0% | 242 | 0 | 2026-11-29 |
 | `login-flows` | not certified: 189 planted defects not rejected, and not ruled equivalent | 77.7% | 189 | 0 | 2026-11-29 |
 | `stats-basic` | not certified: 308 planted defects not rejected, and not ruled equivalent | 78.0% | 308 | 0 | 2026-11-29 |
@@ -381,7 +381,7 @@ The 306 blocks calibrated so far, of 317:
 | `textfile` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
 | `docx-write` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
 | `factory-intake` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
-| `people` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
+| `people` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-12-01 |
 
 ### Control charts
 

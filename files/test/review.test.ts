@@ -400,3 +400,18 @@ test('a folder share with delete lets the files in it be deleted, and shows D on
     await s.close();
   }
 });
+
+test('behind a proxy, an entry that is not an address is not believed: the connection is', async () => {
+  const s = await start({ proxyHops: 1 });
+  const wrong = s.as('ana', 'not the password');
+  try {
+    let limited = false;
+    for (let i = 0; i < 15 && !limited; i++) {
+      const r = await wrong('/remote.php/dav/files/ana/', { method: 'PROPFIND', headers: { depth: '0', 'x-forwarded-for': `not-an-address-${i}` } });
+      limited = r.status === 429;
+    }
+    assert.ok(limited, 'a made-up entry per request does not escape the limit');
+  } finally {
+    await s.close();
+  }
+});

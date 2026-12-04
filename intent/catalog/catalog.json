@@ -4521,7 +4521,7 @@
       "name": "config",
       "purpose": "Typed settings and secrets by name, refusing to start when one is missing or unsafe, an inventory that never shows a value, rotation dates and drift",
       "requires": [],
-      "tests": 7,
+      "tests": 22,
       "home": "intent/blocks/config",
       "answers": [
         "typed settings and secrets by name",
@@ -5559,7 +5559,7 @@
         "sessions",
         "audit"
       ],
-      "tests": 46,
+      "tests": 104,
       "home": "intent/blocks/accounts",
       "answers": [
         "time-boxed act-as and break-glass that are recorded and announced",
@@ -17049,7 +17049,7 @@
       "name": "access-policy",
       "purpose": "Forward-auth rules: paths normalised and double encoding refused, hosts and address ranges, a guard on slow patterns, and every decision explained",
       "requires": [],
-      "tests": 51,
+      "tests": 52,
       "home": "intent/blocks/access-policy",
       "answers": [
         "forward-auth rules",
