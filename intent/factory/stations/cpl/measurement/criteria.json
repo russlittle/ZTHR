@@ -81,8 +81,8 @@
    "files": [
     {
      "test": "blocks/cmi5/cmi5.test.ts",
-     "sha256": "1b5fb6b35ccf549eadcdacd10b798f1d1754824b0a96bd97071c867789b567f8",
-     "length": 17268,
+     "sha256": "a963e0a50b1efb8133592cfa4b6a20d4c27af667179f693a46cc1a2fde6f8158",
+     "length": 16979,
      "names": [
       "the launch URL carries the cmi5 parameters",
       "a session follows the cmi5 rules and the unit is satisfied only per its moveOn",
@@ -116,8 +116,8 @@
    "files": [
     {
      "test": "blocks/console/console.test.ts",
-     "sha256": "2952f7a61c6c9e757e7d6684a08526eef785f5b2755394fe4a4d916f3134aa63",
-     "length": 40020,
+     "sha256": "7136b645c8e481a685756891511d88a1c7e41d38643219c6d7a026c1d7851e62",
+     "length": 39584,
      "names": [
       "each registry becomes a section of items with a status, a reason, a path and a permission",
       "the housekeeping console says when each chore last ran, what it did, what is due, and which silently stopped",
@@ -162,8 +162,8 @@
    "files": [
     {
      "test": "blocks/datagate/datagate.test.ts",
-     "sha256": "7a6eceb9144b0da2c0aad4908bbf2678ed9eb22a66a1f11838d225c6a9c4ce74",
-     "length": 3966,
+     "sha256": "b82118c790c0b0d9e427a7b3097ab3d005b610000d26087e4dabd95ab7061029",
+     "length": 3906,
      "names": [
       "the inventory groups by level and flags unclassified and under-classified fields",
       "the gate allows, masks or denies each field by destination, with the rule, and keeps evidence",
@@ -185,8 +185,8 @@
    "files": [
     {
      "test": "blocks/dav/dav.test.ts",
-     "sha256": "43d7e1bcdfea23d0c59b3140d032e2245b6dddaa30471ea4bacaf8b181289123",
-     "length": 26886,
+     "sha256": "1cedca3ef7081bc30c8193e540182283342a7271e56a1409f5d326e7ceafba08",
+     "length": 26456,
      "names": [
       "a PROPFIND body resolves prefixes to namespaces, whatever prefixes the client chose",
       "document type declarations are refused, so no external entity is ever read",
@@ -243,8 +243,8 @@
    "files": [
     {
      "test": "blocks/etl/etl.test.ts",
-     "sha256": "0752606ffa6bdeb9fdd50725802f5f732187b1ec6a32e7a03822e0cb1ad2a6bd",
-     "length": 39472,
+     "sha256": "e13085ba2a89a529040fb9e03bdaa2bc654a4e637a9041608973ec190aeb26b2",
+     "length": 38859,
      "names": [
       "extracts in pages, transforms, loads by id, and records lineage with rows in and out of every step",
       "loads are idempotent: a second run writes nothing that has not changed, and updates what has",
@@ -330,8 +330,8 @@
    "files": [
     {
      "test": "blocks/grants/grants.test.ts",
-     "sha256": "ef75a825dc8befdd59beef402ce1f4721e80eb8fb57fea90ebc03a0ee553f14d",
-     "length": 32436,
+     "sha256": "d1dff1c753e029e4051415946b85a27a399cf9a3f471f4940b1a7da1d20a01bd",
+     "length": 31911,
      "names": [
       "a grant can never give more than the giver has, and needs share permission to exist",
       "a file grant is cut to what a file can have",
@@ -429,8 +429,8 @@
    "files": [
     {
      "test": "blocks/jobs/jobs.test.ts",
-     "sha256": "5d033140d55fc8d284f6d248102f213bb534bf628df37af218ebdf885b806355",
-     "length": 22180,
+     "sha256": "b706127178910d9b58d1bca936af5f81a229657f05a5d783bb53385d4524e016",
+     "length": 21682,
      "names": [
       "a failing job retries with backoff, then waits as a dead letter until replayed after a fix",
       "a job with a key is enqueued once while it is pending",
@@ -471,8 +471,8 @@
    "files": [
     {
      "test": "blocks/objects/objects.test.ts",
-     "sha256": "11885e58e3d8ccbf50a990856ac2baf6d59d018d6770b10492457c1b90c2b90d",
-     "length": 5293,
+     "sha256": "7c41256d2a48b5721163bb37238a39b8ee42614a27655502f75f89e3b650177e",
+     "length": 5176,
      "names": [
       "Adler-32 matches the published value for \"Wikipedia\"",
       "a byte range is parsed as HTTP means it, and an impossible one is unsatisfiable",
@@ -493,8 +493,8 @@
    "files": [
     {
      "test": "blocks/observe/observe.test.ts",
-     "sha256": "8bbeb7fe42c92064704a9d48ba96a765bcfa6a66f7f414ff579a056d553e9a0f",
-     "length": 25091,
+     "sha256": "3536d8e23aaf1a1b09dc4f0ef03db023580d57dfe00745ad78d14a874c9547a8",
+     "length": 24634,
      "names": [
       "sensitive keys and secret-shaped values never reach a log line",
       "a trace follows a request through every step, and every line written inside carries it",
@@ -542,8 +542,8 @@
    "files": [
     {
      "test": "blocks/oidc/oidc.test.ts",
-     "sha256": "1c9e0db1568b7f0c5f9922f411ddfceaadbcf6743043e8889bba4812c6ff43de",
-     "length": 18290,
+     "sha256": "bc3694a96fb4c0d539fa83286a21872b4250acea440756c1b5717cfe48ef5774",
+     "length": 18030,
      "names": [
       "a sign-in link carries state, a nonce and a PKCE challenge that matches its verifier",
       "an ID token is believed only when signed by a published key, for this app, unexpired, answering this sign-in",
@@ -576,8 +576,8 @@
    "files": [
     {
      "test": "blocks/oracle/oracle.test.ts",
-     "sha256": "450825004a8b6e6a4d57f238574339b081e75154e28e9de3ac34c9af83880318",
-     "length": 23848,
+     "sha256": "8724cb490e6f33fdf3fcd734f2c5314fab105d880bd33e0338c8d41af5d11eb4",
+     "length": 23544,
      "names": [
       "the shape of a value is what is compared when its value rightly differs",
       "order, etags, ids and dates never show as differences; a real change always does",
@@ -639,8 +639,8 @@
    "files": [
     {
      "test": "blocks/privacy/privacy.test.ts",
-     "sha256": "fb6ed10f51c8025aea6f8772bc56cc4afc70508dafcbe9af04511fbbad41270c",
-     "length": 3756,
+     "sha256": "03d124eb072823e751017cd1e512df87eed4cb51eb5e7273bb8f50b18bc24f57",
+     "length": 3701,
      "names": [
       "the export holds every source, a manifest and a readable summary",
       "erasure reports what was removed, what was kept and why, and is complete only if every source succeeded",
@@ -659,8 +659,8 @@
    "files": [
     {
      "test": "blocks/ratelimit/ratelimit.test.ts",
-     "sha256": "e754f3befe70d95d4dae5aa9d1b9c16a587aa26c9d1caa916ecc7be5182192b5",
-     "length": 7733,
+     "sha256": "5a408678e1f9490a2a1e5a44c3b539f2ab80bea8ce2de00e7b9c09e5fc0cb5c7",
+     "length": 7538,
      "names": [
       "a bucket allows a burst, then refills at its rate, and says how long to wait",
       "a costly request takes more tokens",
@@ -689,8 +689,8 @@
    "files": [
     {
      "test": "blocks/rbac/rbac.test.ts",
-     "sha256": "f316c7eaaf695b847e1d7c8e8bbbf1ecdcadb64860a25d5869c6dd1da762b144",
-     "length": 14918,
+     "sha256": "29b426954d7853e997cdf96881780f7359001c950b2ce1e0bf6f56d1f473f6c8",
+     "length": 14731,
      "names": [
       "grants are narrowed by rules on the record, and inherited roles carry their grants",
       "a refusal wins over any grant",
@@ -842,8 +842,8 @@
    "files": [
     {
      "test": "blocks/sync/sync.test.ts",
-     "sha256": "dc59de885fc5919017c667dd476b5ae36a1657d2d844b52400ae3720c2e71195",
-     "length": 5116,
+     "sha256": "0b03523a5f1cb39bcba6d720e9c14a53b62e2f02f36326e3de4085a2cd321f60",
+     "length": 5006,
      "names": [
       "pulls in pages, pushes local changes, and our own pushes do not come back as changes",
       "a record changed on both sides is settled by the rule and reported; a failed push is retried next run",
@@ -955,8 +955,8 @@
    "files": [
     {
      "test": "blocks/upkeep/upkeep.test.ts",
-     "sha256": "1e43139e6f16f546ef308a04d5ad22b21a7a84efde73abc8fce646cafc2ff4bb",
-     "length": 18559,
+     "sha256": "1ae6ca2627dc6b516c9b1e001c984009613645b920237d3a69f97f46cf17bed6",
+     "length": 18314,
      "names": [
       "versions compare numerically, with prereleases first",
       "dependencies get a verdict and a reason, worst first",
@@ -998,8 +998,8 @@
    "files": [
     {
      "test": "blocks/uploads/uploads.test.ts",
-     "sha256": "f99f677229aef9fbb8bcd19b1ddfc678aa98cc699d9f93178a3ccbe815274fbe",
-     "length": 26298,
+     "sha256": "0446cc6f5f92ca08f45eb9ffa9e0ecccbcf0f0b9c81bf65f5248d68cb333a364",
+     "length": 25802,
      "names": [
       "chunks sent out of order assemble in number order into one object, and the chunks are cleaned up",
       "a resend of a chunk replaces it, and the client can see what has arrived",
@@ -1052,8 +1052,8 @@
    "files": [
     {
      "test": "blocks/uploadsafe/uploadsafe.test.ts",
-     "sha256": "a97ba1e90e78434a545591200243c41e558fd6541b0a6426fec1d30c1231d850",
-     "length": 11289,
+     "sha256": "2a6ec603fb7359f7f384eb383f43224c9a980003a6d5873bd603884a8d95440a",
+     "length": 11126,
      "names": [
       "names a client on another system could not hold, or the server must never keep, are refused with a reason",
       "a policy can relax the Windows rules for a server only Unix clients use",
@@ -1087,8 +1087,8 @@
    "files": [
     {
      "test": "blocks/walkthrough/walkthrough.test.ts",
-     "sha256": "ebc1e2f0d04c6187c202ae7ad89d3ea8b7813107ed13d3ed75e0f63f8a35d854",
-     "length": 8586,
+     "sha256": "bdb43cc265dfb2c462456e0748dc1df99285af8989be936b2396b2a2e8828d2e",
+     "length": 8496,
      "names": [
       "each step shows what it does, what it claims, its balloon, why the app decided, and whether its evidence is current",
       "sign-off goes step by step, only on current evidence, and every refusal is kept with its reason",
@@ -1109,8 +1109,8 @@
    "files": [
     {
      "test": "blocks/accessibility-checks/accessibility-checks.test.ts",
-     "sha256": "d5f1c4fa7e3b84c75eaebffa0a889394a73fb3ce61bae002431535467de59f4c",
-     "length": 104761,
+     "sha256": "5c6a179679ea4e111074ca3e2968264ab8a6b883f0a91be35fe72fd4572d5e91",
+     "length": 103642,
      "names": [
       "contrast ratios match the WCAG definition at its known points",
       "colours read in every common form, and unknown ones are not guessed",
@@ -1195,8 +1195,8 @@
    "files": [
     {
      "test": "blocks/accounts/accounts.test.ts",
-     "sha256": "6d55daf95422ed3ac8adf001befac904512addc2df389ee424fa1490144776f8",
-     "length": 124994,
+     "sha256": "b0f706c0aa19439540e6876b1a2e9dc9466e24664a07c79bcdc86aca9d02dbcf",
+     "length": 123064,
      "names": [
       "sign-up sends a confirmation; a second sign-up with the same email reveals nothing",
       "a reset link works once, before it expires, and the request never says whether the email exists",
@@ -1316,8 +1316,8 @@
    "files": [
     {
      "test": "blocks/alert-rules/alert-rules.test.ts",
-     "sha256": "59ad0319676c89ce5c56d4845d5ea90d3983a9f43d45fa075a632a9d43a05aa1",
-     "length": 14743,
+     "sha256": "208725b57f59f789b8f40a04c630083e65896ffdb4ce0334f98db86241195e51",
+     "length": 14497,
      "names": [
       "matchers: all four operators, anchored patterns, and a missing label is the empty string",
       "matchers: nonsense, a bad pattern and an oversized pattern are refused with plain messages",
@@ -1353,8 +1353,8 @@
    "files": [
     {
      "test": "blocks/analytics/analytics.test.ts",
-     "sha256": "de82d0ac42912ecf8d8f078fecc10f8c7f47e07b7836825bf8546acd03c7e6c4",
-     "length": 3422,
+     "sha256": "a2454022f6b38487570bfe206d4d0fb5726d835195c9810806d0460b40001c9d",
+     "length": 3355,
      "names": [
       "nothing is kept without consent, ids are pseudonymous, and only allowed properties survive",
       "funnels count steps in order within a time limit, suppress small counts, and journeys show common paths",
@@ -1375,8 +1375,8 @@
    "files": [
     {
      "test": "blocks/apikeys/apikeys.test.ts",
-     "sha256": "6f06cb8caacbc90e97b99b4d4824d077bd7f750c30d1590e1a074b77b44b46ab",
-     "length": 8816,
+     "sha256": "04b1867a35ed5e8de7e910f84c9d055b4eedc71eb6024ecf77a606ed78e94695",
+     "length": 8654,
      "names": [
       "a key is shown once, kept as a hash, and allows only its scopes",
       "rotation overlaps, then the old key stops; revoked and expired keys stop at once",
@@ -1404,8 +1404,8 @@
    "files": [
     {
      "test": "blocks/assignment-rules/assignment-rules.test.ts",
-     "sha256": "dcbbc8790a72a9ed7c66b5ad29eb29320df1e53e5f8104d25e166df66e318a97",
-     "length": 11371,
+     "sha256": "3f0ca82aeefea895ec5cd3e61b62f6c55b5963cca854f5a9e40d37259c89ca8a",
+     "length": 11192,
      "names": [
       "round robin goes in id order, wraps, and skips whoever cannot take it",
       "every person passed over is listed with the reason",
@@ -1435,8 +1435,8 @@
    "files": [
     {
      "test": "blocks/audit/audit.test.ts",
-     "sha256": "658fa3ef5344699e8a1c675269339c4ada64f931acaba896738b30d2ca0bda9d",
-     "length": 19714,
+     "sha256": "b824d1cd288063cfb1bc631030ae500e34233ed6b51f2955d9eb11bac2081950",
+     "length": 19392,
      "names": [
       "entries chain, and the whole chain verifies",
       "changing, removing or reordering any entry is found, at the entry where it happened",
@@ -1473,8 +1473,8 @@
    "files": [
     {
      "test": "blocks/backups/backups.test.ts",
-     "sha256": "a7e3dc2dd8eb985c244dd0c73cc30e6975630426a281df49ff4c1b415d3c030a",
-     "length": 3317,
+     "sha256": "b78c0df9e047d4cc364be73a48539fe651c46c06b2a77feceb5122546ad85025",
+     "length": 3261,
      "names": [
       "a drill restores into scratch and proves every collection matches, within the target time",
       "a drill fails loudly when rows are lost, contents differ, the restore breaks, or it is too slow",
@@ -1494,8 +1494,8 @@
    "files": [
     {
      "test": "blocks/booking/booking.test.ts",
-     "sha256": "a5a611257496ae863a7b10014a457e020412902e40ec1abcef8f31252d239a36",
-     "length": 7405,
+     "sha256": "34fcc3bebd2ade1ed8df3e620e193c52e4b37d90c4dd1f43a3bb7f386b1303ce",
+     "length": 7308,
      "names": [
       "free time is inside local working hours and outside busy periods",
       "find a time across zones picks a slot everyone can make, kindest to their days",
@@ -1520,8 +1520,8 @@
    "files": [
     {
      "test": "blocks/cache/cache.test.ts",
-     "sha256": "a29662f2d7080f4b713d4a124afa024f0098af1272cee5992a621f61e0989ec6",
-     "length": 3196,
+     "sha256": "ae499e2cf83d1fb7b8c9316f5ae1b4c58420041315cc3a17d33082bbd8d21388",
+     "length": 3128,
      "names": [
       "a hundred callers at once cause one load; failures are not cached",
       "stale values are served while one refresh runs; expiry, tags and size limits drop entries",
@@ -1541,8 +1541,8 @@
    "files": [
     {
      "test": "blocks/change-feed/change-feed.test.ts",
-     "sha256": "46a1be091b4a3100b3e4b8ab8fc6106943cc82dd265af77c9113540887149865",
-     "length": 45050,
+     "sha256": "4e1a816c5742cf67e38d96a425acb2c061d13e776c97b21b5eca9ceecb027ab7",
+     "length": 44246,
      "names": [
       "captured changes get gapless, increasing sequence numbers and frozen rows",
       "an update that changes nothing is not a change; malformed changes are refused",
@@ -1617,8 +1617,8 @@
    "files": [
     {
      "test": "blocks/config/config.test.ts",
-     "sha256": "5d3bb4400a75d56fe622f1e32f392b18e5cf88d96653785fb8156f90f05e0c4d",
-     "length": 13423,
+     "sha256": "546d27df9797f4bf24951430d1c89e7ee743ce823359a0fe17b4fffd4f6c2f9e",
+     "length": 13217,
      "names": [
       "settings are read and typed, secrets come from the secret source, and defaults apply",
       "the service refuses to start, listing every problem at once, and never echoes a secret",
@@ -1656,8 +1656,8 @@
    "files": [
     {
      "test": "blocks/conflicts/conflicts.test.ts",
-     "sha256": "d5dcc9fd5273e922e7fcf0a025afe122215b1956088e67a9e758fc3dfa5d4f84",
-     "length": 1813,
+     "sha256": "29f95d6cfb250bfdffbef31ed0b9eede356e05c8ba2e1f7b35fcb5895acf6643",
+     "length": 1774,
      "names": [
       "a save from the current version goes straight through",
       "edits to different fields merge, and nothing anyone changed is lost",
@@ -1678,8 +1678,8 @@
    "files": [
     {
      "test": "blocks/consent/consent.test.ts",
-     "sha256": "19e75162598b6a7a11181955a82b351adc2617cbc955125cc1f23f38f626a561",
-     "length": 3169,
+     "sha256": "4b16963faea8456e648d07132aaf1dec75014d296dfedbe500b3c84cad94c1af",
+     "length": 3126,
      "names": [
       "agreement is by version; a new version needing agreement makes it due again",
       "withdrawing is a new record, as easy as giving; required terms cannot be withdrawn piecemeal",
@@ -1698,8 +1698,8 @@
    "files": [
     {
      "test": "blocks/contact/contact.test.ts",
-     "sha256": "db2d240aa5fe2140166d238c3bcb05b8d3bf3a42b068cc16d527cef24b360b79",
-     "length": 20136,
+     "sha256": "3c175bbedabc2cbd872f4c8c60ea0c80756d60c59cca25fe224f264ecb86abd9",
+     "length": 19866,
      "names": [
       "names are kept as written, with a name to use and a sort key, never split by guesswork",
       "addresses format in their country’s order and postcodes are checked by country",
@@ -1735,8 +1735,8 @@
    "files": [
     {
      "test": "blocks/costmeter/costmeter.test.ts",
-     "sha256": "408fbdaef92795076498d0f9c2f803f0430bee824722093e3b63899fb2ea684c",
-     "length": 5954,
+     "sha256": "e5de3ae0ba751bd27d6ce110ab3dc0a36a3199793d14d1964701443112b6239e",
+     "length": 5871,
      "names": [
       "a bill line per meter, feature and tenant, free units first, exact for tiny rates",
       "budgets warn once at each step, a hard budget stops spending, and the forecast says early",
@@ -1758,8 +1758,8 @@
    "files": [
     {
      "test": "blocks/credential-vault/credential-vault.test.ts",
-     "sha256": "f8ab06c72bbc98691c0b3c65223584a4d3b6ec634c2bd64ee36ea1f616902846",
-     "length": 53734,
+     "sha256": "fd77f0c6d948982373c01defb2f8fbdc6db5bde60d92324d32f543b36386d363",
+     "length": 52927,
      "names": [
       "secrets are sealed at rest and bound to the credential",
       "type checks: required and unknown fields, names, host patterns",
@@ -1819,8 +1819,8 @@
    "files": [
     {
      "test": "blocks/crypto/crypto.test.ts",
-     "sha256": "7ae73868da5f18f5ac11f8997e32b9a30d1db36a3f37de7ec0109888673408d5",
-     "length": 6278,
+     "sha256": "8f08fbac30e583bf884887043938bd51ada09d2bf4e33dd930f80ca349321544",
+     "length": 6179,
      "names": [
       "sealed values open with the ring, only in the place they were sealed for",
       "keys rotate: new data under the new key, old data still opens, and re-sealing moves it over",
@@ -1846,8 +1846,8 @@
    "files": [
     {
      "test": "blocks/datagate/datagate.test.ts",
-     "sha256": "7a6eceb9144b0da2c0aad4908bbf2678ed9eb22a66a1f11838d225c6a9c4ce74",
-     "length": 3966,
+     "sha256": "b82118c790c0b0d9e427a7b3097ab3d005b610000d26087e4dabd95ab7061029",
+     "length": 3906,
      "names": [
       "the inventory groups by level and flags unclassified and under-classified fields",
       "the gate allows, masks or denies each field by destination, with the rule, and keeps evidence",
@@ -1869,8 +1869,8 @@
    "files": [
     {
      "test": "blocks/deidentify/deidentify.test.ts",
-     "sha256": "b92412c41a4d8c503202a6e15cf2f7a707299cf375b89174897696e1459d38cf",
-     "length": 17706,
+     "sha256": "be43399a87bcff91dcff2768200fb1a9e057643c7d7351d86b08080e39463191",
+     "length": 17462,
      "names": [
       "a known name goes in any case, with or without accents, spacing or hyphens, and as each of its parts",
       "letters that do not decompose, compatibility forms and combining marks are folded too",
@@ -1903,8 +1903,8 @@
    "files": [
     {
      "test": "blocks/devices/devices.test.ts",
-     "sha256": "086de6f73680d24692c355f20c17c055eb9421c61506f71e1c7c617871e6b4ca",
-     "length": 9832,
+     "sha256": "ee2ded97f55729cb9107617859151c97dd79c56ba08063b9c66efca736052cf5",
+     "length": 9616,
      "names": [
       "an app password signs in only its own user, and is kept only as a hash",
       "revoking one device leaves the others signed in",
@@ -1938,8 +1938,8 @@
    "files": [
     {
      "test": "blocks/dkim-sign/dkim-sign.test.ts",
-     "sha256": "2b93b7e640804af084de77b3b16901657f31acfe1590673a6cd7486892474c9b",
-     "length": 15161,
+     "sha256": "f9e958c9b280fd8c1d2d9d29932cbf23702e08264350de2bca5bc277850ae77a",
+     "length": 14945,
      "names": [
       "RFC 6376 section 3.4.5: the simple and relaxed body examples",
       "RFC 6376 section 3.4.5: the relaxed header example, and simple keeps headers as written",
@@ -1975,8 +1975,8 @@
    "files": [
     {
      "test": "blocks/docparse/docparse.test.ts",
-     "sha256": "c40e7169ecb857e46940458b7d2a4d12b654e58114f56d838a4d98df1644db7b",
-     "length": 32148,
+     "sha256": "ad430e1f2b4ca4397ae9de03ef105d3e072cdd6c66f708fde6e2979a5ac11c3e",
+     "length": 31701,
      "names": [
       "xlsx: reads back what the tabular block writes, and shared strings from other writers",
       "docx: paragraphs, headings, list items, tabs and entities",
@@ -2033,8 +2033,8 @@
    "files": [
     {
      "test": "blocks/document-seal/document-seal.test.ts",
-     "sha256": "6b8a89e00f2babe9ad8d9d7aa446a61273b1de7239990b9e1dfb2d5c2538699b",
-     "length": 36154,
+     "sha256": "2bdd3b9a44a7e8fee979491e494a096785e0cf30076a3893fb37223443ef85d3",
+     "length": 35626,
      "names": [
       "a seal records the document hash and size, signers in order of signing, and a hash over all of it",
       "the verification link carries a key derived from the seal; ids alone are not enough",
@@ -2086,8 +2086,8 @@
    "files": [
     {
      "test": "blocks/document-templates/document-templates.test.ts",
-     "sha256": "1fe128e1de6cd7fbd40c6b801fdf2efddd7cefdb14b839b89d4fddb6731a8779",
-     "length": 17329,
+     "sha256": "5006319c2781ba9e3b4517206548bbb1b82a48287c7caa361d1cc2a5f1405969",
+     "length": 17082,
      "names": [
       "merge syntax: pieces, filters with arguments, and an escaped brace",
       "filters format values the way the locale does",
@@ -2121,8 +2121,8 @@
    "files": [
     {
      "test": "blocks/docx-write/docx-write.test.ts",
-     "sha256": "565b18c20085e72cf51d288ca3a5392c2ee79fa94c4f335bb4146f4520b80295",
-     "length": 18500,
+     "sha256": "e9115cd441d857da636cf1e95e33c7a18028e831ef6c14e8bfb3dc83319ae91e",
+     "length": 18306,
      "names": [
       "reads back through docparse: headings, paragraphs, lists, tables and fields",
       "the package: content types, relationships and every part",
@@ -2148,8 +2148,8 @@
    "files": [
     {
      "test": "blocks/drafts/drafts.test.ts",
-     "sha256": "9d647d9ed73b0d84c254675a3db00dafb48a08dc737beb27f410e5f1edea69bf",
-     "length": 3197,
+     "sha256": "1d72fde6b6a03dc6492f2e9ebbad97867dcfe853e7eab6a5b8beabf9ca10bac3",
+     "length": 3129,
      "names": [
       "typing is kept, with snapshots no closer than the gap, and an earlier one can come back",
       "resuming says when someone else saved in the meantime, and what changed",
@@ -2206,8 +2206,8 @@
    "files": [
     {
      "test": "blocks/embeddings/embeddings.test.ts",
-     "sha256": "27f10afe966acfbaaeea7d02d84919b96b9a4d26f6bd0c9eec78f32a99676027",
-     "length": 15034,
+     "sha256": "64eab504642cbc0dd097cbc8e80f337adefcbec36938ef03dda9efc6b68b32cc",
+     "length": 14760,
      "names": [
       "the twin gives the same unit vector for the same text, close vectors for shared words, far for unrelated",
       "many texts are cut into provider calls of at most maxBatch, in order, and the answers come back in the order asked",
@@ -2238,8 +2238,8 @@
    "files": [
     {
      "test": "blocks/esign-envelope/esign-envelope.test.ts",
-     "sha256": "a9fbab946b9f5b32062a16cd6c1eee728111b26475a93d469f4df6d7055cd643",
-     "length": 26292,
+     "sha256": "8a315d129ae9a6b4dc7b1d65caea4c11e1b59d4476e96240821778b761f41458",
+     "length": 25867,
      "names": [
       "a draft is built from documents, signers and fields; every mistake is reported together",
       "sending is refused until the envelope is ready, and says everything that is missing",
@@ -2275,8 +2275,8 @@
    "files": [
     {
      "test": "blocks/exif-full/exif-full.test.ts",
-     "sha256": "2d4903c4b2943407f7e3e6b70637a3436f7c4f10d42fba5fe5a54361742d84cb",
-     "length": 109621,
+     "sha256": "0334d8b19d68ddcd3b39c6cb25fed473f7331339b758e6bed4145d35e103c4df",
+     "length": 108268,
      "names": [
       "a JPEG written by Pillow reads back to the values it was given",
       "little-endian and big-endian files with the same values read the same",
@@ -2356,8 +2356,8 @@
    "files": [
     {
      "test": "blocks/factoryreports/factoryreports.test.ts",
-     "sha256": "cf1ae6c093f417dc574bdf55788574da89aa31900cf47b25c5de040621fd1461",
-     "length": 44919,
+     "sha256": "4f0383c2974926c00dd31056f4d0feb973ff0a2fbfd46170d3ba230467ab01c9",
+     "length": 44382,
      "names": [
       "a feature report says who uses it, with small groups hidden, and whether its journeys complete within budget",
       "a feature with few people shows no breakdown at all, and a journey nobody walked is named",
@@ -2407,8 +2407,8 @@
    "files": [
     {
      "test": "blocks/fairness/fairness.test.ts",
-     "sha256": "b2c9fea34538fe44e00865152ea3ae41499eba690a3ab64123960069ac42fc11",
-     "length": 4770,
+     "sha256": "f4f13fbb5dc2ba66317e30847c8bc0a6365704fd8c630e4754cb5023a27e7894",
+     "length": 4687,
      "names": [
       "swaps are whole words, any case, applied together",
       "a score that ignores identity stays steady; one that reads it is caught, with how far it moved",
@@ -2432,8 +2432,8 @@
    "files": [
     {
      "test": "blocks/feedback/feedback.test.ts",
-     "sha256": "f741159ad8bfa1d9fb9fd9a284fdb3acf30dc2b4889ed6e3e0eaadd64fb8c9d2",
-     "length": 18850,
+     "sha256": "30e4c9245644ba01dcb91138244a34536b4b5aa24840f37c1f88af42bf600987",
+     "length": 18469,
      "names": [
       "reports keep the person’s words, redacted, with context; similar reports join one ticket",
       "the board puts overdue and severe first; a defect comes with evidence and a failing test to write",
@@ -2478,8 +2478,8 @@
    "files": [
     {
      "test": "blocks/flags/flags.test.ts",
-     "sha256": "050fc62ef5d13d59b8a9dbef504cf089cedc2726734f2972cb1b6ffb26363f6d",
-     "length": 3162,
+     "sha256": "f354b9c463398b2f2d1b5071bedaeba5fc49d753f796abed9790dd2f6181418b",
+     "length": 3118,
      "names": [
       "a percentage rollout is stable, close to its share, and raising it only adds people",
       "rules for people, groups and attributes; a kill switch wins; each answer says why",
@@ -2499,8 +2499,8 @@
    "files": [
     {
      "test": "blocks/fuzzy-match/fuzzy-match.test.ts",
-     "sha256": "3ecc6f922837c9fcb49d921e7ab2bb474cf9aa61d794f2f0102013c9bfc10fae",
-     "length": 30734,
+     "sha256": "1d3d27b8f30da9a32429ba9cc00c5b156ca4d8b3d21a5bbb51231f7a54696412",
+     "length": 30169,
      "names": [
       "Levenshtein: the textbook cases",
       "Levenshtein with a cut-off stops early and reports \"more than max\"",
@@ -2556,8 +2556,8 @@
    "files": [
     {
      "test": "blocks/grants/grants.test.ts",
-     "sha256": "ef75a825dc8befdd59beef402ce1f4721e80eb8fb57fea90ebc03a0ee553f14d",
-     "length": 32436,
+     "sha256": "d1dff1c753e029e4051415946b85a27a399cf9a3f471f4940b1a7da1d20a01bd",
+     "length": 31911,
      "names": [
       "a grant can never give more than the giver has, and needs share permission to exist",
       "a file grant is cut to what a file can have",
@@ -2612,8 +2612,8 @@
    "files": [
     {
      "test": "blocks/health/health.test.ts",
-     "sha256": "87a49d676521922e7574fbeffabb7c37995b1fe6900cbc9d14e79503d66145d3",
-     "length": 3250,
+     "sha256": "7e9c4baf6ea558fd9f998c86182d2788685662e44edadd325bbee31b7b81a139",
+     "length": 3184,
      "names": [
       "readiness: down when a critical dependency fails, degraded for the rest, and slow is a failure",
       "a shutdown stops new work, lets work in flight finish, and reports what it had to cut off",
@@ -2634,8 +2634,8 @@
    "files": [
     {
      "test": "blocks/history/history.test.ts",
-     "sha256": "a1c44967605bbd809557e011278a4d2398de84b275df60bcf898d3d6c12b4244",
-     "length": 2714,
+     "sha256": "34f4e1d4d2b996d665ca1f4edca64a4376c65e62ad1418c48be1f1800bc0daa8",
+     "length": 2665,
      "names": [
       "every version can be rebuilt and compared; only changed fields are kept",
       "undo is a new change, and refuses to lose a newer edit",
@@ -2655,8 +2655,8 @@
    "files": [
     {
      "test": "blocks/html-sanitize/html-sanitize.test.ts",
-     "sha256": "c085efc79f8c66fb1cdc6a39da8aecec80e3863a9add0caf67323e3af14c893b",
-     "length": 74292,
+     "sha256": "e85e36f14d87aa80934ec583f6ae6bcff099582b917464c7d823c6d53ad0cf1b",
+     "length": 73306,
      "names": [
       "allowed markup passes through unchanged and is canonical",
       "text is escaped, entities are normalised, and a stray < is just a character",
@@ -2745,8 +2745,8 @@
    "files": [
     {
      "test": "blocks/i18n/i18n.test.ts",
-     "sha256": "444542067573be347cec40fdc90ae19807f93ec43201ec47aece79beac379717",
-     "length": 12326,
+     "sha256": "7cbf9cdf165257cbf45064319b34ee132e6793a5154b6f598683493429eaa12e",
+     "length": 12107,
      "names": [
       "plurals follow each language, values are formatted for it, and fallbacks are reported",
       "the check lists missing keys, extras and the plural forms a language needs",
@@ -2783,8 +2783,8 @@
    "files": [
     {
      "test": "blocks/icalendar/icalendar.test.ts",
-     "sha256": "3b0998049af0f0e174df76ff174b8f6e60e92ca5b68249cdcf56f397de359242",
-     "length": 23039,
+     "sha256": "410051ec44a79d9f2d6e1b566d40fd6a7cbea46f0244be7af59c1ba7c9d9d8fa",
+     "length": 22762,
      "names": [
       "the RFC 5545 folding example unfolds to the original line and folds back the same way",
       "folding never splits a multi-byte character, and every folded line stays within 75 octets",
@@ -2825,8 +2825,8 @@
    "files": [
     {
      "test": "blocks/idempotency/idempotency.test.ts",
-     "sha256": "f5150dc58e4ecaba1e9a20759620640be82d07dc03334ec55a00f9ca2ad72896",
-     "length": 2062,
+     "sha256": "418ad266db3acecc9f4b1b02aa961c1451067717450946ce8bc1f1669a1fc6ee",
+     "length": 2021,
      "names": [
       "a repeat returns the first result and does not run again",
       "the same key with different content is refused",
@@ -2889,8 +2889,8 @@
    "files": [
     {
      "test": "blocks/jobs/jobs.test.ts",
-     "sha256": "5d033140d55fc8d284f6d248102f213bb534bf628df37af218ebdf885b806355",
-     "length": 22180,
+     "sha256": "b706127178910d9b58d1bca936af5f81a229657f05a5d783bb53385d4524e016",
+     "length": 21682,
      "names": [
       "a failing job retries with backoff, then waits as a dead letter until replayed after a fix",
       "a job with a key is enqueued once while it is pending",
@@ -2931,8 +2931,8 @@
    "files": [
     {
      "test": "blocks/leases/leases.test.ts",
-     "sha256": "c7bf05a47e6da333c4927b1900a1a78b17cb5ea3677d6fe889cc64a386a3fa2f",
-     "length": 2749,
+     "sha256": "dd27a7522d10489813c4cf6ff243e4e6cc3a5c8dbdf610a9b9f5d5f174d0acf2",
+     "length": 2686,
      "names": [
       "one holder at a time; the holder may change it, others are told who holds it",
       "a lease ends on its own, so a crashed holder never locks anyone out for good",
@@ -2954,8 +2954,8 @@
    "files": [
     {
      "test": "blocks/llm-provider/llm-provider.test.ts",
-     "sha256": "f4b15f25068bf719b009a714733e081915a8d2259eeeab0b716b7e7a304eee7b",
-     "length": 133100,
+     "sha256": "34e2d6420d023865326493ff8b4f754018d9329941c49df9fabd2ca161a9dcbf",
+     "length": 131523,
      "names": [
       "OpenAI request body: system, tools, tool calls and results, structured output, stream options",
       "OpenAI response: text, usage with cached tokens, finish reasons, tool calls",
@@ -3049,8 +3049,8 @@
    "files": [
     {
      "test": "blocks/loadsoak/loadsoak.test.ts",
-     "sha256": "ba5440091ad1e62e6e6c3f5e961bed9d6b584d49b1bf6a589809de8846c6bde4",
-     "length": 13206,
+     "sha256": "998810f8938767a1a5c2d308fd54f034dfe8974ea64c00e6f4fd95893ff76d27",
+     "length": 12970,
      "names": [
       "percentiles and thresholds",
       "load keeps the arrival rate even when the target is slow (open model)",
@@ -3086,8 +3086,8 @@
    "files": [
     {
      "test": "blocks/log-shipping/log-shipping.test.ts",
-     "sha256": "e006ee4d3ee96e2812766fba75ead4bcc808a2aa848625d0ccc14720e2abd0d9",
-     "length": 11319,
+     "sha256": "31951b85259ce02d381a355e2a7d552d056d2c035c071762acf615b479d16995",
+     "length": 11101,
      "names": [
       "a batch is due by count, by bytes and by age, not before",
       "flush sends in order, respects batch size, and counts sent",
@@ -3121,8 +3121,8 @@
    "files": [
     {
      "test": "blocks/mail-queue/mail-queue.test.ts",
-     "sha256": "5cd6f2be446b6a51018d41b71fb0a8409ec9b9895d6d21b87718039f6b83b123",
-     "length": 17607,
+     "sha256": "cd000ed67c426aebc109ce7f5927919635ce04381412159825644f04e5f0e9e9",
+     "length": 17325,
      "names": [
       "reply classification: delivered, throttled, greylisted, full, unknown user, policy, content, size",
       "the retry curve doubles from five minutes to the cap, with jitter within bounds",
@@ -3155,8 +3155,8 @@
    "files": [
     {
      "test": "blocks/migrations/migrations.test.ts",
-     "sha256": "e367ed462bc3b2c471447112094d6be4fd1777b68fdff7a1426d8646d9254b64",
-     "length": 7391,
+     "sha256": "090b0fa9f86f29e609ab700198d83d29ed77a6db746799fb592c01a66faed0d4",
+     "length": 7263,
      "names": [
       "runs pending migrations once, in order, verifies them, and records checksums",
       "an edited applied migration, a missing one, or one out of order is refused",
@@ -3179,8 +3179,8 @@
    "files": [
     {
      "test": "blocks/model-panel/model-panel.test.ts",
-     "sha256": "6bf09cdef78111e8c6276b21681a1f8d8cad8cbb8cb2cd898e74da7f964efe1e",
-     "length": 23109,
+     "sha256": "66943277b306df6734cdddd433b123031d8adeb071dd9c5a564b37335202242d",
+     "length": 22801,
      "names": [
       "three seats that agree give an agreed result with the median per criterion and every answer recorded",
       "every seat gets the same prompt, its hash, its own model and the round number",
@@ -3249,8 +3249,8 @@
    "files": [
     {
      "test": "blocks/notifications-inbox/notifications-inbox.test.ts",
-     "sha256": "47e329ec9f6e17492e847fe19ee7da49474fc6595e99b34fab64eebd9bf52cb9",
-     "length": 12384,
+     "sha256": "a2178b92486a5219b7cb123d87e1c51b36551710ff697437122aaf1c9b2f7e54",
+     "length": 12161,
      "names": [
       "an item is stored with cleaned text and appears in the list newest first",
       "markup is kept as text, never interpreted",
@@ -3280,8 +3280,8 @@
    "files": [
     {
      "test": "blocks/notify/notify.test.ts",
-     "sha256": "9d7771f558f934a620cc9641434bd36fea33a6c0e813ace452c787439fddf3fb",
-     "length": 9191,
+     "sha256": "fcba4fdff946bca75af7c932078b2a05a3a5b29bf5f3df09d0c4e18b160affb6",
+     "length": 9045,
      "names": [
       "templates escape values and refuse a missing one",
       "quiet hours in their own zone hold mail until morning; essential mail goes at once",
@@ -3308,8 +3308,8 @@
    "files": [
     {
      "test": "blocks/object-versioning/object-versioning.test.ts",
-     "sha256": "edb9c96dc8915927acf7f2e7e2009b1cd3487bd535e0c3f154ae6a5606195a2b",
-     "length": 19483,
+     "sha256": "c5af3522148afa6be5c3842555a6320e140539ffdb2415ae8ab7cb73b5ffe833",
+     "length": 19154,
      "names": [
       "unversioned: a write replaces, a delete deletes, and the bytes go with them",
       "enabled: every write is a version, reads default to the newest and can name any",
@@ -3341,8 +3341,8 @@
    "files": [
     {
      "test": "blocks/observe/observe.test.ts",
-     "sha256": "8bbeb7fe42c92064704a9d48ba96a765bcfa6a66f7f414ff579a056d553e9a0f",
-     "length": 25091,
+     "sha256": "3536d8e23aaf1a1b09dc4f0ef03db023580d57dfe00745ad78d14a874c9547a8",
+     "length": 24634,
      "names": [
       "sensitive keys and secret-shaped values never reach a log line",
       "a trace follows a request through every step, and every line written inside carries it",
@@ -3390,8 +3390,8 @@
    "files": [
     {
      "test": "blocks/ocr-plan/ocr-plan.test.ts",
-     "sha256": "2acf77a4045e0d33e0c96ff7d95005da3315dea166bf6604bd3e158167dc96bf",
-     "length": 10468,
+     "sha256": "f8898b42a30abf27ad59dbbe87e2b9d80a3568854307316f63cf1ba5a49c416e",
+     "length": 10301,
      "names": [
       "hOCR is read into lines, words, boxes and confidences, with entities decoded",
       "a word without confidence reads as zero and hOCR with no page is refused",
@@ -3424,8 +3424,8 @@
    "files": [
     {
      "test": "blocks/outbound/outbound.test.ts",
-     "sha256": "e5ec3d2973ee631f822266862c90d9a259879a786f20388a1f549e5df444102e",
-     "length": 47312,
+     "sha256": "aa8878353eaae45cd1de0012175d80aa1f359aca602943c2187314d86800f4e6",
+     "length": 46668,
      "names": [
       "a call to an allowed host for its declared purpose goes through and is recorded without query values",
       "a host not on the list, or a purpose not declared for it, is refused and recorded as refused",
@@ -3489,8 +3489,8 @@
    "files": [
     {
      "test": "blocks/paging/paging.test.ts",
-     "sha256": "a70fcd56b505db60339e5fc68361a0a4f9c87025d90b2d18ce2023d8587fc1d3",
-     "length": 4621,
+     "sha256": "86bb6b8628718b84dd0d297a4af8cef55e1a3f77ca3d4d8d131737e5eee4e099",
+     "length": 4549,
      "names": [
       "pages walk every row once, in a stable order, ties broken by id",
       "a row added before the cursor does not shift the next page",
@@ -3512,8 +3512,8 @@
    "files": [
     {
      "test": "blocks/pdf/pdf.test.ts",
-     "sha256": "0eecf971c1fd685b9ed71ae03679888de87287b281658f77471b8e74382eb4b3",
-     "length": 27934,
+     "sha256": "995ffb7e5c4552f9ea86a62602bc3f73082efa0cc18664113ff515eb9198e7ff",
+     "length": 27475,
      "names": [
       "wrapping respects the width, and long words are broken",
       "a well-formed PDF: every cross-reference offset points at its object, text is escaped, pages are numbered",
@@ -3562,8 +3562,8 @@
    "files": [
     {
      "test": "blocks/pdf-forms/pdf-forms.test.ts",
-     "sha256": "ef35716df281947707d754c5bc501e8138f1fa7330cdf36c5ad6c537c877ff96",
-     "length": 138807,
+     "sha256": "810efb18ba0bea1bfdc628ab779d01344d251c7339e3545915b9dbe3003b0ee4",
+     "length": 136911,
      "names": [
       "the form is read: types, flags, limits, options, and which page each widget is on",
       "filling text puts the value in the field and draws it, as an update after the original bytes",
@@ -3665,8 +3665,8 @@
    "files": [
     {
      "test": "blocks/pipeline/pipeline.test.ts",
-     "sha256": "06289843e04ddb27c903b3025ffa8ba7d6ef5dedffb8d4a9ba0965d56429d5c3",
-     "length": 3853,
+     "sha256": "6c59b78eafd46f96c5a4ea4e4a90a96cf990e0b927d68ed238194024f1a3399c",
+     "length": 3813,
      "names": [
       "where is my change: stage, state, what it waits for, what is next, and whether it is stuck",
       "flow measures: deploys a day, median lead time, change failure rate and time to restore",
@@ -3713,8 +3713,8 @@
    "files": [
     {
      "test": "blocks/privacy/privacy.test.ts",
-     "sha256": "fb6ed10f51c8025aea6f8772bc56cc4afc70508dafcbe9af04511fbbad41270c",
-     "length": 3756,
+     "sha256": "03d124eb072823e751017cd1e512df87eed4cb51eb5e7273bb8f50b18bc24f57",
+     "length": 3701,
      "names": [
       "the export holds every source, a manifest and a readable summary",
       "erasure reports what was removed, what was kept and why, and is complete only if every source succeeded",
@@ -3733,8 +3733,8 @@
    "files": [
     {
      "test": "blocks/prompt-store/prompt-store.test.ts",
-     "sha256": "de217bfbf91b187de930fd4b4849b4479ed10711853a8829c5a5cf4aa8c33ddc",
-     "length": 15887,
+     "sha256": "96cb8982a20af9ca620447a63f3b232efc5164bcd4e7ffdcdb48924e6b54d50d",
+     "length": 15643,
      "names": [
       "templates: variables, conditions with else, escaped braces; syntax errors are refused",
       "rendering checks values: unknown, required, type, length, allowed list; defaults fill in; lists become bullets",
@@ -3762,8 +3762,8 @@
    "files": [
     {
      "test": "blocks/pwa/pwa.test.ts",
-     "sha256": "de2df1e389362232398aa39d48b52b2b3e64f4e11d902f9810aebea924a149c2",
-     "length": 6387,
+     "sha256": "d86d6a71d8063f56babcc5e7625acf084a68b1020dd13df68a05dd2e44064b2c",
+     "length": 6294,
      "names": [
       "the manifest check lists what would stop installation",
       "the worker is valid JavaScript carrying the plan",
@@ -3785,8 +3785,8 @@
    "files": [
     {
      "test": "blocks/query/query.test.ts",
-     "sha256": "f5324ba83906cad49db2ab3cf948ffaae832fa02e6a8e9721d20635a72e819de",
-     "length": 18586,
+     "sha256": "63d574b92a1d3101bc88d654d871c21b60c6720a76b6f14b09397dcd62ba7185",
+     "length": 18298,
      "names": [
       "a query parses into a plan, runs, masks sensitive fields and is recorded",
       "writes do not exist, unknown names and wrong types are refused by name, and failures are recorded",
@@ -3824,8 +3824,8 @@
    "files": [
     {
      "test": "blocks/rag/rag.test.ts",
-     "sha256": "0a3cb6e110d1333c7c4d07b39fc14d68a3667e31186e22ae5c5b61bb0e437563",
-     "length": 62287,
+     "sha256": "6dd32962188012549a1656f474d1e7a476e84ca02a515566354151d32fbc1bec",
+     "length": 61371,
      "names": [
       "the hashing embedder is deterministic, unit length, and puts related text closer than unrelated",
       "reciprocal rank fusion adds 1/(60+rank) across rankings",
@@ -3904,8 +3904,8 @@
    "files": [
     {
      "test": "blocks/rbac/rbac.test.ts",
-     "sha256": "f316c7eaaf695b847e1d7c8e8bbbf1ecdcadb64860a25d5869c6dd1da762b144",
-     "length": 14918,
+     "sha256": "29b426954d7853e997cdf96881780f7359001c950b2ce1e0bf6f56d1f473f6c8",
+     "length": 14731,
      "names": [
       "grants are narrowed by rules on the record, and inherited roles carry their grants",
       "a refusal wins over any grant",
@@ -3936,8 +3936,8 @@
    "files": [
     {
      "test": "blocks/refdata/refdata.test.ts",
-     "sha256": "9923507cd7de41b3a999d3552749b3fa5f67609a9e6733ca61977d2d04784f37",
-     "length": 3538,
+     "sha256": "bb2cf3a0c79a0216f5fc84fec0b6c5348d8ac507ad0dbf24036dd2028c211555",
+     "length": 3498,
      "names": [
       "lookups are as of a day; retired codes still read and point to their replacement",
       "a new version that would orphan stored values is refused, with every reason",
@@ -3956,8 +3956,8 @@
    "files": [
     {
      "test": "blocks/reports/reports.test.ts",
-     "sha256": "8a6b6368f7c15688a71faefd2a9efb89bdd3cee1ed5ef434a3501e7f1088d069",
-     "length": 6565,
+     "sha256": "ef28dd2edc540b0148e3f518b360bc1988e9461007230050d9aef2ab71f97432",
+     "length": 6470,
      "names": [
       "group, measure, filter, sort, suppress small groups and total",
       "pivot with one dimension across",
@@ -3981,8 +3981,8 @@
    "files": [
     {
      "test": "blocks/resilience/resilience.test.ts",
-     "sha256": "e29d6f4cfceead36c94bdbe96203462986c0878046f40b9da054a0bf5b588025",
-     "length": 3024,
+     "sha256": "b41ee5a092dbe0d59a870762585e493f717743a1ca5905591f1e1d3c3ffc839f",
+     "length": 2965,
      "names": [
       "a call that does not answer in time is stopped, and told to stop",
       "retries are bounded, spread by jitter, and never retry what cannot succeed",
@@ -4002,8 +4002,8 @@
    "files": [
     {
      "test": "blocks/retention/retention.test.ts",
-     "sha256": "3133075796b86de8e9edd6bd6d908e3f09fa4628a23281943afd024f60095712",
-     "length": 8119,
+     "sha256": "dac605e8a92b502335a660eb32d695ad73791bd0a8193df5b52a8f08295fa805",
+     "length": 7984,
      "names": [
       "a record goes to the trash with everything that depends on it, and comes back the same way",
       "restore brings back only what went into the trash together",
@@ -4125,8 +4125,8 @@
    "files": [
     {
      "test": "blocks/saml/saml.test.ts",
-     "sha256": "1ab8c884684ea974cdf3d054f97db73e1175d7ae0cb26269a415b3e59a2df556",
-     "length": 76778,
+     "sha256": "8e5b51cfba39cc7f9d43e6017a1a238f31eef71e2968d72360f838b866d82c49",
+     "length": 75790,
      "names": [
       "happy path: signed assertion, facts come back, relay state is restored",
       "a signed Response alone is enough; both signed is reported as such",
@@ -4196,8 +4196,8 @@
    "files": [
     {
      "test": "blocks/scim/scim.test.ts",
-     "sha256": "b34059a1f0073d087ca8f7ea267e7e39bf847d96f839efbd66e3a0a8dcc7df54",
-     "length": 103823,
+     "sha256": "460c54e243b01ab1265f864dac38b1f0eadb838c390dd3f53a6f9f33ae3659cd",
+     "length": 102629,
      "names": [
       "filters: comparison operators, case-insensitive attribute names and strings, case-exact ids",
       "filters: presence, not, and/or precedence, parentheses, and ne over missing attributes",
@@ -4263,8 +4263,8 @@
    "files": [
     {
      "test": "blocks/search/search.test.ts",
-     "sha256": "720f21cc9d8e875b9dd313b2183f59b66ce73223d3b8d41a448c81f9cb03ac05",
-     "length": 21876,
+     "sha256": "723dcc42f3d56ae730f4d4a703f2a11f0cd98b08a41701858c50810718c836be",
+     "length": 21513,
      "names": [
       "folding and stemming",
       "title matches outrank body matches; accents and plurals match; nothing the person cannot see comes back",
@@ -4313,8 +4313,8 @@
    "files": [
     {
      "test": "blocks/secheaders/secheaders.test.ts",
-     "sha256": "a0f628eb3ccca044418857d321718fbb95b85ff22e09f9042de3a3f5f1ae1cc6",
-     "length": 11592,
+     "sha256": "e3baa5d5ce52a233b255d1b19e24017ae17125fab0a5179feff431a77b53349d",
+     "length": 11403,
      "names": [
       "a page gets a strict policy, a nonce for its inline scripts, and every powerful feature off unless asked",
       "a change must come from this site and carry its session’s token; reads always pass",
@@ -4346,8 +4346,8 @@
    "files": [
     {
      "test": "blocks/sessions/sessions.test.ts",
-     "sha256": "748d9648b6a603c64903ee16a931f27da83f2530067ea937531609e3ca2d44b5",
-     "length": 15282,
+     "sha256": "b5367dd0830790141dba16bdea14c2e4cc5ba2a97defde4571d5686a2dea5784",
+     "length": 14971,
      "names": [
       "RFC 6238 test vectors: the codes match the published values for SHA-1, SHA-256 and SHA-512",
       "a code is accepted one step either side for drift, and never twice",
@@ -4385,8 +4385,8 @@
    "files": [
     {
      "test": "blocks/signing-keys/signing-keys.test.ts",
-     "sha256": "f2e7d31468e7330ebe0062d450babdf061bd12e72cedc7998f57f5d5f9353227",
-     "length": 10521,
+     "sha256": "980fe3c0d28bacd636215af13f759f18885493f4c7792737f37a00d45163da27",
+     "length": 10323,
      "names": [
       "RFC 7638 section 3.1: the RSA example key has the published thumbprint",
       "RFC 8037 appendix A: the Ed25519 example key has the published thumbprint, and the published signature verifies",
@@ -4418,8 +4418,8 @@
    "files": [
     {
      "test": "blocks/sis-connector/sis-connector.test.ts",
-     "sha256": "2d5b9139fc9d299b24becbed99e539c576a6071eeeddb789a839483153d4fe20",
-     "length": 33746,
+     "sha256": "9211d814e0e14c11b9d8b5e0b47adf0a738840f0a9e343e256c7e6c367926db2",
+     "length": 33278,
      "names": [
       "an award goes out once as mapped JSON with its idempotency key, and the record id confirms it",
       "sending the same award again replays the receipt without a second call; different content under the key is refused",
@@ -4464,8 +4464,8 @@
    "files": [
     {
      "test": "blocks/sitemap/sitemap.test.ts",
-     "sha256": "92d6ad72f217d790a2e4f477807c9fc5512a26746b10fef77d0bdf11b61d692e",
-     "length": 15639,
+     "sha256": "c6253eb9ef05cf8f05d43cc23ca1297723881b04aa4447eaa0ec9ae70f24d41f",
+     "length": 15426,
      "names": [
       "head tags are complete, absolute and escaped, and JSON-LD cannot close its script",
       "the check finds what search engines would penalise; the sitemap lists only indexable public pages",
@@ -4496,8 +4496,8 @@
    "files": [
     {
      "test": "blocks/slo/slo.test.ts",
-     "sha256": "8feb1612b9a3e79fe9e9fd4f3670e76ae6610f050b3b362f6d21d2147019f926",
-     "length": 3435,
+     "sha256": "964665a9d879386a420a00e5fd824c629a7851b6a54c1801f145b88aff040bc6",
+     "length": 3382,
      "names": [
       "error budget and burn rate",
       "a short blip does not page; an outage seen in both windows does",
@@ -4518,8 +4518,8 @@
    "files": [
     {
      "test": "blocks/snapshot-restore/snapshot-restore.test.ts",
-     "sha256": "21ad78ddcf29169972e63a33d55995f8d887a7eb4a1a7bcb418c8fc57fdb98bf",
-     "length": 13017,
+     "sha256": "715f7502cf307247045b1e8807a1915b2a4c080be180b82b77d48bcd557c742a",
+     "length": 12826,
      "names": [
       "a snapshot keeps every row by key with its hash, and its collection hash is the backups block digest",
       "exclusions and omitted fields keep secrets and noise out of a snapshot",
@@ -4548,8 +4548,8 @@
    "files": [
     {
      "test": "blocks/status-pages/status-pages.test.ts",
-     "sha256": "2149a7e8e08c2e1452205ff901f626de329be493b94a279a24eb1cf6a57c82c9",
-     "length": 10199,
+     "sha256": "ab99c18ad8edc8e5ae3031ee7b79861b365b37977a19a6a35372886b36a1f0c1",
+     "length": 10029,
      "names": [
       "three failures in a row are down, one is degraded, and a pass after them clears it",
       "a slow newest answer is degraded",
@@ -4608,8 +4608,8 @@
    "files": [
     {
      "test": "blocks/surfaces/surfaces.test.ts",
-     "sha256": "fd2061cffeb61aa1ff8623c1085d85b4af8e61365a37ba1c9f3a0fa29228d1ff",
-     "length": 12708,
+     "sha256": "9db36ed9c2c48e8565584b5a097defb77c4e7112d56c11a236486b924a7f8571",
+     "length": 12543,
      "names": [
       "a screen without words for every state, or with a developer error message, is refused",
       "paths, explain, what’s new once per person, and the first-run checklist",
@@ -4638,8 +4638,8 @@
    "files": [
     {
      "test": "blocks/tabular/tabular.test.ts",
-     "sha256": "f61e4756d0681a5e18cf861d78e3484f2198d94e6125041640d1e3399b7dacd1",
-     "length": 27166,
+     "sha256": "8dd030a6570c2a2e3efade9c88bd8b511ff207a6dea9202d29bcac07a3ab84d7",
+     "length": 26776,
      "names": [
       "CSV round-trips RFC 4180 quoting, and defuses formulas on the way out",
       "an import suggests a mapping, keeps good rows, and quarantines bad ones with row numbers and reasons",
@@ -4689,8 +4689,8 @@
    "files": [
     {
      "test": "blocks/testdata/testdata.test.ts",
-     "sha256": "e1bd8d9240a8381449e83369c9699db73969864ed72184e2ed8609ddac722ce5",
-     "length": 10443,
+     "sha256": "d7670fb38ff3a5f85669d9d4c2a6aaae00384d8667a1b18c02a1a840dd6df1bb",
+     "length": 10237,
      "names": [
       "the same seed gives the same data; a different seed differs",
       "everything produced is in ranges reserved for fiction, and the guard spots real-looking values",
@@ -4721,8 +4721,8 @@
    "files": [
     {
      "test": "blocks/text-diff/text-diff.test.ts",
-     "sha256": "f0bab7c4e220e8b0578fc26386a0caf2b1222b832017c1d428de08dbb89a1f90",
-     "length": 16322,
+     "sha256": "1590c172ddac4ce6dd85e05b1c00d75168a8bd4b02309b576e1b9b0d6fdb3c50",
+     "length": 16073,
      "names": [
       "the example from Myers' paper has an edit distance of 5",
       "on random sequences the diff is minimal (as long as the LCS) and rebuilds both sides",
@@ -4754,8 +4754,8 @@
    "files": [
     {
      "test": "blocks/textfile/textfile.test.ts",
-     "sha256": "a13607dba17b48909db0e97bf9bc90bd2e994435141e216fc96245bd0a3d3df5",
-     "length": 22404,
+     "sha256": "99cf746c8602ea0d62dbb774076a5616fc82a2cf69cdae137fa42138a6f4819c",
+     "length": 22106,
      "names": [
       "the kind comes from the bytes, not the name",
       "plain text: encodings by byte-order mark, UTF-8 when valid, else Windows-1252; binary refused",
@@ -4787,8 +4787,8 @@
    "files": [
     {
      "test": "blocks/time/time.test.ts",
-     "sha256": "87b3835219b94ba9fa871d82f62e96517a13d5a4d5c7424f3d78225143b5c459",
-     "length": 19068,
+     "sha256": "91dccddac89f807fa99f9e9cbfafe14d5de577d2e717dc939e76486fe41b7ac4",
+     "length": 18830,
      "names": [
       "wall times become the right instants, across daylight-saving changes",
       "a weekly 9:00 stays at 9:00 local after the clocks change",
@@ -4835,8 +4835,8 @@
    "files": [
     {
      "test": "blocks/token-count/token-count.test.ts",
-     "sha256": "20d10cecb3d025582aa51a6d8c8a7c08f2be7d31b67c51690b4184ca49d40e8d",
-     "length": 34089,
+     "sha256": "0ef8646d4d1063c766ef3ccb4e28e6d2373399467bc6120444c49579c5fc4c34",
+     "length": 33551,
      "names": [
       "the byte bound is the UTF-8 length and no estimate exceeds it",
       "estimates for plain English land near four characters a token and grow with the text",
@@ -4899,8 +4899,8 @@
    "files": [
     {
      "test": "blocks/uat/uat.test.ts",
-     "sha256": "42381cd20c01449853953365dc94241f9acedb0e0506f40b98c179a4e7d80303",
-     "length": 4009,
+     "sha256": "9ef5f4b88acd26c294e5a3dda2ff18731c4e3cad5870990f147cce1a2510a2e5",
+     "length": 3950,
      "names": [
       "overrides apply to the tester alone, end on their own, show on a banner and are recorded",
       "production refuses every override; reasons, limits and roles are checked",
@@ -4952,8 +4952,8 @@
    "files": [
     {
      "test": "blocks/upkeep/upkeep.test.ts",
-     "sha256": "1e43139e6f16f546ef308a04d5ad22b21a7a84efde73abc8fce646cafc2ff4bb",
-     "length": 18559,
+     "sha256": "1ae6ca2627dc6b516c9b1e001c984009613645b920237d3a69f97f46cf17bed6",
+     "length": 18314,
      "names": [
       "versions compare numerically, with prereleases first",
       "dependencies get a verdict and a reason, worst first",
@@ -4995,8 +4995,8 @@
    "files": [
     {
      "test": "blocks/ux/ux.test.ts",
-     "sha256": "d1b358a65c930c8bd33923df4cbc7ee0858a0fdac357c83e1fa2a50b4ab18afa",
-     "length": 22437,
+     "sha256": "c192b90cbeda4e2711d69727e5aedafd4a19f27197e4461b011b8e96fd8fd778",
+     "length": 22159,
      "names": [
       "snooze lands where people mean, in their own zone",
       "bulk edits are previewed exactly, with unchanged and refused records apart",
@@ -5035,8 +5035,8 @@
    "files": [
     {
      "test": "blocks/validate/validate.test.ts",
-     "sha256": "08d07e1647b93a93cf118477a35f88b49a599c9d35b3e48a09a536bcca8587c6",
-     "length": 21831,
+     "sha256": "bc1930795289e29b739fd734836a74b56f8f0df176fd925148739fa2732d20d6",
+     "length": 21521,
      "names": [
       "a good input comes back cleaned and typed",
       "every problem is reported at once, each with its path and a message a person can act on",
@@ -5078,8 +5078,8 @@
    "files": [
     {
      "test": "blocks/vector-index/vector-index.test.ts",
-     "sha256": "122ad58a28e0b267cae539bc50678d19120f0a1c31a099b3de9954e7933ea292",
-     "length": 18356,
+     "sha256": "7546213041ae1958b880534c9c6870069aeb3d6274043375b86f327667a62f09",
+     "length": 18016,
      "names": [
       "flat search ranks by cosine similarity, dot product and Euclidean distance with the scores they define",
       "input is checked: dimension, finite numbers, zero vectors for cosine, ids, k, ef and metadata",
@@ -5110,8 +5110,8 @@
    "files": [
     {
      "test": "blocks/watchdog/watchdog.test.ts",
-     "sha256": "eae5e75f6f39e8401c79521c308a61c3867efe993f17b3c52ebb5a59c284d472",
-     "length": 1794,
+     "sha256": "7dc3cfd4464ac1377fbe4ff7d9a408c933d4e341a4ae553a7baf064d86105dab",
+     "length": 1767,
      "names": [
       "a healthy schedule raises nothing",
       "missed, overlong, failed, overlapping and never-run are each named",
@@ -5130,8 +5130,8 @@
    "files": [
     {
      "test": "blocks/webhooks/webhooks.test.ts",
-     "sha256": "2c2b41ec02595d14ad75247b0f2cffcdf70c5bd119d9267724a8aac091e52855",
-     "length": 28812,
+     "sha256": "756854232f4056e01d361ae1c195b9a836ac705b5b42927f1bc4d78d8f8c5ace",
+     "length": 28236,
      "names": [
       "an inbound webhook is believed only signed, recent and not seen before",
       "outbound: signed, retried with backoff, parked with the last answer, and replayed after a fix",
@@ -5179,8 +5179,8 @@
    "files": [
     {
      "test": "blocks/workflow/workflow.test.ts",
-     "sha256": "0ed511c2fd4537a3e061612faa19ecc12c4427ec3c7e0bb04df523a52a29d775",
-     "length": 3147,
+     "sha256": "1e764937d49431fb3dd1456bccaa894eea08f9deab0af252ab588f33ab645520",
+     "length": 3091,
      "names": [
       "a definition that could strand a record is refused when loaded",
       "guards explain, approvals need distinct people who did not ask, rejection needs a reason, and late steps escalate",
