@@ -73,6 +73,9 @@ header.top p { margin: 0; color: var(--muted); max-width: 78ch; }
 .doing-row .doing { margin: 0; font-weight: 600; flex: 1 1 360px; }
 .doing-row .doing .of { color: var(--blue); }
 .doing-row .btn { flex: none; }
+.next-act { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
+.next-hint { font-size: 12.5px; color: var(--muted); text-align: right; max-width: 34ch; line-height: 1.3; }
+@media (max-width: 700px) { .next-act { align-items: flex-start; } .next-hint { text-align: left; } }
 
 main.desk { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); grid-template-areas: "work sheet"; gap: 0 20px; padding: 14px max(4vw, 16px) 40px; align-items: start; }
 .col-work { grid-area: work; } .sheet { grid-area: sheet; }
@@ -727,12 +730,11 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
       <p class="status" id="words-status" role="status"></p>
     </section>
     <section class="panel" id="readings-box" role="tabpanel" aria-labelledby="h-read">
-      <div class="panel-h"><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings <span class="opt-tag" id="readings-opt-tag">Optional</span></h2><span class="words-meta" id="readings-meta"></span></div>
+      <div class="panel-h"><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings <span class="opt-tag" id="readings-opt-tag">Optional</span></h2><span class="words-meta" id="readings-meta" style="margin-left:auto;"></span><button class="info-icon" id="readings-help-btn" type="button" aria-label="What does Readings do?" title="What does Readings do?">i</button></div>
       <p class="lede" id="readings-lede">Your words are already parsed by built-in rules. Add external model readings only if you want extra cross-checking (2+ min, 3 recommended per Pattern B20).</p>
       <div class="row" style="margin-bottom:8px;">
         <button class="btn primary" id="read-claude" type="button" hidden>Read with Claude</button>
         <button class="btn" id="skip-readings" type="button" data-go="redlines">Skip to #3 Redlines →</button>
-        <button class="btn quiet" id="readings-help-btn" type="button">What does this do?</button>
       </div>
       <dialog class="help-modal" id="readings-help-modal" aria-labelledby="rh-title">
         <div class="rel-modal-head"><h3 id="rh-title">What Step 2 (Readings) does</h3><button type="button" class="btn quiet small" id="readings-help-close">Close</button></div>
