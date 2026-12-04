@@ -23,15 +23,14 @@ test('docs/registry/ecosystem.json stays single-source synced with registry/ecos
   assert.equal(eco.seams.length, 4);
 });
 
-test('greenfield docs/index.html enforces CSP external JS, Advocate proof, and legacy v1 archive', () => {
+test('greenfield docs/index.html enforces CSP external JS and Advocate proof', () => {
   const html = readFileSync(join(ROOT, 'docs', 'index.html'), 'utf8');
   assert.match(html, /src="\/assets\/zthr-v2\.js"/);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/, 'greenfield index.html must not contain inline scripts');
   assert.match(html, /href="\/reference\.html"/);
   assert.match(html, /href="\/advocate\.html"/);
-  assert.match(html, /href="\/legacy\/home-v1"/);
+  assert.match(html, /href="\/studentadvocate"/);
   assert.ok(existsSync(join(ROOT, 'docs', 'assets', 'zthr-v2.js')));
-  assert.ok(existsSync(join(ROOT, 'docs', 'legacy', 'home-v1', 'index.html')));
 });
 
 test('economics-estimator + brownfield-advisor consumer contract (B3)', () => {
