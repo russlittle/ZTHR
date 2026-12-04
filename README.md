@@ -24,7 +24,7 @@ ZTHR puts quality into the **environment around the AI** instead of relying on m
 ## Live Evidence, Reference App & Tools
 
 - **Web Front Door:** [zthr.ai](https://zthr.ai) (UAT preview: [zthr-ai--uat-iwz8px42.web.app](https://zthr-ai--uat-iwz8px42.web.app))
-- **Live Reference App & Evidence:** **Student Advocate** (`FSL-1.1-ALv2`, Apache-2.0 in 2 years) — [reference.zthr.ai](https://reference.zthr.ai) · [Evidence Map](docs/reference.html) · [Live App](docs/advocate.html) · [`reference-implementation` branch](https://github.com/russlittle/ZTHR/tree/reference-implementation)
+- **Live Reference App & Evidence:** **Student Advocate** (`FSL-1.1-ALv2`, Apache-2.0 in 2 years) — [Live App (`/studentadvocate`)](https://zthr.ai/studentadvocate) · [Evidence Map](docs/reference.html) · [App Preview](docs/advocate.html) · [`reference-implementation` branch](https://github.com/russlittle/ZTHR/tree/reference-implementation)
 - **Intent Studio (`/intent`):** Captures plain-English requirements into a numbered, signed schematic (`intent/studio/`).
 - **The Factory (`/plant`):** Tracks every station from Front Office and Engineering through Floor Build, QA, Rework, Metrology, Shipping, Fleet, and Night-Shift Maintenance (`intent/site/plant.html`).
 - **14 Plant-Area Papers:** Illustrated PDF handbooks and interactive 3-depth guides at [zthr.ai/papers/](https://zthr.ai/papers/) (`intent/papers/pdf/` & `docs/papers/`).
