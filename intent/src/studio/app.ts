@@ -572,6 +572,19 @@ function renderReadings(p: Prepared) {
   readingsEl.innerHTML = customItems.join('');
   readingsEl.hidden = customItems.length === 0;
   const families = new Set(state.readings.filter((r) => checkReading(r).ok).map((r) => (r as { family: string }).family));
+  const optTag = document.getElementById('readings-opt-tag');
+  if (optTag) optTag.textContent = p.unread.length ? `${p.unread.length} unclear` : 'Optional';
+  const ledeEl = document.getElementById('readings-lede');
+  if (ledeEl) {
+    ledeEl.textContent = p.unread.length
+      ? `${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'} couldn’t be parsed by built-in rules. This static page has no AI API keys, so copy the prompt below into an external model or skip to #3 Redlines.`
+      : 'Your words are already parsed by built-in rules — no AI reading is needed to build your plan. Add external model readings only for extra cross-checking (Pattern B20).';
+  }
+  const previewEl = document.getElementById('prompt-preview');
+  if (previewEl && prepared) {
+    previewEl.textContent = readingPrompt(prepared.model, selectedFamily).slice(0, 500) + '…';
+    previewEl.hidden = false;
+  }
   const metaEl = document.getElementById('readings-meta');
   if (metaEl) {
     metaEl.textContent = families.size >= 3
