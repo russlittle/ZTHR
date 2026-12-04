@@ -154,8 +154,11 @@
     .value-card {
       background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 24px;
       box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 8px;
+      color: var(--ink); text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s;
     }
+    .value-card:hover { border-color: var(--layout); box-shadow: var(--shadow-md); text-decoration: none; }
     .value-card p { margin: 0; font-size: 0.95rem; color: var(--ink-2); }
+    .value-cta { margin-top: auto; padding-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--layout); }
 
     /* Depth Switcher & 4-Step Story */
     .depth-bar {
@@ -355,21 +358,24 @@
       <span class="eyebrow">Why It Matters</span>
       <h2>What ZTHR actually solves for you</h2>
       <div class="value-grid">
-        <div class="value-card">
+        <a class="value-card" href="#workbench" data-open-wb="estimator">
           <span class="step-num">FOR DECISION MAKERS</span>
           <h3>Know what it costs and whether it works</h3>
           <p>Stop paying for surprise rewrites and hidden cloud bills. ZTHR budgets real monthly operating costs up front and requires live proof before launch.</p>
-        </div>
-        <div class="value-card">
+          <span class="value-cta">Open Cost Estimator &rarr;</span>
+        </a>
+        <a class="value-card" href="#studio-factory">
           <span class="step-num">FOR PRODUCT &amp; DOMAIN OWNERS</span>
           <h3>Sign off in plain English, not code</h3>
           <p>Turn rough ideas into a numbered checklist you understand and approve. The factory checks that the live app matches what you signed.</p>
-        </div>
-        <div class="value-card">
+          <span class="value-cta">See Intent Studio &amp; Factory &rarr;</span>
+        </a>
+        <a class="value-card" href="#workbench" data-open-wb="patterns">
           <span class="step-num">FOR ENGINEERING &amp; QA</span>
           <h3>Stop grading the AI's homework by hand</h3>
           <p>Assemble from pre-tested FSL-1.1-ALv2 (Apache-2.0 in 2 years) blocks, test the tests themselves with planted bugs, and keep an independent lab watching for drift.</p>
-        </div>
+          <span class="value-cta">Browse 114 Patterns &amp; Checks &rarr;</span>
+        </a>
       </div>
     </section>
 
