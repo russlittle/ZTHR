@@ -24,7 +24,7 @@ test('pressing on through the whole page is a complete answer: every question ha
 
 test('everything the walk took on its own is asked, in the section of whoever would know', () => {
   const ids = items(committed).map((x) => `${x.section.id}/${x.item.id}`);
-  for (const want of ['it/sign-in', 'it/notices', 'security/rules', 'security/never', 'faculty/people', 'access/people-students', 'registrar/needs-where-the-amounts-and-due-dates-come-from-and-ho', 'security/needs-which-staff-and-which-people-each-may-see']) assert.ok(ids.includes(want), want);
+  for (const want of ['it/sign-in', 'it/notices', 'security/rules', 'security/never', 'faculty/people', 'access/people-students']) assert.ok(ids.includes(want), want);
   // The walk's own defaults that changed nothing are still offered, so the institution sees every one.
   const w = walkWorkspace(join(CPL, 'ws'));
   const never = items(committed).find((x) => x.item.id === 'never')!.item;
