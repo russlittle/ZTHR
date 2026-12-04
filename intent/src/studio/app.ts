@@ -15,7 +15,7 @@ import { release } from '../release.ts';
 import { zip } from '../zip.ts';
 import { graph, type Graph } from '../graph.ts';
 import { suggestJourneys, type OwnJourney } from '../journeys.ts';
-import { buildView, specSheet, outcomesView, informationView, complianceView, operationsView, informationRollup, reviewView, type TrailStep, datumStructure, relationshipView, type RelViewMode, detail, entities, inspectionPlan, intentMap, lineDetail, releasePreview, icon } from './views.ts';
+import { buildView, specSheet, outcomesView, informationView, complianceView, operationsView, informationRollup, reviewView, type TrailStep, datumStructure, relationshipView, type RelViewMode, detail, entities, inspectionPlan, intentBoard, intentMap, intentOutline, intentTable, lineDetail, releasePreview, icon } from './views.ts';
 import { manifest, type Manifest, type Source } from '../manifest.ts';
 import { review, type Review } from '../review.ts';
 import type { Tune } from '../pipeline.ts';
@@ -89,7 +89,7 @@ interface State {
   wide: boolean;
   buildFilter: Source | 'all';
   /** Intent map layout: top-down by default so it is never half cut off, with wide and compact options. */
-  mapLayout?: 'topdown' | 'wide' | 'compact';
+  mapLayout?: 'board' | 'outline' | 'table' | 'topdown' | 'wide' | 'compact';
   /** Which relationship view is shown (diagram, matrix, or connections list). */
   relView?: RelViewMode;
   /** The record open on the Information view. */
@@ -502,7 +502,7 @@ function renderSteps(p: Prepared) {
       case 'words':
         return has ? { text: `${lines} line${lines === 1 ? '' : 's'}`, done: true } : { text: 'start here' };
       case 'readings':
-        return p.unread.length ? { text: `${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'} unread`, cls: 'red' } : { text: readings ? `${readings} reading${readings === 1 ? '' : 's'}` : 'read by rule', done: true };
+        return p.unread.length ? { text: `${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'} need${p.unread.length === 1 ? 's' : ''} AI review`, cls: 'red' } : { text: readings ? `${readings} AI reading${readings === 1 ? '' : 's'}` : 'parsed by rules', done: true };
       case 'redlines':
         return q ? { text: `${q} to settle`, cls: 'red' } : { text: 'all settled', cls: 'ok', done: true };
       case 'sheet':
@@ -531,7 +531,7 @@ function renderSteps(p: Prepared) {
       return released ? '<a class="btn primary" href="/process">Go on to manufacturing engineering</a>' : `<button type="button" class="btn primary" data-go="release" data-focus="issue">Release revision ${(last?.revision ?? 0) + 1}</button>`;
     }
     if (!has) return '<button type="button" class="btn primary" data-go="words" data-focus="example">Try an example</button>';
-    if (s === 'read') return `<button type="button" class="btn primary" data-go="readings" data-focus="read-claude">Read ${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'}</button>`;
+    if (s === 'read') return `<button type="button" class="btn primary" data-go="readings" data-focus="read-claude" title="Open Step 2 (Readings) so AI models can interpret sentences the automatic rules could not parse">Ask AI to review ${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'} →</button>`;
     if (s === 'questions') return `<button type="button" class="btn primary" data-go="redlines" data-focus="redlines">Answer ${q === 1 ? 'the last question' : `${q} questions`}</button>`;
     if (s === 'readback') return '<button type="button" class="btn primary" data-go="sign" data-focus="sign">Check and sign</button>';
     return '<a class="btn primary" href="/engineering">Go on to product engineering</a>';
@@ -544,49 +544,57 @@ function renderSteps(p: Prepared) {
 // ---------------------------------------------------------------- readings
 
 const SUGGESTED_MODELS: ReadonlyArray<{ id: string; label: string; recommended?: boolean }> = [
-  { id: 'claude', label: 'Claude (Anthropic)', recommended: true },
-  { id: 'gpt', label: 'GPT (OpenAI)', recommended: true },
-  { id: 'gemini', label: 'Gemini (Google)', recommended: true },
+  { id: 'claude', label: 'Claude', recommended: true },
+  { id: 'gpt', label: 'GPT', recommended: true },
+  { id: 'gemini', label: 'Gemini', recommended: true },
   { id: 'deepseek', label: 'DeepSeek' },
-  { id: 'llama', label: 'Llama (Meta)' },
+  { id: 'llama', label: 'Llama' },
 ];
+const SUGGESTED_IDS = new Set(SUGGESTED_MODELS.map((m) => m.id));
 let selectedFamily = 'gemini';
 let railCollapsed = false;
 
 function setRailCollapsed(next: boolean) {
   railCollapsed = next;
   document.body.classList.toggle('rail-collapsed', railCollapsed);
+  state.zoom = 0;
 }
 
 function renderReadings(p: Prepared) {
-  const items = state.readings.map((r, i) => {
-    const c = checkReading(r);
-    const fam = typeof r === 'object' && r !== null && typeof (r as { family?: unknown }).family === 'string' ? (r as { family: string }).family : 'unknown';
-    return `<li><span class="fam">${esc(fam)}</span>: ${c.ok ? 'read' : `not usable (${esc(c.problems.join('; '))})`} <button class="btn quiet" type="button" data-remove-reading="${i}">Remove</button></li>`;
-  });
-  $('readings').innerHTML = items.join('') || '<li class="note">No readings yet. Your words are checked by rule as you type; readings add what rules cannot.</li>';
+  const customItems = state.readings
+    .map((r, i) => ({ r, i, c: checkReading(r) }))
+    .filter(({ r, c }) => !c.ok || !SUGGESTED_IDS.has((r as { family?: string }).family ?? ''))
+    .map(({ r, i, c }) => {
+      const fam = typeof r === 'object' && r !== null && typeof (r as { family?: unknown }).family === 'string' ? (r as { family: string }).family : 'unknown';
+      return `<li><span class="fam">${esc(fam)}</span>: ${c.ok ? 'read' : `not usable (${esc(c.problems.join('; '))})`} <button class="btn quiet" type="button" data-remove-reading="${i}">Remove</button></li>`;
+    });
+  const readingsEl = $('readings');
+  readingsEl.innerHTML = customItems.join('');
+  readingsEl.hidden = customItems.length === 0;
   const families = new Set(state.readings.filter((r) => checkReading(r).ok).map((r) => (r as { family: string }).family));
   const metaEl = document.getElementById('readings-meta');
   if (metaEl) {
     metaEl.textContent = families.size >= 3
-      ? `${families.size} families read ✓ (3+ recommended met)`
+      ? `${families.size}/3 ✓`
       : families.size >= 2
-        ? `${families.size} families read ✓ (2 min met; 3 recommended)`
-        : `${families.size} / 2 min (3 recommended)`;
+        ? `${families.size}/3 (2 min ✓)`
+        : `${families.size}/3 (2 min)`;
   }
   const checklistEl = document.getElementById('model-checklist');
   if (checklistEl) {
     checklistEl.innerHTML = SUGGESTED_MODELS.map((m) => {
       const done = families.has(m.id);
-      const badge = done
-        ? '<span class="done-badge">Read</span>'
+      const target = !done && selectedFamily === m.id;
+      const idx = done ? state.readings.findIndex((r) => checkReading(r).ok && (r as { family: string }).family === m.id) : -1;
+      const right = done
+        ? `<span class="done-badge">Read</span>${idx >= 0 ? `<button class="m-rm" type="button" data-remove-reading="${idx}">Remove</button>` : ''}`
         : m.recommended
           ? '<span class="rec-badge">Recommended</span>'
           : '';
-      return `<li><label class="model-opt"><input type="checkbox" data-model-family="${esc(m.id)}" ${done ? 'checked' : ''}><span class="m-name">${esc(m.label)}</span>${badge}</label></li>`;
+      return `<li><label class="model-opt${done ? ' is-done' : target ? ' is-target' : ''}"><input type="checkbox" data-model-family="${esc(m.id)}" ${done ? 'checked' : ''}><span class="m-name">${esc(m.label)}</span>${right}</label></li>`;
     }).join('');
   }
-  if (p.unread.length && state.words.trim()) say('read-status', families.size === 1 ? 'One family has read this. Its reading shows as proposals for you to confirm; add a second family (3 recommended) to turn agreement into fact.' : '');
+  if (p.unread.length && state.words.trim()) say('read-status', families.size === 1 ? '1 family read. Add another (3 recommended) so agreement becomes fact.' : '');
 }
 
 // ---------------------------------------------------------------- redlines
@@ -920,8 +928,11 @@ function renderSheet(p: Prepared) {
     if (lastViewShown !== state.view) svg.classList.add('enter');
     const natural = Number(svg.getAttribute('width'));
     const room = (document.getElementById('canvas')?.clientWidth ?? natural) - 2;
-    const z = state.zoom === 0 ? Math.max(svg.classList.contains('vertical') ? 0.3 : 0.72, Math.min(1.25, room / natural)) : state.zoom;
-    svg.style.width = `${natural * z}px`;
+    const isVert = svg.classList.contains('vertical');
+    const z = state.zoom === 0
+      ? Math.max(isVert ? 0.65 : 0.72, room / natural)
+      : state.zoom;
+    svg.style.width = state.zoom === 0 ? '100%' : `${natural * z}px`;
     const label = document.querySelector('[data-zoom="0"]');
     if (label) label.textContent = state.zoom === 0 ? `Fit ${Math.round(z * 100)}%` : `${Math.round(z * 100)}%`;
   }
@@ -987,19 +998,40 @@ function viewBody(p: Prepared, parts: string): string {
   const zoom = `${railBtn}${wide}<div class="zoom" role="group" aria-label="Zoom"><button type="button" class="btn quiet" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" class="btn quiet" data-zoom="0" aria-label="Fit to width, or full size">Fit</button><button type="button" class="btn quiet" data-zoom="1" aria-label="Zoom in">+</button></div>`;
   switch (state.view) {
     case 'map': {
-      const layout = state.mapLayout ?? 'topdown';
+      const rawLayout = state.mapLayout ?? 'board';
+      const layout = rawLayout === 'compact' ? 'topdown' : rawLayout;
       const vertical = layout !== 'wide';
-      const expanded = layout === 'compact' ? new Set<string>() : new Set(state.expanded);
+      const expanded = new Set(state.expanded);
       const layoutTabs = ([
-        ['topdown', 'Top-down'],
-        ['wide', 'Wide'],
-        ['compact', 'Compact'],
+        ['board', 'Board'],
+        ['outline', 'Outline'],
+        ['table', 'Table'],
+        ['topdown', 'Top-down SVG'],
+        ['wide', 'Wide SVG'],
       ] as const)
         .map(([k, label]) => `<button type="button" class="btn quiet small" data-map-layout="${k}" aria-pressed="${layout === k}">${label}</button>`)
         .join('');
-      const mapBar = `<div class="rel-bar"><div class="rel-tabs" role="group" aria-label="Schematic layout">${layoutTabs}</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn quiet small" data-export-svg>Export SVG</button><button type="button" class="btn quiet small" data-export-md>Export Spec</button><button type="button" class="btn quiet small" data-export-json>Export JSON</button><button type="button" class="btn quiet small" data-map-fullscreen>Full screen</button></div></div>`;
+      const mapBar = `<div class="rel-bar"><div class="rel-tabs" role="group" aria-label="Visualization method">${layoutTabs}</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn quiet small" data-export-svg>Export SVG</button><button type="button" class="btn quiet small" data-export-md>Export Spec</button><button type="button" class="btn quiet small" data-export-json>Export JSON</button><button type="button" class="btn quiet small" data-map-fullscreen>Full screen</button></div></div>`;
+      const isSvg = layout === 'topdown' || layout === 'wide';
+      const controls = isSvg ? zoom : `${railBtn}${wide}`;
+      const body = layout === 'board'
+        ? intentBoard(g, expanded)
+        : layout === 'outline'
+          ? intentOutline(g)
+          : layout === 'table'
+            ? intentTable(g)
+            : intentMap(g, { expanded, focus: null, vertical });
+      const lede = layout === 'board'
+        ? 'All five lanes side by side. Tap any card to inspect where it came from and what checks it.'
+        : layout === 'outline'
+          ? 'Collapsible tree by lane and section. Tap any item to inspect or expand.'
+          : layout === 'table'
+            ? 'Structured matrix of every statement, lane, origin, and open question. Tap any row to inspect.'
+            : vertical
+              ? 'Top-down 3-column schematic. Tap any box to see where it came from and what checks it.'
+              : 'Read right to left for how, left to right for why. Select any box to see where it came from and what checks it; hover to trace its lines.';
       const legend = `<ul class="legend" aria-label="Key"><li><span class="lg solid"></span>yours</li><li><span class="lg dashed"></span>read from your words</li><li><span class="lg dotted"></span>a default</li><li><svg width="26" height="14" aria-hidden="true"><path class="cloud" d="M2 12a4 4 0 0 1 4-8a5 5 0 0 1 9 0a4 4 0 0 1 9 4"/></svg>open question</li><li><span class="mini-balloon">7</span>balloon</li>${['gauge', 'forbidden', 'ratchet', 'scenario', 'control'].map((k) => `<li>${icon(k)}${k === 'gauge' ? 'journey' : k === 'forbidden' ? 'never' : k}</li>`).join('')}</ul>`;
-      return `<div class="view-bar"><p class="view-lede">${vertical ? 'Read down for how, up for why. Tap any box to see where it came from and what checks it.' : 'Read right to left for how, left to right for why. Select any box to see where it came from and what checks it; hover to trace its lines.'}</p>${zoom}</div>${mapBar}${legend}<div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${intentMap(g, { expanded, focus: null, vertical })}</div><dialog class="rel-modal" id="map-modal" aria-label="Intent map full screen"><div class="rel-modal-head"><strong>Intent map</strong><button type="button" class="btn quiet small" data-map-close>Close</button></div><div id="map-modal-body"></div></dialog>`;
+      return `<div class="view-bar"><p class="view-lede">${lede}</p>${controls}</div>${mapBar}${legend}<div class="canvas" id="canvas" tabindex="-1" style="--z:${state.zoom}">${body}</div><dialog class="rel-modal" id="map-modal" aria-label="Intent map full screen"><div class="rel-modal-head"><strong>Intent map</strong><button type="button" class="btn quiet small" data-map-close>Close</button></div><div id="map-modal-body"></div></dialog>`;
     }
     case 'structure': {
       const valid = state.readings.filter((r) => checkReading(r).ok) as { family: string }[];
@@ -1737,8 +1769,9 @@ function wire() {
       a.click();
     };
     if (d['exportSvg'] !== undefined) {
-      const svgEl = document.querySelector('#canvas svg');
-      if (svgEl) dl('intent-map.svg', svgEl.outerHTML, 'image/svg+xml');
+      const svgText = document.querySelector('#canvas svg')?.outerHTML
+        ?? (lastGraph ? intentMap(lastGraph, { expanded: new Set(state.expanded), focus: null, vertical: true }) : '');
+      if (svgText) dl('intent-map.svg', svgText, 'image/svg+xml');
       return;
     }
     if (d['exportMd'] !== undefined) {
@@ -1765,7 +1798,8 @@ function wire() {
       return;
     }
     if (d['mapLayout'] !== undefined) {
-      state.mapLayout = d['mapLayout'] as 'topdown' | 'wide' | 'compact';
+      state.mapLayout = d['mapLayout'] as 'board' | 'outline' | 'table' | 'topdown' | 'wide';
+      state.zoom = 0;
       scheduleSave();
       render();
       return;
@@ -2064,22 +2098,34 @@ function wire() {
     setRailCollapsed(true);
     render();
   });
+  document.getElementById('model-checklist')?.addEventListener('click', (e) => {
+    const rm = (e.target as HTMLElement).closest<HTMLElement>('[data-remove-reading]');
+    if (!rm) return;
+    e.preventDefault();
+    state.readings.splice(Number(rm.dataset['removeReading']), 1);
+    scheduleSave();
+    render();
+  });
   document.getElementById('model-checklist')?.addEventListener('change', (e) => {
     const input = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-model-family]');
     if (!input) return;
     const fam = input.dataset['modelFamily'];
     if (!fam) return;
-    if (!input.checked) {
+    const alreadyDone = state.readings.some((r) => checkReading(r).ok && (r as { family?: string }).family === fam);
+    if (!input.checked && alreadyDone) {
       state.readings = state.readings.filter((r) => (r as { family?: string }).family !== fam);
       scheduleSave();
       render();
-      say('read-status', `Removed reading from ${fam}.`);
+      say('read-status', `Removed ${fam}.`);
       return;
     }
     if (fam === 'claude' && !document.getElementById('read-claude')?.hasAttribute('hidden')) {
+      input.checked = false;
       void readWithClaude();
       return;
     }
+    // Keep checkbox unchecked until JSON is actually added; highlight row as active target.
+    input.checked = false;
     selectedFamily = fam;
     const details = document.getElementById('other-reading-details') as HTMLDetailsElement | null;
     if (details) details.open = true;
@@ -2087,7 +2133,8 @@ function wire() {
     if (copyBtn) copyBtn.textContent = `Copy request for ${fam}`;
     const pasteBox = document.getElementById('paste-reading') as HTMLTextAreaElement | null;
     if (pasteBox) pasteBox.placeholder = `{"family": "${fam}", ...}`;
-    say('read-status', `Selected ${fam}. Click "Copy request for ${fam}", run it in ${fam}, and paste its JSON answer below.`);
+    render();
+    say('read-status', `Ready for ${fam}: click "Copy request for ${fam}" and paste its JSON below.`);
   });
   $('copy-prompt').addEventListener('click', async () => {
     if (!prepared) return;

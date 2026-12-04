@@ -134,6 +134,77 @@ export interface MapState {
   readonly vertical?: boolean;
 }
 
+export function intentBoard(g: Graph, expanded: ReadonlySet<string>): string {
+  const cols = LANES.map((lane) => {
+    const nodes = g.nodes.filter((n) => n.lane === lane.key);
+    if (!nodes.length) return '';
+    const sections = [...new Set(nodes.map(sectionOf))];
+    const secHtml = sections
+      .map((sec) => {
+        const ns = nodes.filter((n) => sectionOf(n) === sec);
+        const key = `group:${lane.key}:${sec}`;
+        const foldLimit = COLLAPSE[sec] ?? FOLD_AT;
+        const folded = sec && ns.length > foldLimit && !expanded.has(key);
+        const visible = folded ? ns.slice(0, foldLimit) : ns;
+        const cards = visible
+          .map((n) => {
+            const sup = n.statement?.supplied.kind;
+            const srcCls = sup === 'parse' ? 's-assumed' : sup === 'lexicon' || sup === 'derived' ? 's-default' : '';
+            const open = n.open.length ? `<span class="mb-open" title="${n.open.length} open question(s)">${n.open.length} open</span>` : '';
+            const bal = n.balloon ? `<span class="mb-bal">${n.balloon}</span>` : '';
+            return `<button type="button" class="mb-card ${srcCls}" data-node="${esc(n.id)}"><div class="mb-top">${bal}${icon(n.kind)}<span class="mb-sub">${esc(n.sub)}</span>${open}</div><div class="mb-lbl">${esc(n.label)}</div></button>`;
+          })
+          .join('');
+        const more = folded
+          ? `<button type="button" class="btn quiet small mb-more" data-node="${esc(key)}">Show all ${ns.length} (${ns.length - foldLimit} more)</button>`
+          : '';
+        return `<div class="mb-sec">${sec ? `<h4 class="mb-sec-h">${esc(SECTION[sec] ?? sec)} <span>(${ns.length})</span></h4>` : ''}<div class="mb-cards">${cards}${more}</div></div>`;
+      })
+      .join('');
+    return `<section class="mb-col"><header class="mb-col-h"><h3>${esc(lane.label)} <span class="tab-n">${nodes.length}</span></h3><p>${esc(lane.question)}</p></header>${secHtml}</section>`;
+  }).join('');
+  return `<div class="mboard" role="region" aria-label="Intent board by lane">${cols}</div>`;
+}
+
+export function intentOutline(g: Graph): string {
+  const lanes = LANES.map((lane) => {
+    const nodes = g.nodes.filter((n) => n.lane === lane.key);
+    if (!nodes.length) return '';
+    const sections = [...new Set(nodes.map(sectionOf))];
+    const secHtml = sections
+      .map((sec) => {
+        const ns = nodes.filter((n) => sectionOf(n) === sec);
+        const rows = ns
+          .map((n) => {
+            const sup = n.statement?.supplied.kind ?? 'author';
+            const open = n.open.length ? `<span class="mb-open">${n.open.length} open</span>` : '';
+            const bal = n.balloon ? `<span class="mb-bal">${n.balloon}</span>` : '';
+            return `<li><button type="button" class="mo-row" data-node="${esc(n.id)}">${bal}${icon(n.kind)}<span class="mo-lbl">${esc(n.label)}</span><span class="mo-meta">${esc(sup)}</span>${open}</button></li>`;
+          })
+          .join('');
+        return sec
+          ? `<details class="mo-sec" open><summary>${esc(SECTION[sec] ?? sec)} <span class="tab-n">${ns.length}</span></summary><ul class="mo-list">${rows}</ul></details>`
+          : `<ul class="mo-list">${rows}</ul>`;
+      })
+      .join('');
+    return `<details class="mo-lane" open><summary><strong>${esc(lane.label)}</strong> <span class="mo-q">${esc(lane.question)}</span> <span class="tab-n">${nodes.length}</span></summary>${secHtml}</details>`;
+  }).join('');
+  return `<div class="moutline" role="region" aria-label="Intent outline">${lanes}</div>`;
+}
+
+export function intentTable(g: Graph): string {
+  const laneLabel = new Map<Lane, string>(LANES.map((l) => [l.key, l.label]));
+  const rows = g.nodes
+    .map((n) => {
+      const sec = sectionOf(n);
+      const sup = n.statement?.supplied.kind ?? 'author';
+      const open = n.open.length ? `<span class="mb-open">${n.open.length} open</span>` : '—';
+      return `<tr class="mt-row" data-node="${esc(n.id)}" tabindex="0" role="button"><td>${n.balloon ? `<span class="mb-bal">${n.balloon}</span>` : '—'}</td><td>${esc(laneLabel.get(n.lane) ?? n.lane)}</td><td>${esc(SECTION[sec] ?? (sec || '—'))}</td><td class="mt-lbl">${icon(n.kind)} ${esc(n.label)}</td><td>${esc(sup)}</td><td>${open}</td></tr>`;
+    })
+    .join('');
+  return `<div class="mtable-wrap" role="region" aria-label="Intent matrix table"><table class="mtable"><thead><tr><th>#</th><th>Lane</th><th>Section</th><th>Statement</th><th>Origin</th><th>Open</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
 export function intentMap(g: Graph, st: MapState): string {
   const V = !!st.vertical;
   const BW = V ? 300 : W;
@@ -277,39 +348,52 @@ function card(b: Box, st: MapState, near: Set<string> | null): string {
 }
 
 function verticalMap(boxes: Box[], edges: { from: Box; to: Box; rel: string }[], st: MapState, laneIx: (l: Lane) => number): string {
-  const X = 34;
+  const X0 = 32;
+  const COLS = 3;
+  const GAP_X = 24;
+  const COL_W = 300;
+  const TOTAL_W = X0 + COLS * COL_W + (COLS - 1) * GAP_X + X0; // 1012px
   let y = 16;
   const bands: string[] = [];
   for (const lane of LANES) {
     const inLane = boxes.filter((b) => b.lane === lane.key);
     if (!inLane.length) continue;
-    bands.push(`<g class="lane-head"><text x="${X - 20}" y="${y + 16}" class="lane-label">${esc(lane.label)}</text><text x="${X - 20}" y="${y + 34}" class="lane-q">${esc(lane.question)}</text><line x1="${X - 20}" x2="${X + 306}" y1="${y + 44}" y2="${y + 44}"/></g>`);
+    bands.push(`<g class="lane-head"><text x="${X0}" y="${y + 18}" class="lane-label">${esc(lane.label)}</text><text x="${X0}" y="${y + 36}" class="lane-q">${esc(lane.question)}</text><line x1="${X0}" x2="${TOTAL_W - X0}" y1="${y + 46}" y2="${y + 46}"/></g>`);
     y += 62;
-    let last = '';
-    for (const b of inLane) {
-      if (b.section && b.section !== last) {
-        bands.push(`<text class="sec-label" x="${X}" y="${y + 6}">${esc(SECTION[b.section] ?? b.section)}</text>`);
+    const sections = [...new Set(inLane.map((b) => b.section))];
+    for (const sec of sections) {
+      const secBoxes = inLane.filter((b) => b.section === sec);
+      if (sec) {
+        bands.push(`<text class="sec-label" x="${X0}" y="${y + 6}">${esc(SECTION[sec] ?? sec)}</text>`);
         y += 22;
       }
-      last = b.section;
-      b.x = X;
-      b.y = y + 6;
-      y += b.h + 18;
+      for (let i = 0; i < secBoxes.length; i += COLS) {
+        const row = secBoxes.slice(i, i + COLS);
+        let rowH = 0;
+        row.forEach((b, c) => {
+          b.x = X0 + c * (COL_W + GAP_X);
+          b.y = y + 6;
+          rowH = Math.max(rowH, b.h);
+        });
+        y += rowH + 18;
+      }
     }
-    y += 12;
+    y += 14;
   }
   const height = y + 10;
-  // Lines run down a spine on the left: out of each box, along the spine, into the box it connects to.
+  // Route top-down edges cleanly between bottom-center of upstream box and top-center of downstream box.
   const lines = edges
     .map((e) => {
       const [a, b] = laneIx(e.from.lane) < laneIx(e.to.lane) ? [e.from, e.to] : [e.to, e.from];
-      const gx = 10 + (laneIx(b.lane) % 3) * 6;
-      const y1 = a.y + a.h / 2;
-      const y2 = b.y + b.h / 2;
-      return `<path class="edge" data-a="${esc(e.from.id)}" data-b="${esc(e.to.id)}" d="M${a.x} ${y1} H${gx + 5} Q${gx} ${y1} ${gx} ${y1 + 5} V${y2 - 5} Q${gx} ${y2} ${gx + 5} ${y2} H${b.x}"><title>${esc(e.rel)}</title></path>`;
+      const ax = a.x + a.w / 2;
+      const ay = a.y + a.h;
+      const bx = b.x + b.w / 2;
+      const by = b.y;
+      const my = Math.round((ay + by) / 2);
+      return `<path class="edge" data-a="${esc(e.from.id)}" data-b="${esc(e.to.id)}" d="M${ax} ${ay} C${ax} ${my} ${bx} ${my} ${bx} ${by}"><title>${esc(e.rel)}</title></path>`;
     })
     .join('');
-  return `<svg class="map vertical" viewBox="0 0 350 ${height}" width="350" height="${height}" role="group" aria-label="Intent map, top to bottom: why first, then how. Each box opens its detail.">${bands.join('')}<g class="edges">${lines}</g>${boxes.map((b) => card(b, st, null)).join('')}</svg>`;
+  return `<svg class="map vertical" viewBox="0 0 ${TOTAL_W} ${height}" width="${TOTAL_W}" height="${height}" role="group" aria-label="Intent map, top to bottom: why first, then how. Each box opens its detail.">${bands.join('')}<g class="edges">${lines}</g>${boxes.map((b) => card(b, st, null)).join('')}</svg>`;
 }
 
 // ---------------------------------------------------------------- the datum structure
