@@ -22,7 +22,7 @@ import { compile, type Validator } from '../blocks/json-schema/index.ts';
 import { Digest } from '../blocks/objects/index.ts';
 import { isValid as isExactVersion } from '../blocks/semver/index.ts';
 import { familyOfModel } from './agents/families.ts';
-import { ledgerKey, readLines, verifyLog, type Ledger, type LogEntry, type ReviewRecord } from './agents/ledger.ts';
+import { ledgerKey, logEntries, readLines, verifyLog, type Ledger, type ReviewRecord } from './agents/ledger.ts';
 import { uncounted } from './agents/tools.ts';
 import { CERT_NAMESPACE, CERT_ROLE, certReviewMessage, repoId, reviewHash } from './agents/cert-signer.ts';
 import { parseKey, unarmor, verify as verifySsh, type PublicKey } from './governance/sshsig.ts';
@@ -1167,7 +1167,7 @@ export function reviewFindings(roots: Roots, rec: CertRecord, hash: string, excl
   if (roots.ledgerKey) {
     const v = verifyLog(l);
     if (!v.ok) fail(`the ledger does not verify at entry ${v.at}: ${v.why}`);
-    const submitted = countBy(readLines<LogEntry>(l, 'log.jsonl').filter((e) => e.tool === CERT_REVIEW_TOOL && e.outcome === 'ok').map((e) => sameRun(e.session.agent)));
+    const submitted = countBy(logEntries(l).filter((e) => e.tool === CERT_REVIEW_TOOL && e.outcome === 'ok').map((e) => sameRun(e.session.agent)));
     const recorded = countBy(current.filter((r) => r.evidence?.subject === 'block').map((r) => sameRun(r.by.agent)));
     for (const [agent, n] of recorded) if ((submitted.get(agent) ?? 0) < n) fail(`the ledger holds ${n} certification review(s) by ${agent} but the keyed log records ${submitted.get(agent) ?? 0} ${CERT_REVIEW_TOOL} call(s)`);
   }
