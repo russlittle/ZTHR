@@ -85,6 +85,8 @@ body[data-tab=sheet] main.desk, body.rail-collapsed main.desk { grid-template-co
 body[data-tab=sheet] .col-work, body.rail-collapsed .col-work { display: none; }
 .rail-bar { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 6px; }
 .rail-collapse-btn { font-size: 13px; padding: 3px 9px; min-height: 30px; }
+.opt-tag { font: 600 12px/1 var(--letter); color: var(--muted); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
+.prompt-preview { margin: 6px 0; padding: 8px; border: 1px solid var(--rule); border-radius: 4px; background: color-mix(in srgb, var(--board) 25%, var(--sheet)); font: 12px/1.4 ui-monospace, monospace; max-height: 110px; overflow: auto; white-space: pre-wrap; color: var(--muted); }
 .model-list { list-style: none; padding: 0; margin: 8px 0 10px; display: grid; gap: 4px; }
 .model-opt { display: flex; align-items: center; gap: 8px; padding: 5px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); font-size: 13.5px; cursor: pointer; }
 .model-opt:hover { border-color: var(--blue); }
@@ -714,15 +716,18 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
       <p class="status" id="words-status" role="status"></p>
     </section>
     <section class="panel" id="readings-box" role="tabpanel" aria-labelledby="h-read">
-      <div class="panel-h"><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings</h2><span class="words-meta" id="readings-meta"></span></div>
-      <p class="lede">Best practice: <strong>2+ model families minimum, 3 recommended</strong> (Pattern B20). Agreement becomes fact; disagreement becomes a redline.</p>
+      <div class="panel-h"><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings <span class="opt-tag" id="readings-opt-tag">Optional</span></h2><span class="words-meta" id="readings-meta"></span></div>
+      <p class="lede" id="readings-lede">Your words are already parsed by built-in rules. Add external model readings only if you want extra cross-checking (2+ min, 3 recommended per Pattern B20).</p>
+      <div class="row" style="margin-bottom:8px;">
+        <button class="btn primary" id="read-claude" type="button" hidden>Read with Claude</button>
+        <button class="btn" id="skip-readings" type="button" data-go="redlines">Skip to #3 Redlines →</button>
+      </div>
       <ul class="model-list" id="model-checklist" aria-label="Model families"></ul>
       <ul class="readings" id="readings"></ul>
-      <div class="row">
-        <button class="btn primary" id="read-claude" type="button" hidden>Read with Claude</button>
-      </div>
       <details id="other-reading-details">
-        <summary>Copy prompt &amp; paste another model’s JSON</summary>
+        <summary>Run in another AI (copy prompt &amp; paste JSON)</summary>
+        <p class="note">This page runs 100% in your browser with no AI API keys. Copy the prompt below into ChatGPT, Gemini, Claude, or DeepSeek, then paste its JSON reply.</p>
+        <pre class="prompt-preview" id="prompt-preview" hidden></pre>
         <div class="row"><button class="btn" id="copy-prompt" type="button">Copy request for gemini</button></div>
         <label class="sr" for="paste-reading">Paste the other model's answer</label>
         <textarea id="paste-reading" placeholder='{"family": "gemini", ...}'></textarea>
