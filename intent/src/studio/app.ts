@@ -544,12 +544,13 @@ function renderSteps(p: Prepared) {
 // ---------------------------------------------------------------- readings
 
 const SUGGESTED_MODELS: ReadonlyArray<{ id: string; label: string; recommended?: boolean }> = [
-  { id: 'claude', label: 'Claude (Anthropic)', recommended: true },
-  { id: 'gpt', label: 'GPT (OpenAI)', recommended: true },
-  { id: 'gemini', label: 'Gemini (Google)', recommended: true },
+  { id: 'claude', label: 'Claude', recommended: true },
+  { id: 'gpt', label: 'GPT', recommended: true },
+  { id: 'gemini', label: 'Gemini', recommended: true },
   { id: 'deepseek', label: 'DeepSeek' },
-  { id: 'llama', label: 'Llama (Meta)' },
+  { id: 'llama', label: 'Llama' },
 ];
+const SUGGESTED_IDS = new Set(SUGGESTED_MODELS.map((m) => m.id));
 let selectedFamily = 'gemini';
 let railCollapsed = false;
 
@@ -560,34 +561,40 @@ function setRailCollapsed(next: boolean) {
 }
 
 function renderReadings(p: Prepared) {
-  const items = state.readings.map((r, i) => {
-    const c = checkReading(r);
-    const fam = typeof r === 'object' && r !== null && typeof (r as { family?: unknown }).family === 'string' ? (r as { family: string }).family : 'unknown';
-    return `<li><span class="fam">${esc(fam)}</span>: ${c.ok ? 'read' : `not usable (${esc(c.problems.join('; '))})`} <button class="btn quiet" type="button" data-remove-reading="${i}">Remove</button></li>`;
-  });
-  $('readings').innerHTML = items.join('') || '<li class="note">No readings yet. Your words are checked by rule as you type; readings add what rules cannot.</li>';
+  const customItems = state.readings
+    .map((r, i) => ({ r, i, c: checkReading(r) }))
+    .filter(({ r, c }) => !c.ok || !SUGGESTED_IDS.has((r as { family?: string }).family ?? ''))
+    .map(({ r, i, c }) => {
+      const fam = typeof r === 'object' && r !== null && typeof (r as { family?: unknown }).family === 'string' ? (r as { family: string }).family : 'unknown';
+      return `<li><span class="fam">${esc(fam)}</span>: ${c.ok ? 'read' : `not usable (${esc(c.problems.join('; '))})`} <button class="btn quiet" type="button" data-remove-reading="${i}">Remove</button></li>`;
+    });
+  const readingsEl = $('readings');
+  readingsEl.innerHTML = customItems.join('');
+  readingsEl.hidden = customItems.length === 0;
   const families = new Set(state.readings.filter((r) => checkReading(r).ok).map((r) => (r as { family: string }).family));
   const metaEl = document.getElementById('readings-meta');
   if (metaEl) {
     metaEl.textContent = families.size >= 3
-      ? `${families.size} families read ✓ (3+ recommended met)`
+      ? `${families.size}/3 ✓`
       : families.size >= 2
-        ? `${families.size} families read ✓ (2 min met; 3 recommended)`
-        : `${families.size} / 2 min (3 recommended)`;
+        ? `${families.size}/3 (2 min ✓)`
+        : `${families.size}/3 (2 min)`;
   }
   const checklistEl = document.getElementById('model-checklist');
   if (checklistEl) {
     checklistEl.innerHTML = SUGGESTED_MODELS.map((m) => {
       const done = families.has(m.id);
-      const badge = done
-        ? '<span class="done-badge">Read</span>'
+      const target = !done && selectedFamily === m.id;
+      const idx = done ? state.readings.findIndex((r) => checkReading(r).ok && (r as { family: string }).family === m.id) : -1;
+      const right = done
+        ? `<span class="done-badge">Read</span>${idx >= 0 ? `<button class="m-rm" type="button" data-remove-reading="${idx}">Remove</button>` : ''}`
         : m.recommended
           ? '<span class="rec-badge">Recommended</span>'
           : '';
-      return `<li><label class="model-opt"><input type="checkbox" data-model-family="${esc(m.id)}" ${done ? 'checked' : ''}><span class="m-name">${esc(m.label)}</span>${badge}</label></li>`;
+      return `<li><label class="model-opt${done ? ' is-done' : target ? ' is-target' : ''}"><input type="checkbox" data-model-family="${esc(m.id)}" ${done ? 'checked' : ''}><span class="m-name">${esc(m.label)}</span>${right}</label></li>`;
     }).join('');
   }
-  if (p.unread.length && state.words.trim()) say('read-status', families.size === 1 ? 'One family has read this. Its reading shows as proposals for you to confirm; add a second family (3 recommended) to turn agreement into fact.' : '');
+  if (p.unread.length && state.words.trim()) say('read-status', families.size === 1 ? '1 family read. Add another (3 recommended) so agreement becomes fact.' : '');
 }
 
 // ---------------------------------------------------------------- redlines
@@ -2091,22 +2098,34 @@ function wire() {
     setRailCollapsed(true);
     render();
   });
+  document.getElementById('model-checklist')?.addEventListener('click', (e) => {
+    const rm = (e.target as HTMLElement).closest<HTMLElement>('[data-remove-reading]');
+    if (!rm) return;
+    e.preventDefault();
+    state.readings.splice(Number(rm.dataset['removeReading']), 1);
+    scheduleSave();
+    render();
+  });
   document.getElementById('model-checklist')?.addEventListener('change', (e) => {
     const input = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-model-family]');
     if (!input) return;
     const fam = input.dataset['modelFamily'];
     if (!fam) return;
-    if (!input.checked) {
+    const alreadyDone = state.readings.some((r) => checkReading(r).ok && (r as { family?: string }).family === fam);
+    if (!input.checked && alreadyDone) {
       state.readings = state.readings.filter((r) => (r as { family?: string }).family !== fam);
       scheduleSave();
       render();
-      say('read-status', `Removed reading from ${fam}.`);
+      say('read-status', `Removed ${fam}.`);
       return;
     }
     if (fam === 'claude' && !document.getElementById('read-claude')?.hasAttribute('hidden')) {
+      input.checked = false;
       void readWithClaude();
       return;
     }
+    // Keep checkbox unchecked until JSON is actually added; highlight row as active target.
+    input.checked = false;
     selectedFamily = fam;
     const details = document.getElementById('other-reading-details') as HTMLDetailsElement | null;
     if (details) details.open = true;
@@ -2114,7 +2133,8 @@ function wire() {
     if (copyBtn) copyBtn.textContent = `Copy request for ${fam}`;
     const pasteBox = document.getElementById('paste-reading') as HTMLTextAreaElement | null;
     if (pasteBox) pasteBox.placeholder = `{"family": "${fam}", ...}`;
-    say('read-status', `Selected ${fam}. Click "Copy request for ${fam}", run it in ${fam}, and paste its JSON answer below.`);
+    render();
+    say('read-status', `Ready for ${fam}: click "Copy request for ${fam}" and paste its JSON below.`);
   });
   $('copy-prompt').addEventListener('click', async () => {
     if (!prepared) return;
