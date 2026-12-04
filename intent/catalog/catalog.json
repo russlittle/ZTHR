@@ -62424,7 +62424,8 @@
             "limits": "POST only; body {type, key, award}; headers webhook-id and webhook-signature; reference read from 'reference'; confirmed false (confirmation arrives later, signed)"
           }
         ]
-      }
+      },
+      "home": "intent/blocks/deidentify"
     },
     {
       "name": "textfile",
@@ -62576,7 +62577,8 @@
             "limits": "maxDepth default 200; skips fonttbl, colortbl, info, pict, headers, footers, field codes and \\* destinations; default code page windows-1252"
           }
         ]
-      }
+      },
+      "home": "intent/blocks/docx-write"
     },
     {
       "name": "factory-intake",
@@ -62585,7 +62587,7 @@
         "unicode-text",
         "validate"
       ],
-      "tests": 17,
+      "tests": 24,
       "answers": [
         "one page the product owners fill in so the factory has every answer it needs",
         "questions pre-answered with a recommendation, handed to a named person, saved as drafts and checked the same way where they land"
@@ -62593,26 +62595,7 @@
       "asks": [
         "intake form",
         "factory intake"
-      ]
-    },
-    {
-      "name": "people",
-      "purpose": "The admin surface every product carries for its own people: invite by address with a role and areas, pause, resume, make admin, close for good, switch Report a problem, and a roster of who invited whom, what changed and last sign-in",
-      "requires": [
-        "access-policy",
-        "accounts"
       ],
-      "tests": 14,
-      "answers": [
-        "an admin invites people by address, gives them a role and the areas they may open, and can pause, resume or close them",
-        "a roster of who invited each person and when, what was last changed and by whom, and when each last signed in"
-      ],
-      "asks": [
-        "admin surface",
-        "invite people",
-        "user admin"
-      ],
-      "home": "intent/blocks/factory-intake",
       "contract": {
         "exports": [
           {
@@ -62868,7 +62851,27 @@
             "limits": "none"
           }
         ]
-      }
+      },
+      "home": "intent/blocks/factory-intake"
+    },
+    {
+      "name": "people",
+      "purpose": "The admin surface every product carries for its own people: invite by address with a role and areas, pause, resume, make admin, close for good, switch Report a problem, and a roster of who invited whom, what changed and last sign-in",
+      "requires": [
+        "access-policy",
+        "accounts"
+      ],
+      "tests": 14,
+      "answers": [
+        "an admin invites people by address, gives them a role and the areas they may open, and can pause, resume or close them",
+        "a roster of who invited each person and when, what was last changed and by whom, and when each last signed in"
+      ],
+      "asks": [
+        "admin surface",
+        "invite people",
+        "user admin"
+      ],
+      "home": "intent/blocks/people"
     }
   ]
 }

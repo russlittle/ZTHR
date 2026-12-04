@@ -1066,7 +1066,7 @@ function agendaFor(c: Context) {
     const mine = existsSync(join(c.workspace, 'readings', `${c.session.family}.json`));
     // Readings made outside the seats (a person's own, by hand) count for the comparison but not toward the seats'
     // quota: the seats' readings carry the API's record of the family that made them.
-    const bySeats = new Set(readLines<{ tool: string; outcome: string; session: { family: string } }>(l, 'log.jsonl').filter((e) => e.tool === 'reading_submit' && e.outcome === 'ok').map((e) => e.session.family));
+    const bySeats = new Set(logEntries(l).filter((e) => e.tool === 'reading_submit' && e.outcome === 'ok').map((e) => e.session.family));
     if (!mine && bySeats.size < READERS) add({ do: 'read the intent', tool: 'reading_context' });
   }
   if (role === 'steward') {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from './tmp-dirs.ts';
 import { plan, routing, run, type BomLine, type Order } from '../src/floor.ts';
 
 const line = (find: number, part: string, source: BomLine['source'], extra: Partial<BomLine> = {}): BomLine => ({ find, part, source, balloons: [], journeys: [], ...extra });
@@ -35,7 +35,7 @@ test('a package not signed and released plans as a pilot, and every order says n
 });
 
 test('the floor runs only orders whose prerequisites are accepted, judges by the acceptance command, and never takes a worker at its word', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'floor-'));
+  const dir = tempDir('floor-');
   const orders = join(dir, 'orders');
   mkdirSync(orders);
   const base = plan([line(1, 'A', 'make: new'), line(2, 'B', 'make: new', { uses: ['A'] })], { pilot: true }).slice(1);
@@ -49,7 +49,7 @@ test('the floor runs only orders whose prerequisites are accepted, judges by the
   assert.deepEqual(honest.map((r) => [r.order, r.accepted]), [[a.id, true], [b.id, true]]);
   assert.equal(readFileSync(join(dir, 'floor.log.jsonl'), 'utf8').trim().split('\n').length, 3, 'every attempt is logged');
   assert.deepEqual(run(orders, dir, 'touch built-a'), [], 'accepted orders are not run again');
-  assert.deepEqual(run(orders, mkdtempSync(join(tmpdir(), 'floor-only-')), 'true', () => new Date(), [b.id]), [], 'with --only, an order runs only when named and ready');
+  assert.deepEqual(run(orders, tempDir('floor-only-'), 'true', () => new Date(), [b.id]), [], 'with --only, an order runs only when named and ready');
 });
 
 test('planted: a journey skeleton is not implemented, however much it says in comments; an export outside comments is', async () => {
@@ -72,7 +72,7 @@ test('the product skeleton is the first order, and every other order waits for i
 
 test('planning a package puts its journeys in the product, where the orders are judged by them', async () => {
   const { planPackage } = await import('../src/floor.ts');
-  const dir = mkdtempSync(join(tmpdir(), 'floor-pkg-'));
+  const dir = tempDir('floor-pkg-');
   const pkg = join(dir, 'package');
   mkdirSync(join(pkg, 'tests', 'journeys'), { recursive: true });
   writeFileSync(join(pkg, 'build-manifest.json'), JSON.stringify({ lines: [line(1, 'Blind matching', 'make: new', { journeys: ['each-request-is-matched'] })] }));
@@ -89,7 +89,7 @@ test('planning a package puts its journeys in the product, where the orders are 
 
 test('a journey counts as implemented in the product: same name under src/journeys, exported from its index; the package skeleton stays untouched', async () => {
   const { journeyImplemented } = await import('../src/floor.ts');
-  const dir = mkdtempSync(join(tmpdir(), 'floor-j-'));
+  const dir = tempDir('floor-j-');
   mkdirSync(join(dir, 'tests', 'journeys'), { recursive: true });
   mkdirSync(join(dir, 'src', 'journeys'), { recursive: true });
   writeFileSync(join(dir, 'tests', 'journeys', 'walk.ts'), '// export async function walk(app, ctx) {}\n');

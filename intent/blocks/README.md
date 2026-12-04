@@ -5,11 +5,11 @@ the AI designs only what is different. Each block is plain TypeScript with no de
 randomness as arguments so every behaviour is testable, and ships with its tests.
 
 <<<<<<< HEAD
-<!-- fact:blocks.count -->314<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
-<!-- fact:blocks.count -->314<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
 =======
-<!-- fact:blocks.count -->314<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
-<!-- fact:blocks.count -->314<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
 >>>>>>> origin/cpl-web
 
 <!-- gen:blocks-here -->
@@ -327,7 +327,10 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [matroska-probe](matroska-probe/index.ts) | Matroska and WebM headers read: tracks, HDR, profiles and levels, chapters, tags, attachments, duration, and what a partial read is missing | 18 |
 | [model-panel](model-panel/index.ts) | A panel of model seats from different families between plain-code checks: strict reply schema, citations and quotes checked against numbered passages, allowed targets, score ranges and rules, agreement measured, reruns on disagreement and a split that keeps every answer, each recorded with model, prompt hash and rubric version | 19 |
 | [sis-connector](sis-connector/index.ts) | Credit awards sent to a student information system exactly once per idempotency key: a canonical award record, a mapped Ethos-style JSON adapter, a signed webhook, a CSV file and a printable registrar form, safe retries, signed confirm-back, a log of every send, and a mock receiver | 29 |
+| [deidentify](deidentify/index.ts) | Free text cleared of a person's known identifiers in every variant (case, accents, spacing, possessives, initials, digit groupings) and of patterns nobody listed, counted by category without the values, split into numbered passages, and proved clean by an independent leak check | 17 |
 | [textfile](textfile/index.ts) | Any standard text file read from its bytes (.docx, .odt, .rtf, PDF, plain text or Markdown in UTF-8, UTF-16 or Windows-1252) as paragraphs with headings and lists, plain text, and an escaped rendering exactly as received, with its SHA-256 | 16 |
+| [docx-write](docx-write/index.ts) | Word documents written directly: built-in heading styles, real bulleted and numbered lists, tables with repeating header rows and captions, form fields, images that must have alt text, and the language and document properties set | 10 |
+| [factory-intake](factory-intake/index.ts) | One page a product's people fill in for the factory: every question pre-answered with the recommendation, sections to forward, questions handed to a named person, drafts, every reply checked the same way on the page and where it lands, and written back as two sources the walk reads: what each sender chose, as theirs and in their name, and what nobody chose, as the factory's assumptions. A sender is the name and email they typed, not an authenticated identity | 24 |
 | [people](people/index.ts) | The admin surface every product carries for its own people: invite by address with a role and areas, pause, resume, make admin, close for good, switch Report a problem, and a roster of who invited whom, what changed and last sign-in | 14 |
 <!-- /gen -->
 

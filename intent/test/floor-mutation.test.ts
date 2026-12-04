@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from './tmp-dirs.ts';
 import {
   LIBRARY,
   SETUP_HOLDS,
@@ -110,7 +110,7 @@ test('lockedOrder maps scaffold, wire, make-part, and returns null for library o
 });
 
 test('planPackage refuses released package without setup and run refuses non-pilot or measurement orders', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'floor-mut-'));
+  const dir = tempDir('floor-mut-');
   const pkg = join(dir, 'pkg');
   mkdirSync(pkg, { recursive: true });
   writeFileSync(join(pkg, 'build-manifest.json'), JSON.stringify({ lines: [line(1, 'A', 'make: new')] }));
@@ -139,7 +139,7 @@ test('planPackage refuses released package without setup and run refuses non-pil
 });
 
 test('sealOf, shipCheck, and runLocked refuse missing build, empty orders, pilot, and tampered seals', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'floor-seal-'));
+  const dir = tempDir('floor-seal-');
   const build = join(dir, 'build');
   mkdirSync(build, { recursive: true });
   assert.equal((await shipCheck(build, [])).ok, false);

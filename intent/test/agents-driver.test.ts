@@ -4,10 +4,10 @@
  * loops is stopped, and the ceiling is checked before every call.
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from './tmp-dirs.ts';
 import { wake, type Fetch } from '../src/agents/driver.ts';
 import { ledgerOf, logEntries } from '../src/agents/ledger.ts';
 import { call, type Context } from '../src/agents/tools.ts';
@@ -17,7 +17,7 @@ const fixture = (n: string) => new URL(`fixtures/${n}`, import.meta.url).pathnam
 const env = { project: 'p', token: () => 'tok' };
 
 function reader(): Context {
-  const ws = mkdtempSync(join(tmpdir(), 'zthr-driver-'));
+  const ws = tempDir('zthr-driver-');
   init(ws, [fixture('rough.md')]);
   return { workspace: ws, ledger: ledgerOf(ws), session: { role: 'reader', family: 'deepseek', agent: 'reader-deepseek-flash' } };
 }

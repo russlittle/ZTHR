@@ -3,10 +3,10 @@
  * left the plan, a case is summed across months, and the day's ceiling stops spending.
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from './tmp-dirs.ts';
 import { costOf } from '../blocks/llm-provider/index.ts';
 import { budgetState, dollars, meter, PLAN } from '../src/agents/cost.ts';
 import { ledgerOf } from '../src/agents/ledger.ts';
@@ -20,7 +20,7 @@ test('a call is priced by llm-provider, the cached input at the cached rate', ()
 });
 
 test('a spend line for a model the plan no longer prices still counts, at the dollars it recorded', () => {
-  const l = ledgerOf(mkdtempSync(join(tmpdir(), 'zthr-cost-')), at('2026-11-30T10:00:00.000Z'), undefined);
+  const l = ledgerOf(tempDir('zthr-cost-'), at('2026-11-30T10:00:00.000Z'), undefined);
   assert.equal(budgetState(l).paused, false);
   writeFileSync(join(l.dir, 'spend.jsonl'), `${JSON.stringify({ at: '2026-11-30T09:00:00.000Z', role: 'reviewer', model: 'a-retired-model', in: 1, cachedIn: 0, out: 1, usd: 1.25 })}\n`);
   const s = budgetState(l);
@@ -29,7 +29,7 @@ test('a spend line for a model the plan no longer prices still counts, at the do
 });
 
 test('only today counts against the day; a case counts across days and months', () => {
-  const l = ledgerOf(mkdtempSync(join(tmpdir(), 'zthr-cost-')), at('2026-12-01T00:30:00.000Z'), undefined);
+  const l = ledgerOf(tempDir('zthr-cost-'), at('2026-12-01T00:30:00.000Z'), undefined);
   const rows = [
     { at: '2026-11-30T23:50:00.000Z', role: 'builder', model: 'deepseek-flash', in: 100_000, cachedIn: 0, out: 50_000, usd: 0.09, case: 'k-1' },
     { at: '2026-12-01T00:10:00.000Z', role: 'builder', model: 'deepseek-flash', in: 100_000, cachedIn: 0, out: 50_000, usd: 0.09, case: 'k-1' },
@@ -45,7 +45,7 @@ test('only today counts against the day; a case counts across days and months', 
 });
 
 test('each charge carries the prices it was made at, and is metered at them: cached input at the cached rate, past spend never re-priced', () => {
-  const l = ledgerOf(mkdtempSync(join(tmpdir(), 'zthr-cost-')), at('2026-11-30T10:00:00.000Z'), undefined);
+  const l = ledgerOf(tempDir('zthr-cost-'), at('2026-11-30T10:00:00.000Z'), undefined);
   const row = meter(l, 'reviewer', 'hydrogen', { in: 1_000_000, cachedIn: 1_000_000, out: 0 });
   assert.deepEqual(row.price, PLAN.models['hydrogen']!.price, 'the plan’s prices at the time, kept with the charge');
   assert.equal(budgetState(l).spentToday, 0.075, 'a million cached tokens at the cached rate of $0.075');

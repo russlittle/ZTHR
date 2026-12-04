@@ -3,10 +3,9 @@
  * refusals as structured error results, and every call recorded in the ledger, even one the server turns away.
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from './tmp-dirs.ts';
 import { PROTOCOLS, server } from '../src/agents/mcp.ts';
 import { ledgerOf, logEntries } from '../src/agents/ledger.ts';
 import type { Context } from '../src/agents/tools.ts';
@@ -16,7 +15,7 @@ const fixture = (n: string) => new URL(`fixtures/${n}`, import.meta.url).pathnam
 const me = { who: 'b1', can: () => true };
 
 function session(): Context {
-  const ws = mkdtempSync(join(tmpdir(), 'zthr-mcp-'));
+  const ws = tempDir('zthr-mcp-');
   init(ws, [fixture('rough.md')]);
   return { workspace: ws, ledger: ledgerOf(ws, () => '2026-11-30T12:00:00.000Z', undefined), session: { role: 'builder', family: 'anthropic', agent: 'b1' } };
 }

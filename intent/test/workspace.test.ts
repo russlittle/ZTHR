@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from './tmp-dirs.ts';
 import { release } from '../src/release.ts';
 import { init, load } from '../src/workspace.ts';
 
 const INTENT = '# Bill help\n\nThe job I am hiring this for: keep students from losing power\nIt is for: students\n';
 
 test('a workspace keeps the spec sheet, the chosen journeys and the tuning, so the package is the one the holder chose', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ws-'));
+  const dir = tempDir('ws-');
   const src = join(dir, 'intent.md');
   writeFileSync(src, INTENT);
   const ws = init(join(dir, 'ws'), [src]);
@@ -28,7 +28,7 @@ test('a workspace keeps the spec sheet, the chosen journeys and the tuning, so t
 test('every reader of a workspace sees the same input: the walk, the debate and the package read the spec sheet, journeys and people', async () => {
   const { input } = await import('../src/workspace.ts');
   const { wsInput } = await import('../src/agents/debate.ts');
-  const dir = mkdtempSync(join(tmpdir(), 'ws-'));
+  const dir = tempDir('ws-');
   const src = join(dir, 'intent.md');
   writeFileSync(src, INTENT);
   const ws = init(join(dir, 'ws'), [src]);
