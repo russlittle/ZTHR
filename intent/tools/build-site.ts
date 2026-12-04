@@ -13,6 +13,7 @@
  *   /deployment    deployment engineering: environments, deploys, over-the-air updates and monitoring
  *   /mission       mission control: the front office, which runs the plant
  *   /admin         People: who may use the tools, for admins (the factory's standard admin surface)
+ *   /cpl           the CPL tool's user acceptance copy for SUNY Empire, for invitations that name it
  *   /lines         product lines
  *   /metrology     the lab: the measures QA uses, gauge certificates, control charts, the claims audit
  *   /maintenance   the night shift: the tags, the morning report, gauge scores and the crew
@@ -39,6 +40,7 @@ import { sitePages } from './docs.ts';
 import { readNight } from './night.ts';
 import { intakePage } from './intake-page.ts';
 import { checkIntake, type IntakeDef } from '../blocks/factory-intake/index.ts';
+import { buildCpl } from '../../cpl/src/web/build.ts';
 
 const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const i = process.argv.indexOf('--out');
@@ -49,7 +51,7 @@ const GATED = !process.argv.includes('--open');
 const PAGES = [...new Set(AREAS.map((a) => a.page))];
 const gate = (html: string) => {
   if (!GATED) return html;
-  const out = html.replace('<html lang="en">', '<html lang="en" class="gated">').replace(new RegExp(`(<script src="/(${[...PAGES, 'admin'].join('|')})/app\\.js"></script>)`), '<script src="/console/gate.js"></script>\n$1');
+  const out = html.replace('<html lang="en">', '<html lang="en" class="gated">').replace(new RegExp(`(<script src="/(${[...PAGES, 'admin', 'cpl'].join('|')})/app\\.js"></script>)`), '<script src="/console/gate.js"></script>\n$1');
   if (!out.includes('class="gated"') || !out.includes('/console/gate.js')) throw new Error('a gated page did not take the gate');
   return out;
 };
@@ -127,6 +129,11 @@ const people = adminPage({
 });
 writeFileSync(join(OUT, 'admin/index.html'), gate(withLine(people, 'mission')));
 
+// Credit for prior learning (SUNY Empire): the product's user acceptance copy, built from cpl/ with the same blocks,
+// behind the same door. Only invitations that name it (or every area) open it.
+const cplPage = await buildCpl(join(OUT, 'cpl'), build as never, { barCss: '/console/bar.css', intent: join(HERE, 'factory/walks/cpl/intent.md') });
+writeFileSync(join(OUT, 'cpl/index.html'), gate(cplPage));
+
 // How it works: the plant's docs as pages, generated from the same sources as docs/line/*.md, with the depth ladder.
 const head = readFileSync(join(HERE, 'site/factory.html'), 'utf8').split('<title>')[0]!.replace('<link rel="stylesheet" href="/console/bar.css">', '<link rel="stylesheet" href="/console/bar.css">\n<link rel="stylesheet" href="/console/docs.css">');
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -191,4 +198,4 @@ if (existsSync(regSrc)) {
   mkdirSync(regOut, { recursive: true });
   copyFileSync(regSrc, join(regOut, 'ecosystem.json'));
 }
-console.log(`built ${PAGES.map((x) => `/${x}`).join(', ')}, /admin, /line, /plant and /papers into ${OUT}${GATED ? ', behind Google sign-in by invitation' : ', open'}`);
+console.log(`built ${PAGES.map((x) => `/${x}`).join(', ')}, /admin, /cpl, /line, /plant and /papers into ${OUT}${GATED ? ', behind Google sign-in by invitation' : ', open'}`);

@@ -16,8 +16,9 @@
  * from them ships.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export type OrderKind = 'scaffold' | 'wire' | 'extend-block' | 'make-block' | 'make-part';
 
@@ -173,6 +174,8 @@ export function planPackage(pkgDir: string, into: string, pilot: boolean): Order
     }
   const dir = join(into, 'orders');
   mkdirSync(dir, { recursive: true });
+  // A new plan replaces the last: an order the package no longer asks for, or one renumbered, does not linger.
+  for (const f of readdirSync(dir)) if (f.endsWith('.json')) rmSync(join(dir, f));
   for (const o of orders) writeFileSync(join(dir, `${o.id}.json`), `${JSON.stringify(o, null, 2)}\n`);
   const counts = (['scaffold', 'wire', 'extend-block', 'make-block', 'make-part'] as const).map((k) => `| ${k} | ${orders.filter((o) => o.kind === k).length} |`);
   writeFileSync(
@@ -214,7 +217,7 @@ export function run(ordersDir: string, buildDir: string, worker: string | null, 
       continue;
     }
     spawnSync('sh', ['-c', worker.replaceAll('{order}', join(ordersDir, `${o.id}.json`))], { cwd: buildDir, input: o.prompt, env: { ...process.env, FLOOR_ORDER: o.id, FLOOR_PROMPT: o.prompt }, stdio: ['pipe', 'inherit', 'inherit'] });
-    const failed = o.acceptance.find((c) => spawnSync('sh', ['-c', c], { cwd: buildDir, stdio: 'ignore' }).status !== 0) ?? null;
+    const failed = o.acceptance.find((c) => spawnSync('sh', ['-c', withIntent(c)], { cwd: buildDir, stdio: 'ignore' }).status !== 0) ?? null;
     const r = { order: o.id, accepted: failed === null, failed, at: now().toISOString() };
     writeFileSync(log, `${JSON.stringify(r)}\n`, { flag: 'a' });
     out.push(r);
@@ -234,6 +237,30 @@ export async function planWorkspace(wsDir: string, into: string): Promise<Order[
     writeFileSync(join(pkg, f), text);
   }
   return planPackage(pkg, into, true);
+}
+
+const CLI = fileURLToPath(new URL('./cli.ts', import.meta.url));
+
+/** An acceptance command that starts with `intent` runs this factory's own command line, installed on the path or not. */
+export function withIntent(command: string, cli = CLI): string {
+  return command.replace(/^intent(?=\s)/, `node ${JSON.stringify(cli)}`);
+}
+
+/**
+ * Whether the journey a package wrote is implemented in the product. The package's file under tests/journeys stays
+ * the skeleton it was written as; the product implements it in src/journeys under the same name and exports it
+ * from src/journeys/index.ts. Either the package file itself or that implementation counts; a skeleton never does.
+ */
+export function journeyImplemented(buildDir: string, journey: string): boolean {
+  const own = join(buildDir, journey);
+  if (existsSync(own) && implemented(readFileSync(own, 'utf8'))) return true;
+  const name = basename(journey);
+  const impl = join(buildDir, 'src', 'journeys', name);
+  const index = join(buildDir, 'src', 'journeys', 'index.ts');
+  if (!existsSync(impl) || !existsSync(index) || !implemented(readFileSync(impl, 'utf8'))) return false;
+  const stem = name.replace(/\.ts$/, '');
+  const code = readFileSync(index, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  return new RegExp(`from\\s+['"]\\./${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.ts['"]`).test(code);
 }
 
 /** Whether a journey file implements its gauge: it exports something outside comments. A skeleton never counts. */

@@ -4,7 +4,7 @@
 // import type { JourneyContext } from '@zthr/intent';
 //
 // export async function otherSideTheOutsideServiceAndItsOwner(app: App, ctx: JourneyContext) {
-//   // Goal: As the outside service and its owner: the outside service and its owner must receive only what the agreement allows: essays without identifying details, never a student's record.
+//   // Goal: As the outside service and its owner: An AI fairness view: the same essay with only its identifying details changed must score the same, checked by plain code on every request and shown; award rates and AI–evaluator agreement across groups of students, with small groups hidden; anything outside the agreed tolerance is flagged to the Office of Prior Learning.
 //   // Walk it as the the outside service and its owner would, calling ctx.act() for every visible step (budget 5 actions, 3000 ms).
 //   ctx.forbid("a message is sent during quiet hours", /* did it happen? */);
 //   ctx.forbid("a message is sent to someone who has not agreed to be contacted", /* did it happen? */);

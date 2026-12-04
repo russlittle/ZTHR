@@ -54,9 +54,8 @@ if (cmd === 'floor') {
     process.exit(0);
   }
   if (rest[0] === 'journey' && rest[1]) {
-    const { implemented } = await import('./floor.ts');
-    const { readFileSync: rf } = await import('node:fs');
-    const ok = implemented(rf(rest[1], 'utf8'));
+    const { journeyImplemented } = await import('./floor.ts');
+    const ok = journeyImplemented(process.cwd(), rest[1]);
     process.stdout.write(`${ok ? 'implemented' : 'not implemented: a skeleton is reported unknown, never passed'}  ${rest[1]}\n`);
     process.exit(ok ? 0 : 1);
   }
