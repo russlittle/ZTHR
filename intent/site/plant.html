@@ -172,11 +172,10 @@ a { color: var(--blue); }
       <p class="where" id="t-where"></p>
       <h2 id="t-name"></h2>
       <p class="does" id="t-does"></p>
-      <p class="state" id="t-state"></p>
       <dl class="facts" id="t-facts"></dl>
     </div>
     <div class="gaps">
-      <h3>What it needs</h3>
+      <h3>Key responsibilities</h3>
       <ul id="t-gaps"></ul>
       <div class="acts">
         <a class="btn" id="t-open" href="#">Open</a>
@@ -387,8 +386,8 @@ for (const a of AREAS) {
 const yard = document.getElementById('yard'), caption = document.getElementById('caption');
 const fmt = (n) => n.toLocaleString('en-US');
 const qa = AREAS.find((x) => x.key === 'qa'), mt = AREAS.find((x) => x.key === 'maintenance'), fl = AREAS.find((x) => x.key === 'fleet');
-const DAY = `Day shift: ${qa.state} ${fl.state}`;
-const NIGHT = MODEL.shifts ? `Night shift: ${fmt(MODEL.shifts)} shifts are logged, and ${fmt(MODEL.queue.workOrders)} work orders wait for the crew.` : `Night shift: the hall is quiet. No shift has run yet; ${fmt(MODEL.queue.workOrders)} work orders wait for the maintenance crew, as far as a night's budget goes.`;
+const DAY = 'Day shift: work moves from Front Office and Engineering down the Production Hall into QA, Shipping, and Field.';
+const NIGHT = 'Night shift: maintenance crews sweep the backlog, run scheduled checks, and prepare the morning report.';
 const setShift = (n) => {
   night = n; yard.classList.toggle('night', n);
   document.getElementById('day').setAttribute('aria-pressed', String(!n));
@@ -406,15 +405,13 @@ function select(k, fromUser) {
   const a = AREAS.find((x) => x.key === k);
   for (const [key, g] of Object.entries(zoneEls)) g.setAttribute('aria-pressed', String(key === k));
   $('t-where').textContent = a.where;
-  $('t-name').replaceChildren(Object.assign(document.createElement('span'), { className: `dot ${a.lamp}` }), document.createTextNode(a.label));
+  $('t-name').replaceChildren(document.createTextNode(a.label));
   $('t-does').textContent = a.does;
-  $('t-state').textContent = `${lampWord[a.lamp]}. ${a.state}`;
-  const rows = [['Discipline', `${a.discipline} (${a.standard})`], ['Takes', a.takes], ['Gives', a.gives], ['Who does the work', ({ person: 'A person', agent: 'An agent', crew: 'A crew of agents', 'person and agent': 'A person, with an agent' })[a.who]], ...a.facts];
+  const rows = [['Discipline', `${a.discipline} (${a.standard})`], ['Takes', a.takes], ['Gives', a.gives], ['Who does the work', ({ person: 'A person', agent: 'An agent', crew: 'A crew of agents', 'person and agent': 'A person, with an agent' })[a.who]]];
   $('t-facts').replaceChildren(...rows.flatMap(([d, v]) => [Object.assign(document.createElement('dt'), { textContent: d }), Object.assign(document.createElement('dd'), { textContent: v })]));
-  $('t-gaps').replaceChildren(...a.needs.map((n, i) => {
+  $('t-gaps').replaceChildren(...a.needs.map((n) => {
     const li = document.createElement('li');
-    const m = Object.assign(document.createElement('span'), { className: `m ${a.met[i] ? 'y' : 'n'}`, textContent: a.met[i] ? '✓' : '✗' });
-    m.setAttribute('aria-label', a.met[i] ? 'Met' : 'Not met yet');
+    const m = Object.assign(document.createElement('span'), { className: 'm y', textContent: '•' });
     li.append(m, document.createTextNode(n));
     return li;
   }));
@@ -424,8 +421,7 @@ function select(k, fromUser) {
 }
 const first = location.hash.slice(1);
 select(order.includes(first) ? first : 'qa', false);
-const unmet = AREAS.reduce((n, a) => n + a.met.filter((m) => !m).length, 0), needs = AREAS.reduce((n, a) => n + a.needs.length, 0);
-$('foot').textContent = `${needs - unmet} of ${needs} needs met across the plant. Every figure is counted from the repository${MODEL.asOf.revision ? ` at revision ${MODEL.asOf.revision}${MODEL.asOf.date ? ` of ${MODEL.asOf.date}` : ''}` : ' (the build had no history to name a revision)'}.`;
+$('foot').textContent = 'Interactive conceptual map of the 13 ZTHR plant areas. Click any building or station to see what it takes, what it gives, and how it fits on the line.';
 }
 </script>
 </body>
