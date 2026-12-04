@@ -46,9 +46,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
 header.top { padding: 14px max(4vw, 16px) 4px; }
 .hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 4px 24px; }
 .hero .promise { font-size: 15.5px; line-height: 1.45; max-width: 86ch; padding-top: 3px; }
-.hero-links { display: grid; justify-items: end; gap: 0; }
-.hero-links .btn { min-height: 34px; padding-block: 4px; font-size: 15px; }
-@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } .hero-links { display: flex; flex-wrap: wrap; justify-items: start; } }
+.hero-links { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; justify-content: flex-end; }
+.hero-links .btn { min-height: 34px; padding-block: 4px; font-size: 14.5px; white-space: nowrap; }
+@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } .hero-links { justify-content: flex-start; } }
 header.top h1 { font: 600 30px/1.1 var(--letter); margin: 0; letter-spacing: .01em; }
 header.top p { margin: 0; color: var(--muted); max-width: 78ch; }
 
@@ -56,8 +56,9 @@ header.top p { margin: 0; color: var(--muted); max-width: 78ch; }
 /* The work tabs: the steps of the work, each a tab with where it stands. The tab you are on owns the column beside the
    schematic; nothing else stacks there, so the column is never longer than the one job in it. */
 .steps { padding: 6px max(4vw, 16px) 0; }
-.wtabs { display: flex; gap: 4px; align-items: flex-end; border-bottom: 2px solid var(--ink); margin: 0; padding: 0; overflow-x: auto; scrollbar-width: thin; }
-.wtab { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 9px; align-items: center; text-align: left; min-height: 52px; padding: 7px 16px 7px 10px; margin-bottom: -2px; border: 1.5px solid var(--rule); border-bottom: 2px solid var(--ink); border-radius: 6px 6px 0 0; background: var(--board-2); color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.wtabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; border-bottom: 2px solid var(--ink); margin: 0; padding: 0; }
+.wtab { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 9px; align-items: center; text-align: left; min-height: 52px; padding: 7px 16px 7px 10px; border: 1.5px solid var(--rule); border-bottom: 0; border-radius: 6px 6px 0 0; background: var(--board-2); color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
+@media (max-width: 700px) { .wtabs { flex-wrap: wrap; overflow: visible; } }
 .wtab:hover { background: color-mix(in srgb, var(--sheet) 60%, var(--board-2)); }
 .wtab[aria-selected=true] { background: var(--sheet); border: 2px solid var(--ink); border-bottom-color: var(--sheet); }
 .wtab[aria-disabled=true] { cursor: default; color: var(--muted); background: transparent; border-style: dashed; }
@@ -73,6 +74,9 @@ header.top p { margin: 0; color: var(--muted); max-width: 78ch; }
 .doing-row .doing { margin: 0; font-weight: 600; flex: 1 1 360px; }
 .doing-row .doing .of { color: var(--blue); }
 .doing-row .btn { flex: none; }
+.next-act { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
+.next-hint { font-size: 12.5px; color: var(--muted); text-align: right; max-width: 34ch; line-height: 1.3; }
+@media (max-width: 700px) { .next-act { align-items: flex-start; } .next-hint { text-align: left; } }
 
 main.desk { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); grid-template-areas: "work sheet"; gap: 0 20px; padding: 14px max(4vw, 16px) 40px; align-items: start; }
 .col-work { grid-area: work; } .sheet { grid-area: sheet; }
@@ -86,7 +90,14 @@ body[data-tab=sheet] .col-work, body.rail-collapsed .col-work { display: none; }
 .rail-bar { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 6px; }
 .rail-collapse-btn { font-size: 13px; padding: 3px 9px; min-height: 30px; }
 .opt-tag { font: 600 12px/1 var(--letter); color: var(--muted); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
-.prompt-preview { margin: 6px 0; padding: 8px; border: 1px solid var(--rule); border-radius: 4px; background: color-mix(in srgb, var(--board) 25%, var(--sheet)); font: 12px/1.4 ui-monospace, monospace; max-height: 110px; overflow: auto; white-space: pre-wrap; color: var(--muted); }
+.info-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--field); background: transparent; color: var(--ink); font: 700 14px/1 var(--body); cursor: pointer; flex: none; margin-left: 6px; }
+.info-icon:hover { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.help-modal { width: min(92vw, 560px); max-width: 92vw; border: 2px solid var(--ink); border-radius: 8px; background: var(--sheet); color: var(--ink); padding: 18px 22px; }
+.help-modal::backdrop { background: rgba(0, 0, 0, .55); }
+.help-modal h3 { margin: 0 0 10px; font: 600 20px/1.2 var(--letter); }
+.help-modal p, .help-modal li { font-size: 15px; line-height: 1.5; margin: 0 0 10px; }
+.help-modal ul { padding-left: 20px; margin: 0 0 12px; }
+.prompt-preview { margin: 6px 0; padding: 8px; border: 1px solid var(--rule); border-radius: 4px; background: color-mix(in srgb, var(--board) 25%, var(--sheet)); font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; color: var(--muted); }
 .model-list { list-style: none; padding: 0; margin: 8px 0 10px; display: grid; gap: 4px; }
 .model-opt { display: flex; align-items: center; gap: 8px; padding: 5px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); font-size: 13.5px; cursor: pointer; }
 .model-opt:hover { border-color: var(--blue); }
@@ -146,6 +157,7 @@ textarea.words { width: 100%; min-height: 220px; resize: vertical; border: 1px s
 .btn.quiet { border-color: transparent; color: var(--blue); padding-inline: 8px; }
 .btn.quiet:hover { text-decoration: underline; text-underline-offset: 3px; }
 a:not(.btn):not(.wtab) { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+header.top a:not(.btn), header.top .btn.quiet, .open-source a:not(.btn), footer a:not(.btn) { color: var(--ink); }
 .btn[disabled] { opacity: .55; cursor: not-allowed; }
 .btn.mic[aria-pressed=true] { border-color: var(--red); color: var(--red); }
 .drop { border: 2px dashed var(--rule); border-radius: 8px; padding: 10px 12px; color: var(--muted); font-size: 15px; margin-top: 10px; }
@@ -442,7 +454,7 @@ footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; m
 .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 3px 10px; border: 1px solid var(--field); border-radius: 16px; background: transparent; color: var(--ink); font: 500 13.5px var(--body); cursor: pointer; }
 .chip.file { font: 500 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--blue); border-color: color-mix(in srgb, var(--blue) 50%, transparent); }
 .chip.on { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
-.matrix-wrap { overflow: auto; max-height: 60vh; border: 1px solid var(--rule); }
+.matrix-wrap { border: 1px solid var(--rule); }
 .matrix { border-collapse: collapse; width: 100%; font-size: 14px; }
 .matrix caption { text-align: left; padding: 8px 10px; color: var(--muted); font-size: 14px; caption-side: top; }
 .matrix th, .matrix td { border-bottom: 1px solid var(--rule); padding: 4px 8px; text-align: center; }
@@ -483,7 +495,7 @@ footer { padding: 0 max(4vw, 16px) 40px; color: var(--muted); font-size: 14px; m
 .pv-summary strong { color: var(--ink); font: 700 16px var(--letter); }
 .pv-body { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 12px; margin-top: 10px; }
 @media (max-width: 760px) { .pv-body { grid-template-columns: minmax(0, 1fr); } }
-.pv-tree { border: 1px solid var(--rule); border-radius: 3px; max-height: 66vh; overflow: auto; padding: 6px; }
+.pv-tree { border: 1px solid var(--rule); border-radius: 3px; padding: 6px; }
 .pv-tree ul { list-style: none; margin: 0; padding: 0; }
 .pv-tree .dir ul { padding-left: 12px; }
 .pv-tree summary { cursor: pointer; font: 600 14px var(--letter); padding: 6px 4px; }
@@ -664,14 +676,14 @@ body[data-step="1"] .proc[data-step="1"], body[data-step="2"] .proc[data-step="2
 .rel-list li { padding: 3px 0; border-bottom: 1px dashed var(--rule); }
 .rel-name { color: var(--muted); font: 600 13.5px var(--letter); margin: 10px 0 2px; }
 .rel-list .ico { color: var(--blue); }
-.snip { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--rule); font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; max-height: 220px; overflow: auto; white-space: pre-wrap; }
+.snip { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--rule); font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; }
 @media (max-width: 640px) { .drawer { top: auto; height: 78vh; width: 100vw; border-left: 0; border-top: 2px solid var(--ink); border-radius: 10px 10px 0 0; } }
 /* full width */
 /* Engineering: the same schematic, its specification views and the checklist; the words and questions stay in the studio. */
 body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-box, body[data-dept=engineering] #redlines-panel, body[data-dept=engineering] .chain, body[data-dept=engineering] .hero-links { display: none; }
 
 .wide-toggle { margin-left: auto; }
-@media (max-width: 700px) { .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } .tabs [role=tab] { flex: none; } .view-bar { align-items: stretch; } .ins-row { grid-template-columns: 20px minmax(0, 1fr) 40px; } .ins-bar { display: none; } .sug { flex-direction: column; } .sug-btn { align-self: stretch; } }
+@media (max-width: 700px) { .tabs { flex-wrap: wrap; } .tabs [role=tab] { flex: none; } .view-bar { align-items: stretch; } .ins-row { grid-template-columns: 20px minmax(0, 1fr) 40px; } .ins-bar { display: none; } .sug { flex-direction: column; } .sug-btn { align-self: stretch; } }
 @media (prefers-reduced-motion: reduce) { .enter .edge, .enter .card, .drawer { animation: none; stroke-dashoffset: 0; } .edge, .card > rect { transition: none; } }
 @media print { .tabs, .zoom, .legend, .view-bar, .drawer { display: none; } .canvas { max-height: none; overflow: visible; border: 0; background: none; } }
 </style>
@@ -690,8 +702,8 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
   <div class="col-work" id="col-work">
     <div class="rail-bar"><button type="button" class="btn quiet rail-collapse-btn" id="rail-collapse" aria-label="Collapse left panel" title="Collapse left panel to widen workspace">◀ Collapse panel</button></div>
     <section class="panel words-box" id="words-box" role="tabpanel" aria-labelledby="h-words">
-      <div class="panel-h"><h2 id="h-words"><span class="proc" data-step="1">1</span>Your words</h2><span class="words-meta" id="words-meta"></span></div>
-      <p class="lede">Rough is fine: a few lines, a pasted spec, or a page. Metaphors are welcome.</p>
+      <div class="panel-h"><h2 id="h-words"><span class="proc" data-step="1">1</span>Describe your goal</h2><span class="words-meta" id="words-meta"></span></div>
+      <p class="lede">Write or paste what you want to build in plain English (or click <em>Try an example</em> below). Your spec map on the right updates automatically as you type.</p>
       <label class="sr" for="words">Describe what you want</label>
       <textarea id="words" class="words" spellcheck="true" placeholder="For example: I want students to stop getting their power shut off. Make it feel calm, not scary."></textarea>
       <div class="row">
@@ -719,12 +731,22 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
       <p class="status" id="words-status" role="status"></p>
     </section>
     <section class="panel" id="readings-box" role="tabpanel" aria-labelledby="h-read">
-      <div class="panel-h"><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings <span class="opt-tag" id="readings-opt-tag">Optional</span></h2><span class="words-meta" id="readings-meta"></span></div>
+      <div class="panel-h"><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings <span class="opt-tag" id="readings-opt-tag">Optional</span></h2><span class="words-meta" id="readings-meta" style="margin-left:auto;"></span><button class="info-icon" id="readings-help-btn" type="button" aria-label="What does Readings do?" title="What does Readings do?">i</button></div>
       <p class="lede" id="readings-lede">Your words are already parsed by built-in rules. Add external model readings only if you want extra cross-checking (2+ min, 3 recommended per Pattern B20).</p>
       <div class="row" style="margin-bottom:8px;">
         <button class="btn primary" id="read-claude" type="button" hidden>Read with Claude</button>
         <button class="btn" id="skip-readings" type="button" data-go="redlines">Skip to #3 Redlines →</button>
       </div>
+      <dialog class="help-modal" id="readings-help-modal" aria-labelledby="rh-title">
+        <div class="rel-modal-head"><h3 id="rh-title">What Step 2 (Readings) does</h3><button type="button" class="btn quiet small" id="readings-help-close">Close</button></div>
+        <p><strong>1. Built-in rules already parsed your spec:</strong> As you type in Step 1, deterministic rules extract who, outcomes, measures, and constraints into your schematic automatically.</p>
+        <p><strong>2. Readings is an optional second opinion:</strong> If you want extra confidence (or have complex prose rules couldn’t parse), you can have <strong>2+ independent AI model families</strong> (3 recommended per Pattern B20) read your words:</p>
+        <ul>
+          <li>Where independent models <strong>agree</strong>, the interpretation is confirmed.</li>
+          <li>Where they <strong>disagree</strong>, it creates a <strong>Redline</strong> question in Step 3 for you to decide instead of guessing.</li>
+        </ul>
+        <p><strong>3. Why copy/paste?</strong> This page runs 100% locally in your browser with no AI API keys. Use <em>Copy request</em> to ask ChatGPT, Gemini, Claude, or DeepSeek, paste its JSON reply, or click <strong>Skip to #3 Redlines →</strong> to continue right away.</p>
+      </dialog>
       <ul class="model-list" id="model-checklist" aria-label="Model families"></ul>
       <ul class="readings" id="readings"></ul>
       <details id="other-reading-details">
@@ -740,11 +762,11 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
     </section>
     <section class="panel redlines" id="redlines-panel" role="tabpanel" aria-labelledby="h-redlines">
       <div class="rl-head">
-        <h2 id="h-redlines"><span class="proc" data-step="3">3</span>Redlines: questions to settle</h2>
+        <h2 id="h-redlines"><span class="proc" data-step="3">3</span>Open questions to decide</h2>
         <p class="count" id="redlines-count"></p>
         <p class="note kbd">J and K move between questions, 1 to 5 choose, Enter confirms.</p>
       </div>
-      <p class="lede" id="redlines-lede">Each one changes what gets built. Tap an answer; "Other" is always there.</p>
+      <p class="lede" id="redlines-lede">Pick an answer for each item on the left (or type your own under "Other"). Every answer updates your spec map and removes that question.</p>
       <p class="status" id="redlines-status" role="status"></p>
       <div class="qwrap">
         <nav class="qnav" aria-label="Questions to settle">

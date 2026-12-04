@@ -88,7 +88,10 @@ function open(user: User, workspace: Workspace, admin: boolean, store: Store) {
     const nav = bar.querySelector(':scope > nav');
     if (nav) nav.before(who);
     else bar.append(who);
-    document.getElementById('zsignout')!.addEventListener('click', () => void signOut(getAuth()).then(() => location.reload()));
+    document.getElementById('zsignout')!.addEventListener('click', () => {
+      try { sessionStorage.removeItem('zthr_gate_v1'); } catch {}
+      void signOut(getAuth()).then(() => location.reload());
+    });
     if (admin) {
       const people = document.createElement('a');
       people.className = 'zl-docs zl-admin';
@@ -101,59 +104,107 @@ function open(user: User, workspace: Workspace, admin: boolean, store: Store) {
   window.dispatchEvent(new CustomEvent('zthr:access', { detail: { email: user.email } }));
 }
 
+const GATE_CACHE_KEY = 'zthr_gate_v1';
+const GATE_TTL_MS = 30 * 60 * 1000;
+
+interface GateCache {
+  email: string;
+  record: AccessRecord;
+  config: Record<string, string>;
+  at: number;
+}
+
+function readGateCache(): GateCache | null {
+  try {
+    const raw = sessionStorage.getItem(GATE_CACHE_KEY);
+    if (!raw) return null;
+    const c = JSON.parse(raw) as GateCache;
+    if (!c?.email || !c?.record || !c?.config || Date.now() - c.at > GATE_TTL_MS) return null;
+    return c;
+  } catch {
+    return null;
+  }
+}
+
 async function start() {
   if (!root.classList.contains('gated')) return;
-  show('Checking who you are', 'One moment.');
+  const area = location.pathname.split('/')[1] ?? '';
+  const cached = readGateCache();
+  const cachedOk = !!(cached && cached.record?.active === true && mayOpen(cached.record, area, areaPolicy(area === ADMIN_AREA ? [] : [area])));
+  if (cachedOk) {
+    // Already verified in this browser session: open the UI immediately without a 5-second blocker.
+    root.classList.remove('gated');
+  } else {
+    show('Checking who you are', 'One moment.');
+  }
   let config: Record<string, string>;
-  try {
-    const res = await fetch('/__/firebase/init.json', { cache: 'no-store' });
-    if (!res.ok) throw new Error(String(res.status));
-    config = (await res.json()) as Record<string, string>;
-  } catch {
-    show('Invitation only', 'Sign-in is not set up on this site yet, so the tools stay closed. The code is on GitHub for anyone to run.');
-    return;
+  if (cached?.config) {
+    config = cached.config;
+  } else {
+    try {
+      const res = await fetch('/__/firebase/init.json');
+      if (!res.ok) throw new Error(String(res.status));
+      config = (await res.json()) as Record<string, string>;
+    } catch {
+      show('Invitation only', 'Sign-in is not set up on this site yet, so the tools stay closed. The code is on GitHub for anyone to run.');
+      return;
+    }
   }
   const app = initializeApp({ ...config, authDomain: location.host });
   const auth = getAuth(app);
   const db = getFirestore(app);
   const google = new GoogleAuthProvider();
   google.setCustomParameters({ prompt: 'select_account' });
-  const signIn = () => void signInWithRedirect(auth, google);
+  const signIn = () => {
+    try { sessionStorage.setItem('zthr_auth_pending', '1'); } catch {}
+    void signInWithRedirect(auth, google);
+  };
   try {
-    await getRedirectResult(auth);
+    if (sessionStorage.getItem('zthr_auth_pending') === '1') {
+      sessionStorage.removeItem('zthr_auth_pending');
+      await getRedirectResult(auth);
+    }
   } catch {
     /* a sign-in that did not finish just leaves the person signed out */
   }
   onAuthStateChanged(auth, async (user) => {
     if (!user) {
+      try { sessionStorage.removeItem(GATE_CACHE_KEY); } catch {}
+      root.classList.add('gated');
       show('Invitation only', 'ZTHR is open to invited people while it is being proved. Sign in with the Google account your invitation was sent to.', { label: 'Sign in with Google', run: signIn });
       return;
     }
     const email = (user.email ?? '').toLowerCase();
-    const out = { label: 'Use a different account', run: () => void signOut(auth).then(signIn) };
+    const out = { label: 'Use a different account', run: () => { try { sessionStorage.removeItem(GATE_CACHE_KEY); } catch {} void signOut(auth).then(signIn); } };
     if (!email || !user.emailVerified) {
+      try { sessionStorage.removeItem(GATE_CACHE_KEY); } catch {}
+      root.classList.add('gated');
       show('That account cannot be checked', 'This Google account has no verified email address, so it cannot be matched to an invitation.', out);
       return;
     }
-    let record: AccessRecord | undefined;
-    try {
-      const snap = await getDoc(doc(db, 'access', email));
-      record = snap.exists() ? (snap.data() as AccessRecord) : undefined;
-    } catch {
-      record = undefined;
+    let record: AccessRecord | undefined = cached?.email === email ? cached.record : undefined;
+    if (!record) {
+      try {
+        const snap = await getDoc(doc(db, 'access', email));
+        record = snap.exists() ? (snap.data() as AccessRecord) : undefined;
+      } catch {
+        record = undefined;
+      }
     }
     const invited = record?.active === true;
     const isAdmin = invited && record?.role === 'admin';
-    if (!invited) {
+    if (!invited || !record) {
+      try { sessionStorage.removeItem(GATE_CACHE_KEY); } catch {}
+      root.classList.add('gated');
       show('Not invited yet', `You are signed in as ${email}, which does not have an invitation. Ask the person who invited you to add this address, or sign in with the one they used.`, out);
       return;
     }
-    // Which areas the invitation opens: the people block decides, from the areas it names.
-    const area = location.pathname.split('/')[1] ?? '';
     if (!mayOpen(record, area, areaPolicy(area === ADMIN_AREA ? [] : [area]))) {
+      root.classList.add('gated');
       show(area === ADMIN_AREA ? 'Admins only' : 'Not part of your invitation', area === ADMIN_AREA ? 'This page is for the people who invite others. Ask an admin if you need someone added.' : `Your invitation as ${email} does not include this area. Ask the person who invited you if you need it.`, out);
       return;
     }
+    try { sessionStorage.setItem(GATE_CACHE_KEY, JSON.stringify({ email, record, config, at: Date.now() })); } catch {}
     void setDoc(doc(db, 'signins', email), { at: serverTimestamp(), uid: user.uid }).catch(() => undefined);
     const ref = doc(db, 'workspaces', user.uid);
     open(user, {

@@ -113,11 +113,11 @@ const ALL_VIEWS: readonly { key: View; label: string; ico: string }[] = [
   { key: 'information', label: 'Information', ico: 'group' },
   { key: 'compliance', label: 'Compliance', ico: 'control' },
   { key: 'operations', label: 'Operations', ico: 'gauge' },
-  { key: 'structure', label: 'Datum structure', ico: 'group' },
+  { key: 'structure', label: 'Spec structure', ico: 'group' },
   { key: 'plan', label: 'Inspection plan', ico: 'gauge' },
   { key: 'build', label: 'Build manifest', ico: 'group' },
   { key: 'preview', label: 'Release preview', ico: 'scenario' },
-  { key: 'parts', label: 'Parts list', ico: 'statement' },
+  { key: 'parts', label: 'Spec items', ico: 'statement' },
 ];
 const VIEWS = DEPT_VIEWS[DEPT].map((k) => ALL_VIEWS.find((v) => v.key === k)!);
 /** Which department shows a view, so a link to it from the other one goes there. */
@@ -406,11 +406,11 @@ const TABS: readonly TabDef[] =
         { key: 'release', panel: 'release', n: 3, name: 'Release' },
       ]
     : [
-        { key: 'words', panel: 'words-box', n: 1, name: 'Your words' },
-        { key: 'readings', panel: 'readings-box', n: 2, name: 'Readings' },
-        { key: 'redlines', panel: 'redlines-panel', n: 3, name: 'Redlines' },
-        { key: 'sheet', panel: 'sheet', n: 4, name: 'Schematic' },
-        { key: 'sign', panel: 'release', n: 5, name: 'Sign' },
+        { key: 'words', panel: 'words-box', n: 1, name: 'Describe goal' },
+        { key: 'readings', panel: 'readings-box', n: 2, name: 'AI review' },
+        { key: 'redlines', panel: 'redlines-panel', n: 3, name: 'Open questions' },
+        { key: 'sheet', panel: 'sheet', n: 4, name: 'Spec map' },
+        { key: 'sign', panel: 'release', n: 5, name: 'Approve & lock' },
       ];
 const tabOfHash = (): Tab | null => {
   const h = location.hash.slice(1);
@@ -525,19 +525,22 @@ function renderSteps(p: Prepared) {
     const mark = m.done && d.key !== now ? '✓' : String(d.n);
     return `<a role="tab" class="wtab ${cls}" id="wt-${d.key}" href="#${d.key}" aria-controls="${d.panel}" aria-selected="${d.key === tab}" tabindex="${d.key === tab ? 0 : -1}"${m.off ? ' aria-disabled="true"' : ''}><span class="dot" aria-hidden="true">${mark}</span><span class="name">${d.name}</span><span class="meta${m.cls ? ` ${m.cls}` : ''}">${m.text}${d.key === now && has ? '<span class="sr">, the next step</span>' : ''}</span></a>`;
   }).join('');
-  // The one thing to do next, named for what it does, and the step it is.
+  // The one thing to do next, named clearly with a plain-English hint of what it opens and why.
   const next = ((): string => {
+    const wrap = (btn: string, hint: string) => `<div class="next-act">${btn}<span class="next-hint">${esc(hint)}</span></div>`;
     if (DEPT === 'engineering') {
-      if (!has) return '<a class="btn primary" href="/intent#words">Write it in the studio</a>';
-      if (!signed) return '<a class="btn" href="/intent#sign">Sign it in the studio</a>';
-      if (openChecks) return `<button type="button" class="btn primary" data-go="checklist">Clear ${openChecks} open item${openChecks === 1 ? '' : 's'}</button>`;
-      return released ? '<a class="btn primary" href="/process">Go on to manufacturing engineering</a>' : `<button type="button" class="btn primary" data-go="release" data-focus="issue">Release revision ${(last?.revision ?? 0) + 1}</button>`;
+      if (!has) return wrap('<a class="btn primary" href="/intent#words">Write intent in Studio →</a>', 'Start by describing the goal in Intent Studio');
+      if (!signed) return wrap('<a class="btn" href="/intent#sign">Sign spec in Studio →</a>', 'Holder signature is required before engineering release');
+      if (openChecks) return wrap(`<button type="button" class="btn primary" data-go="checklist" title="Review ${openChecks} open engineering check(s)">Resolve ${openChecks} checklist item${openChecks === 1 ? '' : 's'} →</button>`, `Opens Checklist: verify ${openChecks} remaining item${openChecks === 1 ? '' : 's'} before release`);
+      return released
+        ? wrap('<a class="btn primary" href="/process">Open manufacturing engineering →</a>', 'Spec is released; continue to process & tooling setup')
+        : wrap(`<button type="button" class="btn primary" data-go="release" data-focus="issue">Release revision ${(last?.revision ?? 0) + 1} →</button>`, 'All checks pass; package and publish this revision');
     }
-    if (!has) return '<button type="button" class="btn primary" data-go="words" data-focus="example">Try an example</button>';
-    if (s === 'read' && sample) return `<button type="button" class="btn primary" data-go="readings" data-focus="read-claude">Read ${p.unread.length} sentence${p.unread.length === 1 ? '' : 's'} with AI</button>`;
-    if (s === 'questions' || (s === 'read' && q > 0)) return `<button type="button" class="btn primary" data-go="redlines" data-focus="redlines">Answer ${q === 1 ? 'the last question' : `${q} questions`}</button>`;
-    if (s === 'readback' || s === 'read') return '<button type="button" class="btn primary" data-go="sign" data-focus="sign">Check and sign</button>';
-    return '<a class="btn primary" href="/engineering">Go on to product engineering</a>';
+    if (!has) return wrap('<button type="button" class="btn primary" data-go="words" data-focus="example" title="Load a sample specification into Step 1">Load a sample intent →</button>', 'Try a pre-filled example in Step 1 to explore');
+    if (s === 'read' && sample) return wrap(`<button type="button" class="btn primary" data-go="readings" data-focus="read-claude">Review ${p.unread.length} unclear sentence${p.unread.length === 1 ? '' : 's'} with AI →</button>`, 'Opens Step 2 (Readings) to interpret prose rules could not parse');
+    if (s === 'questions' || (s === 'read' && q > 0)) return wrap(`<button type="button" class="btn primary" data-go="redlines" data-focus="redlines" title="Open Step 3 (Redlines) to settle ${q} open decision(s)">Resolve ${q === 1 ? '1 open decision' : `${q} open decisions`} →</button>`, `Step 3 (Redlines): settle ${q === 1 ? 'this ambiguity' : 'these ambiguities'} before build`);
+    if (s === 'readback' || s === 'read') return wrap('<button type="button" class="btn primary" data-go="sign" data-focus="sign" title="Open Step 5 (Sign) to review and lock this intent">Review &amp; sign spec →</button>', 'Step 5 (Sign): confirm assumptions and lock for engineering');
+    return wrap('<a class="btn primary" href="/engineering">Open product engineering →</a>', 'Intent is signed; inspect parts, checks, and release');
   })();
   const doing = has ? STAGES[i]!.doing : DEPT === 'engineering' ? 'No intent yet: it is written and signed in the intent studio.' : 'Start with a few rough lines, or try an example.';
   $('steps').innerHTML = `<div class="wtabs" role="tablist" aria-label="${DEPT === 'engineering' ? 'Product engineering' : 'The work, step by step'}">${tabs}</div><div class="doing-row"><p class="doing" id="doing"><span class="of">${has ? `${STAGES[i]!.label}.` : 'Not started.'}</span> ${esc(doing)}</p>${next}</div>`;
@@ -2109,6 +2112,12 @@ function wire() {
     state.readings.splice(Number(i), 1);
     scheduleSave();
     render();
+  });
+  document.getElementById('readings-help-btn')?.addEventListener('click', () => {
+    (document.getElementById('readings-help-modal') as HTMLDialogElement | null)?.showModal();
+  });
+  document.getElementById('readings-help-close')?.addEventListener('click', () => {
+    (document.getElementById('readings-help-modal') as HTMLDialogElement | null)?.close();
   });
   document.getElementById('rail-collapse')?.addEventListener('click', () => {
     setRailCollapsed(true);
