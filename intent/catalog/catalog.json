@@ -4043,7 +4043,7 @@
             "inputs": "root: Out, prefixes?: Readonly<Record<string,string>>",
             "outputs": "string",
             "errors": "none",
-            "limits": "stable prefixes; unknown namespaces get x1, x2\u2026 declared at the root"
+            "limits": "stable prefixes; unknown namespaces get x1, x2… declared at the root"
           }
         ]
       }
@@ -5874,7 +5874,7 @@
             "kind": "function",
             "signature": "callback: (p: Provider, keys: Keys, started: Started, query: URLSearchParams, o?: { fetch?: ((input: RequestInfo | URL, init?: RequestInit | undefined) => Promise<Response>) | undefined; now?: number | undefined; maxAgeMs?: number | undefined; }) => Promise<Claims>",
             "inputs": "(p: Provider, keys: Keys, started: Started, query: URLSearchParams, o?: { fetch?: typeof fetch; now?: number; maxAgeMs?: number })",
-            "outputs": "Promise<Claims> \u2014 verified ID token claims after state check, code exchange and ID token verification",
+            "outputs": "Promise<Claims> — verified ID token claims after state check, code exchange and ID token verification",
             "errors": "SignInFailed when the provider returned an error, state does not match, the sign-in exceeded maxAgeMs (default 10 minutes), no code was sent, the token endpoint refused the code, no id_token was returned, or ID token verification fails",
             "limits": "state compared in constant time; maxAgeMs default 10 minutes; uses provided fetch or global fetch; client_secret sent only when configured; PKCE verifier from Started is sent"
           },
@@ -5883,7 +5883,7 @@
             "kind": "function",
             "signature": "sameState: (got: string | null, want: string) => boolean",
             "inputs": "(got: string | null, want: string)",
-            "outputs": "boolean \u2014 true only when got is non-null and its SHA-256 digest equals the digest of want",
+            "outputs": "boolean — true only when got is non-null and its SHA-256 digest equals the digest of want",
             "errors": "none (returns false for null)",
             "limits": "constant-time comparison via timingSafeEqual over SHA-256 digests, so differing lengths are safe"
           },
@@ -5892,7 +5892,7 @@
             "kind": "function",
             "signature": "start: (p: Provider, now?: number) => Started",
             "inputs": "(p: Provider, now?: number = Date.now())",
-            "outputs": "Started \u2014 authorization URL plus state, nonce, PKCE verifier and timestamp",
+            "outputs": "Started — authorization URL plus state, nonce, PKCE verifier and timestamp",
             "errors": "none thrown; URL construction may throw on an invalid authorizationEndpoint",
             "limits": "state and nonce are 24 random bytes, verifier 32 random bytes, all base64url; PKCE challenge is S256; scopes default to openid email profile; response_type=code"
           },
@@ -5901,7 +5901,7 @@
             "kind": "function",
             "signature": "verifyIdToken: (token: string, p: Provider, keys: Keys, o: { nonce: string; now?: number | undefined; skewSec?: number | undefined; }) => Promise<Claims>",
             "inputs": "(token: string, p: Provider, keys: Keys, o: { nonce: string; now?: number; skewSec?: number })",
-            "outputs": "Promise<Claims> \u2014 parsed and verified ID token claims",
+            "outputs": "Promise<Claims> — parsed and verified ID token claims",
             "errors": "SignInFailed when the token is not a three-part JWT, header or body is not JSON, alg is not RS256 or ES256, no matching published key exists, the key type/curve/alg/use does not fit the algorithm, the signature does not verify, issuer mismatches, audience does not include clientId, azp is present or multiple audiences and azp mismatches, exp or iat is missing/non-finite, the token is expired, issued in the future, or the nonce does not match",
             "limits": "only RS256 (RSA) and ES256 (EC P-256) accepted; clock skew default 60 seconds; exp and iat are required; nonce must match exactly; key must be published by the provider"
           }
@@ -5987,7 +5987,7 @@
             "kind": "function",
             "signature": "internalAddress: (ip: string) => boolean",
             "inputs": "ip: string (IPv4, IPv6, or IPv4-in-IPv6; brackets stripped)",
-            "outputs": "boolean \u2014 true when the address is loopback, private, link-local, CGNAT, multicast, reserved, or otherwise internal",
+            "outputs": "boolean — true when the address is loopback, private, link-local, CGNAT, multicast, reserved, or otherwise internal",
             "errors": "none; returns false for unparseable input",
             "limits": "covers IPv4 and IPv6 ranges including IPv4-mapped, 6to4, NAT64, Teredo, documentation, site-local"
           },
@@ -6650,7 +6650,7 @@
             "kind": "function",
             "signature": "alerts: (o: Objective, windows: Readonly<Record<string, Window>>) => { severity: \"page\" | \"ticket\"; because: string; }[]",
             "inputs": "o:Objective, windows:Readonly<Record<string,Window>>",
-            "outputs": "{severity:'page'|'ticket'; because:string}[] \u2014 one entry per POLICY line where both long and short window burn rates meet the scaled threshold",
+            "outputs": "{severity:'page'|'ticket'; because:string}[] — one entry per POLICY line where both long and short window burn rates meet the scaled threshold",
             "errors": "none; missing long or short window keys are skipped",
             "limits": "requires both windows present per policy line; because string includes objective name and formatted burn rates"
           },
@@ -6668,7 +6668,7 @@
             "kind": "function",
             "signature": "burnRate: (o: Objective, w: Window) => number",
             "inputs": "o:Objective, w:Window",
-            "outputs": "number \u2014 (total-good)/total/(1-target)",
+            "outputs": "number — (total-good)/total/(1-target)",
             "errors": "none",
             "limits": "returns 0 when total=0; assumes target<1"
           },
@@ -6677,7 +6677,7 @@
             "kind": "function",
             "signature": "threshold: (o: Objective, rate: number) => number",
             "inputs": "o:Objective, rate:number",
-            "outputs": "number \u2014 rate scaled by windowDays/30, rounded to 9 decimals",
+            "outputs": "number — rate scaled by windowDays/30, rounded to 9 decimals",
             "errors": "none",
             "limits": "rounding to 1e-9; assumes 30-day baseline"
           }
@@ -6797,9 +6797,9 @@
           {
             "name": "XLSX_TRUNCATED",
             "kind": "const",
-            "signature": "XLSX_TRUNCATED: \"\u2026[truncated]\"",
+            "signature": "XLSX_TRUNCATED: \"…[truncated]\"",
             "inputs": "n/a",
-            "outputs": "\"\u2026[truncated]\"",
+            "outputs": "\"…[truncated]\"",
             "errors": "n/a",
             "limits": "suffix appended when truncating long cells"
           },
@@ -7209,7 +7209,7 @@
           {
             "name": "Rule",
             "kind": "interface",
-            "signature": "interface Rule { readonly freq: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY'; readonly interval: number; readonly count?: number; /** An UNTIL given in UTC (\u2026Z). */ readonly until?: Date; /** An UNTIL given as a date or a local time: read as wall time in the zone (a date includes its whole day). */ readonly untilWall?: Wall; readonly byDay?: readonly { n?: number; day: number }[]; readonly byMonthDay?: readonly number[]; }",
+            "signature": "interface Rule { readonly freq: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY'; readonly interval: number; readonly count?: number; /** An UNTIL given in UTC (…Z). */ readonly until?: Date; /** An UNTIL given as a date or a local time: read as wall time in the zone (a date includes its whole day). */ readonly untilWall?: Wall; readonly byDay?: readonly { n?: number; day: number }[]; readonly byMonthDay?: readonly number[]; }",
             "inputs": "none (type declaration)",
             "outputs": "object shape: freq ('DAILY'|'WEEKLY'|'MONTHLY'|'YEARLY'), interval (number), optional count (number), optional until (Date, UTC), optional untilWall (Wall, local), optional byDay (readonly {n?: number; day: number}[]), optional byMonthDay (readonly number[])",
             "errors": "none at declaration; validation occurs in parseRule",
@@ -7425,7 +7425,7 @@
             "inputs": "a: Address, from?: string | undefined",
             "outputs": "string[] of formatted address lines in the country's order; appends uppercased country name when from is provided and differs from a.country",
             "errors": "does not throw; unknown country falls back to generic layout ['{lines}', '{city} {region} {postcode}']",
-            "limits": "trims lines, drops empty lines, applies upper-casing per format, collapses whitespace, strips leading/trailing separators, removes lone \u3012"
+            "limits": "trims lines, drops empty lines, applies upper-casing per format, collapses whitespace, strips leading/trailing separators, removes lone 〒"
           },
           {
             "name": "greeting",
@@ -7452,7 +7452,7 @@
             "inputs": "typed: string, country: string",
             "outputs": "string in E.164 format starting with +",
             "errors": "throws Error if number contains letters; throws Error if international number is incomplete, too short/long, or starts with 0 after country code; throws Error if country is unknown and no + or 00 prefix; throws Error if national number length is outside the country's range",
-            "limits": "accepts Unicode decimal digits converted to ASCII; strips extension suffix (ext/x); handles 00 prefix and + prefix; removes national trunk prefix in parentheses after country code; national length ranges per PHONE table; international digits must be 8\u201315 and not start with 0"
+            "limits": "accepts Unicode decimal digits converted to ASCII; strips extension suffix (ext/x); handles 00 prefix and + prefix; removes national trunk prefix in parentheses after country code; national length ranges per PHONE table; international digits must be 8–15 and not start with 0"
           },
           {
             "name": "sortNames",
@@ -7561,7 +7561,7 @@
             "inputs": "readonly id: number; readonly customer: string; readonly sub?: number; readonly currency: string; readonly lines: readonly Line[]; readonly total: number; state: 'open' | 'paid' | 'void' | 'uncollectible'; attempts: number; charge?: string",
             "outputs": "shape of an invoice record",
             "errors": "none",
-            "limits": "total is sum of lines; state transitions open\u2192paid/void/uncollectible"
+            "limits": "total is sum of lines; state transitions open→paid/void/uncollectible"
           },
           {
             "name": "Line",
@@ -8810,7 +8810,7 @@
             "inputs": "v: unknown",
             "outputs": "unknown (masked string, or null/undefined passthrough)",
             "errors": "no throws; coerces via String(v)",
-            "limits": "email pattern masks local and domain labels; numeric strings with >=6 digits and >60% digits keep last two digits; strings length <=2 become '\u2022\u2022'; otherwise first char plus bullets"
+            "limits": "email pattern masks local and domain labels; numeric strings with >=6 digits and >60% digits keep last two digits; strings length <=2 become '••'; otherwise first char plus bullets"
           }
         ]
       }
@@ -9498,9 +9498,9 @@
             "name": "BoundedLog",
             "kind": "class",
             "signature": "BoundedLog: typeof BoundedLog",
-            "inputs": "constructor(o?: LogOptions<E>) \u2014 optional keep (whole number \u22651, default 1000) and sink (entry => void | Promise<unknown>); push(entry: E)",
+            "inputs": "constructor(o?: LogOptions<E>) — optional keep (whole number ≥1, default 1000) and sink (entry => void | Promise<unknown>); push(entry: E)",
             "outputs": "entries: readonly E[] (most recent, oldest first); counters recorded, handed, sinkFailures, evicted",
-            "errors": "constructor throws Error('a log keeps a whole number of entries, at least 1') when keep is not an integer \u22651; sink throws/rejections are swallowed and counted in sinkFailures",
+            "errors": "constructor throws Error('a log keeps a whole number of entries, at least 1') when keep is not an integer ≥1; sink throws/rejections are swallowed and counted in sinkFailures",
             "limits": "keeps only the most recent `keep` entries in memory; sink is called once per entry before eviction; sink failures never break recording"
           },
           {
@@ -9519,7 +9519,7 @@
             "inputs": "readonly keep?: number; readonly sink?: (entry: E) => void | Promise<unknown>",
             "outputs": "none (options shape)",
             "errors": "none",
-            "limits": "keep defaults to 1000 and must be a whole number \u22651; sink is called once per entry as recorded, before eviction; a throwing/rejecting sink is counted in sinkFailures and never breaks the work being recorded"
+            "limits": "keep defaults to 1000 and must be a whole number ≥1; sink is called once per entry as recorded, before eviction; a throwing/rejecting sink is counted in sinkFailures and never breaks the work being recorded"
           },
           {
             "name": "PROTOCOL",
@@ -9571,7 +9571,7 @@
             "kind": "function",
             "signature": "validate: (s: Schema, v: unknown) => string[]",
             "inputs": "(s: Schema, v: unknown)",
-            "outputs": "string[] \u2014 empty when valid, otherwise each way the value failed the schema",
+            "outputs": "string[] — empty when valid, otherwise each way the value failed the schema",
             "errors": "none (returns problems rather than throwing)",
             "limits": "requires an object (not null, not array); checks required keys, unknown keys when additionalProperties is false, string enum/maxLength, finite number/integer with minimum/maximum, boolean, array maxItems and recursive items"
           }
@@ -9634,7 +9634,7 @@
             "inputs": "constructor(cols: readonly Collection[], data: (name: string) => readonly Readonly<Record<string, unknown>>[], now?: () => Date, log?: LogOptions<QueryLog>); run(who: string, query: string, o?: { seeSensitive?: boolean })",
             "outputs": "readonly queries: BoundedLog<QueryLog>; get log(): readonly QueryLog[]; run returns { rows: Record<string, unknown>[]; capped: boolean; masked: string[] }",
             "errors": "run throws QueryError for parse/check failures, filtering or sorting on sensitive fields without seeSensitive, and records the error in the query log before rethrowing",
-            "limits": "read-only; results capped at plan limit (default 50, max 500 via parse); sensitive fields masked as '\u2022\u2022\u2022' unless seeSensitive; every query logged with who, text, row count, and error if any"
+            "limits": "read-only; results capped at plan limit (default 50, max 500 via parse); sensitive fields masked as '•••' unless seeSensitive; every query logged with who, text, row count, and error if any"
           },
           {
             "name": "LogOptions",
@@ -10445,7 +10445,7 @@
             "kind": "function",
             "signature": "sections: (src: Sources, o?: Options) => Section[]",
             "inputs": "src: Sources, o?: Options",
-            "outputs": "Section[] \u2014 every section the sources allow, before permission filtering, in reading order; items sorted by status rank then title; sections with no items omitted",
+            "outputs": "Section[] — every section the sources allow, before permission filtering, in reading order; items sorted by status rank then title; sections with no items omitted",
             "errors": "none thrown; missing optional sources simply omit their sections",
             "limits": "pure; base defaults to '/admin' with trailing slash stripped; per-section permissions may be overridden via Options.permissions"
           },
@@ -10463,7 +10463,7 @@
             "kind": "function",
             "signature": "view: (src: Sources, can: (permission: string) => boolean, o?: Options) => View",
             "inputs": "src: Sources, can: (permission: string) => boolean, o?: Options",
-            "outputs": "View \u2014 sections filtered to items the caller may see, counts per status, and the summary line",
+            "outputs": "View — sections filtered to items the caller may see, counts per status, and the summary line",
             "errors": "none thrown; can() is expected to be total",
             "limits": "pure; sections with nothing visible to the caller are left out; base and permission overrides come from Options"
           },
@@ -10472,7 +10472,7 @@
             "kind": "function",
             "signature": "worst: (xs: readonly Status[]) => Status",
             "inputs": "xs: readonly Status[]",
-            "outputs": "Status \u2014 the most severe status present, defaulting to 'ok' for an empty list",
+            "outputs": "Status — the most severe status present, defaulting to 'ok' for an empty list",
             "errors": "none",
             "limits": "pure; ranking ok < attention < action"
           }
@@ -11611,7 +11611,7 @@
             "inputs": "value: unknown, o?: RedactionOptions",
             "outputs": "{ value: unknown; altered: boolean }",
             "errors": "none",
-            "limits": "defaults maxString 10000, maxItems 1000, maxDepth 20; circular references become '[circular]'; depth beyond maxDepth becomes '[too deep]'; truncated strings end with '\u2026[cut N characters]'; truncated arrays append '[cut N more items]'; secrets shorter than 4 characters are ignored"
+            "limits": "defaults maxString 10000, maxItems 1000, maxDepth 20; circular references become '[circular]'; depth beyond maxDepth becomes '[too deep]'; truncated strings end with '…[cut N characters]'; truncated arrays append '[cut N more items]'; secrets shorter than 4 characters are ignored"
           }
         ]
       }
@@ -13580,7 +13580,7 @@
             "inputs": "(expr: string, now: Date, tz: string, up?: boolean)",
             "outputs": "Date",
             "errors": "DashboardError on unparseable expr or invalid ISO",
-            "limits": "supports now, now\u00b1N[smhdwM], now/d|w|M|y, ISO instants"
+            "limits": "supports now, now±N[smhdwM], now/d|w|M|y, ISO instants"
           },
           {
             "name": "validateLayout",
@@ -16707,7 +16707,7 @@
             "kind": "interface",
             "signature": "interface AccountStore { findLink(provider: string, subject: string): Link | undefined; linksOf(accountId: string): Link[]; findByEmail(email: string): Account | undefined; findByUsername(username: string): Account | undefined; get(id: string): Account | undefined; add(account: Account): void; addLink(link: Link): void; removeLink(provider: string, subject: string): void; putPending(p: Pending): void; takePending(id: string): Pending | undefined; }",
             "inputs": "provider/subject/accountId/email/username/id keys; Account, Link, Pending records",
-            "outputs": "findLink\u2192Link|undefined; linksOf\u2192Link[]; findByEmail\u2192Account|undefined; findByUsername\u2192Account|undefined; get\u2192Account|undefined; add/addLink/removeLink/putPending\u2192void; takePending\u2192Pending|undefined",
+            "outputs": "findLink→Link|undefined; linksOf→Link[]; findByEmail→Account|undefined; findByUsername→Account|undefined; get→Account|undefined; add/addLink/removeLink/putPending→void; takePending→Pending|undefined",
             "errors": "none declared; implementations may throw",
             "limits": "takePending is single-use (removes the pending record); no persistence guarantee beyond implementation"
           },
@@ -18813,7 +18813,7 @@
             "kind": "function",
             "signature": "check: (schema: Schema, value: unknown, path?: string, depth?: number) => Problem[]",
             "inputs": "schema: Schema, value: unknown, path?: string (default '$'), depth?: number (default 0)",
-            "outputs": "Problem[] \u2014 every way value departs from schema, empty when it conforms",
+            "outputs": "Problem[] — every way value departs from schema, empty when it conforms",
             "errors": "none (returns problems rather than throwing)",
             "limits": "MAX_DEPTH 32; returns [{path, message: 'is nested too deeply'}] beyond that; supports type, enum, const, required, properties, additionalProperties, items, minItems, maxItems, minLength, maxLength, minimum, maximum, pattern, format"
           },
@@ -18822,7 +18822,7 @@
             "kind": "function",
             "signature": "redact: (schema: Schema, value: unknown, depth?: number) => unknown",
             "inputs": "schema: Schema, value: unknown, depth?: number (default 0)",
-            "outputs": "unknown \u2014 a copy of value with everything the schema marks 'x-sensitive' replaced by '[redacted]'",
+            "outputs": "unknown — a copy of value with everything the schema marks 'x-sensitive' replaced by '[redacted]'",
             "errors": "none",
             "limits": "MAX_DEPTH 32; returns '[too deep]' beyond that; arrays recurse via schema.items; objects recurse via properties or additionalProperties"
           }
@@ -21600,7 +21600,7 @@
             "inputs": "none (type alias)",
             "outputs": "union of 'avg' | 'sum' | 'min' | 'max' | 'count' | 'first' | 'last' | 'median' | `p${number}`",
             "errors": "none at type level; runtime validation via checkAgg rejects unknown aggregates and percentiles above 100",
-            "limits": "percentile suffix must be a number 0\u2013100; median and percentiles cannot be answered from a Rollup"
+            "limits": "percentile suffix must be a number 0–100; median and percentiles cannot be answered from a Rollup"
           },
           {
             "name": "Bucket",
@@ -22786,7 +22786,7 @@
             "kind": "const",
             "signature": "ALGS: readonly Alg[]",
             "inputs": "none",
-            "outputs": "readonly Alg[] \u2014 the accepted algorithm identifiers in preference order: ES256 (-7), RS256 (-257), EdDSA (-8)",
+            "outputs": "readonly Alg[] — the accepted algorithm identifiers in preference order: ES256 (-7), RS256 (-257), EdDSA (-8)",
             "errors": "none",
             "limits": "Fixed list; only these three algorithms are supported anywhere in the block."
           },
@@ -22939,7 +22939,7 @@
             "kind": "function",
             "signature": "checkSignature: (key: KeyObject, alg: Alg, data: Buffer, sig: Buffer) => boolean",
             "inputs": "key: KeyObject, alg: Alg, data: Buffer, sig: Buffer",
-            "outputs": "boolean \u2014 true when the signature verifies",
+            "outputs": "boolean — true when the signature verifies",
             "errors": "never throws; returns false on any crypto failure",
             "limits": "ECDSA uses SHA-256 with DER signatures, RSA uses SHA-256 PKCS#1 v1.5, Ed25519 uses pure EdDSA (no prehash)."
           },
@@ -22947,7 +22947,7 @@
             "name": "coseToKey",
             "kind": "function",
             "signature": "coseToKey: (cose: Buffer) => { key: KeyObject; alg: Alg; }",
-            "inputs": "cose: Buffer \u2014 a COSE_Key encoded as CBOR",
+            "inputs": "cose: Buffer — a COSE_Key encoded as CBOR",
             "outputs": "{ key: KeyObject; alg: Alg }",
             "errors": "throws Rejected('key', ...) for malformed CBOR, non-map keys, missing parameters, wrong curve, undersized RSA, or unusable keys; Rejected('alg', ...) for unsupported kty/alg pairs",
             "limits": "Only ES256/P-256, RS256 (>=2048-bit), and EdDSA/Ed25519 are accepted."
@@ -22957,7 +22957,7 @@
             "kind": "function",
             "signature": "decodeCbor: (buf: Uint8Array<ArrayBufferLike>, at?: number, depth?: number) => { value: any; end: number; }",
             "inputs": "buf: Uint8Array, at?: number (default 0), depth?: number (default 0)",
-            "outputs": "{ value: Cbor; end: number } \u2014 one decoded item and the offset just past it",
+            "outputs": "{ value: Cbor; end: number } — one decoded item and the offset just past it",
             "errors": "throws BadCbor for truncation, indefinite lengths, reserved additional info, non-shortest-form numbers, over-long strings/arrays/maps, duplicate map keys, non-integer/string map keys, tags, floats, non-UTF-8 text, or nesting deeper than 16",
             "limits": "Deterministic subset only; arrays and maps are capped at 1024 entries; depth cap 16."
           },
@@ -22966,7 +22966,7 @@
             "kind": "function",
             "signature": "encodeCbor: (v: any) => Buffer",
             "inputs": "v: Cbor",
-            "outputs": "Buffer \u2014 the deterministic CBOR encoding",
+            "outputs": "Buffer — the deterministic CBOR encoding",
             "errors": "throws BadCbor for floats, unsupported types, or values outside the subset",
             "limits": "Map keys are emitted in canonical (length-then-bytewise) order; no tags, floats, or indefinite lengths."
           },
@@ -22974,7 +22974,7 @@
             "name": "parseAuthData",
             "kind": "function",
             "signature": "parseAuthData: (d: Buffer) => AuthData",
-            "inputs": "d: Buffer \u2014 raw authenticator data",
+            "inputs": "d: Buffer — raw authenticator data",
             "outputs": "AuthData with rpIdHash, flags, signCount, optional attested credential data, and hasExtensions",
             "errors": "throws Rejected('authdata', ...) for data shorter than 37 bytes, truncated attested data, impossible credential-id length, non-map COSE key, invalid extension CBOR, or trailing bytes",
             "limits": "Credential ids must be 1..1023 bytes; extensions are only checked to be a CBOR map, not interpreted."
@@ -22984,7 +22984,7 @@
             "kind": "function",
             "signature": "parseCbor: (buf: Uint8Array<ArrayBufferLike>) => any",
             "inputs": "buf: Uint8Array",
-            "outputs": "Cbor \u2014 the single decoded item",
+            "outputs": "Cbor — the single decoded item",
             "errors": "throws BadCbor if decoding fails or bytes remain after the first item",
             "limits": "Same deterministic subset and caps as decodeCbor."
           }
@@ -23094,11 +23094,11 @@
           {
             "name": "RenderOptions",
             "kind": "interface",
-            "signature": "interface RenderOptions { readonly locale?: string; /** Show \u00abpath\u00bb where a value is missing instead of failing: for drafts only. */ readonly draft?: boolean; }",
+            "signature": "interface RenderOptions { readonly locale?: string; /** Show «path» where a value is missing instead of failing: for drafts only. */ readonly draft?: boolean; }",
             "inputs": "none (interface)",
             "outputs": "locale and draft flag",
             "errors": "none at interface level",
-            "limits": "draft is for drafts only; shows \u00abpath\u00bb placeholders"
+            "limits": "draft is for drafts only; shows «path» placeholders"
           },
           {
             "name": "Rendered",
@@ -24551,7 +24551,7 @@
             "kind": "const",
             "signature": "COMMON_SEED: readonly string[]",
             "inputs": "none",
-            "outputs": "readonly string[] \u2014 small seed list of the most common passwords, compared after NFKC + lower-case normalization",
+            "outputs": "readonly string[] — small seed list of the most common passwords, compared after NFKC + lower-case normalization",
             "errors": "none",
             "limits": "Seed only, not a database; pass a fuller list via EstimateOptions.common"
           },
@@ -24560,7 +24560,7 @@
             "kind": "const",
             "signature": "DEFAULT_POLICY: Policy",
             "inputs": "none",
-            "outputs": "Policy \u2014 minLength 12, maxLength 128, minScore 3, blockContext true, blockBreached true, historySize 5; maxAgeDays and requireClasses unset",
+            "outputs": "Policy — minLength 12, maxLength 128, minScore 3, blockContext true, blockBreached true, historySize 5; maxAgeDays and requireClasses unset",
             "errors": "none",
             "limits": "Composition and rotation rules intentionally off per NIST 800-63B"
           },
@@ -24659,7 +24659,7 @@
             "kind": "function",
             "signature": "baseOf: (pw: string) => string",
             "inputs": "pw: string",
-            "outputs": "string \u2014 normalized base form of the password (NFKC + lower-case, l33t-folded) used for comparison",
+            "outputs": "string — normalized base form of the password (NFKC + lower-case, l33t-folded) used for comparison",
             "errors": "none",
             "limits": "Pure; no I/O"
           },
@@ -24668,7 +24668,7 @@
             "kind": "function",
             "signature": "describePolicy: (p?: Policy) => string[]",
             "inputs": "p?: Policy (defaults to DEFAULT_POLICY)",
-            "outputs": "string[] \u2014 human-readable policy lines generated from the policy itself",
+            "outputs": "string[] — human-readable policy lines generated from the policy itself",
             "errors": "none",
             "limits": "Text is derived from the policy so displayed rules match enforced rules"
           },
@@ -24677,7 +24677,7 @@
             "kind": "function",
             "signature": "estimate: (password: string, o?: EstimateOptions) => Estimate",
             "inputs": "password: string, o?: EstimateOptions",
-            "outputs": "Estimate \u2014 guess count via cheapest decomposition (common list, context, l33t, keyboard walks, sequences, repeats, dates, brute force), log10, 0-4 score, matches, warning, suggestions",
+            "outputs": "Estimate — guess count via cheapest decomposition (common list, context, l33t, keyboard walks, sequences, repeats, dates, brute force), log10, 0-4 score, matches, warning, suggestions",
             "errors": "none",
             "limits": "No built-in dictionary beyond COMMON_SEED; unknown dictionary words fall back to brute force; factorial term capped at 8 pieces"
           },
@@ -24686,7 +24686,7 @@
             "kind": "function",
             "signature": "evaluate: (password: string, o?: Evaluation) => Verdict",
             "inputs": "password: string, o?: Evaluation",
-            "outputs": "Verdict \u2014 ok plus problems list and the Estimate",
+            "outputs": "Verdict — ok plus problems list and the Estimate",
             "errors": "none",
             "limits": "Breach check only runs when breachCount is supplied; no HTTP performed"
           },
@@ -24695,7 +24695,7 @@
             "kind": "function",
             "signature": "matchRange: (plan: RangePlan, body: string) => number",
             "inputs": "plan: RangePlan, body: string",
-            "outputs": "number \u2014 count of matching suffixes in the range-service response body",
+            "outputs": "number — count of matching suffixes in the range-service response body",
             "errors": "none",
             "limits": "Parses the response locally; the password and full hash never leave the process"
           },
@@ -24704,7 +24704,7 @@
             "kind": "function",
             "signature": "mustChange: (p: Policy, changedAt: number, now: number, compromised?: boolean) => boolean",
             "inputs": "p: Policy, changedAt: number, now: number, compromised?: boolean",
-            "outputs": "boolean \u2014 true on evidence of compromise or when maxAgeDays is set and exceeded",
+            "outputs": "boolean — true on evidence of compromise or when maxAgeDays is set and exceeded",
             "errors": "none",
             "limits": "No scheduled rotation by default; fires only on compromise or an explicitly configured maxAgeDays"
           },
@@ -24713,7 +24713,7 @@
             "kind": "function",
             "signature": "rangeQuery: (password: string) => RangePlan",
             "inputs": "password: string",
-            "outputs": "RangePlan \u2014 { prefix, suffix } for a k-anonymity range lookup",
+            "outputs": "RangePlan — { prefix, suffix } for a k-anonymity range lookup",
             "errors": "none",
             "limits": "Caller performs the HTTP GET to https://api.pwnedpasswords.com/range/<prefix>; suffix stays local"
           }
@@ -27783,7 +27783,7 @@
             "kind": "function",
             "signature": "extractLinks: (body: string) => { target: string; label: string; }[]",
             "inputs": "body: string",
-            "outputs": "{ target: string; label: string }[] \u2014 targets named by [[...]] outside code, in order, without repeats",
+            "outputs": "{ target: string; label: string }[] — targets named by [[...]] outside code, in order, without repeats",
             "errors": "none",
             "limits": "target and label each 1-200 chars; body parsed with maxLength 2,000,000"
           }
@@ -28728,7 +28728,7 @@
             "inputs": "path: string",
             "outputs": "Compiled",
             "errors": "PathSyntaxError on invalid path syntax, unsupported function signatures, non-singular comparisons, or non-logical function tests",
-            "limits": "filter nesting depth capped at 32; integers must be safe and within \u00b19007199254740991; no leading zeros; -0 rejected"
+            "limits": "filter nesting depth capped at 32; integers must be safe and within ±9007199254740991; no leading zeros; -0 rejected"
           },
           {
             "name": "paths",
@@ -30029,7 +30029,7 @@
             "inputs": "text: string",
             "outputs": "{ masked: string; tokens: readonly string[] }",
             "errors": "none",
-            "limits": "protects {{...}}, {name}, %s/%d/%f, HTML tags, and http(s) URLs with numbered \u27e6n\u27e7 markers"
+            "limits": "protects {{...}}, {name}, %s/%d/%f, HTML tags, and http(s) URLs with numbered ⟦n⟧ markers"
           },
           {
             "name": "unmaskPlaceholders",
@@ -30343,7 +30343,7 @@
           {
             "name": "ReactionOptions",
             "kind": "interface",
-            "signature": "interface ReactionOptions { readonly codes: Shortcodes; readonly custom?: CustomRegistry; /** Most different reactions on one message. Default 20. */ readonly maxDistinct?: number; /** Most reactions one person may put on one message. Default 10. */ readonly maxPerUser?: number; /** Treat \ud83d\udc4d and \ud83d\udc4d\ud83c\udffd as the same reaction. Default false. */ readonly foldTones?: boolean; /** Only these may be used: unicode emoji or `:name:` of custom emoji. Default anything. */ readonly allowed?: readonly string[]; readonly now?: () => number; }",
+            "signature": "interface ReactionOptions { readonly codes: Shortcodes; readonly custom?: CustomRegistry; /** Most different reactions on one message. Default 20. */ readonly maxDistinct?: number; /** Most reactions one person may put on one message. Default 10. */ readonly maxPerUser?: number; /** Treat 👍 and 👍🏽 as the same reaction. Default false. */ readonly foldTones?: boolean; /** Only these may be used: unicode emoji or `:name:` of custom emoji. Default anything. */ readonly allowed?: readonly string[]; readonly now?: () => number; }",
             "inputs": "none (type declaration)",
             "outputs": "shape: codes:Shortcodes; custom?:CustomRegistry; maxDistinct?:number; maxPerUser?:number; foldTones?:boolean; allowed?:readonly string[]; now?:()=>number",
             "errors": "none",
@@ -30646,10 +30646,10 @@
             "name": "AddOptions",
             "kind": "interface",
             "signature": "interface AddOptions { /** Lower runs first. Default 10. */ readonly priority?: number; /** How many arguments the listener takes; extra ones are not passed. Default 1. */ readonly args?: number; readonly owner?: string; /** Runs once, then removes itself. */ readonly once?: boolean; /** A name for logs and warnings. */ readonly label?: string; }",
-            "inputs": "priority?: number (default 10, lower runs first); args?: number (default 1, 0\u201320); owner?: string; once?: boolean; label?: string",
+            "inputs": "priority?: number (default 10, lower runs first); args?: number (default 1, 0–20); owner?: string; once?: boolean; label?: string",
             "outputs": "none (option bag for addAction/addFilter)",
-            "errors": "none directly; invalid values are rejected by the adder (priority must be an integer with |p| \u2264 1,000,000; args must be an integer 0\u201320)",
-            "limits": "priority integer, |priority| \u2264 1,000,000; args integer 0\u201320; extra arguments beyond args are not passed"
+            "errors": "none directly; invalid values are rejected by the adder (priority must be an integer with |p| ≤ 1,000,000; args must be an integer 0–20)",
+            "limits": "priority integer, |priority| ≤ 1,000,000; args integer 0–20; extra arguments beyond args are not passed"
           },
           {
             "name": "ArgDoc",
@@ -30676,7 +30676,7 @@
             "inputs": "name: string (plain name or pattern with {placeholders}, e.g. save_post_{type}); kind: Kind; since: string; description: string (non-empty); args: readonly ArgDoc[]; returns?: string; deprecated?: { since: string; replacement?: string; message?: string }",
             "outputs": "none (catalogue declaration consumed by declare/docFor/catalogue/toMarkdown)",
             "errors": "declare throws HookError for unusable name, duplicate declaration, empty description, filter with zero args, duplicate argument names, or a hook replacing itself",
-            "limits": "name \u2264 100 chars matching /^[a-z][a-z0-9_.:-]{0,99}$/; pattern \u2264 60 chars before placeholders; filters must declare the value as first argument"
+            "limits": "name ≤ 100 chars matching /^[a-z][a-z0-9_.:-]{0,99}$/; pattern ≤ 60 chars before placeholders; filters must declare the value as first argument"
           },
           {
             "name": "HookError",
@@ -30694,7 +30694,7 @@
             "inputs": "constructor(o?: Options); declare(doc: HookDoc); docFor(name: string); addAction(name, fn, o?); addFilter(name, fn, o?); remove(name, which, priority?); removeAll(name, priority?); removeByOwner(owner); has(name, which?); plus run/apply/do forms for actions and filters, warnings(), catalogue(), toMarkdown()",
             "outputs": "listener ids (string) from addAction/addFilter; removal counts (number) from remove/removeAll/removeByOwner; priority number or false from has; HookDoc | undefined from docFor; readonly Warning[] from warnings(); catalogue entries with listeners and ran counts; Markdown string from toMarkdown(); filter results from apply forms",
             "errors": "HookError on invalid names, kind mismatch, too many args, unknown hook under strict, non-function listener, bad priority/args; listener throws are recorded as listener-failed warnings and skipped by default, or rethrown when onError is 'throw'; depth beyond maxDepth is refused",
-            "limits": "maxDepth default 20; warnings log capped at 500 entries (oldest dropped); priority integer |p| \u2264 1,000,000; args 0\u201320; name \u2264 100 chars; pattern \u2264 60 chars before placeholders; strict mode refuses undeclared hooks with a nearest-name suggestion when edit distance \u2264 max(2, floor(len/3))"
+            "limits": "maxDepth default 20; warnings log capped at 500 entries (oldest dropped); priority integer |p| ≤ 1,000,000; args 0–20; name ≤ 100 chars; pattern ≤ 60 chars before placeholders; strict mode refuses undeclared hooks with a nearest-name suggestion when edit distance ≤ max(2, floor(len/3))"
           },
           {
             "name": "Kind",
@@ -32545,7 +32545,7 @@
           {
             "name": "CollationOptions",
             "kind": "interface",
-            "signature": "interface CollationOptions { /** Digits compare by value: \"file2\" before \"file10\". */ readonly numeric?: boolean; /** base: a = \u00e1 = A; accent: a = A, a != \u00e1; case: a = \u00e1, a != A; variant (default): all different. */ readonly sensitivity?: 'base' | 'accent' | 'case' | 'variant'; readonly upperFirst?: boolean; }",
+            "signature": "interface CollationOptions { /** Digits compare by value: \"file2\" before \"file10\". */ readonly numeric?: boolean; /** base: a = á = A; accent: a = A, a != á; case: a = á, a != A; variant (default): all different. */ readonly sensitivity?: 'base' | 'accent' | 'case' | 'variant'; readonly upperFirst?: boolean; }",
             "inputs": "numeric?: boolean; sensitivity?: 'base'|'accent'|'case'|'variant'; upperFirst?: boolean",
             "outputs": "options object for collator/sortedFor",
             "errors": "none",
@@ -32612,7 +32612,7 @@
             "inputs": "s: string",
             "outputs": "string",
             "errors": "BadText if not a string, longer than 1,000,000 code units, or contains a lone surrogate",
-            "limits": "NFKC then per-character case fold then NFKC; \u00df/\u1e9e -> ss, final sigma -> sigma"
+            "limits": "NFKC then per-character case fold then NFKC; ß/ẞ -> ss, final sigma -> sigma"
           },
           {
             "name": "graphemeLength",
@@ -32720,7 +32720,7 @@
             "inputs": "s: string, max: number, ellipsis?: string",
             "outputs": "string",
             "errors": "BadText if max is not an integer >= 1; BadText from guard",
-            "limits": "ellipsis default '\u2026'; ellipsis counts as one grapheme; never cuts a cluster"
+            "limits": "ellipsis default '…'; ellipsis counts as one grapheme; never cuts a cluster"
           }
         ]
       }
@@ -35905,7 +35905,7 @@
             "kind": "function",
             "signature": "hash64: (item: string | Uint8Array<ArrayBufferLike>, seed?: number) => { hi: number; lo: number; }",
             "inputs": "item: string | Uint8Array, seed?: number",
-            "outputs": "{ hi: number; lo: number } \u2014 first 64 bits of SHA-256(seed, item) as two unsigned 32-bit halves",
+            "outputs": "{ hi: number; lo: number } — first 64 bits of SHA-256(seed, item) as two unsigned 32-bit halves",
             "errors": "none specified",
             "limits": "deterministic across machines and runs; uses SHA-256 with numeric seed; no randomness or clock"
           }
@@ -36936,7 +36936,7 @@
             "inputs": "none (type declaration)",
             "outputs": "none (type declaration)",
             "errors": "none",
-            "limits": "readonly fields: id, plan, anchorDay (1\u201331, clamped in short months), optional trial {plan, from, until}, trialUsed, addons (limit/add pairs), addonFeatures, grants, overrides"
+            "limits": "readonly fields: id, plan, anchorDay (1–31, clamped in short months), optional trial {plan, from, until}, trialUsed, addons (limit/add pairs), addonFeatures, grants, overrides"
           },
           {
             "name": "Catalog",
@@ -37017,7 +37017,7 @@
             "inputs": "none (type declaration)",
             "outputs": "none (type declaration)",
             "errors": "none",
-            "limits": "included (null unlimited), period, optional overage, optional warnAt (0\u20131, default 0.8)"
+            "limits": "included (null unlimited), period, optional overage, optional warnAt (0–1, default 0.8)"
           },
           {
             "name": "LimitView",
@@ -37062,7 +37062,7 @@
             "inputs": "none (type declaration)",
             "outputs": "none (type declaration)",
             "errors": "none",
-            "limits": "name, optional extends, features (FeatureSpec|boolean), limits (LimitSpec), trialDays (1\u2013365, once per account)"
+            "limits": "name, optional extends, features (FeatureSpec|boolean), limits (LimitSpec), trialDays (1–365, once per account)"
           },
           {
             "name": "Resolved",
@@ -37096,16 +37096,16 @@
             "kind": "function",
             "signature": "checkCatalog: (c: Catalog) => string[]",
             "inputs": "c: Catalog",
-            "outputs": "string[] \u2014 every problem found, so the catalog can be fixed in one pass",
+            "outputs": "string[] — every problem found, so the catalog can be fixed in one pass",
             "errors": "does not throw; returns problem strings",
-            "limits": "checks plan name matches key, extends exists and is acyclic, feature/limit names are declared, included is null or non-negative integer, charge overage has whole non-negative price and perUnits >= 1, non-charge overage has no price/perUnits, cap is non-negative integer, gauge limits only block, warnAt in (0,1], trialDays integer 1\u2013365"
+            "limits": "checks plan name matches key, extends exists and is acyclic, feature/limit names are declared, included is null or non-negative integer, charge overage has whole non-negative price and perUnits >= 1, non-charge overage has no price/perUnits, cap is non-negative integer, gauge limits only block, warnAt in (0,1], trialDays integer 1–365"
           },
           {
             "name": "flatten",
             "kind": "function",
             "signature": "flatten: (c: Catalog, name: string) => { features: Record<string, FeatureSpec>; limits: Record<string, LimitSpec>; }",
             "inputs": "c: Catalog, name: string",
-            "outputs": "{ features: Record<string, FeatureSpec>; limits: Record<string, LimitSpec> } \u2014 plan with inherited entries merged, nearest plan winning",
+            "outputs": "{ features: Record<string, FeatureSpec>; limits: Record<string, LimitSpec> } — plan with inherited entries merged, nearest plan winning",
             "errors": "throws EntitlementError if plan does not exist or extends itself",
             "limits": "walks the extends chain; nearest plan overrides inherited entries"
           },
@@ -37114,7 +37114,7 @@
             "kind": "function",
             "signature": "periodOf: (period: Period, anchorDay: number, now: number) => { start: number; end: number; }",
             "inputs": "period: Period, anchorDay: number, now: number",
-            "outputs": "{ start: number; end: number } \u2014 billing period [start, end) containing now",
+            "outputs": "{ start: number; end: number } — billing period [start, end) containing now",
             "errors": "none specified",
             "limits": "lifetime and gauge return {start:0, end:Infinity}; day is UTC day; year is calendar year; month anchors to anchorDay clamped to short months"
           },
@@ -37123,8 +37123,8 @@
             "kind": "function",
             "signature": "resolve: (c: Catalog, a: Account, now: number) => Resolved",
             "inputs": "c: Catalog, a: Account, now: number",
-            "outputs": "Resolved \u2014 plan, features, limits, trialing",
-            "errors": "throws EntitlementError if anchorDay is not an integer 1\u201331",
+            "outputs": "Resolved — plan, features, limits, trialing",
+            "errors": "throws EntitlementError if anchorDay is not an integer 1–31",
             "limits": "features resolved from plan, then trial, addonFeatures, grants, overrides (override wins); limits take the better of plan and trial (unlimited beats any number, larger beats smaller), then add addons and active grants; trial is active only when from <= now < until"
           }
         ]
@@ -38782,7 +38782,7 @@
             "kind": "function",
             "signature": "transliterate: (text: string, o?: { locale?: string | undefined; keepUnicode?: boolean | undefined; }) => string",
             "inputs": "text: string, o?: { locale?: string; keepUnicode?: boolean }",
-            "outputs": "string with accents folded (NFKD), special letters mapped (\u00df, \u00e6, \u00f8, \u00fe, \u0142, etc.), German umlauts as ae/oe/ue when locale is de, Cyrillic and Greek romanised, symbols given words, other scripts dropped or kept when keepUnicode",
+            "outputs": "string with accents folded (NFKD), special letters mapped (ß, æ, ø, þ, ł, etc.), German umlauts as ae/oe/ue when locale is de, Cyrillic and Greek romanised, symbols given words, other scripts dropped or kept when keepUnicode",
             "errors": "none",
             "limits": "no tables for Chinese, Japanese, Thai, Arabic and others; those are dropped unless keepUnicode; combining marks kept only after a kept non-Latin letter"
           },
@@ -39848,7 +39848,7 @@
             "inputs": "text: string, o?: ExcerptOptions",
             "outputs": "Excerpt",
             "errors": "InvalidInput for non-string text, text over 20,000,000 characters, or maxChars below 1",
-            "limits": "default maxChars 160; default ellipsis '\u2026'; cuts at sentence, then word, then grapheme boundary; never inside a word, grapheme cluster or emoji"
+            "limits": "default maxChars 160; default ellipsis '…'; cuts at sentence, then word, then grapheme boundary; never inside a word, grapheme cluster or emoji"
           },
           {
             "name": "imageSeconds",
@@ -42972,7 +42972,7 @@
             "inputs": "src: string; mode: Mode; title: string; width?: string; height?: number; theme?: 'light' | 'dark' | 'auto'; locale?: string; params?: Readonly<Record<string, string>>; allow?: readonly string[]",
             "outputs": "configuration object consumed by snippet() and embedUrl()",
             "errors": "none at construction; invalid values are rejected by snippet()/embedUrl()",
-            "limits": "params names must match /^[A-Za-z][A-Za-z0-9_.-]{0,31}$/ and values \u2264200 chars; allow entries limited to camera, microphone, geolocation, payment, clipboard-write, fullscreen; width must match /^(?:\\d{1,5}(?:px|%|vw|rem|em)|auto)$/; height clamped to 100\u201320000"
+            "limits": "params names must match /^[A-Za-z][A-Za-z0-9_.-]{0,31}$/ and values ≤200 chars; allow entries limited to camera, microphone, geolocation, payment, clipboard-write, fullscreen; width must match /^(?:\\d{1,5}(?:px|%|vw|rem|em)|auto)$/; height clamped to 100–20000"
           },
           {
             "name": "EmbedRefused",
@@ -43008,7 +43008,7 @@
             "inputs": "ns: 'zthr-embed'; v: 1; type: string; channel?: string; seq: number; payload: Readonly<Record<string, unknown>>",
             "outputs": "wire message shape for postMessage",
             "errors": "parseMessage rejects wrong ns, v, type, seq, or payload shape",
-            "limits": "serialized size \u2264 MAX_MESSAGE_BYTES (16384); payload fields constrained per message type"
+            "limits": "serialized size ≤ MAX_MESSAGE_BYTES (16384); payload fields constrained per message type"
           },
           {
             "name": "Incoming",
@@ -43107,7 +43107,7 @@
             "inputs": "src: string; params?: Readonly<Record<string, string>>; extra?: { theme?: string; locale?: string }",
             "outputs": "string URL with query parameters set",
             "errors": "throws EmbedRefused for non-URL src, credentials, non-https (except localhost), invalid param names, secret-looking names, overlong/control-char values",
-            "limits": "param names \u226432 chars matching /^[A-Za-z][A-Za-z0-9_.-]{0,31}$/; values \u2264200 chars; hash stripped"
+            "limits": "param names ≤32 chars matching /^[A-Za-z][A-Za-z0-9_.-]{0,31}$/; values ≤200 chars; hash stripped"
           },
           {
             "name": "embeddableHeaders",
@@ -43161,14 +43161,14 @@
             "inputs": "data: unknown; from: Role",
             "outputs": "{ ok: true; msg: Envelope } | { ok: false; reason: string }",
             "errors": "reason for wrong ns, v, type, direction, seq, payload fields, or size",
-            "limits": "serialized size \u2264 MAX_MESSAGE_BYTES (16384); payload fields validated per MESSAGE_TYPES schema"
+            "limits": "serialized size ≤ MAX_MESSAGE_BYTES (16384); payload fields validated per MESSAGE_TYPES schema"
           },
           {
             "name": "pickHostOrigin",
             "kind": "function",
             "signature": "pickHostOrigin: (candidates: readonly (string | undefined)[], allowed: readonly string[]) => string | undefined",
             "inputs": "candidates: readonly (string | undefined)[]; allowed: readonly string[]",
-            "outputs": "string | undefined \u2014 first candidate origin on the allow-list",
+            "outputs": "string | undefined — first candidate origin on the allow-list",
             "errors": "none; invalid candidates skipped",
             "limits": "candidates checked in order (ancestor origins then referrer)"
           },
@@ -43179,7 +43179,7 @@
             "inputs": "width: number; height: number; screen?: { width: number; height: number }",
             "outputs": "string window features for window.open, centered and clamped",
             "errors": "none",
-            "limits": "width/height clamped to \u2265320 and \u2264screen dimensions; default screen 1280\u00d7800; keeps opener (no noopener)"
+            "limits": "width/height clamped to ≥320 and ≤screen dimensions; default screen 1280×800; keeps opener (no noopener)"
           },
           {
             "name": "snippet",
@@ -43188,7 +43188,7 @@
             "inputs": "c: EmbedConfig",
             "outputs": "string HTML snippet (iframe, script tag, or popup button) with escaped values",
             "errors": "throws EmbedRefused for empty title, disallowed allow features, invalid width, or invalid embed URL",
-            "limits": "iframe sandbox limited to allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox; height clamped 100\u201320000; width pattern enforced; all attribute values HTML-escaped"
+            "limits": "iframe sandbox limited to allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox; height clamped 100–20000; width pattern enforced; all attribute values HTML-escaped"
           }
         ]
       }
@@ -44362,19 +44362,19 @@
             "name": "AbTest",
             "kind": "interface",
             "signature": "interface AbTest { /** The share of the list (1 to 50) that is mailed before a winner is chosen. */ readonly testPercent: number; readonly metric: 'opens' | 'clicks'; /** How long after the test mail is all out before the winner is chosen. */ readonly waitMs: number; /** Each variant needs this many sent before the test can pick a winner (default 1). */ readonly minPerVariant?: number; }",
-            "inputs": "testPercent: number (1\u201350); metric: 'opens' | 'clicks'; waitMs: number; minPerVariant?: number (default 1)",
+            "inputs": "testPercent: number (1–50); metric: 'opens' | 'clicks'; waitMs: number; minPerVariant?: number (default 1)",
             "outputs": "interface describing the A/B test configuration",
             "errors": "none (type only)",
-            "limits": "testPercent must be 1\u201350; requires variants on the campaign"
+            "limits": "testPercent must be 1–50; requires variants on the campaign"
           },
           {
             "name": "CampaignDef",
             "kind": "interface",
             "signature": "interface CampaignDef { readonly id: string; readonly name: string; readonly from: { readonly email: string; readonly name?: string }; readonly subject: string; readonly html: string; readonly text?: string; readonly segment: Segment; readonly sendAt: number; /** Messages per minute, 1 to 100000. */ readonly perMinute: number; /** Most that go out in one burst (default 10). */ readonly batch?: number; readonly maxAttempts?: number; readonly variants?: readonly Variant[]; readonly ab?: AbTest; }",
-            "inputs": "id, name, from {email, name?}, subject, html, text?, segment, sendAt, perMinute (1\u2013100000), batch? (default 10), maxAttempts?, variants?, ab?",
+            "inputs": "id, name, from {email, name?}, subject, html, text?, segment, sendAt, perMinute (1–100000), batch? (default 10), maxAttempts?, variants?, ab?",
             "outputs": "interface describing a campaign definition",
             "errors": "none (type only)",
-            "limits": "perMinute 1\u2013100000; variants 2\u20135 when present; html must contain {{unsubscribe_url}}"
+            "limits": "perMinute 1–100000; variants 2–5 when present; html must contain {{unsubscribe_url}}"
           },
           {
             "name": "CampaignError",
@@ -44482,7 +44482,7 @@
             "inputs": "id, subject?, html?, weight?",
             "outputs": "interface describing an A/B variant",
             "errors": "none (type only)",
-            "limits": "id must match [A-Za-z0-9_-]{1,64}; weight must be > 0; 2\u20135 variants"
+            "limits": "id must match [A-Za-z0-9_-]{1,64}; weight must be > 0; 2–5 variants"
           },
           {
             "name": "matches",
@@ -52232,9 +52232,9 @@
           {
             "name": "FNC1",
             "kind": "const",
-            "signature": "FNC1: \"\u00f1\"",
+            "signature": "FNC1: \"ñ\"",
             "inputs": "none",
-            "outputs": "string \"\u00f1\" used as the GS1-128 FNC1 marker",
+            "outputs": "string \"ñ\" used as the GS1-128 FNC1 marker",
             "errors": "none",
             "limits": "single sentinel character"
           },
@@ -55531,7 +55531,7 @@
           {
             "name": "Box",
             "kind": "interface",
-            "signature": "interface Box { /** Four characters; the bytes read as Latin-1, so `\u00a9xyz` is \"\u00a9xyz\". */ readonly type: string; readonly offset: number; readonly size: number; readonly headerSize: number; readonly children: Box[]; /** For uuid boxes: the 16-byte extended type as hex. */ readonly uuid?: string; /** True when the box declared more bytes than the data holds. */ readonly truncated: boolean; }",
+            "signature": "interface Box { /** Four characters; the bytes read as Latin-1, so `©xyz` is \"©xyz\". */ readonly type: string; readonly offset: number; readonly size: number; readonly headerSize: number; readonly children: Box[]; /** For uuid boxes: the 16-byte extended type as hex. */ readonly uuid?: string; /** True when the box declared more bytes than the data holds. */ readonly truncated: boolean; }",
             "inputs": "none (type declaration)",
             "outputs": "readonly type: string; offset: number; size: number; headerSize: number; children: Box[]; uuid?: string; truncated: boolean",
             "errors": "none",
@@ -57008,7 +57008,7 @@
             "kind": "const",
             "signature": "ALGS: readonly Alg[]",
             "inputs": "none",
-            "outputs": "readonly Alg[] \u2014 the six supported algorithm names",
+            "outputs": "readonly Alg[] — the six supported algorithm names",
             "errors": "none",
             "limits": "frozen list; adding an algorithm requires a code change"
           },
@@ -57215,7 +57215,7 @@
             "kind": "function",
             "signature": "isPrivateAddress: (host: string) => boolean",
             "inputs": "host: string",
-            "outputs": "boolean \u2014 true for localhost, loopback, link-local, and private ranges",
+            "outputs": "boolean — true for localhost, loopback, link-local, and private ranges",
             "errors": "none",
             "limits": "string-based check; does not resolve DNS"
           },
@@ -57287,7 +57287,7 @@
             "kind": "function",
             "signature": "signatureBase: (req: Req, p: SigParams | { components: readonly ComponentId[]; serialised: string; }) => string",
             "inputs": "req: Req, p: SigParams | { components, serialised }",
-            "outputs": "string \u2014 the exact bytes to sign",
+            "outputs": "string — the exact bytes to sign",
             "errors": "SignatureError 'missing' or 'malformed' for unusable request targets or components",
             "limits": "requires a Host header when url is relative; component values are taken from the request as-is"
           },
@@ -58779,7 +58779,7 @@
             "inputs": "none",
             "outputs": "Readonly<Record<Kind, Thresholds>>",
             "errors": "none",
-            "limits": "fixed per-kind defaults; video/episode 5\u201390% resume, 5 min minimum; music no resume; audiobook 0\u201399% with 30s end window; podcast 0\u201395% with 20s end window"
+            "limits": "fixed per-kind defaults; video/episode 5–90% resume, 5 min minimum; music no resume; audiobook 0–99% with 30s end window; podcast 0–95% with 20s end window"
           },
           {
             "name": "Entry",
@@ -58823,7 +58823,7 @@
             "signature": "PlaybackError: typeof PlaybackError",
             "inputs": "message string",
             "outputs": "Error subclass instance",
-            "errors": "thrown for invalid user/item/device ids, non-finite or negative positions, durations outside 0\u20137 days, positions past the end, and future timestamps",
+            "errors": "thrown for invalid user/item/device ids, non-finite or negative positions, durations outside 0–7 days, positions past the end, and future timestamps",
             "limits": "extends Error"
           },
           {
@@ -59674,7 +59674,7 @@
             "inputs": "text: string | undefined",
             "outputs": "number | undefined (decibels)",
             "errors": "none (returns undefined for unparseable)",
-            "limits": "accepts \"-6.54 dB\", \"+3.2dB\", \"\u22126.54\" (true minus); rejects |n| > 100"
+            "limits": "accepts \"-6.54 dB\", \"+3.2dB\", \"−6.54\" (true minus); rejects |n| > 100"
           },
           {
             "name": "parsePeak",
@@ -62122,7 +62122,7 @@
             "kind": "const",
             "signature": "AWARD_FIELDS: readonly (keyof Award)[]",
             "inputs": "none",
-            "outputs": "readonly (keyof Award)[] \u2014 the 11 canonical award field names in order",
+            "outputs": "readonly (keyof Award)[] — the 11 canonical award field names in order",
             "errors": "none",
             "limits": "fixed list; adding an Award field requires updating this array"
           },
@@ -62194,7 +62194,7 @@
             "kind": "const",
             "signature": "DEFAULT_FIELDS: Readonly<Record<keyof Award, string>>",
             "inputs": "none",
-            "outputs": "Readonly<Record<keyof Award, string>> \u2014 neutral dot-path field names",
+            "outputs": "Readonly<Record<keyof Award, string>> — neutral dot-path field names",
             "errors": "none",
             "limits": "assumed names, not a published Ethos schema; replace per institution"
           },
@@ -62203,7 +62203,7 @@
             "kind": "const",
             "signature": "DEFAULT_LABELS: Readonly<Record<keyof Award, string>>",
             "inputs": "none",
-            "outputs": "Readonly<Record<keyof Award, string>> \u2014 human labels for the registrar form",
+            "outputs": "Readonly<Record<keyof Award, string>> — human labels for the registrar form",
             "errors": "none",
             "limits": "overridable per field via FormOptions.labels"
           },
@@ -62356,7 +62356,7 @@
             "kind": "function",
             "signature": "checkAward: (a: Award) => Problem[]",
             "inputs": "a: Award",
-            "outputs": "Problem[] \u2014 empty when sendable",
+            "outputs": "Problem[] — empty when sendable",
             "errors": "none (returns problems)",
             "limits": "requires non-blank id, student, title, level, placement, term, source, method; credits finite > 0; liberalArts boolean; genEd non-blank if present"
           },
@@ -62756,7 +62756,7 @@
             "kind": "function",
             "signature": "checkIntake: (def: IntakeDef) => string[]",
             "inputs": "def: IntakeDef",
-            "outputs": "string[] \u2014 one sentence per mistake; empty means the definition is ready",
+            "outputs": "string[] — one sentence per mistake; empty means the definition is ready",
             "errors": "reports: bad form id; version not a whole number >= 1; no sections; section/item ids not lower-case letters, digits, dashes; duplicate ids; section with no items; section with no who; unknown kind; item with no why; choice/choices with fewer than two options; options on a non-choice; duplicate options; files item with a default or without accept; non-files item with accept; non-files item with no recommended answer; recommended answer the item would not accept",
             "limits": "id pattern ^[a-z0-9][a-z0-9-]{0,63}$; text default at most min(500, limits.text) characters; longtext default at most limits.text characters"
           },
@@ -62765,7 +62765,7 @@
             "kind": "function",
             "signature": "checkSubmission: (def: IntakeDef, sub: Submission) => Problem[]",
             "inputs": "def: IntakeDef, sub: Submission",
-            "outputs": "Problem[] \u2014 every problem at once, each with path and message; empty means it can be kept",
+            "outputs": "Problem[] — every problem at once, each with path and message; empty means it can be kept",
             "errors": "reports: form id mismatch; version mismatch; missing or malformed sender name; name with control characters or line breaks; malformed sender email; per-item reply problems (unknown item, wrong state, value not accepted by the item, note too long, ask without name/email, malformed ask email); file problems (unknown item, not a files item, size over limits.fileBytes, too many files, bad sha256, bad type, unconfirmed signs)",
             "limits": "name at most 200 characters and one line; email must look like an email; text answers at most min(500, limits.text) for text and limits.text for longtext; fileBytes and files from def.limits"
           },
@@ -62774,7 +62774,7 @@
             "kind": "function",
             "signature": "delegations: (def: IntakeDef, sub: Submission) => { readonly name: string; readonly email: string; readonly items: readonly string[]; }[]",
             "inputs": "def: IntakeDef, sub: Submission",
-            "outputs": "array of { name: string; email: string; items: readonly string[] } \u2014 one entry per person asked, with the item ids handed to them",
+            "outputs": "array of { name: string; email: string; items: readonly string[] } — one entry per person asked, with the item ids handed to them",
             "errors": "none (reads replies only; malformed asks are reported by checkSubmission)",
             "limits": "none"
           },
@@ -62792,7 +62792,7 @@
             "kind": "function",
             "signature": "loadDraft: (def: IntakeDef, raw: string | null, now: number, maxAgeMs?: number) => (Draft & { readonly dropped: readonly string[]; readonly savedAt: number; }) | null",
             "inputs": "def: IntakeDef, raw: string | null, now: number, maxAgeMs?: number",
-            "outputs": "(Draft & { dropped: readonly string[]; savedAt: number }) | null \u2014 the draft with dropped item ids listed, or null when there is none, it is unreadable, or it is older than maxAgeMs",
+            "outputs": "(Draft & { dropped: readonly string[]; savedAt: number }) | null — the draft with dropped item ids listed, or null when there is none, it is unreadable, or it is older than maxAgeMs",
             "errors": "returns null for null raw, unparseable JSON, wrong form id or version, or expired draft; drops replies for items no longer in the definition and lists them in dropped",
             "limits": "maxAgeMs optional; savedAt compared against now"
           },
@@ -62801,7 +62801,7 @@
             "kind": "function",
             "signature": "pageReply: (i: Item, shown: Shown) => Reply",
             "inputs": "i: Item, shown: Shown",
-            "outputs": "Reply \u2014 'ask' when a name or email was typed; 'default' for files items or untouched recommendations; 'given' when the person chose, changed, or noted an answer",
+            "outputs": "Reply — 'ask' when a name or email was typed; 'default' for files items or untouched recommendations; 'given' when the person chose, changed, or noted an answer",
             "errors": "none",
             "limits": "none"
           },
@@ -62819,7 +62819,7 @@
             "kind": "function",
             "signature": "saveDraft: (def: IntakeDef, d: Draft, now: number) => string",
             "inputs": "def: IntakeDef, d: Draft, now: number",
-            "outputs": "string \u2014 the draft serialized for storage",
+            "outputs": "string — the draft serialized for storage",
             "errors": "none",
             "limits": "none"
           },
@@ -62828,7 +62828,7 @@
             "kind": "function",
             "signature": "settle: (def: IntakeDef, replies: Readonly<Record<string, Reply>>) => Settled[]",
             "inputs": "def: IntakeDef, replies: Readonly<Record<string, Reply>>",
-            "outputs": "Settled[] \u2014 one per item: taken (recommendation stands), changed (person answered otherwise), or ask (handed to someone); untouched recommendations have touched false",
+            "outputs": "Settled[] — one per item: taken (recommendation stands), changed (person answered otherwise), or ask (handed to someone); untouched recommendations have touched false",
             "errors": "none",
             "limits": "none"
           },
@@ -62837,7 +62837,7 @@
             "kind": "function",
             "signature": "toSource: (def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged | undefined) => string",
             "inputs": "def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged | undefined",
-            "outputs": "string \u2014 the reply written as one source file the factory reads",
+            "outputs": "string — the reply written as one source file the factory reads",
             "errors": "none",
             "limits": "none"
           },
@@ -62846,7 +62846,7 @@
             "kind": "function",
             "signature": "toSources: (def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged | undefined) => { readonly said: string; readonly assumed: string; }",
             "inputs": "def: IntakeDef, sub: Submission, receivedAt: string, merged?: Merged | undefined",
-            "outputs": "{ said: string; assumed: string } \u2014 said: what each sender chose, as theirs and in their name; assumed: what nobody chose, as the factory's assumptions",
+            "outputs": "{ said: string; assumed: string } — said: what each sender chose, as theirs and in their name; assumed: what nobody chose, as the factory's assumptions",
             "errors": "none",
             "limits": "none"
           }
@@ -62872,6 +62872,22 @@
         "user admin"
       ],
       "home": "intent/blocks/people"
+    },
+    {
+      "name": "fairness",
+      "purpose": "Fairness checks a person can read: counterfactual re-scoring when identifying details change and outcome rates across groups with small-group suppression",
+      "requires": [],
+      "tests": 10,
+      "answers": [
+        "check fairness across groups and counterfactual re-scoring when identifying details change",
+        "outcome rates across groups with small groups hidden and tolerance flags"
+      ],
+      "asks": [
+        "fairness",
+        "bias",
+        "counterfactual"
+      ],
+      "home": "intent/blocks/fairness"
     }
   ]
 }

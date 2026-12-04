@@ -113,8 +113,8 @@
    ],
    "criteria": [
     "J:everything-faculty-mentors-the-office-of-prior-l",
-    "M:129",
-    "M:135"
+    "M:138",
+    "M:144"
    ]
   },
   {
@@ -343,7 +343,7 @@
    ],
    "criteria": [
     "J:learning-can-be-put-together-as-one-holistic-pac",
-    "M:135"
+    "M:144"
    ]
   },
   {
@@ -458,7 +458,7 @@
    ],
    "criteria": [
     "J:when-the-university-turns-on-the-ai-review-tier-",
-    "M:135"
+    "M:144"
    ]
   },
   {
@@ -573,7 +573,7 @@
    ],
    "criteria": [
     "J:all-three-ai-scores-are-shown-side-by-side-if-th",
-    "M:135"
+    "M:144"
    ]
   },
   {
@@ -631,8 +631,8 @@
    ],
    "criteria": [
     "J:the-evaluator-sees-the-essay-its-decomposition-t",
-    "M:129",
-    "M:135"
+    "M:138",
+    "M:144"
    ]
   },
   {
@@ -690,8 +690,8 @@
    ],
    "criteria": [
     "J:the-faculty-committee-approves-changes-or-declin",
-    "M:129",
-    "M:135"
+    "M:138",
+    "M:144"
    ]
   },
   {
@@ -863,7 +863,7 @@
    ],
    "criteria": [
     "J:every-recommendation-ai-and-human-every-version-",
-    "M:130"
+    "M:139"
    ]
   },
   {
@@ -921,7 +921,7 @@
    ],
    "criteria": [
     "J:the-tool-produces-every-form-needed-to-process-a",
-    "M:135"
+    "M:144"
    ]
   },
   {
@@ -1093,7 +1093,7 @@
    ],
    "criteria": [
     "J:every-open-request-past-report-and-committee-dec",
-    "M:135"
+    "M:144"
    ]
   },
   {
@@ -1322,7 +1322,7 @@
    ],
    "criteria": [
     "J:three-models-from-different-families-deconstruct",
-    "M:135"
+    "M:144"
    ]
   },
   {
@@ -1380,8 +1380,8 @@
    ],
    "criteria": [
     "J:models-thresholds-rubrics-curricula-matching-ste",
-    "M:129",
-    "M:132"
+    "M:138",
+    "M:141"
    ]
   },
   {
@@ -1496,7 +1496,7 @@
    ],
    "criteria": [
     "J:a-fully-working-copy-with-sample-programs-studen",
-    "M:135"
+    "M:144"
    ]
   }
  ]

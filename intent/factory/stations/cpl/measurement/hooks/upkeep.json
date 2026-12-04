@@ -259,6 +259,12 @@
    "check": "names the source files it describes by hash; fails when one changes until regenerated"
   },
   {
+   "criterion": "U:doc:ferpa-first-three-domain-architecture",
+   "path": "docs/users/ferpa-first-three-domain-architecture.md",
+   "from": "the package's docs/users/ferpa-first-three-domain-architecture.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
    "criterion": "U:doc:finding-students-who-could-earn-credit-a-short-screener-at-a",
    "path": "docs/users/finding-students-who-could-earn-credit-a-short-screener-at-a.md",
    "from": "the package's docs/users/finding-students-who-could-earn-credit-a-short-screener-at-a.md, completed from the code that builds it",
@@ -370,6 +376,24 @@
    "criterion": "U:doc:runs-on-either-cloud-from-the-same-code-our-google-cloud-ser",
    "path": "docs/users/runs-on-either-cloud-from-the-same-code-our-google-cloud-ser.md",
    "from": "the package's docs/users/runs-on-either-cloud-from-the-same-code-our-google-cloud-ser.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:security-domain-1-student-identity-system-banner-microsoft-f",
+   "path": "docs/users/security-domain-1-student-identity-system-banner-microsoft-f.md",
+   "from": "the package's docs/users/security-domain-1-student-identity-system-banner-microsoft-f.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:security-domain-2-essay-processing-zone-generates-a-random-a",
+   "path": "docs/users/security-domain-2-essay-processing-zone-generates-a-random-a.md",
+   "from": "the package's docs/users/security-domain-2-essay-processing-zone-generates-a-random-a.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:security-domain-3-vector-database-embeds-only-de-identified-",
+   "path": "docs/users/security-domain-3-vector-database-embeds-only-de-identified-.md",
+   "from": "the package's docs/users/security-domain-3-vector-database-embeds-only-de-identified-.md, completed from the code that builds it",
    "check": "names the source files it describes by hash; fails when one changes until regenerated"
   },
   {
@@ -817,6 +841,12 @@
    "check": "names the source files it teaches by hash; fails when one changes until regenerated"
   },
   {
+   "criterion": "U:training:ferpa-first-three-domain-architecture",
+   "path": "training/ferpa-first-three-domain-architecture.md",
+   "from": "the package's training/ferpa-first-three-domain-architecture.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
    "criterion": "U:training:finding-students-who-could-earn-credit-a-short-screener-at-a",
    "path": "training/finding-students-who-could-earn-credit-a-short-screener-at-a.md",
    "from": "the package's training/finding-students-who-could-earn-credit-a-short-screener-at-a.md and the journeys that walk the feature",
@@ -928,6 +958,24 @@
    "criterion": "U:training:runs-on-either-cloud-from-the-same-code-our-google-cloud-ser",
    "path": "training/runs-on-either-cloud-from-the-same-code-our-google-cloud-ser.md",
    "from": "the package's training/runs-on-either-cloud-from-the-same-code-our-google-cloud-ser.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:security-domain-1-student-identity-system-banner-microsoft-f",
+   "path": "training/security-domain-1-student-identity-system-banner-microsoft-f.md",
+   "from": "the package's training/security-domain-1-student-identity-system-banner-microsoft-f.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:security-domain-2-essay-processing-zone-generates-a-random-a",
+   "path": "training/security-domain-2-essay-processing-zone-generates-a-random-a.md",
+   "from": "the package's training/security-domain-2-essay-processing-zone-generates-a-random-a.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:security-domain-3-vector-database-embeds-only-de-identified-",
+   "path": "training/security-domain-3-vector-database-embeds-only-de-identified-.md",
+   "from": "the package's training/security-domain-3-vector-database-embeds-only-de-identified-.md and the journeys that walk the feature",
    "check": "names the source files it teaches by hash; fails when one changes until regenerated"
   },
   {

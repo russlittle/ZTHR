@@ -28,11 +28,11 @@
   },
   "usedFor": "An append-only, pseudonymous record of what the factory and the product did, for the console, the app admin and outcome measures.",
   "notFor": "Message content, anything that identifies a student, or application state (that belongs in the store).",
-  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/evidence/test/evidence.test.ts`](../../packages/evidence/test/evidence.test.ts) (6 test definitions)\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/evidence/test/evidence.test.ts`](../../packages/evidence/test/evidence.test.ts) (6 test definitions)\r\n<!-- verified-by:end -->",
   "mutationFloor": 61,
   "tests": 6,
   "source": {
     "path": "packages/evidence",
-    "sha256": "b2023b2e9525632f1f428c46277985fb629e3304e4ebd65613026b8cecccfdbf"
+    "sha256": "d710c18c70537dc05315b053da0b37b02184bb41833fcde9e086c74fe9a96357"
   }
 }

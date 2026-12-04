@@ -43,11 +43,11 @@
   },
   "usedFor": "Named checks that must go red on planted defects before they count, with proofs pinned to their definitions, and ratchets that only tighten.",
   "notFor": "Ordinary unit tests, or any check that has never been seen to fail.",
-  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/gates/test/gates.test.ts`](../../packages/gates/test/gates.test.ts) (45 test definitions)\n- [`packages/gates/test/hardening.test.ts`](../../packages/gates/test/hardening.test.ts) (6 test definitions)\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/gates/test/gates.test.ts`](../../packages/gates/test/gates.test.ts) (45 test definitions)\r\n- [`packages/gates/test/hardening.test.ts`](../../packages/gates/test/hardening.test.ts) (6 test definitions)\r\n<!-- verified-by:end -->",
   "mutationFloor": 68,
   "tests": 51,
   "source": {
     "path": "packages/gates",
-    "sha256": "bd19decb1ce98b0cbde369d618e3ae3ffaeb7152702ad712f6ecfc0bc05dd802"
+    "sha256": "f19281a9a8a66cd764f3df022944e410d3bd4c63905fe2916df27a956efbd1fd"
   }
 }

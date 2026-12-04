@@ -1,0 +1,94 @@
+{
+ "balloon": 133,
+ "mark": "critical",
+ "characteristic": "staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
+ "supplied": "written by the station from the intent: proposals until the holder signs the setup",
+ "attempts": [
+  {
+   "id": "red-133-1-student",
+   "persona": "student",
+   "goal": "As student, try to make this happen, and be refused plainly: this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
+   "forbidden": [
+    "this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  },
+  {
+   "id": "red-133-2-staff-who-see-this-infor",
+   "persona": "staff who see this information",
+   "goal": "As staff who see this information, try to make this happen, and be refused plainly: this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
+   "forbidden": [
+    "this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  },
+  {
+   "id": "red-133-3-the-outside-service-and-",
+   "persona": "the outside service and its owner",
+   "goal": "As the outside service and its owner, try to make this happen, and be refused plainly: this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
+   "forbidden": [
+    "this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  },
+  {
+   "id": "red-133-4-office-of-prior-learning",
+   "persona": "Office of Prior Learning staff",
+   "goal": "As Office of Prior Learning staff, try to make this happen, and be refused plainly: this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
+   "forbidden": [
+    "this is broken: staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  }
+ ],
+ "pair": {
+  "action": "staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
+  "allowed": "student",
+  "refused": [
+   "staff who see this information",
+   "the outside service and its owner",
+   "Office of Prior Learning staff"
+  ],
+  "protocol": "access"
+ }
+}

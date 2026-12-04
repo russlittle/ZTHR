@@ -1,6 +1,6 @@
 # Parts catalog
 
-<!-- fact:catalog.parts -->219<!-- /fact --> parts to build, grouped by the shared foundation each one leans on, on top of the <!-- fact:catalog.library -->332<!-- /fact --> parts already in the library. ✓ means a library part covers it today; ◐ means one covers part of it. Every part carries a manifest, purpose notes, tests and planted-defect proofs, and every part is in exactly one group.
+<!-- fact:catalog.parts -->219<!-- /fact --> parts to build, grouped by the shared foundation each one leans on, on top of the <!-- fact:catalog.library -->333<!-- /fact --> parts already in the library. ✓ means a library part covers it today; ◐ means one covers part of it. Every part carries a manifest, purpose notes, tests and planted-defect proofs, and every part is in exactly one group.
 
 ```mermaid
 flowchart TB

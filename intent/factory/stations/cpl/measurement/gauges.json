@@ -2,7 +2,43 @@
  "schema": "zthr-gauges/1",
  "gauges": [
   {
-   "balloon": 129,
+   "balloon": 136,
+   "measure": "visible response to every tap",
+   "tolerance": "within 100 milliseconds",
+   "range": {
+    "kind": "time",
+    "maxMs": 100
+   },
+   "confidence": "provisional",
+   "mark": null,
+   "ratchet": {
+    "metric": "visible response to every tap (ms, at most)",
+    "direction": "down",
+    "floor": 100
+   },
+   "criterion": "M:136",
+   "judged": "before release"
+  },
+  {
+   "balloon": 137,
+   "measure": "each screen ready",
+   "tolerance": "within 1 second on a mid-range phone",
+   "range": {
+    "kind": "time",
+    "maxMs": 1000
+   },
+   "confidence": "provisional",
+   "mark": null,
+   "ratchet": {
+    "metric": "each screen ready (ms, at most)",
+    "direction": "down",
+    "floor": 1000
+   },
+   "criterion": "M:137",
+   "judged": "before release"
+  },
+  {
+   "balloon": 138,
    "measure": "a first-time person finishes the main task without help",
    "tolerance": "nine in ten people",
    "range": {
@@ -16,11 +52,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:129",
+   "criterion": "M:138",
    "judged": "in use"
   },
   {
-   "balloon": 130,
+   "balloon": 139,
    "measure": "messages that pass the tone check",
    "tolerance": "all of them",
    "range": {
@@ -34,11 +70,11 @@
     "direction": "up",
     "floor": 100
    },
-   "criterion": "M:130",
+   "criterion": "M:139",
    "judged": "in use"
   },
   {
-   "balloon": 131,
+   "balloon": 140,
    "measure": "works on a screen 320 pixels wide",
    "tolerance": "no sideways scrolling",
    "range": {
@@ -52,11 +88,11 @@
     "direction": "up",
     "floor": 100
    },
-   "criterion": "M:131",
+   "criterion": "M:140",
    "judged": "in use"
   },
   {
-   "balloon": 132,
+   "balloon": 141,
    "measure": "usable on a slow connection",
    "tolerance": "first screen within 3 seconds",
    "range": {
@@ -70,11 +106,11 @@
     "direction": "down",
     "floor": 3000
    },
-   "criterion": "M:132",
+   "criterion": "M:141",
    "judged": "before release"
   },
   {
-   "balloon": 133,
+   "balloon": 142,
    "measure": "students start their program with prior learning credit already on their record",
    "tolerance": "award decided before the student's first term in the program wherever the request was submitted on time",
    "range": {
@@ -88,7 +124,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 134,
+   "balloon": 143,
    "measure": "faculty choose the new tool over Lotus Notes when both are available",
    "tolerance": "a clear majority of evaluations and committee reviews done in the new tool during the overlap",
    "range": {
@@ -102,7 +138,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 135,
+   "balloon": 144,
    "measure": "time and clicks for an evaluation and for a committee review compared with Notes",
    "tolerance": "less than in Notes for the same task",
    "range": {
@@ -113,11 +149,11 @@
    "confidence": "firm",
    "mark": null,
    "ratchet": null,
-   "criterion": "M:135",
+   "criterion": "M:144",
    "judged": "in use"
   },
   {
-   "balloon": 136,
+   "balloon": 145,
    "measure": "first-time users finish their task without help",
    "tolerance": "most students, evaluators and committee members, in usability tests",
    "range": {
@@ -131,7 +167,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 137,
+   "balloon": 146,
    "measure": "uploaded essays come back exactly as written",
    "tolerance": "every supported file type, no text lost or changed",
    "range": {
@@ -145,7 +181,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 138,
+   "balloon": 147,
    "measure": "every passage of the essay is shown as learning, experience or both",
    "tolerance": "none left unplaced",
    "range": {
@@ -159,7 +195,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 139,
+   "balloon": 148,
    "measure": "no learning is credited twice inside a package or across requests",
    "tolerance": "zero",
    "range": {
@@ -173,7 +209,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 140,
+   "balloon": 149,
    "measure": "records migrated from Notes match their originals",
    "tolerance": "every record, checked field by field; zero lost",
    "range": {
@@ -187,7 +223,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 141,
+   "balloon": 150,
    "measure": "the three AI models agree",
    "tolerance": "scores within an agreed spread, for example one rubric level or one credit; otherwise rerun, then shown as a split",
    "range": {
@@ -201,7 +237,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 142,
+   "balloon": 151,
    "measure": "AI review and evaluator agree",
    "tolerance": "most of the time, with every disagreement's reason visible",
    "range": {
@@ -215,7 +251,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 143,
+   "balloon": 152,
    "measure": "AI scores do not move when only identifying details change",
    "tolerance": "no change on paired test essays that differ only in name, gender, age, ethnicity cues or employer",
    "range": {
@@ -229,7 +265,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 144,
+   "balloon": 153,
    "measure": "no student information reaches a model",
    "tolerance": "zero, checked on every request",
    "range": {
@@ -243,7 +279,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 145,
+   "balloon": 154,
    "measure": "every award can be explained from stored records",
    "tolerance": "all of them, by an auditor with no help",
    "range": {
@@ -257,7 +293,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 146,
+   "balloon": 155,
    "measure": "awards sent to the student information system match what the committee decided",
    "tolerance": "every one, confirmed back; none sent twice",
    "range": {
@@ -271,7 +307,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 147,
+   "balloon": 156,
    "measure": "time from submission to award decision",
    "tolerance": "median goes down term over term",
    "range": {
@@ -285,7 +321,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 148,
+   "balloon": 157,
    "measure": "award rates watched for fairness across student groups",
    "tolerance": "reviewed every term; differences beyond an agreed threshold flagged to the provost",
    "range": {
@@ -299,7 +335,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 149,
+   "balloon": 158,
    "measure": "Lotus Notes retired",
    "tolerance": "Notes turned off after migration is verified",
    "range": {
@@ -313,7 +349,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 150,
+   "balloon": 159,
    "measure": "cost of the six model seats per request at default settings",
    "tolerance": "a small fraction of the assessment fee; shown per request",
    "range": {
@@ -327,7 +363,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 151,
+   "balloon": 160,
    "measure": "setting it up in a fresh Azure subscription from the download",
    "tolerance": "an IT engineer can do it from the instructions alone in one sitting",
    "range": {
@@ -341,7 +377,7 @@
    "judged": "not until a tolerance is confirmed"
   },
   {
-   "balloon": 152,
+   "balloon": 161,
    "measure": "Achieved in use: A student tells their story in their own words, attaches evidence of what they learned (documents, certificates, work samples, letters), and sees how it could count toward the program they want to start",
    "tolerance": "nine in ten people",
    "range": {
@@ -355,11 +391,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:152",
+   "criterion": "M:161",
    "judged": "in use"
   },
   {
-   "balloon": 153,
+   "balloon": 162,
    "measure": "Achieved in use: Everything faculty, mentors, the Office of Prior Learning and the committee do in the Lotus Notes tool today can be done in the new tool, in the same words, with less typing and fewer steps, and without training beyond a short guide",
    "tolerance": "nine in ten people",
    "range": {
@@ -373,11 +409,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:153",
+   "criterion": "M:162",
    "judged": "in use"
   },
   {
-   "balloon": 154,
+   "balloon": 163,
    "measure": "Achieved in use: A student enters the essay as typed or pasted text, or uploads any standard text file (Word, PDF, rich text, Markdown, OpenDocument or plain text), and sees it shown back exactly as received",
    "tolerance": "nine in ten people",
    "range": {
@@ -391,11 +427,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:154",
+   "criterion": "M:163",
    "judged": "in use"
   },
   {
-   "balloon": 155,
+   "balloon": 164,
    "measure": "Achieved in use: The essay is shown decomposed, passage by passage, into learning (knowledge, skills, abilities) and experience (what was done, where, for how long), so everyone can see what can earn credit and what is context",
    "tolerance": "nine in ten people",
    "range": {
@@ -409,11 +445,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:155",
+   "criterion": "M:164",
    "judged": "in use"
   },
   {
-   "balloon": 156,
+   "balloon": 165,
    "measure": "Achieved in use: A mapping layer lines up the learning against different programs and courses side by side, showing the outcomes each piece of learning meets and the gaps it leaves",
    "tolerance": "nine in ten people",
    "range": {
@@ -427,11 +463,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:156",
+   "criterion": "M:165",
    "judged": "in use"
   },
   {
-   "balloon": 157,
+   "balloon": 166,
    "measure": "Achieved in use: Learning can be put together as one holistic package for credit across several courses as part of a continuing education program, moving through evaluation, award, forms and the student information system as one request with its parts kept separate",
    "tolerance": "nine in ten people",
    "range": {
@@ -445,11 +481,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:157",
+   "criterion": "M:166",
    "judged": "in use"
   },
   {
-   "balloon": 158,
+   "balloon": 167,
    "measure": "Achieved in use: One clear rubric, tied directly to the program and course curriculum, is used by everyone who judges a request",
    "tolerance": "nine in ten people",
    "range": {
@@ -463,11 +499,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:158",
+   "criterion": "M:167",
    "judged": "in use"
   },
   {
-   "balloon": 159,
+   "balloon": 168,
    "measure": "Achieved in use: When the university turns on the AI review tier, the essay is stripped of identifying details by plain code, decomposed by three models from different families, aligned with program and course outcomes, and scored against the rubric",
    "tolerance": "nine in ten people",
    "range": {
@@ -481,11 +517,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:159",
+   "criterion": "M:168",
    "judged": "in use"
   },
   {
-   "balloon": 160,
+   "balloon": 169,
    "measure": "Achieved in use: Every AI claim cites the exact essay passages it rests on, and plain code rejects any answer whose citations or outcomes do not exist or whose scores fall outside the rubric",
    "tolerance": "nine in ten people",
    "range": {
@@ -499,11 +535,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:160",
+   "criterion": "M:169",
    "judged": "in use"
   },
   {
-   "balloon": 161,
+   "balloon": 170,
    "measure": "Achieved in use: All three AI scores are shown side by side; if they disagree by more than an agreed amount the review reruns, and a remaining split is shown as a split",
    "tolerance": "nine in ten people",
    "range": {
@@ -517,11 +553,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:161",
+   "criterion": "M:170",
    "judged": "in use"
   },
   {
-   "balloon": 162,
+   "balloon": 171,
    "measure": "Achieved in use: The evaluator sees the essay, its decomposition, the mapping, evidence, degree plan and any AI review side by side, interviews the student in real time, and submits a recommendation report that starts pre-filled and cannot be sent without every required section",
    "tolerance": "nine in ten people",
    "range": {
@@ -535,11 +571,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:162",
+   "criterion": "M:171",
    "judged": "in use"
   },
   {
-   "balloon": 163,
+   "balloon": 172,
    "measure": "Achieved in use: The faculty committee approves, changes or declines recommendations and packages, one or many at a time, sets level, liberal arts status, General Education status and placement in the degree, and the reasons are kept",
    "tolerance": "nine in ten people",
    "range": {
@@ -553,11 +589,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:163",
+   "criterion": "M:172",
    "judged": "in use"
   },
   {
-   "balloon": 164,
+   "balloon": 173,
    "measure": "Achieved in use: Anyone entitled to see a decision can see why every number is what it is",
    "tolerance": "nine in ten people",
    "range": {
@@ -571,11 +607,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:164",
+   "criterion": "M:173",
    "judged": "in use"
   },
   {
-   "balloon": 165,
+   "balloon": 174,
    "measure": "Achieved in use: Every view, change and decision is recorded with who, when and why in a log nobody can edit or delete",
    "tolerance": "nine in ten people",
    "range": {
@@ -589,11 +625,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:165",
+   "criterion": "M:174",
    "judged": "in use"
   },
   {
-   "balloon": 166,
+   "balloon": 175,
    "measure": "Achieved in use: Every recommendation, AI and human, every version, is stored with the rubric and curriculum version it used",
    "tolerance": "nine in ten people",
    "range": {
@@ -607,11 +643,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:166",
+   "criterion": "M:175",
    "judged": "in use"
   },
   {
-   "balloon": 167,
+   "balloon": 176,
    "measure": "Achieved in use: The tool produces every form needed to process an award: the student request, the evaluator report, the committee decision, the award notice with the transfer notice, the fee notice, the appeal form and the registrar record",
    "tolerance": "nine in ten people",
    "range": {
@@ -625,11 +661,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:167",
+   "criterion": "M:176",
    "judged": "in use"
   },
   {
-   "balloon": 168,
+   "balloon": 177,
    "measure": "Achieved in use: An outbound API sends awarded credit to the student information system (Banner today): title, credits, level, liberal arts status, General Education category, placement, term and SUNY source and method, sent once, retried safely, confirmed back and logged",
    "tolerance": "nine in ten people",
    "range": {
@@ -643,11 +679,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:168",
+   "criterion": "M:177",
    "judged": "in use"
   },
   {
-   "balloon": 169,
+   "balloon": 178,
    "measure": "Achieved in use: The student can see where the request stands at every step",
    "tolerance": "nine in ten people",
    "range": {
@@ -661,11 +697,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:169",
+   "criterion": "M:178",
    "judged": "in use"
   },
   {
-   "balloon": 170,
+   "balloon": 179,
    "measure": "Achieved in use: Every open request, past report and committee decision in Lotus Notes is carried over with its history before Notes is turned off",
    "tolerance": "nine in ten people",
    "range": {
@@ -679,11 +715,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:170",
+   "criterion": "M:179",
    "judged": "in use"
   },
   {
-   "balloon": 171,
+   "balloon": 180,
    "measure": "Achieved in use: The yearly SUNY credit for prior learning inventory is produced from the system",
    "tolerance": "nine in ten people",
    "range": {
@@ -697,11 +733,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:171",
+   "criterion": "M:180",
    "judged": "in use"
   },
   {
-   "balloon": 172,
+   "balloon": 181,
    "measure": "Achieved in use: Awarded credit is in place when the student starts their program, so they begin already part of the way there",
    "tolerance": "nine in ten people",
    "range": {
@@ -715,11 +751,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:172",
+   "criterion": "M:181",
    "judged": "in use"
   },
   {
-   "balloon": 173,
+   "balloon": 182,
    "measure": "Achieved in use: Each request is matched to a faculty reviewer in the right discipline who receives only the knowledge to be assessed, never the student's identity, until the blind score is recorded",
    "tolerance": "nine in ten people",
    "range": {
@@ -733,11 +769,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:173",
+   "criterion": "M:182",
    "judged": "in use"
   },
   {
-   "balloon": 174,
+   "balloon": 183,
    "measure": "Achieved in use: Three models from different families deconstruct the essay and three review it, cheap by default and upgradeable seat by seat",
    "tolerance": "nine in ten people",
    "range": {
@@ -751,11 +787,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:174",
+   "criterion": "M:183",
    "judged": "in use"
   },
   {
-   "balloon": 175,
+   "balloon": 184,
    "measure": "Achieved in use: Models, thresholds, rubrics, curricula, matching, steps, forms, sign-in, storage, email and the student information system connection are all configurable without code changes",
    "tolerance": "nine in ten people",
    "range": {
@@ -769,11 +805,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:175",
+   "criterion": "M:184",
    "judged": "in use"
   },
   {
-   "balloon": 176,
+   "balloon": 185,
    "measure": "Achieved in use: The same code runs on Google Cloud and on Microsoft Azure, with Entra ID sign-in, Outlook and Teams notices, Word and PDF forms, Azure or Google model seats, and Banner as the student information system",
    "tolerance": "nine in ten people",
    "range": {
@@ -787,11 +823,11 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:176",
+   "criterion": "M:185",
    "judged": "in use"
   },
   {
-   "balloon": 177,
+   "balloon": 186,
    "measure": "Achieved in use: A fully working copy with sample programs, students and essays runs on our server for review, and a download sets it up in SUNY Empire's own Azure subscription to run and test",
    "tolerance": "nine in ten people",
    "range": {
@@ -805,7 +841,7 @@
     "direction": "up",
     "floor": 90
    },
-   "criterion": "M:177",
+   "criterion": "M:186",
    "judged": "in use"
   }
  ]

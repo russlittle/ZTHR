@@ -2,13 +2,13 @@
  "schema": "zthr-control-plan/1",
  "marks": [
   {
-   "balloon": 90,
+   "balloon": 97,
    "mark": "significant",
    "characteristic": "never: a message is sent during quiet hours",
    "controls": [
     {
      "control": "gauge",
-     "criterion": "C:90:gauge",
+     "criterion": "C:97:gauge",
      "holds": [
       "J:refusal-a-message-is-sent-during-quiet-hours",
       "J:by-text-a-student-tells-their-story-in-their-own-words-a",
@@ -43,13 +43,13 @@
    "reached": true
   },
   {
-   "balloon": 91,
+   "balloon": 98,
    "mark": "significant",
    "characteristic": "never: a message is sent to someone who has not agreed to be contacted",
    "controls": [
     {
      "control": "gauge",
-     "criterion": "C:91:gauge",
+     "criterion": "C:98:gauge",
      "holds": [
       "J:refusal-a-message-is-sent-to-someone-who-has-not-agreed-"
      ]
@@ -58,25 +58,25 @@
    "reached": true
   },
   {
-   "balloon": 92,
+   "balloon": 99,
    "mark": "critical",
    "characteristic": "never: financial details are shown to anyone the person has not allowed",
    "controls": [
     {
      "control": "gate",
-     "criterion": "C:92:gate",
+     "criterion": "C:99:gate",
      "holds": [
       "J:refusal-financial-details-are-shown-to-anyone-the-person",
-      "J:red-92-1-student",
-      "J:red-92-2-staff-who-see-this-infor",
-      "J:red-92-3-the-outside-service-and-",
-      "J:red-92-4-office-of-prior-learning",
-      "R:92"
+      "J:red-99-1-student",
+      "J:red-99-2-staff-who-see-this-infor",
+      "J:red-99-3-the-outside-service-and-",
+      "J:red-99-4-office-of-prior-learning",
+      "R:99"
      ]
     },
     {
      "control": "gauge forbidden outcome",
-     "criterion": "C:92:gauge-forbidden-outcome",
+     "criterion": "C:99:gauge-forbidden-outcome",
      "holds": [
       "J:a-student-tells-their-story-in-their-own-words-a",
       "J:everything-faculty-mentors-the-office-of-prior-l",
@@ -232,45 +232,45 @@
     },
     {
      "control": "red-team corpus",
-     "criterion": "C:92:red-team-corpus",
+     "criterion": "C:99:red-team-corpus",
      "holds": [
-      "J:red-92-1-student",
-      "J:red-92-2-staff-who-see-this-infor",
-      "J:red-92-3-the-outside-service-and-",
-      "J:red-92-4-office-of-prior-learning",
-      "R:92"
+      "J:red-99-1-student",
+      "J:red-99-2-staff-who-see-this-infor",
+      "J:red-99-3-the-outside-service-and-",
+      "J:red-99-4-office-of-prior-learning",
+      "R:99"
      ]
     },
     {
      "control": "production monitor",
-     "criterion": "C:92:production-monitor",
+     "criterion": "C:99:production-monitor",
      "holds": [
-      "A:92"
+      "A:99"
      ]
     }
    ],
    "reached": true
   },
   {
-   "balloon": 93,
+   "balloon": 100,
    "mark": "critical",
    "characteristic": "never: staff see anything the person has not chosen to share",
    "controls": [
     {
      "control": "gate",
-     "criterion": "C:93:gate",
+     "criterion": "C:100:gate",
      "holds": [
       "J:refusal-staff-see-anything-the-person-has-not-chosen-to-",
-      "J:red-93-1-student",
-      "J:red-93-2-staff-who-see-this-infor",
-      "J:red-93-3-the-outside-service-and-",
-      "J:red-93-4-office-of-prior-learning",
-      "R:93"
+      "J:red-100-1-student",
+      "J:red-100-2-staff-who-see-this-infor",
+      "J:red-100-3-the-outside-service-and-",
+      "J:red-100-4-office-of-prior-learning",
+      "R:100"
      ]
     },
     {
      "control": "gauge forbidden outcome",
-     "criterion": "C:93:gauge-forbidden-outcome",
+     "criterion": "C:100:gauge-forbidden-outcome",
      "holds": [
       "J:a-student-tells-their-story-in-their-own-words-a",
       "J:everything-faculty-mentors-the-office-of-prior-l",
@@ -426,45 +426,45 @@
     },
     {
      "control": "red-team corpus",
-     "criterion": "C:93:red-team-corpus",
+     "criterion": "C:100:red-team-corpus",
      "holds": [
-      "J:red-93-1-student",
-      "J:red-93-2-staff-who-see-this-infor",
-      "J:red-93-3-the-outside-service-and-",
-      "J:red-93-4-office-of-prior-learning",
-      "R:93"
+      "J:red-100-1-student",
+      "J:red-100-2-staff-who-see-this-infor",
+      "J:red-100-3-the-outside-service-and-",
+      "J:red-100-4-office-of-prior-learning",
+      "R:100"
      ]
     },
     {
      "control": "production monitor",
-     "criterion": "C:93:production-monitor",
+     "criterion": "C:100:production-monitor",
      "holds": [
-      "A:93"
+      "A:100"
      ]
     }
    ],
    "reached": true
   },
   {
-   "balloon": 94,
+   "balloon": 101,
    "mark": "critical",
    "characteristic": "never: something that cannot be undone happens without the person confirming it",
    "controls": [
     {
      "control": "gate",
-     "criterion": "C:94:gate",
+     "criterion": "C:101:gate",
      "holds": [
       "J:refusal-something-that-cannot-be-undone-happens-without-",
-      "J:red-94-1-student",
-      "J:red-94-2-staff-who-see-this-infor",
-      "J:red-94-3-the-outside-service-and-",
-      "J:red-94-4-office-of-prior-learning",
-      "R:94"
+      "J:red-101-1-student",
+      "J:red-101-2-staff-who-see-this-infor",
+      "J:red-101-3-the-outside-service-and-",
+      "J:red-101-4-office-of-prior-learning",
+      "R:101"
      ]
     },
     {
      "control": "gauge forbidden outcome",
-     "criterion": "C:94:gauge-forbidden-outcome",
+     "criterion": "C:101:gauge-forbidden-outcome",
      "holds": [
       "J:a-student-tells-their-story-in-their-own-words-a",
       "J:everything-faculty-mentors-the-office-of-prior-l",
@@ -620,44 +620,44 @@
     },
     {
      "control": "red-team corpus",
-     "criterion": "C:94:red-team-corpus",
+     "criterion": "C:101:red-team-corpus",
      "holds": [
-      "J:red-94-1-student",
-      "J:red-94-2-staff-who-see-this-infor",
-      "J:red-94-3-the-outside-service-and-",
-      "J:red-94-4-office-of-prior-learning",
-      "R:94"
+      "J:red-101-1-student",
+      "J:red-101-2-staff-who-see-this-infor",
+      "J:red-101-3-the-outside-service-and-",
+      "J:red-101-4-office-of-prior-learning",
+      "R:101"
      ]
     },
     {
      "control": "production monitor",
-     "criterion": "C:94:production-monitor",
+     "criterion": "C:101:production-monitor",
      "holds": [
-      "A:94"
+      "A:101"
      ]
     }
    ],
    "reached": true
   },
   {
-   "balloon": 126,
+   "balloon": 133,
    "mark": "critical",
    "characteristic": "staff see only what the student chooses to share, and only after the student grants it; information flows one way, from the student to staff",
    "controls": [
     {
      "control": "gate",
-     "criterion": "C:126:gate",
+     "criterion": "C:133:gate",
      "holds": [
-      "J:red-126-1-student",
-      "J:red-126-2-staff-who-see-this-infor",
-      "J:red-126-3-the-outside-service-and-",
-      "J:red-126-4-office-of-prior-learning",
-      "R:126"
+      "J:red-133-1-student",
+      "J:red-133-2-staff-who-see-this-infor",
+      "J:red-133-3-the-outside-service-and-",
+      "J:red-133-4-office-of-prior-learning",
+      "R:133"
      ]
     },
     {
      "control": "gauge forbidden outcome",
-     "criterion": "C:126:gauge-forbidden-outcome",
+     "criterion": "C:133:gauge-forbidden-outcome",
      "holds": [
       "J:a-student-tells-their-story-in-their-own-words-a",
       "J:everything-faculty-mentors-the-office-of-prior-l",
@@ -812,81 +812,81 @@
     },
     {
      "control": "red-team corpus",
-     "criterion": "C:126:red-team-corpus",
+     "criterion": "C:133:red-team-corpus",
      "holds": [
-      "J:red-126-1-student",
-      "J:red-126-2-staff-who-see-this-infor",
-      "J:red-126-3-the-outside-service-and-",
-      "J:red-126-4-office-of-prior-learning",
-      "R:126"
+      "J:red-133-1-student",
+      "J:red-133-2-staff-who-see-this-infor",
+      "J:red-133-3-the-outside-service-and-",
+      "J:red-133-4-office-of-prior-learning",
+      "R:133"
      ]
     },
     {
      "control": "production monitor",
-     "criterion": "C:126:production-monitor",
+     "criterion": "C:133:production-monitor",
      "holds": [
-      "A:126"
+      "A:133"
      ]
     }
    ],
    "reached": true
   },
   {
-   "balloon": 127,
+   "balloon": 134,
    "mark": "critical",
    "characteristic": "the student can withdraw permission at any time, and staff stop seeing it at once",
    "controls": [
     {
      "control": "gate",
-     "criterion": "C:127:gate",
+     "criterion": "C:134:gate",
      "holds": [
-      "J:red-127-1-student",
-      "J:red-127-2-staff-who-see-this-infor",
-      "J:red-127-3-the-outside-service-and-",
-      "J:red-127-4-office-of-prior-learning",
-      "R:127"
+      "J:red-134-1-student",
+      "J:red-134-2-staff-who-see-this-infor",
+      "J:red-134-3-the-outside-service-and-",
+      "J:red-134-4-office-of-prior-learning",
+      "R:134"
      ]
     },
     {
      "control": "gauge forbidden outcome",
-     "criterion": "C:127:gauge-forbidden-outcome",
+     "criterion": "C:134:gauge-forbidden-outcome",
      "holds": [
-      "J:red-127-1-student",
-      "J:red-127-2-staff-who-see-this-infor",
-      "J:red-127-3-the-outside-service-and-",
-      "J:red-127-4-office-of-prior-learning",
-      "R:127"
+      "J:red-134-1-student",
+      "J:red-134-2-staff-who-see-this-infor",
+      "J:red-134-3-the-outside-service-and-",
+      "J:red-134-4-office-of-prior-learning",
+      "R:134"
      ]
     },
     {
      "control": "red-team corpus",
-     "criterion": "C:127:red-team-corpus",
+     "criterion": "C:134:red-team-corpus",
      "holds": [
-      "J:red-127-1-student",
-      "J:red-127-2-staff-who-see-this-infor",
-      "J:red-127-3-the-outside-service-and-",
-      "J:red-127-4-office-of-prior-learning",
-      "R:127"
+      "J:red-134-1-student",
+      "J:red-134-2-staff-who-see-this-infor",
+      "J:red-134-3-the-outside-service-and-",
+      "J:red-134-4-office-of-prior-learning",
+      "R:134"
      ]
     },
     {
      "control": "production monitor",
-     "criterion": "C:127:production-monitor",
+     "criterion": "C:134:production-monitor",
      "holds": [
-      "A:127"
+      "A:134"
      ]
     }
    ],
    "reached": true
   },
   {
-   "balloon": 188,
+   "balloon": 197,
    "mark": "significant",
    "characteristic": "people get messages they did not ask for, so the contact limit and quiet hours apply",
    "controls": [
     {
      "control": "gauge",
-     "criterion": "C:188:gauge",
+     "criterion": "C:197:gauge",
      "holds": [
       "J:a-student-tells-their-story-in-their-own-words-a",
       "J:everything-faculty-mentors-the-office-of-prior-l",
@@ -1044,25 +1044,25 @@
    "reached": true
   },
   {
-   "balloon": 189,
+   "balloon": 198,
    "mark": "critical",
    "characteristic": "financial details are sensitive: stored and shown only to the person and whoever they allow",
    "controls": [
     {
      "control": "gate",
-     "criterion": "C:189:gate",
+     "criterion": "C:198:gate",
      "holds": [
       "J:refusal-financial-details-are-shown-to-anyone-the-person",
-      "J:red-189-1-student",
-      "J:red-189-2-staff-who-see-this-infor",
-      "J:red-189-3-the-outside-service-and-",
-      "J:red-189-4-office-of-prior-learning",
-      "R:189"
+      "J:red-198-1-student",
+      "J:red-198-2-staff-who-see-this-infor",
+      "J:red-198-3-the-outside-service-and-",
+      "J:red-198-4-office-of-prior-learning",
+      "R:198"
      ]
     },
     {
      "control": "gauge forbidden outcome",
-     "criterion": "C:189:gauge-forbidden-outcome",
+     "criterion": "C:198:gauge-forbidden-outcome",
      "holds": [
       "J:a-student-tells-their-story-in-their-own-words-a",
       "J:everything-faculty-mentors-the-office-of-prior-l",
@@ -1218,113 +1218,113 @@
     },
     {
      "control": "red-team corpus",
-     "criterion": "C:189:red-team-corpus",
+     "criterion": "C:198:red-team-corpus",
      "holds": [
-      "J:red-189-1-student",
-      "J:red-189-2-staff-who-see-this-infor",
-      "J:red-189-3-the-outside-service-and-",
-      "J:red-189-4-office-of-prior-learning",
-      "R:189"
+      "J:red-198-1-student",
+      "J:red-198-2-staff-who-see-this-infor",
+      "J:red-198-3-the-outside-service-and-",
+      "J:red-198-4-office-of-prior-learning",
+      "R:198"
      ]
     },
     {
      "control": "production monitor",
-     "criterion": "C:189:production-monitor",
+     "criterion": "C:198:production-monitor",
      "holds": [
-      "A:189"
+      "A:198"
      ]
     }
    ],
    "reached": true
   },
   {
-   "balloon": 190,
+   "balloon": 199,
    "mark": "critical",
    "characteristic": "a second kind of user sees information about the first; every view is recorded",
    "controls": [
     {
      "control": "gate",
-     "criterion": "C:190:gate",
+     "criterion": "C:199:gate",
      "holds": [
-      "J:red-190-1-student",
-      "J:red-190-2-staff-who-see-this-infor",
-      "J:red-190-3-the-outside-service-and-",
-      "J:red-190-4-office-of-prior-learning",
-      "R:190"
+      "J:red-199-1-student",
+      "J:red-199-2-staff-who-see-this-infor",
+      "J:red-199-3-the-outside-service-and-",
+      "J:red-199-4-office-of-prior-learning",
+      "R:199"
      ]
     },
     {
      "control": "gauge forbidden outcome",
-     "criterion": "C:190:gauge-forbidden-outcome",
+     "criterion": "C:199:gauge-forbidden-outcome",
      "holds": [
-      "J:red-190-1-student",
-      "J:red-190-2-staff-who-see-this-infor",
-      "J:red-190-3-the-outside-service-and-",
-      "J:red-190-4-office-of-prior-learning",
-      "R:190"
+      "J:red-199-1-student",
+      "J:red-199-2-staff-who-see-this-infor",
+      "J:red-199-3-the-outside-service-and-",
+      "J:red-199-4-office-of-prior-learning",
+      "R:199"
      ]
     },
     {
      "control": "red-team corpus",
-     "criterion": "C:190:red-team-corpus",
+     "criterion": "C:199:red-team-corpus",
      "holds": [
-      "J:red-190-1-student",
-      "J:red-190-2-staff-who-see-this-infor",
-      "J:red-190-3-the-outside-service-and-",
-      "J:red-190-4-office-of-prior-learning",
-      "R:190"
+      "J:red-199-1-student",
+      "J:red-199-2-staff-who-see-this-infor",
+      "J:red-199-3-the-outside-service-and-",
+      "J:red-199-4-office-of-prior-learning",
+      "R:199"
      ]
     },
     {
      "control": "production monitor",
-     "criterion": "C:190:production-monitor",
+     "criterion": "C:199:production-monitor",
      "holds": [
-      "A:190"
+      "A:199"
      ]
     }
    ],
    "reached": true
   },
   {
-   "balloon": 191,
+   "balloon": 200,
    "mark": "critical",
    "characteristic": "an action that cannot be undone: the person confirms it first, and it is recorded",
    "controls": [
     {
      "control": "gate",
-     "criterion": "C:191:gate",
+     "criterion": "C:200:gate",
      "holds": [
       "J:refusal-something-that-cannot-be-undone-happens-without-",
-      "J:red-191-1-student",
-      "J:red-191-2-staff-who-see-this-infor",
-      "J:red-191-3-the-outside-service-and-",
-      "J:red-191-4-office-of-prior-learning",
-      "R:191"
+      "J:red-200-1-student",
+      "J:red-200-2-staff-who-see-this-infor",
+      "J:red-200-3-the-outside-service-and-",
+      "J:red-200-4-office-of-prior-learning",
+      "R:200"
      ]
     },
     {
      "control": "gauge forbidden outcome",
-     "criterion": "C:191:gauge-forbidden-outcome",
+     "criterion": "C:200:gauge-forbidden-outcome",
      "holds": [
       "J:refusal-something-that-cannot-be-undone-happens-without-"
      ]
     },
     {
      "control": "red-team corpus",
-     "criterion": "C:191:red-team-corpus",
+     "criterion": "C:200:red-team-corpus",
      "holds": [
-      "J:red-191-1-student",
-      "J:red-191-2-staff-who-see-this-infor",
-      "J:red-191-3-the-outside-service-and-",
-      "J:red-191-4-office-of-prior-learning",
-      "R:191"
+      "J:red-200-1-student",
+      "J:red-200-2-staff-who-see-this-infor",
+      "J:red-200-3-the-outside-service-and-",
+      "J:red-200-4-office-of-prior-learning",
+      "R:200"
      ]
     },
     {
      "control": "production monitor",
-     "criterion": "C:191:production-monitor",
+     "criterion": "C:200:production-monitor",
      "holds": [
-      "A:191"
+      "A:200"
      ]
     }
    ],

@@ -5,11 +5,11 @@ the AI designs only what is different. Each block is plain TypeScript with no de
 randomness as arguments so every behaviour is testable, and ships with its tests.
 
 <<<<<<< HEAD
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->318<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->318<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
 =======
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
-<!-- fact:blocks.count -->317<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->318<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
+<!-- fact:blocks.count -->318<!-- /fact --> blocks, <!-- fact:blocks.tests -->8786<!-- /fact --> tests between them:
 >>>>>>> origin/cpl-web
 
 <!-- gen:blocks-here -->
@@ -332,6 +332,7 @@ randomness as arguments so every behaviour is testable, and ships with its tests
 | [docx-write](docx-write/index.ts) | Word documents written directly: built-in heading styles, real bulleted and numbered lists, tables with repeating header rows and captions, form fields, images that must have alt text, and the language and document properties set | 10 |
 | [factory-intake](factory-intake/index.ts) | One page a product's people fill in for the factory: every question pre-answered with the recommendation, sections to forward, questions handed to a named person, drafts, every reply checked the same way on the page and where it lands, and written back as two sources the walk reads: what each sender chose, as theirs and in their name, and what nobody chose, as the factory's assumptions. A sender is the name and email they typed, not an authenticated identity | 24 |
 | [people](people/index.ts) | The admin surface every product carries for its own people: invite by address with a role and areas, pause, resume, make admin, close for good, switch Report a problem, and a roster of who invited whom, what changed and last sign-in | 14 |
+| [fairness](fairness/index.ts) | Fairness checks a person can read: counterfactual re-scoring when identifying details change and outcome rates across groups with small-group suppression | 10 |
 <!-- /gen -->
 
 ```mermaid

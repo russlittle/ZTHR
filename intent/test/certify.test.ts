@@ -15,7 +15,7 @@ import { CERT_NAMESPACE, certReviewMessage, localCertSigner, repoId, reviewHash 
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { identityHash, mutantKey, occurrenceKeys, type BlockResult, type Mutant, type Ruling, type Verdict } from '../../tools/mutation/lib.ts';
-import { append, ledgerOf, log, type Ledger, type ReviewRecord, type Session } from '../src/agents/ledger.ts';
+import { append, ledgerOf, log, logEntries, type Ledger, type ReviewRecord, type Session } from '../src/agents/ledger.ts';
 import { call, type Context } from '../src/agents/tools.ts';
 import { blockHash, catalogue, certChange, check, closureHash, codeDir, computeGaps, dependencies, exportNames, exportSignatures, publicFunctions, surface, writeGaps, type CertRecord, type Roots } from '../src/certify.ts';
 
@@ -460,7 +460,7 @@ test('planted: a ledger whose log was rewritten without the key is refused', () 
   const t = tree();
   const p = join(t.ledger.dir, 'log.jsonl');
   const lines = readFileSync(p, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  lines[1].session.agent = 'someone-else';
+  lines[1].actor = 'someone-else';
   writeFileSync(p, `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`);
   commit(t.root);
   refused(t.roots, /the ledger does not verify/);
@@ -1075,8 +1075,8 @@ test('a certification review is recorded through the API over the block record h
   const t = tree();
   const lines = readFileSync(join(t.ledger.dir, 'reviews.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as ReviewRecord);
   assert.deepEqual(lines.map((r) => [r.change, r.evidence?.tree, r.evidence?.subject]), REVIEWERS.map(() => [certChange('demo', 'intent/blocks/demo'), t.hash, 'block']));
-  const log = readFileSync(join(t.ledger.dir, 'log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { tool: string; outcome: string });
-  assert.deepEqual(log.map((e) => [e.tool, e.outcome]), REVIEWERS.map(() => ['cert_review_submit', 'ok']));
+  const logRows = logEntries(t.ledger);
+  assert.deepEqual(logRows.map((e) => [e.tool, e.outcome]), REVIEWERS.map(() => ['cert_review_submit', 'ok']));
 });
 
 const certCall = (t: Tree, input: Record<string, unknown>, answer: Context['answer'] | null = { provider: 'vertex', model: DEEPSEEK, response: 'r-1' }, signer = true) =>

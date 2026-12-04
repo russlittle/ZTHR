@@ -158,9 +158,10 @@ if (import.meta.main) {
   const source = existsSync(join(root, 'SOURCE.json')) ? JSON.parse(readFileSync(join(root, 'SOURCE.json'), 'utf8')) : null;
   // What each block answers is kept from the catalogue as it stands, or drafted from the block's own words; the
   // blocks built in this repository are carried over as they are.
-  type Entry = { name: string; home?: string; answers?: string[]; asks?: string[]; infrastructure?: string };
+  type Entry = { name: string; home?: string; answers?: string[]; asks?: string[]; infrastructure?: string; contract?: unknown };
   const prior = existsSync(join(out, 'catalog.json')) ? (JSON.parse(readFileSync(join(out, 'catalog.json'), 'utf8')) as { blocks: Entry[] }).blocks : [];
-  const kept = new Map(prior.filter((b) => !b.home).map((b) => [b.name, b]));
+  const isLib = (b: Entry) => !b.home || b.home.startsWith('intent/library/');
+  const kept = new Map(prior.filter(isLib).map((b) => [b.name, b]));
   writeFileSync(
     join(out, 'catalog.json'),
     `${JSON.stringify(
@@ -180,9 +181,11 @@ if (import.meta.main) {
               answers: k?.answers?.length ? k.answers : draft(m.purpose, m.usedFor),
               ...(k?.asks ? { asks: k.asks } : {}),
               ...(k?.infrastructure ? { infrastructure: k.infrastructure } : {}),
+              home: `intent/library/packages/${m.name}`,
+              ...(k?.contract ? { contract: k.contract } : {}),
             };
           }),
-          ...prior.filter((b) => b.home),
+          ...prior.filter((b) => !isLib(b)),
         ],
       },
       null,

@@ -40,11 +40,11 @@
   },
   "usedFor": "The safety screen, sealed facts and their consent ledger, approval tokens and the outbound gate, refusing to start misconfigured, and the deterministic sandwich.",
   "notFor": "The app's own business rules.",
-  "verifiedBy": "<!-- verified-by:start -->\n- [`packages/runtime/test/hardening.test.ts`](../../packages/runtime/test/hardening.test.ts) (4 test definitions)\n- [`packages/runtime/test/runtime.test.ts`](../../packages/runtime/test/runtime.test.ts) (69 test definitions)\n<!-- verified-by:end -->",
+  "verifiedBy": "<!-- verified-by:start -->\r\n- [`packages/runtime/test/hardening.test.ts`](../../packages/runtime/test/hardening.test.ts) (4 test definitions)\r\n- [`packages/runtime/test/runtime.test.ts`](../../packages/runtime/test/runtime.test.ts) (69 test definitions)\r\n<!-- verified-by:end -->",
   "mutationFloor": 48,
   "tests": 73,
   "source": {
     "path": "packages/runtime",
-    "sha256": "88bc7d1ca4b4de1d220919421bce354095064f02baaafebbe9f0171bfe155224"
+    "sha256": "efde33573120bd8d7013e020e5cd0bc4969281bbace3f6e063cb886d0c912f7e"
   }
 }
