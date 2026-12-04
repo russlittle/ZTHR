@@ -163,7 +163,7 @@ export async function dispatch(d: Deps): Promise<Summary> {
     let passed = false;
     for (let attempt = 0; attempt < (d.perTask ?? 3) && !passed; attempt++) {
       const failed = results.filter((r) => r.task === key && r.pass === false);
-      const c = d.router.choose(task.kind, task.budgetTokens, left(), { failures: failed.length, runners, avoid: failed.map((r) => r.model) });
+      const c = d.router.choose(task.kind, task.budgetTokens, left(), { failed: failed.map((r) => r.model), runners, avoid: failed.map((r) => r.model) });
       if (c.stop) {
         if (c.reason === 'budget') {
           s.stopped = `budget: ${c.detail}`;
@@ -368,8 +368,8 @@ if (import.meta.main) {
     console.log(`dry run: ${leftUsd.toFixed(4)} USD left of ${budgetUsd} today`);
     for (const f of queueOrder(queue)) {
       const t = JSON.parse(readFileSync(f, 'utf8')) as Task;
-      const failures = prior.filter((r) => r.task === taskKey(t) && r.pass === false).length;
-      const c = router.choose(t.kind, t.budgetTokens, leftUsd, { failures });
+      const failed = prior.filter((r) => r.task === taskKey(t) && r.pass === false).map((r) => r.model);
+      const c = router.choose(t.kind, t.budgetTokens, leftUsd, { failed });
       console.log(c.stop ? `${f.replace(`${ROOT}/`, '')}  ${c.reason}: ${c.detail}` : `${f.replace(`${ROOT}/`, '')}  ${t.kind}  ${c.model.id} (${c.level}, ${c.why})  est ${c.estCostUsd.toFixed(4)} USD`);
       if (c.stop && c.reason === 'budget') break;
       if (!c.stop) leftUsd -= c.estCostUsd;

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { Router, type Model } from '../../intent/blocks/router/index.ts';
 import { claudeArgs, claudeEnv, dispatch, parseClaudeStream, queueOrder, restoreOutside, snapshot, taskKey, type Deps, type Worker, type WorkerRun } from './dispatch.ts';
 import { Sandbox, TOOLS, runAgent, vertexChat, type Chat, type ChatResponse, type Task, type ToolCall } from './harness.ts';
-import { ROOT, adaptPrompt, anthropicUrl, loadPrices, openapiBase, reviewSpend, runAcceptance, scrubbedEnv, vertexHostAllowed, type CrewResult } from './lib.ts';
+import { ROOT, VERTEX_HOSTS, VERTEX_REGIONS, adaptPrompt, anthropicUrl, loadPrices, openapiBase, reviewSpend, runAcceptance, scrubbedEnv, vertexHostAllowed, type CrewResult } from './lib.ts';
 import { firstJson, vertexComplete, type Complete } from './models.ts';
 import { morningReport, writeReport } from './report.ts';
 import { parseVerdict, prompts, review, rules, summary } from './review.ts';
@@ -340,13 +340,13 @@ test('restoreOutside leaves a clean tree clean and puts back a deleted tracked f
   assert.deepEqual(restoreOutside(dir, snapshot(dir), [], () => false), []);
 });
 
-test('a task that keeps failing climbs worker, escalation, judgment within the run, then is parked', async () => {
+test('a task that fails moves up a tier at once: worker, escalation, judgment within the run, then is parked', async () => {
   const { dir, queue } = crewRepo([task('kill-mutant', '1')]);
   const seen: string[] = [];
   const d = deps(dir, queue, { worker: async (_t, _f, m) => (seen.push(m.id), blank), perTask: 7 });
   const s = await dispatch(d);
-  assert.deepEqual(seen, ['gpt-oss-120b', 'claude-haiku-5-5', 'gemini-3.8-flash', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-opus-5-5']);
-  assert.deepEqual(s.attempts.map((a) => a.level), ['worker', 'worker', 'escalation', 'escalation', 'judgment', 'judgment']);
+  assert.deepEqual(seen, ['gpt-oss-120b', 'gemini-3.8-flash', 'claude-opus-5-5']);
+  assert.deepEqual(s.attempts.map((a) => a.level), ['worker', 'escalation', 'judgment']);
   assert.deepEqual(s.parked, ['intent/factory/queue/mutation/geo-1.json']);
   const next = deps(dir, queue, { worker: async (_t, _f, m) => (seen.push(m.id), blank), prior: d.written });
   const again = await dispatch(next);
@@ -398,8 +398,8 @@ test('an equivalence claim goes to a judge of another family, and the ruling is 
   const complete: Complete = async (m) => (asked.push(m), { text: '```json\n{"verdict": "not-equivalent", "counterexample": "lat = -91"}\n```', provider: 'vertex-anthropic', responseId: 'msg_j', inputTokens: 2000, outputTokens: 100, cacheReadTokens: 0 });
   const d = deps(dir, queue, { worker: async () => ({ ...blank, equivalent: { argument: 'always true here' } }), complete, rule: (a) => (rulings.push(a), { ok: true, output: '' }), perTask: 1 });
   await dispatch(d);
-  assert.equal(asked[0]!.id, 'claude-haiku-5-5', 'the worker was gpt-oss (openai); the judge is the cheapest other family');
-  assert.deepEqual(rulings[0], ['geo', '1', '--argument', 'always true here', '--by', 'openai/gpt-oss-120b-maas', '--judge', 'claude-haiku-5-5', '--verdict', 'not-equivalent']);
+  assert.equal(asked[0]!.id, 'claude-opus-5-5', 'the worker was gpt-oss (openai); the judge sits at the judgment tier');
+  assert.deepEqual(rulings[0], ['geo', '1', '--argument', 'always true here', '--by', 'openai/gpt-oss-120b-maas', '--judge', 'claude-opus-5-5', '--verdict', 'not-equivalent']);
   assert.equal(d.written[0]!.outcome, 'equivalence-disputed');
   assert.equal(d.written[0]!.pass, false);
   assert.equal(d.written[1]!.kind, 'judge');
@@ -494,6 +494,33 @@ test('one-shot completions: Claude by rawPredict with the Vertex anthropic_versi
   assert.equal(calls[0]!.body.model, undefined, 'the model is in the URL for rawPredict');
   assert.deepEqual(await c(R.model('gemini-3.5-flash-lite'), 's', 'u'), { text: 'yo', provider: 'vertex-openapi', responseId: 'chatcmpl-1', inputTokens: 16, outputTokens: 3, cacheReadTokens: 4 });
   assert.equal(calls[1]!.body.model, 'google/gemini-3.5-flash-lite');
+});
+
+test('one-shot completions retry a rate limit, never call a host outside Vertex AI, and do not retry a request the provider rejects', async () => {
+  const R = router();
+  let calls = 0;
+  const limited = (async () => (++calls === 1 ? new Response('{"error":{"message":"slow down"}}', { status: 429 }) : Response.json({ id: 'chatcmpl-2', choices: [{ message: { content: 'ok' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }))) as unknown as typeof fetch;
+  assert.equal((await vertexComplete('proj-123', async () => 't', limited)(R.model('gemini-3.5-flash-lite'), 's', 'u')).text, 'ok');
+  assert.equal(calls, 2, 'the rate limit was retried');
+  calls = 0;
+  const counting = (async () => (calls++, Response.json({}))) as unknown as typeof fetch;
+  await assert.rejects(vertexComplete('proj-123', async () => 't', counting)({ ...R.model('gemini-3.5-flash-lite'), location: 'x' }, 's', 'u'), /refusing an endpoint outside Vertex AI/);
+  assert.equal(calls, 0, 'nothing was sent');
+  const rejecting = (async () => (calls++, new Response('{"error":{"message":"model not enabled"}}', { status: 404 }))) as unknown as typeof fetch;
+  await assert.rejects(vertexComplete('proj-123', async () => 't', rejecting)(R.model('claude-haiku-5-5'), 's', 'u'), /404.*model not enabled/);
+  assert.equal(calls, 1, 'a rejected request is not retried');
+});
+
+test('a Claude reply’s cache writes are counted as input, its cache reads apart', async () => {
+  const R = router();
+  const f = (async () => Response.json({ id: 'msg_2', content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 10, output_tokens: 2, cache_creation_input_tokens: 300, cache_read_input_tokens: 40 } })) as unknown as typeof fetch;
+  assert.deepEqual(await vertexComplete('proj-123', async () => 't', f)(R.model('claude-haiku-5-5'), 's', 'u'), { text: 'ok', provider: 'vertex-anthropic', responseId: 'msg_2', inputTokens: 310, outputTokens: 2, cacheReadTokens: 40 });
+});
+
+test('the crew calls only the Vertex AI hosts declared on its outbound allow-list', () => {
+  assert.ok(VERTEX_HOSTS.includes('aiplatform.googleapis.com'));
+  for (const r of VERTEX_REGIONS) assert.ok(vertexHostAllowed(`https://${r}-aiplatform.googleapis.com/v1/x`), r);
+  for (const bad of ['https://me-central9-aiplatform.googleapis.com/v1/x', 'https://x-aiplatform.googleapis.com/v1/x', 'https://aiplatform.googleapis.com.evil.com/v1', 'https://evil.googleapis.com/v1']) assert.equal(vertexHostAllowed(bad), false, bad);
 });
 
 test('no task is handed out after the deadline', async () => {

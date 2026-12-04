@@ -10,7 +10,7 @@
  * each input before trying it, so a hang is reported with the input that caused it.
  */
 import { Worker } from 'node:worker_threads';
-import { rng } from '../../blocks/testdata/index.ts';
+import { Fake } from '../../blocks/testdata/index.ts';
 
 export const SEED = Number(process.env['FUZZ_SEED'] ?? 20261127);
 const ONLY = process.env['FUZZ_CASE'] === undefined ? undefined : Number(process.env['FUZZ_CASE']);
@@ -23,22 +23,12 @@ export function caseSeed(seed: number, name: string, i: number): number {
   return h;
 }
 
-export class Rand {
-  readonly r: () => number;
+export class Rand extends Fake {
   constructor(seed: number) {
-    this.r = rng(seed);
+    super(seed);
   }
   next(): number {
     return this.r();
-  }
-  int(min: number, max: number): number {
-    return min + Math.floor(this.r() * (max - min + 1));
-  }
-  bool(p = 0.5): boolean {
-    return this.r() < p;
-  }
-  pick<T>(list: readonly T[]): T {
-    return list[Math.floor(this.r() * list.length)]!;
   }
   array<T>(min: number, max: number, f: (i: number) => T): T[] {
     return Array.from({ length: this.int(min, max) }, (_, i) => f(i));

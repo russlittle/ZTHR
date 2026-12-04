@@ -6,7 +6,7 @@
 
 ## TL;DR
 
-QA judges builds; metrology judges QA's instruments. Every measure is defined once, here, and traced to a reference: published test vectors, a recording of the system a product replaces, sealed held-out phrasing sets. Every gauge gets a dated certificate: its capability (the mutation score of its block: does each test reject a planted defect), its repeatability (the flake rate) and its reproducibility (the same verdicts in a fresh clone and on CI), re-checked nightly and whenever its code changes. QA may use only gauges metrology has certified. Where it stands: 306 of 317 blocks calibrated; 0 certified, 292 with survivors still to close, 14 capable but not yet checked for repeatability and reproducibility.
+QA judges builds; metrology judges QA's instruments. Every measure is defined once, here, and traced to a reference: published test vectors, a recording of the system a product replaces, sealed held-out phrasing sets. Every gauge gets a dated certificate: its capability (the mutation score of its block: does each test reject a planted defect), its repeatability (the flake rate) and its reproducibility (the same verdicts in a fresh clone and on CI), re-checked nightly and whenever its code changes. QA may use only gauges metrology has certified. Where it stands: 306 of 317 blocks calibrated; 0 certified, 291 with survivors still to close, 15 capable but not yet checked for repeatability and reproducibility.
 
 ```mermaid
 flowchart LR
@@ -99,7 +99,7 @@ The 306 blocks calibrated so far, of 317:
 | `observe` | not certified: 17 planted defects not rejected, and not ruled equivalent | 95.5% | 17 | 0 | 2026-11-29 |
 | `health` | not certified: 37 planted defects not rejected, and not ruled equivalent | 75.8% | 37 | 0 | 2026-11-29 |
 | `jobs` | not certified: 2 planted defects not rejected, and not ruled equivalent | 99.4% | 2 | 0 | 2026-11-29 |
-| `audit` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-11-30 |
+| `audit` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-12-01 |
 | `crypto` | not certified: 3 planted defects not rejected, and not ruled equivalent | 97.7% | 3 | 0 | 2026-11-29 |
 | `rbac` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.5% | 3 | 0 | 2026-11-29 |
 | `secheaders` | not certified: 3 planted defects not rejected, and not ruled equivalent | 98.0% | 3 | 0 | 2026-11-29 |
@@ -150,7 +150,7 @@ The 306 blocks calibrated so far, of 317:
 | `pwa` | not certified: 34 planted defects not rejected, and not ruled equivalent | 73.8% | 34 | 0 | 2026-11-29 |
 | `ux` | not certified: 3 planted defects not rejected, and not ruled equivalent | 99.2% | 3 | 0 | 2026-11-29 |
 | `migrations` | not certified: 30 planted defects not rejected, and not ruled equivalent | 81.1% | 30 | 0 | 2026-11-29 |
-| `mcp` | not certified: 8 planted defects not rejected, and not ruled equivalent | 97.8% | 8 | 0 | 2026-11-29 |
+| `mcp` | capability only: every planted defect rejected; repeatability and reproducibility not measured yet | 100.0% | 0 | 0 | 2026-12-01 |
 | `query` | not certified: 2 planted defects not rejected, and not ruled equivalent | 99.4% | 2 | 0 | 2026-11-29 |
 | `uat` | not certified: 57 planted defects not rejected, and not ruled equivalent | 75.6% | 57 | 0 | 2026-11-29 |
 | `importer` | not certified: 19 planted defects not rejected, and not ruled equivalent | 98.1% | 19 | 0 | 2026-11-29 |
@@ -160,7 +160,7 @@ The 306 blocks calibrated so far, of 317:
 | `factoryreports` | not certified: 6 planted defects not rejected, and not ruled equivalent | 99.3% | 6 | 0 | 2026-11-29 |
 | `walkthrough` | not certified: 12 planted defects not rejected, and not ruled equivalent | 93.9% | 12 | 0 | 2026-11-29 |
 | `speech` | not certified: 74 planted defects not rejected, and not ruled equivalent | 93.5% | 74 | 0 | 2026-11-29 |
-| `router` | not certified: 64 planted defects not rejected, and not ruled equivalent | 88.3% | 64 | 0 | 2026-11-29 |
+| `router` | not certified: 59 planted defects not rejected, and not ruled equivalent | 89.5% | 59 | 0 | 2026-12-01 |
 | `node-registry` | not certified: 104 planted defects not rejected, and not ruled equivalent | 80.4% | 104 | 0 | 2026-11-29 |
 | `execution-log` | not certified: 47 planted defects not rejected, and not ruled equivalent | 84.6% | 47 | 0 | 2026-11-29 |
 | `trigger-polling` | not certified: 64 planted defects not rejected, and not ruled equivalent | 77.4% | 64 | 0 | 2026-11-29 |
@@ -231,7 +231,7 @@ The 306 blocks calibrated so far, of 317:
 | `json-schema` | not certified: 302 planted defects not rejected, and not ruled equivalent | 87.2% | 302 | 0 | 2026-11-29 |
 | `wiki-pages` | not certified: 258 planted defects not rejected, and not ruled equivalent | 71.6% | 258 | 0 | 2026-11-29 |
 | `multipart-parse` | not certified: 272 planted defects not rejected, and not ruled equivalent | 72.3% | 272 | 0 | 2026-11-29 |
-| `llm-provider` | not certified: 196 planted defects not rejected, and not ruled equivalent | 90.6% | 196 | 0 | 2026-11-29 |
+| `llm-provider` | not certified: 196 planted defects not rejected, and not ruled equivalent | 90.7% | 196 | 0 | 2026-12-01 |
 | `agent-loop` | not certified: 123 planted defects not rejected, and not ruled equivalent | 75.9% | 123 | 0 | 2026-11-29 |
 | `jsonpath` | not certified: 785 planted defects not rejected, and not ruled equivalent | 72.1% | 785 | 0 | 2026-11-29 |
 | `entity-registry` | not certified: 42 planted defects not rejected, and not ruled equivalent | 95.9% | 42 | 0 | 2026-11-29 |

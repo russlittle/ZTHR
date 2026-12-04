@@ -2,8 +2,9 @@
  * The crew's router: which model gets a work order. The rule is the cheapest model proven good enough. A model is
  * proven for a kind of task when the Wilson lower bound of its measured pass rate on that kind clears a bar after
  * enough attempts, so a model with few tries is explored but not trusted. Untried models cheaper than the trusted
- * choice are explored at a set rate. A task that keeps failing climbs from worker to escalation to judgment models,
- * and past judgment it is parked for a person. Spending stops when the day's budget is spent. Cost is worked out from
+ * choice are explored at a set rate. A task that fails climbs from worker to escalation to judgment models (given the
+ * models that failed it, one failure moves it up a level), and past judgment it is parked for a person. A claim is
+ * judged at the judgment level by a model of another family. Spending stops when the day's budget is spent. Cost is worked out from
  * token counts and a dated price table, per request, with the long-context tier and the regional premium applied.
  *
  * Pure: the price table, the results log, the clock and the randomness are arguments.
@@ -201,6 +202,8 @@ export const failuresOf = (results: readonly Result[], task: string): number => 
 export interface Policy {
   /** The Wilson lower bound a model must clear to be trusted. */
   readonly bar: number;
+  /** Minimum raw pass rate a model must clear to be trusted (main's 80% bar). */
+  readonly rate?: number;
   /** Scored attempts before a model can be trusted or ruled out. */
   readonly minAttempts: number;
   /** Share of choices that explore a cheaper model not yet trusted, when a trusted one exists. */
@@ -212,7 +215,7 @@ export interface Policy {
   readonly inputShare: number;
 }
 
-export const POLICY: Policy = { bar: 0.5, minAttempts: 5, explore: 0.1, failuresPerLevel: 2, z: 1.96, inputShare: 0.85 };
+export const POLICY: Policy = { bar: 0.5, rate: 0.8, minAttempts: 5, explore: 0.1, failuresPerLevel: 2, z: 1.96, inputShare: 0.85 };
 
 export type Standing = 'trusted' | 'exploring' | 'ruled-out';
 
@@ -255,6 +258,8 @@ export interface ChooseOptions {
   readonly anyLevel?: boolean;
   /** Models that already failed this task: passed over while the level has another model. */
   readonly avoid?: readonly string[];
+  /** Models that failed this task: it starts one level above the highest of them (instead of counting failures). */
+  readonly failed?: readonly string[];
 }
 
 export class Router {
@@ -303,7 +308,7 @@ export class Router {
   standing(m: Model, kind: string): { standing: Standing; stat: Stat; lower: number } {
     const stat = statOf(this.stats, m.id, kind);
     const w = wilson(stat.passes, stat.attempts, this.policy.z);
-    if (stat.attempts >= this.policy.minAttempts && w.lower >= this.policy.bar) return { standing: 'trusted', stat, lower: w.lower };
+    if (stat.attempts >= this.policy.minAttempts && w.lower >= this.policy.bar && stat.passes / stat.attempts >= (this.policy.rate ?? 0)) return { standing: 'trusted', stat, lower: w.lower };
     if (stat.attempts >= this.policy.minAttempts && w.upper < this.policy.bar) return { standing: 'ruled-out', stat, lower: w.lower };
     return { standing: 'exploring', stat, lower: w.lower };
   }
@@ -313,14 +318,23 @@ export class Router {
   }
 
   /**
+   * The level a task starts at after these models failed it: one above the highest level any of them sits at, so a
+   * single failure moves the task up. Undefined past judgment. A model the catalogue does not hold says nothing.
+   */
+  levelAfter(failed: readonly string[]): Level | undefined {
+    const top = Math.max(-1, ...this.models.filter((m) => failed.includes(m.id)).flatMap((m) => m.levels.map((l) => LEVELS.indexOf(l))));
+    return LEVELS[top + 1];
+  }
+
+  /**
    * The cheapest model proven good enough for this kind of task at the task's level, or a cheaper one not yet
    * proven at the exploration rate. A level with no model that is not ruled out hands the task up a level.
    */
   choose(kind: string, est: number | Estimate, budgetLeftUsd: number, o: ChooseOptions = {}): Choice | Stop {
     if (!(budgetLeftUsd > 0)) return { stop: true, reason: 'budget', detail: `budget left ${budgetLeftUsd.toFixed(4)} USD` };
     const failures = o.failures ?? 0;
-    const start = o.level ?? this.levelFor(failures);
-    if (!start) return { stop: true, reason: 'parked', detail: `${failures} failures: past judgment, parked for a person` };
+    const start = o.level ?? (o.failed ? this.levelAfter(o.failed) : this.levelFor(failures));
+    if (!start) return { stop: true, reason: 'parked', detail: `${o.failed ? 'failed at judgment' : `${failures} failures`}: past judgment, parked for a person` };
     const e = this.estimate(est);
     const largest = e.largestRequest ?? e.inputTokens;
     const exclude = new Set((o.excludeFamilies ?? []).map((f) => f.toLowerCase()));
@@ -355,12 +369,18 @@ export class Router {
     return { stop: true, reason: 'no-model', detail: `no model from ${start} up can take a ${kind} task of ${largest} tokens${exclude.size ? ` outside ${[...exclude].join(', ')}` : ''}` };
   }
 
-  /** A judge for a claim: any level, cheapest proven, and never of the claimant's family. */
+  /**
+   * A judge for a claim, never of the claimant's family: at the judgment level, or, when no model of another family
+   * sits there, at the highest level that has one. A ruling the budget cannot cover at its level waits; it is never
+   * handed to a cheaper level.
+   */
   chooseJudge(claimantFamily: string, est: number | Estimate = 20_000, budgetLeftUsd = Number.POSITIVE_INFINITY, kind = 'judge'): Choice | Stop {
     if (!claimantFamily.trim()) throw new Error('the claimant family is required');
-    const c = this.choose(kind, est, budgetLeftUsd, { excludeFamilies: [claimantFamily], level: 'worker', anyLevel: true });
-    if (!c.stop && c.model.family.toLowerCase() === claimantFamily.toLowerCase()) throw new Error('unreachable: judge shares the claimant family');
-    return c;
+    // The claimant's family is excluded at every level, so the judge is never of it.
+    for (let i = LEVELS.length - 1; ; i--) {
+      const c = this.choose(kind, est, budgetLeftUsd, { excludeFamilies: [claimantFamily], level: LEVELS[i]! });
+      if (!c.stop || c.reason !== 'no-model' || i === 0) return c;
+    }
   }
 
   /** One model per seat, each seat from its allowed families, no two seats from the same family. */

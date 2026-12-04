@@ -22,7 +22,7 @@ flowchart TD
   NS[Night shift: survivors become work orders<br/>intent/factory/queue/mutation] --> Q[dispatch.ts: next work order<br/>fix-bug, then kill-mutant by line, then simplify]
   Q --> DL{deadline or<br/>max tasks reached?}
   DL -- yes --> REP
-  DL -- no --> LV[level from this task's recorded failures<br/>0-1 worker, 2-3 escalation, 4-5 judgment]
+  DL -- no --> LV[level from this task's recorded failures<br/>one above the highest level that failed it]
   LV -- 6 or more --> PK[parked for a person]
   LV --> R{router.choose}
   R -- budget left is 0, or no model fits it --> STOP[stop dispatch]
@@ -36,7 +36,7 @@ flowchart TD
   W -- claude-code --> C[claude -p on Vertex<br/>Edit and Write on mayEdit only,<br/>Bash only for the gate command, dontAsk]
   H & C --> RS[restore every file outside mayEdit]
   RS --> EQ{worker claims<br/>the mutant is equivalent?}
-  EQ -- yes --> J[chooseJudge: cheapest judge of another family<br/>ruling recorded by tools/mutation/equivalent.ts]
+  EQ -- yes --> J[chooseJudge: a judge of another family at the judgment level,<br/>or the highest level with one; ruling recorded by tools/mutation/equivalent.ts]
   EQ -- no --> G[the gate: tools/mutation/accept.ts<br/>scrubbed environment, no network]
   G -- pass --> K[keep the change, move the task to done/]
   G -- bug-found --> F[keep the failing test, hand out the fix-bug task next]
@@ -89,10 +89,10 @@ flowchart LR
   subgraph judgment
     o[claude-opus-5-5<br/>anthropic]
   end
-  worker -- two failures --> escalation -- two failures --> judgment -- two failures --> p[parked for a person]
+  worker -- a failure --> escalation -- a failure --> judgment -- a failure --> p[parked for a person]
 ```
 
-Within one run a task gets up to three attempts (`--per-task`). Each failure is recorded, so the next attempt starts at the level the failures give. A model that already failed the task is passed over while its level has another model. Failures recorded in earlier runs count too, so a task that failed at worker last night starts at escalation tonight.
+Within one run a task gets up to three attempts (`--per-task`). Each failure is recorded, and the next attempt starts one level above the highest level a model that failed it sits at. A model that already failed the task is passed over. Failures recorded in earlier runs count too, so a task that failed at worker last night starts at escalation tonight.
 
 ### Cost
 

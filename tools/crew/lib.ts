@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { allowed } from '../../intent/blocks/outbound/index.ts';
 import { Router, staleness, type PriceTable, type Result } from '../../intent/blocks/router/index.ts';
 import { mutantKey, type Mutant } from '../mutation/lib.ts';
 
@@ -121,7 +122,16 @@ export function adaptPrompt(prompt: string, taskFile: string, how: 'tool' | 'com
   );
 }
 
-/** Hosts the crew may call: Vertex AI, global, multi-region or regional. Nothing else. */
+/**
+ * The Vertex AI regions the crew may call, besides the global endpoint and the US and EU multi-regions. A region not
+ * declared here is not called: add it, with the model that needs it, when the catalogue does.
+ */
+export const VERTEX_REGIONS = ['us-central1', 'us-east1', 'us-east4', 'us-east5', 'us-south1', 'us-west1', 'us-west4', 'northamerica-northeast1', 'europe-west1', 'europe-west4', 'europe-west9', 'asia-northeast1', 'asia-southeast1'] as const;
+
+/** The hosts the crew may call, as the outbound block's allow-list declares hosts: Vertex AI and nothing else. */
+export const VERTEX_HOSTS: readonly string[] = ['aiplatform.googleapis.com', 'aiplatform.us.rep.googleapis.com', 'aiplatform.eu.rep.googleapis.com', ...VERTEX_REGIONS.map((r) => `${r}-aiplatform.googleapis.com`)];
+
+/** Whether the crew may call this address: https, to a host on the outbound allow-list. */
 export function vertexHostAllowed(url: string): boolean {
   let u: URL;
   try {
@@ -129,7 +139,7 @@ export function vertexHostAllowed(url: string): boolean {
   } catch {
     return false;
   }
-  return u.protocol === 'https:' && (u.hostname === 'aiplatform.googleapis.com' || /^[a-z]+-[a-z]+\d+-aiplatform\.googleapis\.com$/.test(u.hostname) || /^aiplatform\.(us|eu)\.rep\.googleapis\.com$/.test(u.hostname));
+  return u.protocol === 'https:' && VERTEX_HOSTS.some((h) => allowed(h, u.hostname));
 }
 
 /** The OpenAI-compatible base for open and Gemini models on Vertex. */

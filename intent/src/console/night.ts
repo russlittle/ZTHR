@@ -3,7 +3,7 @@
  * score. Read from the records the crew and the mutation runs write; a record that is not there is reported as not
  * there, never filled in. "No shift has run yet" is a reading, not an error.
  */
-import { BAR, KINDS, PRICES, STATIONS, kind as kindOf, model, standing, type Perf, type PriceTable, type Station, type TaskKind } from './crew.ts';
+import { BAR, KINDS, MODELS, PRICES, STATIONS, kind as kindOf, model, standing, type Model, type Perf, type PriceTable, type Station, type TaskKind } from './crew.ts';
 import { lamp } from './missionViews.ts';
 import { esc } from './views.ts';
 
@@ -218,7 +218,7 @@ export function scoresTable(n: Night): string {
     .join('')}</tbody></table></div><p class="small muted">A block's score cannot go down. A higher floor is proposed for a person to sign; floors are person-only.</p>`;
 }
 
-export function crewTable(n: Night, t: PriceTable = PRICES): string {
+export function crewTable(n: Night): string {
   const perf = performance(n);
   const cpa = costPerAccepted(n);
   const ttf = tagToFix(n);
@@ -227,16 +227,17 @@ export function crewTable(n: Night, t: PriceTable = PRICES): string {
     ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Pass rate per model per kind"><table class="gtable"><thead><tr><th scope="col">Model</th><th scope="col">Kind</th><th scope="col" class="num">Attempts</th><th scope="col" class="num">Accepted</th><th scope="col">Pass rate</th><th scope="col" class="num">Spent</th></tr></thead><tbody>${perf
         .map((p) => {
           const s = standing(perf, p.model, p.kind);
-          return `<tr><th scope="row">${esc(model(p.model, t)?.name ?? p.model)}</th><td><code>${p.kind}</code></td><td class="num">${p.attempts}</td><td class="num">${p.accepted}</td><td>${lamp(s === 'proven' ? 'pass' : s === 'below the bar' ? 'fail' : 'not measured', s)}${pc(p.accepted, p.attempts)} <span class="small muted">${s}</span></td><td class="num">${money(p.usd)}</td></tr>`;
+          return `<tr><th scope="row">${esc(model(p.model)?.name ?? p.model)}</th><td><code>${p.kind}</code></td><td class="num">${p.attempts}</td><td class="num">${p.accepted}</td><td>${lamp(s === 'proven' ? 'pass' : s === 'below the bar' ? 'fail' : 'not measured', s)}${pc(p.accepted, p.attempts)} <span class="small muted">${s}</span></td><td class="num">${money(p.usd)}</td></tr>`;
         })
         .join('')}</tbody></table></div>`
     : '<p class="muted">No task has been settled yet, so no model has a pass rate. Every model starts on trial.</p>';
-  return `${stats}${rates}<p class="small muted">A model is proven for a kind after ${BAR.attempts} attempts at ${Math.round(BAR.rate * 100)}% or better accepted. The router gives each task the cheapest proven model allowed to take it, moves a failed task a tier up, and holds what the day's budget cannot cover for the next shift.</p>`;
+  return `${stats}${rates}<p class="small muted">The router block chooses, over the price table the crew routes by. A model is proven for a kind once ${BAR.attempts} or more attempts give a Wilson lower bound of ${Math.round(BAR.lower * 100)}% or better on its pass rate, and below the bar once the bound rules it out or fewer than ${Math.round(BAR.rate * 100)}% of ${BAR.attempts} or more attempts were accepted. Each task goes to the cheapest proven model allowed to take it at its tier, or the cheapest on trial while none is proven; a failed task moves a tier up, past the top it goes to a person, and what the day's budget cannot cover waits for the next shift.</p>`;
 }
 
-export function priceTable(t: PriceTable = PRICES): string {
-  return `<div class="tbl-wrap" tabindex="0" role="region" aria-label="The price table the router reads"><table class="gtable"><caption class="small muted">${esc(t.where)}, ${esc(t.unit)}, as listed on ${esc(t.checked)} at <a href="${esc(t.source)}">${esc(t.source.replace(/^https:\/\//, ''))}</a>. The router reads this table; it is re-read and re-dated, never assumed current.</caption><thead><tr><th scope="col">Model</th><th scope="col">Tier</th><th scope="col">Family</th><th scope="col" class="num">Input</th><th scope="col" class="num">Output</th></tr></thead><tbody>${t.models
-    .map((m) => `<tr><th scope="row">${esc(m.name)}</th><td>${m.tier}</td><td>${esc(m.family)}</td><td class="num">${m.price.in.toFixed(2)}</td><td class="num">${m.price.out.toFixed(2)}${m.price.longContext ? `<span class="small muted"> (${m.price.longContext.in.toFixed(2)} / ${m.price.longContext.out.toFixed(2)} from ${m.price.longContext.from / 1000}K input)</span>` : ''}</td></tr>`)
+export function priceTable(t: PriceTable = PRICES, ms: readonly Model[] = MODELS): string {
+  const rate = (m: Model) => `${m.price.output.toFixed(2)}${m.price.long ? `<span class="small muted"> (${m.price.long.input.toFixed(2)} / ${m.price.long.output.toFixed(2)} above ${m.price.long.aboveInputTokens / 1000}K input)</span>` : ''}`;
+  return `<div class="tbl-wrap" tabindex="0" role="region" aria-label="The price table the router reads"><table class="gtable"><caption class="small muted">${esc(t.currency)} ${esc(t.unit.replace(/-/g, ' '))}, read on ${esc(t.checked)}; regional endpoints cost ${t.regionalMultiplier} times the global price. The crew's router reads this table and refuses to route by it once it is more than 30 days old.</caption><thead><tr><th scope="col">Model</th><th scope="col">Tier</th><th scope="col">Family</th><th scope="col" class="num">Input</th><th scope="col" class="num">Output</th><th scope="col">Read from</th></tr></thead><tbody>${ms
+    .map((m) => `<tr><th scope="row">${esc(m.id)}${m.price.retired ? `<span class="small muted"> (retired ${esc(m.price.retired)}, never chosen)</span>` : ''}</th><td>${m.levels.join(', ')}</td><td>${esc(m.family)}</td><td class="num">${m.price.input.toFixed(2)}</td><td class="num">${rate(m)}</td><td><a href="${esc(m.price.source)}">${esc(m.price.source.replace(/^https:\/\//, ''))}</a>, ${esc(m.price.checked)}</td></tr>`)
     .join('')}</tbody></table></div>`;
 }
 

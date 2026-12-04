@@ -203,21 +203,45 @@ test('a task the model cannot hold, or a runner the dispatcher lacks, is not rou
   assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { level: 'judgment' })).model.id, 'claude-opus-5-5');
 });
 
-test("a judge never comes from the claimant's family", () => {
+test("a judge never comes from the claimant's family, and sits at the judgment tier unless only a lower tier has another family", () => {
   const R = router();
   for (const family of ['openai', 'anthropic', 'deepseek', 'google', 'alibaba', 'OpenAI']) {
     const j = chosen(R.chooseJudge(family));
     assert.notEqual(j.model.family, family.toLowerCase(), family);
   }
-  assert.equal(chosen(R.chooseJudge('anthropic')).model.id, 'gpt-oss-120b');
-  assert.equal(chosen(R.chooseJudge('openai')).model.id, 'claude-haiku-5-5');
+  assert.equal(chosen(R.chooseJudge('openai')).model.id, 'claude-opus-5-5', 'the judgment tier when its family differs');
+  assert.equal(chosen(R.chooseJudge('openai')).level, 'judgment');
+  const fall = chosen(R.chooseJudge('anthropic'));
+  assert.deepEqual([fall.model.id, fall.level], ['gemini-3.8-flash', 'escalation'], 'judgment is Claude only: the highest tier with another family');
   const trusted = router([...times(6, () => r('gemini-3.8-flash', 'judge', true)), ...times(6, () => r('gpt-oss-120b', 'judge', false))]);
-  assert.equal(chosen(trusted.chooseJudge('anthropic')).model.id, 'gemini-3.8-flash', 'gpt-oss ruled out as a judge; the trusted judge goes');
-  assert.equal(chosen(trusted.chooseJudge('google')).model.id, 'claude-haiku-5-5', 'the trusted judge is Google: a Google claim gets the cheapest other judge');
+  assert.equal(chosen(trusted.chooseJudge('anthropic')).model.id, 'gemini-3.8-flash', 'the trusted judge at the highest tier of another family');
+  assert.equal(chosen(trusted.chooseJudge('google')).model.id, 'claude-opus-5-5', 'a cheaper trusted judge at a lower tier does not take a ruling from the judgment tier');
   const exploring = router(times(6, () => r('gemini-3.8-flash', 'judge', true)), always);
-  assert.equal(chosen(exploring.chooseJudge('openai')).model.id, 'claude-haiku-5-5', 'at the exploration rate a cheaper unproven judge is tried');
+  assert.equal(chosen(exploring.chooseJudge('openai')).model.id, 'claude-opus-5-5', 'exploration never moves a ruling below the judgment tier');
   assert.throws(() => R.chooseJudge(' '), /claimant family is required/);
   assert.equal(stopped(R.chooseJudge('openai', 20_000, 0)).reason, 'budget');
+  assert.equal(stopped(R.chooseJudge('openai', 20_000, 0.05)).reason, 'budget', 'a judgment the budget cannot cover waits; it is not handed to a cheaper tier');
+  const noJudge = router(times(6, () => r('gemini-3.8-flash', 'judge', false)));
+  assert.equal(chosen(noJudge.chooseJudge('anthropic')).model.id, 'gpt-oss-120b', 'judges are measured as judges: one ruled out as a judge leaves its level, and the next level down with another family judges');
+  const noOther = new Router(TABLE, [], { now: NOW, random: never, entries: CATALOGUE.filter((e) => e.family === 'anthropic') });
+  assert.equal(stopped(noOther.chooseJudge('anthropic')).reason, 'no-model', 'no tier has another family');
+});
+
+test('a task moves up a tier after one failure: one above the highest tier a model that failed it sits at', () => {
+  const R = router();
+  const up = chosen(R.choose('kill-mutant', 10_000, 5, { failed: ['gpt-oss-120b'] }));
+  assert.deepEqual([up.level, up.model.id], ['escalation', 'gemini-3.8-flash']);
+  assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { failed: ['claude-sonnet-5-5'] })).model.id, 'claude-opus-5-5');
+  assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { failed: ['gemini-3.8-flash', 'gpt-oss-120b'] })).level, 'judgment', 'the highest tier that failed decides');
+  const parked = stopped(R.choose('kill-mutant', 10_000, 5, { failed: ['claude-opus-5-5'] }));
+  assert.equal(parked.reason, 'parked');
+  assert.match(parked.detail, /failed at judgment: past judgment, parked for a person/);
+  assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { failed: ['not-a-model', 'nor-this'] })).level, 'worker', 'a model the catalogue does not hold says nothing about a tier');
+  assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { failed: [] })).level, 'worker');
+  assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { failed: ['gpt-oss-120b'], level: 'judgment' })).level, 'judgment', 'a level given outright wins');
+  assert.equal(R.levelAfter(['gpt-oss-120b']), 'escalation');
+  assert.equal(R.levelAfter(['claude-opus-5-5']), undefined);
+  assert.equal(R.levelAfter([]), 'worker');
 });
 
 test('a review panel takes one model per seat, from distinct families, cheapest first', () => {
@@ -249,4 +273,15 @@ test('a model that failed this task is passed over while its level has another, 
   assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { failures: 3, avoid: ['gemini-3.8-flash'] })).model.id, 'claude-sonnet-5-5');
   assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { failures: 5, avoid: ['claude-opus-5-5'] })).model.id, 'claude-opus-5-5', 'judgment has only Opus');
   assert.equal(chosen(R.choose('kill-mutant', 10_000, 5, { avoid: ['nothing-like-it'] })).model.id, 'gpt-oss-120b');
+});
+
+test('stricter 80% bar: 15 of 20 (75%, Wilson lower > 0.5) is not trusted; 16 of 20 (80%) is', () => {
+  const R = router();
+  const m = R.model('claude-haiku-5-5')!;
+  const stats15 = Array.from({ length: 20 }, (_, i) => r(m.id, 'k', i < 15));
+  const R15 = router(stats15);
+  assert.notEqual(R15.standing(m, 'k').standing, 'trusted', '75% must not clear the 80% bar');
+  const stats16 = Array.from({ length: 20 }, (_, i) => r(m.id, 'k', i < 16));
+  const R16 = router(stats16);
+  assert.equal(R16.standing(m, 'k').standing, 'trusted', '80% with Wilson lower >= 0.5 is trusted');
 });
