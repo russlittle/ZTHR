@@ -113,11 +113,11 @@ const ALL_VIEWS: readonly { key: View; label: string; ico: string }[] = [
   { key: 'information', label: 'Information', ico: 'group' },
   { key: 'compliance', label: 'Compliance', ico: 'control' },
   { key: 'operations', label: 'Operations', ico: 'gauge' },
-  { key: 'structure', label: 'Datum structure', ico: 'group' },
+  { key: 'structure', label: 'Spec structure', ico: 'group' },
   { key: 'plan', label: 'Inspection plan', ico: 'gauge' },
   { key: 'build', label: 'Build manifest', ico: 'group' },
   { key: 'preview', label: 'Release preview', ico: 'scenario' },
-  { key: 'parts', label: 'Parts list', ico: 'statement' },
+  { key: 'parts', label: 'Spec items', ico: 'statement' },
 ];
 const VIEWS = DEPT_VIEWS[DEPT].map((k) => ALL_VIEWS.find((v) => v.key === k)!);
 /** Which department shows a view, so a link to it from the other one goes there. */

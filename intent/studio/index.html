@@ -46,9 +46,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
 header.top { padding: 14px max(4vw, 16px) 4px; }
 .hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 4px 24px; }
 .hero .promise { font-size: 15.5px; line-height: 1.45; max-width: 86ch; padding-top: 3px; }
-.hero-links { display: grid; justify-items: end; gap: 0; }
-.hero-links .btn { min-height: 34px; padding-block: 4px; font-size: 15px; }
-@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } .hero-links { display: flex; flex-wrap: wrap; justify-items: start; } }
+.hero-links { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; justify-content: flex-end; }
+.hero-links .btn { min-height: 34px; padding-block: 4px; font-size: 14.5px; white-space: nowrap; }
+@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } .hero-links { justify-content: flex-start; } }
 header.top h1 { font: 600 30px/1.1 var(--letter); margin: 0; letter-spacing: .01em; }
 header.top p { margin: 0; color: var(--muted); max-width: 78ch; }
 
@@ -56,8 +56,9 @@ header.top p { margin: 0; color: var(--muted); max-width: 78ch; }
 /* The work tabs: the steps of the work, each a tab with where it stands. The tab you are on owns the column beside the
    schematic; nothing else stacks there, so the column is never longer than the one job in it. */
 .steps { padding: 6px max(4vw, 16px) 0; }
-.wtabs { display: flex; gap: 4px; align-items: flex-end; border-bottom: 2px solid var(--ink); margin: 0; padding: 0; overflow-x: auto; scrollbar-width: thin; }
-.wtab { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 9px; align-items: center; text-align: left; min-height: 52px; padding: 7px 16px 7px 10px; margin-bottom: -2px; border: 1.5px solid var(--rule); border-bottom: 2px solid var(--ink); border-radius: 6px 6px 0 0; background: var(--board-2); color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.wtabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; border-bottom: 2px solid var(--ink); margin: 0; padding: 0; }
+.wtab { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 9px; align-items: center; text-align: left; min-height: 52px; padding: 7px 16px 7px 10px; border: 1.5px solid var(--rule); border-bottom: 0; border-radius: 6px 6px 0 0; background: var(--board-2); color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
+@media (max-width: 700px) { .wtabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; } }
 .wtab:hover { background: color-mix(in srgb, var(--sheet) 60%, var(--board-2)); }
 .wtab[aria-selected=true] { background: var(--sheet); border: 2px solid var(--ink); border-bottom-color: var(--sheet); }
 .wtab[aria-disabled=true] { cursor: default; color: var(--muted); background: transparent; border-style: dashed; }
