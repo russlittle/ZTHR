@@ -107,10 +107,15 @@ export async function ocsRoute(files: Files, r: Req, v: 1 | 2, rest: string, ori
       if (!me.admin) return ocs(r, v, 403, [], 'only an admin lists groups');
       return ocs(r, v, 200, { groups: [...new Set(files.people().flatMap((p) => p.groups))].sort() });
     }
-    if (rest === '/core/getapppassword' && r.method === 'GET') {
+    if (rest === '/core/getapppassword' && (r.method === 'GET' || r.method === 'POST')) {
       if (r.device !== undefined) return ocs(r, v, 403, [], 'you are already using an app password');
-      const { password } = await files.devices.issue(me.id, header(r, 'user-agent') ?? 'app');
-      return ocs(r, v, 200, { apppassword: password });
+      const scope = (r.url.searchParams.get('scope') ?? '').toLowerCase();
+      const prefix = r.url.searchParams.get('prefix') ?? '';
+      const { device, password } = await files.devices.issue(me.id, header(r, 'user-agent') ?? 'app');
+      if (scope === 'read' || prefix) {
+        files.setDeviceScope(device.id, { ...(scope === 'read' ? { readOnly: true } : {}), ...(prefix ? { prefix } : {}) });
+      }
+      return ocs(r, v, 200, { apppassword: password, id: device.id });
     }
     if (rest === '/core/apppassword' && r.method === 'DELETE') {
       if (r.device === undefined) return ocs(r, v, 403, [], 'sign in with an app password to remove it');
@@ -205,7 +210,7 @@ async function provisioning(files: Files, r: Req, v: 1 | 2, rest: string): Promi
     }
     return ocs(r, v, 405, [], 'not allowed');
   }
-  if (id !== me.id && !me.admin) return ocs(r, v, 403, [], 'only an admin sees other people');
+  if (id !== me.id && !me.admin && !(action === 'groups' && (me.groupAdmins ?? []).length > 0)) return ocs(r, v, 403, [], 'only an admin sees other people');
   if (!files.state.doc.people[id]) return ocs(r, v, 404, [], 'no such person');
   if (r.method === 'GET' && !action) return ocs(r, v, 200, await userJson(files, id));
   if (r.method === 'PUT' && !action) {
@@ -225,6 +230,14 @@ async function provisioning(files: Files, r: Req, v: 1 | 2, rest: string): Promi
     } else return ocs(r, v, 400, [], `cannot change ${key ?? 'that'}`);
     return ocs(r, v, 200, []);
   }
+  if (action === 'groups' && (r.method === 'POST' || r.method === 'DELETE')) {
+    const g = (await fields(r))['groupid'];
+    if (!g) return ocs(r, v, 400, [], 'name the group');
+    if (!me.admin && !(me.groupAdmins ?? []).includes(g)) return ocs(r, v, 403, [], 'only an admin or group admin does that');
+    const p = files.state.doc.people[id]!;
+    files.updatePerson(id, { groups: r.method === 'POST' ? [...new Set([...p.groups, g])] : p.groups.filter((x) => x !== g) });
+    return ocs(r, v, 200, []);
+  }
   if (!me.admin) return ocs(r, v, 403, [], 'only an admin does that');
   if (r.method === 'DELETE' && !action) {
     if (id === me.id) return ocs(r, v, 400, [], 'you cannot remove yourself');
@@ -240,13 +253,21 @@ async function provisioning(files: Files, r: Req, v: 1 | 2, rest: string): Promi
     await files.setEnabled(id, action === 'enable');
     return ocs(r, v, 200, []);
   }
-  if (action === 'groups' && (r.method === 'POST' || r.method === 'DELETE')) {
+  if (r.method === 'POST' && action === 'rename') {
+    const newId = ((await fields(r))['newid'] ?? '').trim();
+    if (!newId) return ocs(r, v, 400, [], 'name the new login id');
+    const renamed = files.renameLogin(id, newId);
+    return ocs(r, v, 200, { id: renamed.id, display: renamed.display });
+  }
+  if (action === 'groupadmin' && (r.method === 'POST' || r.method === 'DELETE')) {
     const g = (await fields(r))['groupid'];
     if (!g) return ocs(r, v, 400, [], 'name the group');
     const p = files.state.doc.people[id]!;
-    files.updatePerson(id, { groups: r.method === 'POST' ? [...new Set([...p.groups, g])] : p.groups.filter((x) => x !== g) });
+    const cur = p.groupAdmins ?? [];
+    files.updatePerson(id, { groupAdmins: r.method === 'POST' ? [...new Set([...cur, g])] : cur.filter((x) => x !== g) });
     return ocs(r, v, 200, []);
   }
+  return ocs(r, v, 404, [], 'no such endpoint');
   return ocs(r, v, 404, [], 'no such endpoint');
 }
 

@@ -21,6 +21,9 @@ jobs:
       - name: Types (the tool's TypeScript, no install for the server itself)
         working-directory: intent
         run: npm ci && npx tsc --noEmit -p ../files
+      - name: Docs and feature catalog freshness hook
+        working-directory: files
+        run: node tools/docs-check.ts
       - name: The protocol, the blocks under it, and Cloud Storage against a stand-in
         working-directory: files
         run: node ../intent/tools/tmp-hygiene.ts --cwd files "test/**/*.test.ts"

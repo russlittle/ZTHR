@@ -163,7 +163,7 @@ export class Files {
   }
 
   /** Changes a person's details. Disabling goes through setEnabled, which also ends their sessions and app passwords. */
-  updatePerson(id: string, change: Partial<Pick<Person, 'display' | 'quota' | 'admin' | 'groups' | 'email' | 'disabled'>>): Person {
+  updatePerson(id: string, change: Partial<Pick<Person, 'display' | 'quota' | 'admin' | 'groups' | 'groupAdmins' | 'email' | 'disabled'>>): Person {
     const p = this.state.doc.people[id];
     if (!p) throw new NotFound(id);
     const { disabled, ...rest } = change;
@@ -175,6 +175,96 @@ export class Files {
     // can wait call setEnabled itself.
     void this.setEnabled(id, !disabled).catch(() => undefined);
     return this.state.doc.people[id]!;
+  }
+
+  /**
+   * Renames a user's login name cleanly without breaking file IDs, shares, versions, or device tokens.
+   */
+  renameLogin(oldId: string, newId: string): Person {
+    if (!/^[a-zA-Z0-9_.@-]{1,64}$/.test(newId)) throw new Denied('a login name is 1 to 64 letters, digits, dots, dashes, underscores or @', 400);
+    const p = this.state.doc.people[oldId];
+    if (!p) throw new NotFound(oldId);
+    if (oldId === newId) return p;
+    if (this.state.doc.people[newId]) throw new Exists(newId);
+    const renamed: Person = { ...p, id: newId, ...(p.display === oldId ? { display: newId } : {}) };
+    delete this.state.doc.people[oldId];
+    this.state.doc.people[newId] = renamed;
+    this.state.mark('people', oldId);
+    this.state.mark('people', newId);
+    for (const [k, n] of Object.entries(this.state.doc.nodes)) {
+      if (n.owner === oldId) {
+        this.state.doc.nodes[k] = { ...n, owner: newId };
+        this.state.mark('nodes', k);
+      }
+    }
+    for (const [k, g] of Object.entries(this.state.doc.grants)) {
+      if (g.by === oldId || g.to === oldId) {
+        this.state.doc.grants[k] = { ...g, ...(g.by === oldId ? { by: newId } : {}), ...(g.to === oldId ? { to: newId } : {}) };
+        this.state.mark('grants', k);
+      }
+    }
+    for (const [k, d] of Object.entries(this.state.doc.devices)) {
+      if (d.user === oldId) {
+        this.state.doc.devices[k] = { ...d, user: newId };
+        this.state.mark('devices', k);
+      }
+    }
+    for (const [k, t] of Object.entries(this.state.doc.trash)) {
+      if (t.owner === oldId) {
+        delete this.state.doc.trash[k];
+        const nk = `${newId}\u0000${t.id}`;
+        this.state.doc.trash[nk] = { ...t, owner: newId, nodes: t.nodes.map((n) => ({ ...n, owner: newId })) };
+        this.state.mark('trash', k);
+        this.state.mark('trash', nk);
+      }
+    }
+    this.state.reindex();
+    this.keptTotals = this.recountKept();
+    this.sessions.endAll(oldId);
+    return renamed;
+  }
+
+  deviceScope(deviceId: number): { readonly readOnly?: boolean; readonly prefix?: string } | undefined {
+    return (this.state.doc.deviceScopes ?? {})[String(deviceId)];
+  }
+
+  setDeviceScope(deviceId: number, scope: { readonly readOnly?: boolean; readonly prefix?: string }): void {
+    const map = (this.state.doc.deviceScopes ??= {});
+    map[String(deviceId)] = scope;
+    this.state.mark('deviceScopes', String(deviceId));
+  }
+
+  /**
+   * Binary delta-sync patch: splices `patch` bytes into an existing file starting at `offset`,
+   * preserving unchanged bytes and keeping the previous copy as a version.
+   */
+  async patchFile(user: string, path: string, offset: number, patch: Uint8Array, o: { ifMatch?: string | null; tokens?: readonly string[] } = {}): Promise<{ node: Node }> {
+    if (!Number.isInteger(offset) || offset < 0) throw new Denied('offset must be a non-negative integer', 400);
+    const { w, node } = await this.resolve(user, path);
+    if (!node) throw new NotFound(path);
+    if (node.kind !== 'file') throw new Exists(path);
+    this.need(w, UPDATE, 'change this file');
+    await this.checkLock(w, user, o.tokens ?? []);
+    let cur: Uint8Array = new Uint8Array(0);
+    if (node.size > 0 && node.blob) {
+      const raw = await this.objects.get(node.blob);
+      if (raw instanceof Uint8Array) cur = new Uint8Array(raw);
+      else {
+        const parts: Uint8Array[] = [];
+        for await (const c of raw) parts.push(c);
+        const len = parts.reduce((n, b) => n + b.length, 0);
+        cur = new Uint8Array(len);
+        let p = 0;
+        for (const b of parts) { cur.set(b, p); p += b.length; }
+      }
+    }
+    const nextLen = Math.max(cur.length, offset + patch.length);
+    const next = new Uint8Array(nextLen);
+    next.set(cur, 0);
+    next.set(patch, offset);
+    const blob = await this.objects.put((async function* () { yield next; })());
+    const { node: updated } = await this.commitFile(user, path, blob, { ...(o.ifMatch !== undefined ? { ifMatch: o.ifMatch } : {}), ...(o.tokens ? { tokens: o.tokens } : {}) });
+    return { node: updated };
   }
 
   /**

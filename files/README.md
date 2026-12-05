@@ -240,12 +240,21 @@ On Cloud Run each write adds an object upload and a log entry to the bucket; tho
 | The public-link cookie's name, key and life (`src/pages.ts`) | Composed from crypto (sign and verify) and cors-cookies (the Set-Cookie); no block holds a signed, path-scoped cookie as one piece. |
 | The login flow v2 pages (`src/pages.ts`) | Nextcloud's page wire over the devices block, which holds the flow itself. |
 
+## Documentation, Training & In-App Help
+
+- **In-app pages:** [About Files](/apps/files/about) (live feature catalog and version) and [Training & Help](/apps/files/help).
+- **Repo guides (enforced by `node tools/docs-check.ts` and `test/docs.test.ts`):**
+  - [User Guide](docs/USER_GUIDE.md) — client setup, WebDAV & chunked sync, delta-sync `PATCH`, checksums, upload-date sorting, tags, ZIP downloads, previews, and sharing.
+  - [Admin Guide](docs/ADMIN_GUIDE.md) — environment variables (`FILES_CORS_ORIGINS`, `FILES_DISABLE_ZIP`), scoped app passwords, atomic login-name rename, delegated group-admin management, incremental change-feed, and Cloud Run deployment.
+  - [Training Guide](docs/TRAINING.md) — hands-on onboarding modules for users, sync clients, collaborators, and administrators.
+
 ## Run it
 
 ```bash
 cd files
 FILES_STORE=disk FILES_DIR=./data FILES_ADMIN=admin FILES_ADMIN_PASSWORD='a long password' node src/main.ts
 node --test "test/**/*.test.ts"
+node tools/docs-check.ts
 node tools/load.ts 25000 disk
 ```
 
