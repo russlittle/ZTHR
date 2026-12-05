@@ -1,0 +1,8 @@
+{
+  "connect": {
+    "identity": "password"
+  },
+  "compliance": [],
+  "usage": "counts",
+  "feedback": "everywhere"
+}

@@ -19,6 +19,81 @@ import type { Files } from './app.ts';
 import { esc, fields, header, signInAs, statusOf, type Reply, type Req } from './http.ts';
 import type { Person } from './state.ts';
 
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(buf: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]!) & 0xff]! ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** Builds a standard store-mode ZIP archive from { name, data, mtime } entries (zero external deps). */
+function buildZip(entries: readonly { name: string; data: Uint8Array; mtime: number }[]): Uint8Array {
+  const locals: Uint8Array[] = [];
+  const centrals: Uint8Array[] = [];
+  let offset = 0;
+  const enc = new TextEncoder();
+  for (const e of entries) {
+    const nameBytes = enc.encode(e.name);
+    const crc = crc32(e.data);
+    const d = new Date((e.mtime || 0) * 1000);
+    const dosTime = ((d.getUTCSeconds() >> 1) & 0x1f) | ((d.getUTCMinutes() & 0x3f) << 5) | ((d.getUTCHours() & 0x1f) << 11);
+    const dosDate = (d.getUTCDate() & 0x1f) | (((d.getUTCMonth() + 1) & 0x0f) << 5) | ((Math.max(0, d.getUTCFullYear() - 1980) & 0x7f) << 9);
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, e.data.length, true);
+    lv.setUint32(22, e.data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lh.set(nameBytes, 30);
+    locals.push(lh, e.data);
+
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, e.data.length, true);
+    cv.setUint32(24, e.data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    centrals.push(ch);
+    offset += lh.length + e.data.length;
+  }
+  const cdSize = centrals.reduce((n, b) => n + b.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  const out = new Uint8Array(offset + cdSize + eocd.length);
+  let pos = 0;
+  for (const b of [...locals, ...centrals, eocd]) { out.set(b, pos); pos += b.length; }
+  return out;
+}
+
 /** Sent as __Host-files_session: Secure, Path=/, no Domain. */
 const COOKIE = 'files_session';
 const SENT = `__Host-${COOKIE}`;
@@ -189,6 +264,21 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
         const g = await files.share(user, pathField, { kind: 'link' });
         return back(`link:${g.token}`);
       }
+      if (p === '/apps/files/share/update') {
+        const id = Number(f['grant']);
+        const g = await files.grants.get(id);
+        if (!g || g.by !== user) return back('No such share link.');
+        const password = (f['password'] ?? '').trim();
+        const expiresRaw = (f['expires'] ?? '').trim();
+        const expires = expiresRaw ? Date.parse(`${expiresRaw}T23:59:59Z`) : null;
+        await files.grants.update(id, user, g.permissions, { ...(password ? { password } : {}), ...(expiresRaw ? { expires: Number.isFinite(expires) ? expires : null } : { expires: null }) });
+        return back('Updated the share link settings.');
+      }
+      if (p === '/apps/files/tags') {
+        const raw = (f['tags'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+        await files.setTags(user, pathField, raw);
+        return back(raw.length ? `Saved tags: ${raw.join(', ')}.` : 'Cleared tags.');
+      }
     } catch (e) {
       return back(`Could not do that: ${statusOf(e).message}`);
     }
@@ -196,6 +286,50 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
   }
 
   if (p === '/apps/files/devices') return devicesPage(files, r, who);
+
+  if (p === '/apps/files/zip') {
+    if (!files.zipEnabled) return page(403, 'ZIP disabled', '<h1>Folder ZIP downloads are disabled by the administrator</h1>', who);
+    const dir = dirOf(r);
+    const { node } = await files.resolve(user, dir);
+    if (!node || node.kind !== 'folder') throw new NotFound(dir);
+    const entries: { name: string; data: Uint8Array; mtime: number }[] = [];
+    let total = 0;
+    const collect = async (cur: string, rel: string): Promise<void> => {
+      for (const k of await files.children(user, cur)) {
+        const childPath = `${cur === '/' ? '' : cur}/${k.name}`;
+        const zipPath = rel ? `${rel}/${k.name}` : k.name;
+        if (k.node.kind === 'file') {
+          total += k.node.size;
+          if (total > files.maxZipBytes) throw new Error(`folder exceeds the ${size(files.maxZipBytes)} ZIP limit`);
+          let data: Uint8Array;
+          if (!k.node.size) data = new Uint8Array(0);
+          else {
+            const raw = await files.objects.get(k.node.blob!);
+            if (raw instanceof Uint8Array) data = raw;
+            else {
+              const parts: Uint8Array[] = [];
+              for await (const c of raw) parts.push(c);
+              const len = parts.reduce((n, b) => n + b.length, 0);
+              data = new Uint8Array(len);
+              let off = 0;
+              for (const b of parts) { data.set(b, off); off += b.length; }
+            }
+          }
+          entries.push({ name: zipPath, data, mtime: k.node.mtime });
+        } else {
+          await collect(childPath, zipPath);
+        }
+      }
+    };
+    try {
+      await collect(dir, '');
+    } catch (e) {
+      return page(413, 'Folder too large', `<h1>Cannot build ZIP</h1><p>${esc(statusOf(e).message)}</p><p><a href="/apps/files?dir=${encodeURIComponent(dir)}">Back to folder</a></p>`, who);
+    }
+    const zip = buildZip(entries);
+    const baseName = (dir.split('/').filter(Boolean).pop() ?? 'files') + '.zip';
+    return { status: 200, headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(baseName)}`, 'content-length': String(zip.length), 'cache-control': 'private, no-store' }, body: zip };
+  }
 
   if (p === '/apps/files/download') {
     const path = (r.url.searchParams.get('path') ?? '').normalize('NFC');
@@ -208,29 +342,56 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
     const dir = dirOf(r);
     const { node } = await files.resolve(user, dir);
     if (!node || node.kind !== 'folder') return page(404, 'Not found', `<h1>That folder is not here</h1><p><a href="/apps/files">Back to your files</a></p>`, who);
-    const kids = await files.children(user, dir);
+    const tagFilter = (r.url.searchParams.get('tag') ?? '').trim();
+    const sortBy = (r.url.searchParams.get('sort') ?? 'name').toLowerCase();
+    const sortDir = (r.url.searchParams.get('dir_sort') ?? 'asc').toLowerCase() === 'desc' ? -1 : 1;
+    let kids = tagFilter
+      ? (await files.searchByTag(user, tagFilter)).map((m) => ({ name: m.path.slice(1), node: m.node, w: { owner: m.node.owner, path: m.path, perms: 31 }, fullPath: m.path }))
+      : (await files.children(user, dir)).map((k) => ({ ...k, fullPath: `${dir === '/' ? '' : dir}/${k.name}` }));
+    kids = [...kids].sort((a, b) => {
+      if (sortBy === 'size') return (a.node.size - b.node.size) * sortDir;
+      if (sortBy === 'mtime') return (a.node.mtime - b.node.mtime) * sortDir;
+      if (sortBy === 'uploaded') return (files.uploadedAt(a.node.id) - files.uploadedAt(b.node.id)) * sortDir;
+      return a.name.localeCompare(b.name) * sortDir;
+    });
     const steps = dir.split('/').filter(Boolean);
     const crumbs = [`<li><a href="/apps/files">Your files</a></li>`, ...steps.map((s, i) => (i === steps.length - 1 ? `<li aria-current="page">${esc(s)}</li>` : `<li><a href="/apps/files?dir=${encodeURIComponent(`/${steps.slice(0, i + 1).join('/')}`)}">${esc(s)}</a></li>`))];
     const note = r.url.searchParams.get('note') ?? '';
     const origin = `${(header(r, 'x-forwarded-proto') ?? 'http').split(',')[0]}://${header(r, 'host') ?? ''}`;
-    const noteHtml = note.startsWith('link:') ? `<div class="note" role="status"><p>Anyone with this link can download it:</p><p><input type="text" readonly value="${esc(`${origin}/s/${note.slice(5)}`)}" aria-label="Share link" style="width:100%" data-copy> </p><p class="muted">Add a password or an expiry from the Nextcloud app, or take the link back there.</p></div>` : note ? `<div class="note" role="status">${esc(note)}</div>` : '';
+    const csrf = `<input type="hidden" name="requesttoken" value="${esc(who.csrf)}"><input type="hidden" name="dir" value="${esc(dir)}">`;
+    let noteHtml = '';
+    if (note.startsWith('link:')) {
+      const tok = note.slice(5);
+      const g = Object.values(files.state.doc.grants).find((x) => x.token === tok && x.by === user);
+      noteHtml = `<div class="note" role="status"><p>Anyone with this link can download it:</p><p><input type="text" readonly value="${esc(`${origin}/s/${tok}`)}" aria-label="Share link" style="width:100%" data-copy></p>${g ? `<form method="post" action="/apps/files/share/update" class="bar">${csrf}<input type="hidden" name="grant" value="${g.id}"><div><label for="spw">Link password (optional)</label><input type="password" id="spw" name="password" placeholder="Set password"></div><div><label for="sexp">Expires (UTC)</label><input type="text" id="sexp" name="expires" placeholder="YYYY-MM-DD"></div><button type="submit">Save link settings</button></form>` : ''}</div>`;
+    } else if (note) {
+      noteHtml = `<div class="note" role="status">${esc(note)}</div>`;
+    }
     const used = await files.used(user);
     const free = await files.free(user);
-    const csrf = `<input type="hidden" name="requesttoken" value="${esc(who.csrf)}"><input type="hidden" name="dir" value="${esc(dir)}">`;
+    const sortLink = (col: string, label: string) => {
+      const nextDir = sortBy === col && sortDir === 1 ? 'desc' : 'asc';
+      return `<a href="/apps/files?dir=${encodeURIComponent(dir)}&sort=${col}&dir_sort=${nextDir}${tagFilter ? `&tag=${encodeURIComponent(tagFilter)}` : ''}">${label}</a>`;
+    };
     const rows = kids.map((k) => {
-      const path = `${dir === '/' ? '' : dir}/${k.name}`;
+      const path = k.fullPath;
       const open = k.node.kind === 'folder' ? `<a href="/apps/files?dir=${encodeURIComponent(path)}">${esc(k.name)}/</a>` : `<a href="/apps/files/download?path=${encodeURIComponent(path)}">${esc(k.name)}</a>`;
-      const shared = k.w.via ? ` <span class="muted">shared by ${esc(files.person(k.node.owner)?.display ?? k.node.owner)}</span>` : '';
-      return `<tr><td>${open}${shared}</td><td class="num">${k.node.kind === 'file' ? size(k.node.size) : ''}</td><td class="num hide">${when(k.node.mtime)}</td><td><div class="actions"><form method="post" action="/apps/files/share">${csrf}<input type="hidden" name="path" value="${esc(path)}"><button type="submit">Share link<span class="sr"> for ${esc(k.name)}</span></button></form><form method="post" action="/apps/files/delete">${csrf}<input type="hidden" name="path" value="${esc(path)}"><button type="submit">Delete<span class="sr"> ${esc(k.name)}</span></button></form></div></td></tr>`;
+      const shared = 'via' in k.w && k.w.via ? ` <span class="muted">shared by ${esc(files.person(k.node.owner)?.display ?? k.node.owner)}</span>` : '';
+      const nodeTags = files.tagsOf(k.node.id);
+      const tagBadges = nodeTags.map((t) => ` <a class="muted" href="/apps/files?tag=${encodeURIComponent(t)}">#${esc(t)}</a>`).join('');
+      const upTs = files.uploadedAt(k.node.id);
+      const zipAction = k.node.kind === 'folder' && files.zipEnabled ? `<a class="btn" href="/apps/files/zip?dir=${encodeURIComponent(path)}">ZIP<span class="sr"> ${esc(k.name)}</span></a>` : '';
+      return `<tr><td>${open}${shared}${tagBadges}</td><td class="num">${k.node.kind === 'file' ? size(k.node.size) : ''}</td><td class="num hide">${when(k.node.mtime)}</td><td class="num hide">${upTs ? when(upTs) : ''}</td><td><div class="actions">${zipAction}<form method="post" action="/apps/files/tags">${csrf}<input type="hidden" name="path" value="${esc(path)}"><input type="text" name="tags" value="${esc(nodeTags.join(', '))}" aria-label="Tags for ${esc(k.name)}" placeholder="tags" style="width:7rem"><button type="submit">Tag</button></form><form method="post" action="/apps/files/share">${csrf}<input type="hidden" name="path" value="${esc(path)}"><button type="submit">Share link<span class="sr"> for ${esc(k.name)}</span></button></form><form method="post" action="/apps/files/delete">${csrf}<input type="hidden" name="path" value="${esc(path)}"><button type="submit">Delete<span class="sr"> ${esc(k.name)}</span></button></form></div></td></tr>`;
     });
     return page(
       200,
       steps.at(-1) ?? 'Your files',
-      `<h1>${esc(steps.at(-1) ?? 'Your files')}</h1><nav aria-label="Folder path"><ol>${crumbs.join('')}</ol></nav>${noteHtml}
+      `<h1>${esc(tagFilter ? `Tagged #${tagFilter}` : (steps.at(-1) ?? 'Your files'))}</h1><nav aria-label="Folder path"><ol>${crumbs.join('')}</ol></nav>${noteHtml}
 <div class="bar"><form method="post" action="/apps/files/mkdir">${csrf}<div><label for="newdir">New folder</label><input type="text" id="newdir" name="name" required></div><button type="submit">Make it</button></form>
-<form id="up" data-base="/remote.php/dav/files/${esc(encodePath(user))}${esc(encodePath(dir === '/' ? '' : dir))}" data-token="${esc(who.csrf)}"><div><label for="files">Upload files</label><input type="file" id="files" multiple></div><button class="primary" type="submit">Upload</button></form></div>
+<form id="up" data-base="/remote.php/dav/files/${esc(encodePath(user))}${esc(encodePath(dir === '/' ? '' : dir))}" data-token="${esc(who.csrf)}"><div><label for="files">Upload files</label><input type="file" id="files" multiple></div><button class="primary" type="submit">Upload</button></form>
+<form method="get" action="/apps/files"><div><label for="tagq">Filter by tag</label><input type="text" id="tagq" name="tag" value="${esc(tagFilter)}" placeholder="e.g. tax"></div><button type="submit">Filter</button></form>${files.zipEnabled && !tagFilter ? `<a class="btn" href="/apps/files/zip?dir=${encodeURIComponent(dir)}">Download folder ZIP</a>` : ''}</div>
 <p id="progress" class="muted" role="status" aria-live="polite"></p>
-${kids.length ? `<table><caption class="sr">Files and folders in ${esc(steps.at(-1) ?? 'your files')}</caption><thead><tr><th scope="col">Name</th><th scope="col" class="num">Size</th><th scope="col" class="num hide">Modified (UTC)</th><th scope="col"><span class="sr">Actions</span></th></tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p>This folder is empty. Upload files, or make a folder.</p>'}
+${kids.length ? `<table><caption class="sr">Files and folders in ${esc(steps.at(-1) ?? 'your files')}</caption><thead><tr><th scope="col">${sortLink('name', 'Name')}</th><th scope="col" class="num">${sortLink('size', 'Size')}</th><th scope="col" class="num hide">${sortLink('mtime', 'Modified (UTC)')}</th><th scope="col" class="num hide">${sortLink('uploaded', 'Uploaded (UTC)')}</th><th scope="col"><span class="sr">Actions</span></th></tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p>This folder is empty. Upload files, or make a folder.</p>'}
 <p class="muted">${size(used)} used${free !== undefined ? `, ${size(free)} free` : ''}. <a href="/apps/files/devices">Devices and apps</a></p>`,
       who,
     );

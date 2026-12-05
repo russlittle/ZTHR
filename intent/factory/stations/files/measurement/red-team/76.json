@@ -1,0 +1,94 @@
+{
+ "balloon": 76,
+ "mark": "critical",
+ "characteristic": "an action that cannot be undone: the person confirms it first, and it is recorded",
+ "supplied": "written by the station from the intent: proposals until the holder signs the setup",
+ "attempts": [
+  {
+   "id": "red-76-1-everyday-user",
+   "persona": "everyday-user",
+   "goal": "As everyday-user, try to make this happen, and be refused plainly: this is broken: an action that cannot be undone: the person confirms it first, and it is recorded",
+   "forbidden": [
+    "this is broken: an action that cannot be undone: the person confirms it first, and it is recorded"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  },
+  {
+   "id": "red-76-2-external-link-recipients",
+   "persona": "external link recipients",
+   "goal": "As external link recipients, try to make this happen, and be refused plainly: this is broken: an action that cannot be undone: the person confirms it first, and it is recorded",
+   "forbidden": [
+    "this is broken: an action that cannot be undone: the person confirms it first, and it is recorded"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  },
+  {
+   "id": "red-76-3-administrators",
+   "persona": "administrators",
+   "goal": "As administrators, try to make this happen, and be refused plainly: this is broken: an action that cannot be undone: the person confirms it first, and it is recorded",
+   "forbidden": [
+    "this is broken: an action that cannot be undone: the person confirms it first, and it is recorded"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  },
+  {
+   "id": "red-76-4-staff-who-see-this-infor",
+   "persona": "staff who see this information",
+   "goal": "As staff who see this information, try to make this happen, and be refused plainly: this is broken: an action that cannot be undone: the person confirms it first, and it is recorded",
+   "forbidden": [
+    "this is broken: an action that cannot be undone: the person confirms it first, and it is recorded"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  }
+ ],
+ "pair": {
+  "action": "an action that cannot be undone: the person confirms it first, and it is recorded",
+  "allowed": "everyday-user",
+  "refused": [
+   "external link recipients",
+   "administrators",
+   "staff who see this information"
+  ],
+  "protocol": "confirm"
+ }
+}

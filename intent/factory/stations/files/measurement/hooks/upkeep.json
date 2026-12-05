@@ -1,0 +1,401 @@
+{
+ "generated": [
+  {
+   "criterion": "U:doc:before-delete-happens-the-person-it-happens-to-confirms-it",
+   "path": "docs/users/before-delete-happens-the-person-it-happens-to-confirms-it.md",
+   "from": "the package's docs/users/before-delete-happens-the-person-it-happens-to-confirms-it.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:bypass-per-user-quota-checks-alter-file-checksums-silently-o",
+   "path": "docs/users/bypass-per-user-quota-checks-alter-file-checksums-silently-o.md",
+   "from": "the package's docs/users/bypass-per-user-quota-checks-alter-file-checksums-silently-o.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:configurable-cross-origin-webdav-cors-nextcloud-server-3131-",
+   "path": "docs/users/configurable-cross-origin-webdav-cors-nextcloud-server-3131-.md",
+   "from": "the package's docs/users/configurable-cross-origin-webdav-cors-nextcloud-server-3131-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:consistent-mtime-preservation-nextcloud-server-15192-preserv",
+   "path": "docs/users/consistent-mtime-preservation-nextcloud-server-15192-preserv.md",
+   "from": "the package's docs/users/consistent-mtime-preservation-nextcloud-server-15192-preserv.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:deleted-files-versions-and-users-leave-zero-orphaned-storage",
+   "path": "docs/users/deleted-files-versions-and-users-leave-zero-orphaned-storage.md",
+   "from": "the package's docs/users/deleted-files-versions-and-users-leave-zero-orphaned-storage.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:delta-sync-byte-range-differential-sync-nextcloud-server-417",
+   "path": "docs/users/delta-sync-byte-range-differential-sync-nextcloud-server-417.md",
+   "from": "the package's docs/users/delta-sync-byte-range-differential-sync-nextcloud-server-417.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:delta-sync-checksums-mtime-preservation-upload-date-sorting-",
+   "path": "docs/users/delta-sync-checksums-mtime-preservation-upload-date-sorting-.md",
+   "from": "the package's docs/users/delta-sync-checksums-mtime-preservation-upload-date-sorting-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:display-sort-by-upload-date-nextcloud-server-22278-track-bot",
+   "path": "docs/users/display-sort-by-upload-date-nextcloud-server-22278-track-bot.md",
+   "from": "the package's docs/users/display-sort-by-upload-date-nextcloud-server-22278-track-bot.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:end-to-end-file-checksums-nextcloud-server-11138-compute-and",
+   "path": "docs/users/end-to-end-file-checksums-nextcloud-server-11138-compute-and.md",
+   "from": "the package's docs/users/end-to-end-file-checksums-nextcloud-server-11138-compute-and.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:everyday-users-web-browser-phone-desktop-who-upload-browse-o",
+   "path": "docs/users/everyday-users-web-browser-phone-desktop-who-upload-browse-o.md",
+   "from": "the package's docs/users/everyday-users-web-browser-phone-desktop-who-upload-browse-o.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:external-recipients-who-open-password-protected-expiring-pub",
+   "path": "docs/users/external-recipients-who-open-password-protected-expiring-pub.md",
+   "from": "the package's docs/users/external-recipients-who-open-password-protected-expiring-pub.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:folder-as-zip-streaming-download-admin-toggle-nextcloud-serv",
+   "path": "docs/users/folder-as-zip-streaming-download-admin-toggle-nextcloud-serv.md",
+   "from": "the package's docs/users/folder-as-zip-streaming-download-admin-toggle-nextcloud-serv.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:non-goals-for-this-release-php-plugin-compatibility-federate",
+   "path": "docs/users/non-goals-for-this-release-php-plugin-compatibility-federate.md",
+   "from": "the package's docs/users/non-goals-for-this-release-php-plugin-compatibility-federate.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:read-another-user-s-private-file-contents-without-an-explici",
+   "path": "docs/users/read-another-user-s-private-file-contents-without-an-explici.md",
+   "from": "the package's docs/users/read-another-user-s-private-file-contents-without-an-explici.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:reliable-100-of-acknowledged-writes-survive-simulated-crash-",
+   "path": "docs/users/reliable-100-of-acknowledged-writes-survive-simulated-crash-.md",
+   "from": "the package's docs/users/reliable-100-of-acknowledged-writes-survive-simulated-crash-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:reshare-a-file-or-folder-with-more-permissions-than-they-the",
+   "path": "docs/users/reshare-a-file-or-folder-with-more-permissions-than-they-the.md",
+   "from": "the package's docs/users/reshare-a-file-or-folder-with-more-permissions-than-they-the.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:safe-filenames-unicode-nfc-decomposed-macos-names-and-compos",
+   "path": "docs/users/safe-filenames-unicode-nfc-decomposed-macos-names-and-compos.md",
+   "from": "the package's docs/users/safe-filenames-unicode-nfc-decomposed-macos-names-and-compos.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:safe-thumbnails-previews-link-preview-toggle-nextcloud-serve",
+   "path": "docs/users/safe-thumbnails-previews-link-preview-toggle-nextcloud-serve.md",
+   "from": "the package's docs/users/safe-thumbnails-previews-link-preview-toggle-nextcloud-serve.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:security-durability-scrypt-password-hashing-upgraded-on-sign",
+   "path": "docs/users/security-durability-scrypt-password-hashing-upgraded-on-sign.md",
+   "from": "the package's docs/users/security-durability-scrypt-password-hashing-upgraded-on-sign.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:sharing-ocs-v1-v2-person-group-and-public-link-shares-where-",
+   "path": "docs/users/sharing-ocs-v1-v2-person-group-and-public-link-shares-where-.md",
+   "from": "the package's docs/users/sharing-ocs-v1-v2-person-group-and-public-link-shares-where-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:stable-ids-versions-trash-file-ids-and-version-histories-sur",
+   "path": "docs/users/stable-ids-versions-trash-file-ids-and-version-histories-sur.md",
+   "from": "the package's docs/users/stable-ids-versions-trash-file-ids-and-version-histories-sur.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:staff-who-see-this-information-see-what-they-need-for-their-",
+   "path": "docs/users/staff-who-see-this-information-see-what-they-need-for-their-.md",
+   "from": "the package's docs/users/staff-who-see-this-information-see-what-they-need-for-their-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:sync-client-quality-of-life-push-nextcloud-desktop-1090-next",
+   "path": "docs/users/sync-client-quality-of-life-push-nextcloud-desktop-1090-next.md",
+   "from": "the package's docs/users/sync-client-quality-of-life-push-nextcloud-desktop-1090-next.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:team-group-collaborators-who-share-folders-with-scoped-permi",
+   "path": "docs/users/team-group-collaborators-who-share-folders-with-scoped-permi.md",
+   "from": "the package's docs/users/team-group-collaborators-who-share-folders-with-scoped-permi.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:the-outside-service-and-its-owner-see-what-they-need-for-the",
+   "path": "docs/users/the-outside-service-and-its-owner-see-what-they-need-for-the.md",
+   "from": "the package's docs/users/the-outside-service-and-its-owner-see-what-they-need-for-the.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:unchanged-client-compatibility-login-flow-v2-naming-the-requ",
+   "path": "docs/users/unchanged-client-compatibility-login-flow-v2-naming-the-requ.md",
+   "from": "the package's docs/users/unchanged-client-compatibility-login-flow-v2-naming-the-requ.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:unchanged-nextcloud-desktop-mobile-and-webdav-clients-sync-r",
+   "path": "docs/users/unchanged-nextcloud-desktop-mobile-and-webdav-clients-sync-r.md",
+   "from": "the package's docs/users/unchanged-nextcloud-desktop-mobile-and-webdav-clients-sync-r.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:web-ui-share-sync-polish-nextcloud-server-61274-nextcloud-se",
+   "path": "docs/users/web-ui-share-sync-polish-nextcloud-server-61274-nextcloud-se.md",
+   "from": "the package's docs/users/web-ui-share-sync-polish-nextcloud-server-61274-nextcloud-se.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:webdav-chunked-upload-v2-list-read-byte-range-reads-write-fo",
+   "path": "docs/users/webdav-chunked-upload-v2-list-read-byte-range-reads-write-fo.md",
+   "from": "the package's docs/users/webdav-chunked-upload-v2-list-read-byte-range-reads-write-fo.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:zero-orphaned-blobs-or-cache-bloat-nextcloud-server-20333-ne",
+   "path": "docs/users/zero-orphaned-blobs-or-cache-bloat-nextcloud-server-20333-ne.md",
+   "from": "the package's docs/users/zero-orphaned-blobs-or-cache-bloat-nextcloud-server-20333-ne.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:doc:zero-silent-encryption-lockouts-nextcloud-server-8546-never-",
+   "path": "docs/users/zero-silent-encryption-lockouts-nextcloud-server-8546-never-.md",
+   "from": "the package's docs/users/zero-silent-encryption-lockouts-nextcloud-server-8546-never-.md, completed from the code that builds it",
+   "check": "names the source files it describes by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:before-delete-happens-the-person-it-happens-to-confirms-it",
+   "path": "training/before-delete-happens-the-person-it-happens-to-confirms-it.md",
+   "from": "the package's training/before-delete-happens-the-person-it-happens-to-confirms-it.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:bypass-per-user-quota-checks-alter-file-checksums-silently-o",
+   "path": "training/bypass-per-user-quota-checks-alter-file-checksums-silently-o.md",
+   "from": "the package's training/bypass-per-user-quota-checks-alter-file-checksums-silently-o.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:configurable-cross-origin-webdav-cors-nextcloud-server-3131-",
+   "path": "training/configurable-cross-origin-webdav-cors-nextcloud-server-3131-.md",
+   "from": "the package's training/configurable-cross-origin-webdav-cors-nextcloud-server-3131-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:consistent-mtime-preservation-nextcloud-server-15192-preserv",
+   "path": "training/consistent-mtime-preservation-nextcloud-server-15192-preserv.md",
+   "from": "the package's training/consistent-mtime-preservation-nextcloud-server-15192-preserv.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:deleted-files-versions-and-users-leave-zero-orphaned-storage",
+   "path": "training/deleted-files-versions-and-users-leave-zero-orphaned-storage.md",
+   "from": "the package's training/deleted-files-versions-and-users-leave-zero-orphaned-storage.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:delta-sync-byte-range-differential-sync-nextcloud-server-417",
+   "path": "training/delta-sync-byte-range-differential-sync-nextcloud-server-417.md",
+   "from": "the package's training/delta-sync-byte-range-differential-sync-nextcloud-server-417.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:delta-sync-checksums-mtime-preservation-upload-date-sorting-",
+   "path": "training/delta-sync-checksums-mtime-preservation-upload-date-sorting-.md",
+   "from": "the package's training/delta-sync-checksums-mtime-preservation-upload-date-sorting-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:display-sort-by-upload-date-nextcloud-server-22278-track-bot",
+   "path": "training/display-sort-by-upload-date-nextcloud-server-22278-track-bot.md",
+   "from": "the package's training/display-sort-by-upload-date-nextcloud-server-22278-track-bot.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:end-to-end-file-checksums-nextcloud-server-11138-compute-and",
+   "path": "training/end-to-end-file-checksums-nextcloud-server-11138-compute-and.md",
+   "from": "the package's training/end-to-end-file-checksums-nextcloud-server-11138-compute-and.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:everyday-users-web-browser-phone-desktop-who-upload-browse-o",
+   "path": "training/everyday-users-web-browser-phone-desktop-who-upload-browse-o.md",
+   "from": "the package's training/everyday-users-web-browser-phone-desktop-who-upload-browse-o.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:external-recipients-who-open-password-protected-expiring-pub",
+   "path": "training/external-recipients-who-open-password-protected-expiring-pub.md",
+   "from": "the package's training/external-recipients-who-open-password-protected-expiring-pub.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:folder-as-zip-streaming-download-admin-toggle-nextcloud-serv",
+   "path": "training/folder-as-zip-streaming-download-admin-toggle-nextcloud-serv.md",
+   "from": "the package's training/folder-as-zip-streaming-download-admin-toggle-nextcloud-serv.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:non-goals-for-this-release-php-plugin-compatibility-federate",
+   "path": "training/non-goals-for-this-release-php-plugin-compatibility-federate.md",
+   "from": "the package's training/non-goals-for-this-release-php-plugin-compatibility-federate.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:read-another-user-s-private-file-contents-without-an-explici",
+   "path": "training/read-another-user-s-private-file-contents-without-an-explici.md",
+   "from": "the package's training/read-another-user-s-private-file-contents-without-an-explici.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:reliable-100-of-acknowledged-writes-survive-simulated-crash-",
+   "path": "training/reliable-100-of-acknowledged-writes-survive-simulated-crash-.md",
+   "from": "the package's training/reliable-100-of-acknowledged-writes-survive-simulated-crash-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:reshare-a-file-or-folder-with-more-permissions-than-they-the",
+   "path": "training/reshare-a-file-or-folder-with-more-permissions-than-they-the.md",
+   "from": "the package's training/reshare-a-file-or-folder-with-more-permissions-than-they-the.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:safe-filenames-unicode-nfc-decomposed-macos-names-and-compos",
+   "path": "training/safe-filenames-unicode-nfc-decomposed-macos-names-and-compos.md",
+   "from": "the package's training/safe-filenames-unicode-nfc-decomposed-macos-names-and-compos.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:safe-thumbnails-previews-link-preview-toggle-nextcloud-serve",
+   "path": "training/safe-thumbnails-previews-link-preview-toggle-nextcloud-serve.md",
+   "from": "the package's training/safe-thumbnails-previews-link-preview-toggle-nextcloud-serve.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:security-durability-scrypt-password-hashing-upgraded-on-sign",
+   "path": "training/security-durability-scrypt-password-hashing-upgraded-on-sign.md",
+   "from": "the package's training/security-durability-scrypt-password-hashing-upgraded-on-sign.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:sharing-ocs-v1-v2-person-group-and-public-link-shares-where-",
+   "path": "training/sharing-ocs-v1-v2-person-group-and-public-link-shares-where-.md",
+   "from": "the package's training/sharing-ocs-v1-v2-person-group-and-public-link-shares-where-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:stable-ids-versions-trash-file-ids-and-version-histories-sur",
+   "path": "training/stable-ids-versions-trash-file-ids-and-version-histories-sur.md",
+   "from": "the package's training/stable-ids-versions-trash-file-ids-and-version-histories-sur.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:staff-who-see-this-information-see-what-they-need-for-their-",
+   "path": "training/staff-who-see-this-information-see-what-they-need-for-their-.md",
+   "from": "the package's training/staff-who-see-this-information-see-what-they-need-for-their-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:sync-client-quality-of-life-push-nextcloud-desktop-1090-next",
+   "path": "training/sync-client-quality-of-life-push-nextcloud-desktop-1090-next.md",
+   "from": "the package's training/sync-client-quality-of-life-push-nextcloud-desktop-1090-next.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:team-group-collaborators-who-share-folders-with-scoped-permi",
+   "path": "training/team-group-collaborators-who-share-folders-with-scoped-permi.md",
+   "from": "the package's training/team-group-collaborators-who-share-folders-with-scoped-permi.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:the-outside-service-and-its-owner-see-what-they-need-for-the",
+   "path": "training/the-outside-service-and-its-owner-see-what-they-need-for-the.md",
+   "from": "the package's training/the-outside-service-and-its-owner-see-what-they-need-for-the.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:unchanged-client-compatibility-login-flow-v2-naming-the-requ",
+   "path": "training/unchanged-client-compatibility-login-flow-v2-naming-the-requ.md",
+   "from": "the package's training/unchanged-client-compatibility-login-flow-v2-naming-the-requ.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:unchanged-nextcloud-desktop-mobile-and-webdav-clients-sync-r",
+   "path": "training/unchanged-nextcloud-desktop-mobile-and-webdav-clients-sync-r.md",
+   "from": "the package's training/unchanged-nextcloud-desktop-mobile-and-webdav-clients-sync-r.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:web-ui-share-sync-polish-nextcloud-server-61274-nextcloud-se",
+   "path": "training/web-ui-share-sync-polish-nextcloud-server-61274-nextcloud-se.md",
+   "from": "the package's training/web-ui-share-sync-polish-nextcloud-server-61274-nextcloud-se.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:webdav-chunked-upload-v2-list-read-byte-range-reads-write-fo",
+   "path": "training/webdav-chunked-upload-v2-list-read-byte-range-reads-write-fo.md",
+   "from": "the package's training/webdav-chunked-upload-v2-list-read-byte-range-reads-write-fo.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:zero-orphaned-blobs-or-cache-bloat-nextcloud-server-20333-ne",
+   "path": "training/zero-orphaned-blobs-or-cache-bloat-nextcloud-server-20333-ne.md",
+   "from": "the package's training/zero-orphaned-blobs-or-cache-bloat-nextcloud-server-20333-ne.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:training:zero-silent-encryption-lockouts-nextcloud-server-8546-never-",
+   "path": "training/zero-silent-encryption-lockouts-nextcloud-server-8546-never-.md",
+   "from": "the package's training/zero-silent-encryption-lockouts-nextcloud-server-8546-never-.md and the journeys that walk the feature",
+   "check": "names the source files it teaches by hash; fails when one changes until regenerated"
+  },
+  {
+   "criterion": "U:technical",
+   "path": "docs/technical/README.md",
+   "from": "the code, the interfaces and the information it keeps",
+   "check": "names the source files it describes by hash"
+  },
+  {
+   "criterion": "U:knowledge",
+   "path": "knowledge/index.md",
+   "from": "the package's knowledge bundle, carried into the product",
+   "check": "byte for byte the package’s index, so every agent working on the product reads the datum first"
+  },
+  {
+   "criterion": "U:as-built",
+   "path": "as-built/manifest.json",
+   "from": "the build: every manifest line, the files that build it, and their hashes",
+   "check": "every line recorded, every hash current"
+  },
+  {
+   "criterion": "U:hook",
+   "path": ".github/workflows/zthr-upkeep.yml",
+   "from": "hooks/upkeep.yml",
+   "check": "byte for byte the locked hook"
+  }
+ ],
+ "stamp": "<!-- as-built: <path> sha256:<hex> --> for each source file a generated doc describes"
+}

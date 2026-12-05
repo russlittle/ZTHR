@@ -71,10 +71,12 @@ export interface Doc {
   sessions: Record<string, Session>;
   trash: Record<string, Trashed>;
   versions: Record<string, Version[]>;
+  tags?: Record<string, string[]>;
+  uploaded?: Record<string, number>;
 }
 
-export type Collection = 'nodes' | 'people' | 'devices' | 'grants' | 'sessions' | 'trash' | 'versions';
-const COLLECTIONS: readonly Collection[] = ['nodes', 'people', 'devices', 'grants', 'sessions', 'trash', 'versions'];
+export type Collection = 'nodes' | 'people' | 'devices' | 'grants' | 'sessions' | 'trash' | 'versions' | 'tags' | 'uploaded';
+const COLLECTIONS: readonly Collection[] = ['nodes', 'people', 'devices', 'grants', 'sessions', 'trash', 'versions', 'tags', 'uploaded'];
 
 /** One entry in the log: the records written (a value) or removed (null), and the counters as they now stand. */
 interface Delta {
@@ -229,7 +231,7 @@ export const removeDiskState = (dir: string) => rm(dir, { recursive: true, force
 
 const instanceId = () => `oc${Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => b.toString(16).padStart(2, '0')).join('')}`;
 
-export const emptyDoc = (): Doc => ({ schema: 'zthr-files/1', instance: instanceId(), seq: { node: 0, grant: 0, device: 0 }, nodes: {}, people: {}, devices: {}, grants: {}, sessions: {}, trash: {}, versions: {} });
+export const emptyDoc = (): Doc => ({ schema: 'zthr-files/1', instance: instanceId(), seq: { node: 0, grant: 0, device: 0 }, nodes: {}, people: {}, devices: {}, grants: {}, sessions: {}, trash: {}, versions: {}, tags: {}, uploaded: {} });
 
 export interface StateOptions {
   /** Write a snapshot after this many log entries. */
@@ -263,6 +265,8 @@ export class State {
     const snap = snapshot ? (JSON.parse(snapshot) as { n: number; doc: Doc }) : { n: 0, doc: emptyDoc() };
     if (snap.doc.schema !== 'zthr-files/1') throw new Error(`cannot read a ${String(snap.doc.schema)} document`);
     const doc = snap.doc;
+    doc.tags ??= {};
+    doc.uploaded ??= {};
     let n = snap.n;
     for (const line of log) {
       const d = JSON.parse(line) as Delta;
@@ -484,7 +488,7 @@ function apply(doc: Doc, d: Delta) {
   for (const c of COLLECTIONS) {
     const recs = d.put[c];
     if (!recs) continue;
-    const dst = doc[c] as Record<string, unknown>;
+    const dst = (doc[c] ??= {}) as Record<string, unknown>;
     for (const [k, v] of Object.entries(recs)) {
       if (v === null) delete dst[k];
       else dst[k] = v;

@@ -56,7 +56,8 @@ async function extraPropsFor(files: Files, s: Seen): Promise<Map<string, Out | n
   set(OC, 'comments-count', 0);
   set(OC, 'comments-unread', 0);
   set(OC, 'comments-href', `/remote.php/dav/comments/files/${n.id}`);
-  m.set(k(OC, 'tags'), el(OC, 'tags'));
+  const nodeTags = files.tagsOf(n.id);
+  m.set(k(OC, 'tags'), nodeTags.length ? el(OC, 'tags', nodeTags.map((t) => el(OC, 'tag', t))) : el(OC, 'tags'));
   set(OC, 'downloadURL', '');
   set(OC, 'data-fingerprint', '');
   set(NC, 'data-fingerprint', '');
@@ -65,7 +66,7 @@ async function extraPropsFor(files: Files, s: Seen): Promise<Map<string, Out | n
   set(NC, 'is-mount-root', s.mountRoot ? 'true' : 'false');
   set(NC, 'hidden', 'false');
   set(NC, 'creation_time', 0);
-  set(NC, 'upload_time', 0);
+  set(NC, 'upload_time', files.uploadedAt(n.id));
   set(NC, 'note', s.w.via?.grant.note ?? '');
   m.set(k(NC, 'sharees'), el(NC, 'sharees'));
   set(NC, 'rich-workspace', '');
@@ -149,9 +150,13 @@ function davProps(files: Files, user: string, tokens: readonly string[]): Webdav
       const props: { op: 'set' | 'remove'; ns: string; name: string; value: string }[] = [];
       let favorite: boolean | undefined;
       let mtime: number | undefined;
+      let nextTags: string[] | undefined;
       for (const o of ops) {
         if (o.ns === OC && o.name === 'favorite') {
           favorite = o.op === 'set' && ['1', 'true'].includes(o.value.trim().toLowerCase());
+          ok.push(el(o.ns, o.name));
+        } else if (o.ns === OC && o.name === 'tags') {
+          nextTags = o.op === 'remove' ? [] : o.value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
           ok.push(el(o.ns, o.name));
         } else if (o.op === 'set' && o.ns === DAV && o.name === 'lastmodified') {
           const t = Date.parse(o.value);
@@ -162,13 +167,14 @@ function davProps(files: Files, user: string, tokens: readonly string[]): Webdav
           ok.push(el(o.ns, o.name));
         } else refused.push(el(o.ns, o.name));
       }
-      const changesNode = props.length > 0 || mtime !== undefined;
+      const changesNode = props.length > 0 || mtime !== undefined || nextTags !== undefined;
       if (changesNode && !(w.perms & UPDATE)) return davError(403, 'you may not change the properties of this') as never;
       if (refused.length) return xml(207, multistatus([{ href: hrefFor(ctx.base, p, node.kind === 'folder'), propstats: [{ status: 403, props: refused }, { status: 424, props: ok }] }], PREFIXES)) as never;
       await files.checkLock(w, user, tokens);
       const { set: setMap, clear } = netPropChanges(props);
       if (Object.keys(setMap).length || clear.length) await files.tree.setProps(w.owner, w.path, setMap, clear);
       if (mtime && Number.isFinite(mtime)) await files.tree.touch(w.owner, w.path, mtime);
+      if (nextTags !== undefined) await files.setTags(user, p, nextTags);
       if (favorite !== undefined) await files.setFavorite(user, (await files.tree.resolve(w.owner, w.path)) ?? node, favorite);
       return xml(207, multistatus([{ href: hrefFor(ctx.base, p, node.kind === 'folder'), propstats: [{ status: 200, props: ok }] }], PREFIXES)) as never;
     },
@@ -303,7 +309,7 @@ async function filesArea(files: Files, r: Req, path: string, user: string, base:
       const blob = await files.objects.put(stream(r), free !== undefined ? { maxBytes: free + existing } : {});
       const mtime = Number(header(r, 'x-oc-mtime'));
       const want = parseChecksums(header(r, 'oc-checksum'));
-      for (const c of want.filter((x) => x.startsWith('SHA1:') || x.startsWith('MD5:') || x.startsWith('ADLER32:')))
+      for (const c of want.filter((x) => x.startsWith('SHA256:') || x.startsWith('SHA1:') || x.startsWith('MD5:') || x.startsWith('ADLER32:')))
         if (!blob.checksums.includes(c)) {
           await files.objects.delete(blob.key);
           return davError(400, `the checksum sent (${c}) does not match the bytes received`);

@@ -118,6 +118,23 @@ export async function ocsRoute(files: Files, r: Req, v: 1 | 2, rest: string, ori
       return ocs(r, v, 200, []);
     }
     if (rest.startsWith('/apps/notifications/')) return ocs(r, v, 200, []);
+    if (rest === '/apps/files/api/v1/changes' && r.method === 'GET') {
+      const since = Number(r.url.searchParams.get('since') ?? 0) || 0;
+      return ocs(r, v, 200, files.changesSince(me.id, since));
+    }
+    if (rest === '/apps/files/api/v1/tags') {
+      if (r.method === 'GET') {
+        const tag = r.url.searchParams.get('tag') ?? '';
+        const matches = await files.searchByTag(me.id, tag);
+        return ocs(r, v, 200, { tags: matches.map((m) => ({ id: m.node.id, path: m.path, kind: m.node.kind, tags: m.tags })) });
+      }
+      if (r.method === 'POST') {
+        const f = await fields(r);
+        const path = (f['path'] ?? '').normalize('NFC');
+        const tags = (f['tags'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+        return ocs(r, v, 200, { tags: await files.setTags(me.id, path, tags) });
+      }
+    }
     if (rest.startsWith('/apps/files_sharing/api/v1/sharees')) {
       const q = (r.url.searchParams.get('search') ?? '').toLowerCase();
       const ppl = files.people().filter((p) => p.id !== me.id && (p.id.toLowerCase().includes(q) || p.display.toLowerCase().includes(q))).slice(0, 25);

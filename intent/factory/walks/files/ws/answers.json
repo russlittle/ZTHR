@@ -1,0 +1,11 @@
+{
+  "pair:achieved:P3": { "pick": "every one" },
+  "pair:achieved:P4": { "pick": "nine in ten people" },
+  "pair:achieved:P5": { "pick": "every one" },
+  "pair:confirm:irreversible.i1": { "pick": "the person it happens to" },
+  "pair:never:P11": { "other": "reshare a file or folder with more permissions than they themselves hold, or access another user's private tree without an active grant" },
+  "pair:never:P13": { "other": "read another user's private file contents without an explicit support/legal audit trail, or silently disable a user's recovery key" },
+  "pair:never:outside-service.o": { "other": "bypass per-user quota checks, alter file checksums silently, or retain orphaned object blobs after deletion" },
+  "pair:does:staff-view.o": { "pick": "staff who see this information see what they need for their part, and act on it" },
+  "pair:does:outside-service.o": { "pick": "the outside service and its owner see what they need for their part, and act on it" }
+}

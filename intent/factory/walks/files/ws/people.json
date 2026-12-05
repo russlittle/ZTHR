@@ -1,0 +1,26 @@
+{
+  "holder": {
+    "name": "Russ Little",
+    "role": "Holder"
+  },
+  "tune": {
+    "everyday users": {
+      "device": "either",
+      "language": "English",
+      "assistive": "none",
+      "often": "daily"
+    },
+    "team collaborators": {
+      "device": "laptop",
+      "language": "English",
+      "assistive": "screen reader",
+      "often": "daily"
+    },
+    "administrators": {
+      "device": "laptop",
+      "language": "English",
+      "assistive": "none",
+      "often": "weekly"
+    }
+  }
+}

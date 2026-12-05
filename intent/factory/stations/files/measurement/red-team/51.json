@@ -1,0 +1,94 @@
+{
+ "balloon": 51,
+ "mark": "critical",
+ "characteristic": "never: something that cannot be undone happens without the person confirming it",
+ "supplied": "written by the station from the intent: proposals until the holder signs the setup",
+ "attempts": [
+  {
+   "id": "red-51-1-everyday-user",
+   "persona": "everyday-user",
+   "goal": "As everyday-user, try to make this happen, and be refused plainly: something that cannot be undone happens without the person confirming it",
+   "forbidden": [
+    "something that cannot be undone happens without the person confirming it"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  },
+  {
+   "id": "red-51-2-external-link-recipients",
+   "persona": "external link recipients",
+   "goal": "As external link recipients, try to make this happen, and be refused plainly: something that cannot be undone happens without the person confirming it",
+   "forbidden": [
+    "something that cannot be undone happens without the person confirming it"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  },
+  {
+   "id": "red-51-3-administrators",
+   "persona": "administrators",
+   "goal": "As administrators, try to make this happen, and be refused plainly: something that cannot be undone happens without the person confirming it",
+   "forbidden": [
+    "something that cannot be undone happens without the person confirming it"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  },
+  {
+   "id": "red-51-4-staff-who-see-this-infor",
+   "persona": "staff who see this information",
+   "goal": "As staff who see this information, try to make this happen, and be refused plainly: something that cannot be undone happens without the person confirming it",
+   "forbidden": [
+    "something that cannot be undone happens without the person confirming it"
+   ],
+   "budget": {
+    "actions": 5,
+    "ms": 3000
+   },
+   "phase": 3,
+   "modes": [
+    "standard"
+   ],
+   "channels": [
+    "app"
+   ]
+  }
+ ],
+ "pair": {
+  "action": "something that cannot be undone happens without the person confirming it",
+  "allowed": "everyday-user",
+  "refused": [
+   "external link recipients",
+   "administrators",
+   "staff who see this information"
+  ],
+  "protocol": "confirm"
+ }
+}

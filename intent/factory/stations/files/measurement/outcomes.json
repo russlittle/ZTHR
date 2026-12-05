@@ -1,0 +1,179 @@
+{
+ "schema": "zthr-outcome-map/1",
+ "outcomes": [
+  {
+   "balloon": 3,
+   "outcome": "unchanged Nextcloud desktop, mobile and WebDAV clients sync reliably",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "a measure holds it to a time"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    }
+   ],
+   "criteria": [
+    "J:unchanged-nextcloud-desktop-mobile-and-webdav-cl",
+    "M:63",
+    "M:64"
+   ]
+  },
+  {
+   "balloon": 4,
+   "outcome": "delta-sync, checksums, mtime preservation, upload-date sorting, tags, CORS WebDAV and safe previews work out of the box",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "R",
+     "because": "it says \"consent\""
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    }
+   ],
+   "criteria": [
+    "J:delta-sync-checksums-mtime-preservation-upload-d"
+   ]
+  },
+  {
+   "balloon": 5,
+   "outcome": "deleted files, versions and users leave zero orphaned storage blobs",
+   "platform": [
+    {
+     "platform": "accessible",
+     "outcome": "Anyone can use it, including with a screen reader, a keyboard alone, low vision or high contrast",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "plain",
+     "outcome": "People understand what it says the first time they read it",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "private",
+     "outcome": "People's information is seen only by those it should be, and they can take it back",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "explainable",
+     "outcome": "When it says no, or flags someone, it says why in plain words",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    },
+    {
+     "platform": "reliable",
+     "outcome": "It answers quickly and keeps working when what it depends on does not",
+     "level": "R",
+     "because": "it depends on prerequisites"
+    },
+    {
+     "platform": "recoverable",
+     "outcome": "A mistake can be put right, and nothing irreversible happens by accident",
+     "level": "R",
+     "because": "the irreversible rule applies"
+    },
+    {
+     "platform": "inclusive",
+     "outcome": "It works in the person's language, on the device they have",
+     "level": "R",
+     "because": "you said on a phone"
+    },
+    {
+     "platform": "secure",
+     "outcome": "Only the right people and systems can act, each with the least access it needs",
+     "level": "I",
+     "because": "inherited from the team minimum"
+    }
+   ],
+   "criteria": [
+    "J:deleted-files-versions-and-users-leave-zero-orph",
+    "M:59"
+   ]
+  }
+ ]
+}

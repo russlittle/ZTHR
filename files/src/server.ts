@@ -23,9 +23,26 @@ export interface ServeOptions {
    * written by the client and is never trusted. With 0 the header is ignored and the connection's address is used.
    */
   readonly proxyHops?: number;
+  /** Allowed CORS origins for cross-origin WebDAV/OCS requests (or ['*']). */
+  readonly corsOrigins?: readonly string[];
 }
 
 const READS = new Set(['GET', 'HEAD', 'PROPFIND', 'OPTIONS', 'REPORT']);
+
+function corsHeaders(r: Req, origins: readonly string[] | undefined): Record<string, string> {
+  if (!origins?.length || !(r.path.startsWith('/remote.php') || r.path.startsWith('/ocs/'))) return {};
+  const reqOrigin = header(r, 'origin');
+  if (!reqOrigin) return {};
+  const allow = origins.includes('*') ? '*' : origins.includes(reqOrigin) ? reqOrigin : '';
+  if (!allow) return {};
+  return {
+    'access-control-allow-origin': allow,
+    'access-control-allow-methods': 'GET, HEAD, PUT, POST, DELETE, OPTIONS, PROPFIND, PROPPATCH, MKCOL, COPY, MOVE, LOCK, UNLOCK',
+    'access-control-allow-headers': 'Authorization, Content-Type, Depth, Destination, If, If-Match, If-None-Match, Lock-Token, Overwrite, Range, X-Requested-With, OCS-APIRequest',
+    'access-control-expose-headers': 'DAV, ETag, OC-ETag, OC-FileId, OC-Checksum, X-Request-Id',
+    ...(allow !== '*' ? { 'access-control-allow-credentials': 'true', vary: 'Origin' } : {}),
+  };
+}
 
 const routeOf = (path: string) => (path.startsWith('/remote.php') ? 'dav' : path.startsWith('/ocs/') ? 'ocs' : path.startsWith('/s/') ? 'link' : path.startsWith('/index.php/login') ? 'login' : path.split('/').slice(0, 2).join('/') || '/');
 
@@ -46,6 +63,11 @@ export function handler(files: Files, o: ServeOptions = {}) {
     // The apps reach some endpoints with and without index.php; both mean the same.
     const path = url.pathname.replace(/^\/index\.php(?=\/(apps|ocs|s)\/)/, '');
     const r: Req = { method: (raw.method ?? 'GET').toUpperCase(), url, path, headers, ip: clientIpByHops(headers['x-forwarded-for'], raw.socket.remoteAddress ?? '', o.proxyHops ?? 0), raw };
+    const cors = corsHeaders(r, o.corsOrigins);
+    if (r.method === 'OPTIONS' && Object.keys(cors).length && header(r, 'access-control-request-method')) {
+      await send(res, r.method, { status: 204, headers: { ...wireHeaders(path, { status: 204 }), ...cors } });
+      return;
+    }
     let out: Reply;
     try {
       out = await route(files, r, origin);
@@ -58,7 +80,7 @@ export function handler(files: Files, o: ServeOptions = {}) {
       if (s.status >= 500) o.log?.({ severity: 'ERROR', message: e instanceof Error ? e.stack : String(e) });
     }
     if (out.status === 401 && !out.headers?.['www-authenticate']) out.headers = { ...(out.headers ?? {}), 'www-authenticate': 'Basic realm="Files", charset="UTF-8"' };
-    out.headers = { ...wireHeaders(path, out), ...(out.headers ?? {}) };
+    out.headers = { ...wireHeaders(path, out), ...cors, ...(out.headers ?? {}) };
     try {
       await send(res, r.method, out);
     } catch {

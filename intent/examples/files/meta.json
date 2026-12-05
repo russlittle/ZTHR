@@ -1,0 +1,15 @@
+{
+  "order": 7,
+  "product": "Files — Nextcloud-compatible cloud files (example)",
+  "summary": "Clean-room Nextcloud-compatible file server on Cloud Run & Cloud Storage, combining the existing Files implementation with the highest-voted Nextcloud community backlog features.",
+  "state": "questions",
+  "line": {
+    "name": "Personal & team cloud storage",
+    "serves": "people, teams and organizations who want Nextcloud desktop, mobile and WebDAV sync without PHP or server upkeep",
+    "end": "every file syncs fast, never gets lost or orphaned, and costs near zero when idle"
+  },
+  "holder": {
+    "name": "Alex Rivera (an example)",
+    "role": "Product owner"
+  }
+}

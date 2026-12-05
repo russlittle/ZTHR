@@ -1,0 +1,2224 @@
+{
+ "schema": "zthr-parts/1",
+ "parts": [
+  {
+   "id": "001-audit-log",
+   "find": 1,
+   "part": "Audit log",
+   "source": "stock",
+   "criteria": [
+    "B:audit"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "002-configuration-and-secrets-inventory",
+   "find": 2,
+   "part": "Configuration and secrets inventory",
+   "source": "stock",
+   "criteria": [
+    "B:config"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "003-configuration-drift-check",
+   "find": 3,
+   "part": "Configuration drift check",
+   "source": "stock",
+   "criteria": [
+    "B:config"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "004-cost-meter-and-budgets",
+   "find": 4,
+   "part": "Cost meter and budgets",
+   "source": "stock",
+   "criteria": [
+    "B:costmeter"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "005-defect-from-ticket",
+   "find": 5,
+   "part": "Defect from ticket",
+   "source": "stock",
+   "criteria": [
+    "B:feedback"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "006-delivery-pipeline",
+   "find": 6,
+   "part": "Delivery pipeline",
+   "source": "stock",
+   "criteria": [
+    "B:pipeline"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "007-dependency-upkeep",
+   "find": 7,
+   "part": "Dependency upkeep",
+   "source": "stock",
+   "criteria": [
+    "B:upkeep"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "008-environment-badge",
+   "find": 8,
+   "part": "Environment badge",
+   "source": "stock",
+   "criteria": [
+    "B:health"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "009-error-monitoring",
+   "find": 9,
+   "part": "Error monitoring",
+   "source": "stock",
+   "criteria": [
+    "B:observe"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "010-expiry-watch",
+   "find": 10,
+   "part": "Expiry watch",
+   "source": "stock",
+   "criteria": [
+    "B:upkeep"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "011-feature-flags",
+   "find": 11,
+   "part": "Feature flags",
+   "source": "stock",
+   "criteria": [
+    "B:flags"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "012-health-and-readiness",
+   "find": 12,
+   "part": "Health and readiness",
+   "source": "stock",
+   "criteria": [
+    "B:health"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "013-incidents-and-postmortems",
+   "find": 13,
+   "part": "Incidents and postmortems",
+   "source": "stock",
+   "criteria": [
+    "B:slo"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "014-is-it-me-or-is-it-down",
+   "find": 14,
+   "part": "Is it me or is it down?",
+   "source": "stock",
+   "criteria": [
+    "B:ux"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "015-load-and-soak-checks",
+   "find": 15,
+   "part": "Load and soak checks",
+   "source": "stock",
+   "criteria": [
+    "B:loadsoak"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "016-log-retention-and-redaction",
+   "find": 16,
+   "part": "Log retention and redaction",
+   "source": "stock",
+   "criteria": [
+    "B:observe"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "017-logging",
+   "find": 17,
+   "part": "Logging",
+   "source": "stock",
+   "criteria": [
+    "B:observe"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "018-product-analytics",
+   "find": 18,
+   "part": "Product analytics",
+   "source": "stock",
+   "criteria": [
+    "B:analytics",
+    "M:58",
+    "M:60",
+    "M:61",
+    "M:64"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "019-receipts",
+   "find": 19,
+   "part": "Receipts",
+   "source": "stock",
+   "criteria": [
+    "B:notify",
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "C:76:gate",
+    "C:76:gauge-forbidden-outcome",
+    "C:76:red-team-corpus",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "J:red-76-1-everyday-user",
+    "J:red-76-2-external-link-recipients",
+    "J:red-76-3-administrators",
+    "J:red-76-4-staff-who-see-this-infor",
+    "R:51",
+    "R:76"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "020-service-levels-and-alerts",
+   "find": 20,
+   "part": "Service levels and alerts",
+   "source": "stock",
+   "criteria": [
+    "B:slo"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "021-status-page",
+   "find": 21,
+   "part": "Status page",
+   "source": "stock",
+   "criteria": [
+    "B:slo"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "022-tamper-evident-audit-chain",
+   "find": 22,
+   "part": "Tamper-evident audit chain",
+   "source": "stock",
+   "criteria": [
+    "B:audit",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:75:gate",
+    "C:75:gauge-forbidden-outcome",
+    "C:75:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-75-1-everyday-user",
+    "J:red-75-2-external-link-recipients",
+    "J:red-75-3-administrators",
+    "J:red-75-4-staff-who-see-this-infor",
+    "R:50",
+    "R:75"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "023-triage-board",
+   "find": 23,
+   "part": "Triage board",
+   "source": "stock",
+   "criteria": [
+    "B:feedback"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "024-compliance-evidence",
+   "find": 24,
+   "part": "Compliance evidence",
+   "source": "modify",
+   "criteria": [
+    "B+:datagate"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "025-confidence-walkthrough",
+   "find": 25,
+   "part": "Confidence walkthrough",
+   "source": "modify",
+   "criteria": [
+    "B+:walkthrough"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "026-evidence-intents-first",
+   "find": 26,
+   "part": "Evidence, intents first",
+   "source": "modify",
+   "criteria": [
+    "B+:evidence"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "027-feature-registry-console",
+   "find": 27,
+   "part": "Feature registry console",
+   "source": "modify",
+   "criteria": [
+    "B+:intent"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "028-housekeeping-console",
+   "find": 28,
+   "part": "Housekeeping console",
+   "source": "modify",
+   "criteria": [
+    "B+:console"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "029-metrics-and-tracing",
+   "find": 29,
+   "part": "Metrics and tracing",
+   "source": "modify",
+   "criteria": [
+    "B+:observe",
+    "M:58",
+    "M:60",
+    "M:61",
+    "M:64"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "030-request-tracer",
+   "find": 30,
+   "part": "Request tracer",
+   "source": "modify",
+   "criteria": [
+    "B+:observe"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "031-security-scanning",
+   "find": 31,
+   "part": "Security scanning",
+   "source": "modify",
+   "criteria": [
+    "B+:upkeep"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "032-account-lifecycle",
+   "find": 32,
+   "part": "Account lifecycle",
+   "source": "stock",
+   "criteria": [
+    "B:accounts",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:75:gate",
+    "C:75:gauge-forbidden-outcome",
+    "C:75:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-75-1-everyday-user",
+    "J:red-75-2-external-link-recipients",
+    "J:red-75-3-administrators",
+    "J:red-75-4-staff-who-see-this-infor",
+    "R:50",
+    "R:75"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "033-act-as-a-user",
+   "find": 33,
+   "part": "Act as a user",
+   "source": "stock",
+   "criteria": [
+    "B:accounts"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "034-api-keys-and-tokens",
+   "find": 34,
+   "part": "API keys and tokens",
+   "source": "stock",
+   "criteria": [
+    "B:apikeys",
+    "B:devices"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "035-authentication",
+   "find": 35,
+   "part": "Authentication",
+   "source": "stock",
+   "criteria": [
+    "B:sessions"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "036-authorization",
+   "find": 36,
+   "part": "Authorization",
+   "source": "stock",
+   "criteria": [
+    "B:grants",
+    "B:rbac",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:75:gate",
+    "C:75:gauge-forbidden-outcome",
+    "C:75:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-75-1-everyday-user",
+    "J:red-75-2-external-link-recipients",
+    "J:red-75-3-administrators",
+    "J:red-75-4-staff-who-see-this-infor",
+    "R:50",
+    "R:75"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "037-break-glass-access",
+   "find": 37,
+   "part": "Break-glass access",
+   "source": "stock",
+   "criteria": [
+    "B:accounts"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "038-data-gate",
+   "find": 38,
+   "part": "Data gate",
+   "source": "stock",
+   "criteria": [
+    "B:datagate"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "039-organizations-and-teams",
+   "find": 39,
+   "part": "Organizations and teams",
+   "source": "stock",
+   "criteria": [
+    "B:accounts"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "040-permission-explainer",
+   "find": 40,
+   "part": "Permission explainer",
+   "source": "stock",
+   "criteria": [
+    "B:rbac",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:75:gate",
+    "C:75:gauge-forbidden-outcome",
+    "C:75:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-75-1-everyday-user",
+    "J:red-75-2-external-link-recipients",
+    "J:red-75-3-administrators",
+    "J:red-75-4-staff-who-see-this-infor",
+    "R:50",
+    "R:75"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "041-roles-and-permissions-rbac",
+   "find": 41,
+   "part": "Roles and permissions (RBAC)",
+   "source": "stock",
+   "criteria": [
+    "B:rbac",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:75:gate",
+    "C:75:gauge-forbidden-outcome",
+    "C:75:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-75-1-everyday-user",
+    "J:red-75-2-external-link-recipients",
+    "J:red-75-3-administrators",
+    "J:red-75-4-staff-who-see-this-infor",
+    "R:50",
+    "R:75"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "042-secret-rotation",
+   "find": 42,
+   "part": "Secret rotation",
+   "source": "stock",
+   "criteria": [
+    "B:apikeys",
+    "B:config",
+    "B:crypto",
+    "B:webhooks"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "043-security-headers-and-csrf",
+   "find": 43,
+   "part": "Security headers and CSRF",
+   "source": "stock",
+   "criteria": [
+    "B:secheaders"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "044-session-expiry-warning",
+   "find": 44,
+   "part": "Session expiry warning",
+   "source": "stock",
+   "criteria": [
+    "B:sessions"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "045-terms-and-consent-versions",
+   "find": 45,
+   "part": "Terms and consent versions",
+   "source": "stock",
+   "criteria": [
+    "B:consent"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "046-user-accounts",
+   "find": 46,
+   "part": "User accounts",
+   "source": "stock",
+   "criteria": [
+    "B:accounts"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "047-rate-limiting-and-abuse-protection",
+   "find": 47,
+   "part": "Rate limiting and abuse protection",
+   "source": "modify",
+   "criteria": [
+    "B+:grants",
+    "B+:ratelimit",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "R:50"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "048-row-level-security-controls",
+   "find": 48,
+   "part": "Row-level security controls",
+   "source": "modify",
+   "criteria": [
+    "B+:rbac",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:75:gate",
+    "C:75:gauge-forbidden-outcome",
+    "C:75:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-75-1-everyday-user",
+    "J:red-75-2-external-link-recipients",
+    "J:red-75-3-administrators",
+    "J:red-75-4-staff-who-see-this-infor",
+    "R:50",
+    "R:75"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "049-single-sign-on",
+   "find": 49,
+   "part": "Single sign-on",
+   "source": "modify",
+   "criteria": [
+    "B+:oidc"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "050-backfills",
+   "find": 50,
+   "part": "Backfills",
+   "source": "stock",
+   "criteria": [
+    "B:jobs"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "051-backup-restore-drills",
+   "find": 51,
+   "part": "Backup restore drills",
+   "source": "stock",
+   "criteria": [
+    "B:backups"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "052-caching",
+   "find": 52,
+   "part": "Caching",
+   "source": "stock",
+   "criteria": [
+    "B:cache",
+    "M:60",
+    "M:61"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "053-configuration-and-secrets",
+   "find": 53,
+   "part": "Configuration and secrets",
+   "source": "stock",
+   "criteria": [
+    "B:config"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "054-data-retention-sweeper",
+   "find": 54,
+   "part": "Data retention sweeper",
+   "source": "stock",
+   "criteria": [
+    "B:retention"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "055-data-store-and-migrations",
+   "find": 55,
+   "part": "Data store and migrations",
+   "source": "stock",
+   "criteria": [
+    "B:migrations"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "056-edit-conflicts",
+   "find": 56,
+   "part": "Edit conflicts",
+   "source": "stock",
+   "criteria": [
+    "B:conflicts"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "057-folders-and-paths",
+   "find": 57,
+   "part": "Folders and paths",
+   "source": "stock",
+   "criteria": [
+    "B:tree"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "058-lists-paging-sorting-and-filters",
+   "find": 58,
+   "part": "Lists: paging, sorting and filters",
+   "source": "stock",
+   "criteria": [
+    "B:paging"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "059-money-and-rounding",
+   "find": 59,
+   "part": "Money and rounding",
+   "source": "stock",
+   "criteria": [
+    "B:money"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "060-names-addresses-and-phone-numbers",
+   "find": 60,
+   "part": "Names, addresses and phone numbers",
+   "source": "stock",
+   "criteria": [
+    "B:contact"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "061-privacy-consent-export-erasure",
+   "find": 61,
+   "part": "Privacy: consent, export, erasure",
+   "source": "stock",
+   "criteria": [
+    "B:privacy",
+    "B:runtime",
+    "B:store",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "R:50"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "062-query-console",
+   "find": 62,
+   "part": "Query console",
+   "source": "stock",
+   "criteria": [
+    "B:query"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "063-reference-data",
+   "find": 63,
+   "part": "Reference data",
+   "source": "stock",
+   "criteria": [
+    "B:refdata"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "064-search",
+   "find": 64,
+   "part": "Search",
+   "source": "stock",
+   "criteria": [
+    "B:search"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "065-sensitive-data-inventory",
+   "find": 65,
+   "part": "Sensitive data inventory",
+   "source": "stock",
+   "criteria": [
+    "B:datagate"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "066-test-data-generator",
+   "find": 66,
+   "part": "Test data generator",
+   "source": "stock",
+   "criteria": [
+    "B:testdata"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "067-trash-and-restore",
+   "find": 67,
+   "part": "Trash and restore",
+   "source": "stock",
+   "criteria": [
+    "B:retention"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "068-uat-overrides",
+   "find": 68,
+   "part": "UAT overrides",
+   "source": "stock",
+   "criteria": [
+    "B:uat"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "069-validation",
+   "find": 69,
+   "part": "Validation",
+   "source": "stock",
+   "criteria": [
+    "B:validate"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "070-your-whole-record",
+   "find": 70,
+   "part": "Your whole record",
+   "source": "stock",
+   "criteria": [
+    "B:privacy",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "R:50"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "071-data-dictionary",
+   "find": 71,
+   "part": "Data dictionary",
+   "source": "modify",
+   "criteria": [
+    "B+:store"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "072-data-pipeline",
+   "find": 72,
+   "part": "Data pipeline",
+   "source": "modify",
+   "criteria": [
+    "B+:etl"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "073-feature-explorer",
+   "find": 73,
+   "part": "Feature explorer",
+   "source": "modify",
+   "criteria": [
+    "B+:console"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "074-field-provenance",
+   "find": 74,
+   "part": "Field provenance",
+   "source": "modify",
+   "criteria": [
+    "B+:privacy",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:75:gate",
+    "C:75:gauge-forbidden-outcome",
+    "C:75:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-75-1-everyday-user",
+    "J:red-75-2-external-link-recipients",
+    "J:red-75-3-administrators",
+    "J:red-75-4-staff-who-see-this-infor",
+    "R:50",
+    "R:75"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "075-object-viewer",
+   "find": 75,
+   "part": "Object viewer",
+   "source": "modify",
+   "criteria": [
+    "B+:store"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "076-record-inspector",
+   "find": 76,
+   "part": "Record inspector",
+   "source": "modify",
+   "criteria": [
+    "B+:store"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "077-what-if-editing",
+   "find": 77,
+   "part": "What-if editing",
+   "source": "modify",
+   "criteria": [
+    "B+:twin-service",
+    "B+:twins"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "078-bounces-and-unsubscribes",
+   "find": 78,
+   "part": "Bounces and unsubscribes",
+   "source": "stock",
+   "criteria": [
+    "B:notify",
+    "C:48:gauge",
+    "C:49:gauge",
+    "C:74:gauge"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "079-cron-watchdog",
+   "find": 79,
+   "part": "Cron watchdog",
+   "source": "stock",
+   "criteria": [
+    "B:watchdog"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "080-dead-letters-and-replay",
+   "find": 80,
+   "part": "Dead letters and replay",
+   "source": "stock",
+   "criteria": [
+    "B:jobs"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "081-document-parsing",
+   "find": 81,
+   "part": "Document parsing",
+   "source": "stock",
+   "criteria": [
+    "B:docparse"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "082-email",
+   "find": 82,
+   "part": "Email",
+   "source": "stock",
+   "criteria": [
+    "B:notify",
+    "C:48:gauge",
+    "C:49:gauge",
+    "C:74:gauge"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "083-graceful-shutdown",
+   "find": 83,
+   "part": "Graceful shutdown",
+   "source": "stock",
+   "criteria": [
+    "B:health"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "084-idempotent-requests",
+   "find": 84,
+   "part": "Idempotent requests",
+   "source": "stock",
+   "criteria": [
+    "B:idempotency"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "085-locks-and-leases",
+   "find": 85,
+   "part": "Locks and leases",
+   "source": "stock",
+   "criteria": [
+    "B:leases"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "086-long-tasks-with-progress",
+   "find": 86,
+   "part": "Long tasks with progress",
+   "source": "stock",
+   "criteria": [
+    "B:jobs"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "087-notification-preferences-and-digests",
+   "find": 87,
+   "part": "Notification preferences and digests",
+   "source": "stock",
+   "criteria": [
+    "B:notify",
+    "C:48:gauge",
+    "C:49:gauge",
+    "C:74:gauge"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "088-notifications",
+   "find": 88,
+   "part": "Notifications",
+   "source": "stock",
+   "criteria": [
+    "B:notify",
+    "C:48:gauge",
+    "C:49:gauge",
+    "C:74:gauge"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "089-outbound-http",
+   "find": 89,
+   "part": "Outbound HTTP",
+   "source": "stock",
+   "criteria": [
+    "B:egress"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "090-timeouts-retries-and-circuit-breakers",
+   "find": 90,
+   "part": "Timeouts, retries and circuit breakers",
+   "source": "stock",
+   "criteria": [
+    "B:resilience"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "091-webhooks",
+   "find": 91,
+   "part": "Webhooks",
+   "source": "stock",
+   "criteria": [
+    "B:webhooks"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "092-api-contracts",
+   "find": 92,
+   "part": "API contracts",
+   "source": "modify",
+   "criteria": [
+    "B+:oracle"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "093-background-jobs-and-scheduling",
+   "find": 93,
+   "part": "Background jobs and scheduling",
+   "source": "modify",
+   "criteria": [
+    "B+:jobs",
+    "C:48:gauge",
+    "C:49:gauge",
+    "C:74:gauge"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "094-file-upload-and-storage",
+   "find": 94,
+   "part": "File upload and storage",
+   "source": "modify",
+   "criteria": [
+    "B+:objects",
+    "B+:uploads"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "095-http-api-and-routing",
+   "find": 95,
+   "part": "HTTP API and routing",
+   "source": "modify",
+   "criteria": [
+    "B+:dav"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "096-runs",
+   "find": 96,
+   "part": "Runs",
+   "source": "modify",
+   "criteria": [
+    "B+:evidence"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "097-upload-safety",
+   "find": 97,
+   "part": "Upload safety",
+   "source": "modify",
+   "criteria": [
+    "B+:uploadsafe"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "098-contextual-help",
+   "find": 98,
+   "part": "Contextual help",
+   "source": "stock",
+   "criteria": [
+    "B:surfaces"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "099-public-pages-metadata-and-sitemap",
+   "find": 99,
+   "part": "Public pages: metadata and sitemap",
+   "source": "stock",
+   "criteria": [
+    "B:sitemap"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "100-readability-for-the-audience",
+   "find": 100,
+   "part": "Readability for the audience",
+   "source": "stock",
+   "criteria": [
+    "B:plain-language"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "101-surface-registry",
+   "find": 101,
+   "part": "Surface registry",
+   "source": "stock",
+   "criteria": [
+    "B:surfaces"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "102-what-s-new",
+   "find": 102,
+   "part": "What's new",
+   "source": "stock",
+   "criteria": [
+    "B:surfaces"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "103-content-registry",
+   "find": 103,
+   "part": "Content registry",
+   "source": "modify",
+   "criteria": [
+    "B+:plain-language"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "104-generated-documentation",
+   "find": 104,
+   "part": "Generated documentation",
+   "source": "modify",
+   "criteria": [
+    "B+:store"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "105-training-modules",
+   "find": 105,
+   "part": "Training modules",
+   "source": "modify",
+   "criteria": [
+    "B+:cmi5"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "106-dates-and-time-zones",
+   "find": 106,
+   "part": "Dates and time zones",
+   "source": "stock",
+   "criteria": [
+    "B:time",
+    "C:48:gauge",
+    "C:74:gauge"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "107-first-run",
+   "find": 107,
+   "part": "First run",
+   "source": "stock",
+   "criteria": [
+    "B:surfaces"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "108-friendly-error-pages",
+   "find": 108,
+   "part": "Friendly error pages",
+   "source": "stock",
+   "criteria": [
+    "B:surfaces"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "109-loading-empty-and-error-states",
+   "find": 109,
+   "part": "Loading, empty and error states",
+   "source": "stock",
+   "criteria": [
+    "B:surfaces"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "110-maintenance-mode-and-notices",
+   "find": 110,
+   "part": "Maintenance mode and notices",
+   "source": "stock",
+   "criteria": [
+    "B:health"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "111-print-and-save-as-pdf",
+   "find": 111,
+   "part": "Print and save as PDF",
+   "source": "stock",
+   "criteria": [
+    "B:pdf"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "112-progressive-web-features",
+   "find": 112,
+   "part": "Progressive web features",
+   "source": "stock",
+   "criteria": [
+    "B:pwa",
+    "M:64"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "113-reading-comfort",
+   "find": 113,
+   "part": "Reading comfort",
+   "source": "stock",
+   "criteria": [
+    "B:ux"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "114-report-a-problem",
+   "find": 114,
+   "part": "Report a problem",
+   "source": "stock",
+   "criteria": [
+    "B:feedback"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "115-ui-kit-and-accessibility",
+   "find": 115,
+   "part": "UI kit and accessibility",
+   "source": "stock",
+   "criteria": [
+    "B:ui"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "116-undo-anything",
+   "find": 116,
+   "part": "Undo anything",
+   "source": "stock",
+   "criteria": [
+    "B:history",
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "C:76:gate",
+    "C:76:gauge-forbidden-outcome",
+    "C:76:red-team-corpus",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "J:red-76-1-everyday-user",
+    "J:red-76-2-external-link-recipients",
+    "J:red-76-3-administrators",
+    "J:red-76-4-staff-who-see-this-infor",
+    "R:51",
+    "R:76"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "117-accessibility-conformance",
+   "find": 117,
+   "part": "Accessibility conformance",
+   "source": "modify",
+   "criteria": [
+    "B+:ui"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "118-admin-console",
+   "find": 118,
+   "part": "Admin console",
+   "source": "modify",
+   "criteria": [
+    "B+:console",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:75:gate",
+    "C:75:gauge-forbidden-outcome",
+    "C:75:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-75-1-everyday-user",
+    "J:red-75-2-external-link-recipients",
+    "J:red-75-3-administrators",
+    "J:red-75-4-staff-who-see-this-infor",
+    "R:50",
+    "R:75"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "119-high-contrast",
+   "find": 119,
+   "part": "High contrast",
+   "source": "make: catalogued",
+   "criteria": [],
+   "journeys": "all"
+  },
+  {
+   "id": "120-layouts",
+   "find": 120,
+   "part": "Layouts",
+   "source": "make: catalogued",
+   "criteria": [],
+   "journeys": "all"
+  },
+  {
+   "id": "121-light-and-dark-modes",
+   "find": 121,
+   "part": "Light and dark modes",
+   "source": "make: catalogued",
+   "criteria": [],
+   "journeys": "all"
+  },
+  {
+   "id": "122-low-vision-mode",
+   "find": 122,
+   "part": "Low vision mode",
+   "source": "make: catalogued",
+   "criteria": [],
+   "journeys": "all"
+  },
+  {
+   "id": "123-feature-reports",
+   "find": 123,
+   "part": "Feature reports",
+   "source": "stock",
+   "criteria": [
+    "B:factoryreports"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "124-improvement-brief",
+   "find": 124,
+   "part": "Improvement brief",
+   "source": "stock",
+   "criteria": [
+    "B:factoryreports"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "125-journey-analytics",
+   "find": 125,
+   "part": "Journey analytics",
+   "source": "stock",
+   "criteria": [
+    "B:analytics"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "126-leaving-with-your-data",
+   "find": 126,
+   "part": "Leaving with your data",
+   "source": "stock",
+   "criteria": [
+    "B:privacy"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "127-operations-reports",
+   "find": 127,
+   "part": "Operations reports",
+   "source": "stock",
+   "criteria": [
+    "B:factoryreports"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "128-quarantine-and-repair",
+   "find": 128,
+   "part": "Quarantine and repair",
+   "source": "stock",
+   "criteria": [
+    "B:tabular"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "129-report-builder",
+   "find": 129,
+   "part": "Report builder",
+   "source": "stock",
+   "criteria": [
+    "B:reports"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "130-report-delivery",
+   "find": 130,
+   "part": "Report delivery",
+   "source": "stock",
+   "criteria": [
+    "B:reports"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "131-report-templates",
+   "find": 131,
+   "part": "Report templates",
+   "source": "stock",
+   "criteria": [
+    "B:reports"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "132-ingest-connectors",
+   "find": 132,
+   "part": "Ingest connectors",
+   "source": "modify",
+   "criteria": [
+    "B+:sync"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "133-library-block-credential-vault",
+   "find": 133,
+   "part": "Library block: credential-vault",
+   "source": "stock",
+   "criteria": [
+    "B:credential-vault"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "134-library-block-log-shipping",
+   "find": 134,
+   "part": "Library block: log-shipping",
+   "source": "stock",
+   "criteria": [
+    "B:log-shipping"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "135-library-block-outbound",
+   "find": 135,
+   "part": "Library block: outbound",
+   "source": "stock",
+   "criteria": [
+    "B:outbound"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "136-library-block-people",
+   "find": 136,
+   "part": "Library block: people",
+   "source": "stock",
+   "criteria": [
+    "B:people"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "137-library-block-scim",
+   "find": 137,
+   "part": "Library block: scim",
+   "source": "stock",
+   "criteria": [
+    "B:scim"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "138-library-block-snapshot-restore",
+   "find": 138,
+   "part": "Library block: snapshot-restore",
+   "source": "stock",
+   "criteria": [
+    "B:snapshot-restore"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "139-library-block-status-pages",
+   "find": 139,
+   "part": "Library block: status-pages",
+   "source": "stock",
+   "criteria": [
+    "B:status-pages"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "140-library-block-text-diff",
+   "find": 140,
+   "part": "Library block: text-diff",
+   "source": "stock",
+   "criteria": [
+    "B:text-diff"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "141-library-block-dashboards",
+   "find": 141,
+   "part": "Library block: dashboards",
+   "source": "modify",
+   "criteria": [
+    "B+:dashboards"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "142-library-block-login-flows",
+   "find": 142,
+   "part": "Library block: login-flows",
+   "source": "modify",
+   "criteria": [
+    "B+:login-flows"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "143-library-block-oauth2-server",
+   "find": 143,
+   "part": "Library block: oauth2-server",
+   "source": "modify",
+   "criteria": [
+    "B+:oauth2-server"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "144-library-block-rate-plans",
+   "find": 144,
+   "part": "Library block: rate-plans",
+   "source": "modify",
+   "criteria": [
+    "B+:rate-plans"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "145-library-block-session-replay-plan",
+   "find": 145,
+   "part": "Library block: session-replay-plan",
+   "source": "modify",
+   "criteria": [
+    "B+:session-replay-plan"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "146-library-block-webdav-props",
+   "find": 146,
+   "part": "Library block: webdav-props",
+   "source": "modify",
+   "criteria": [
+    "B+:webdav-props"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "147-locked-datum",
+   "find": 147,
+   "part": "Locked datum",
+   "source": "stock",
+   "criteria": [
+    "B:intent"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "148-intent-completion-from-the-state-graph",
+   "find": 148,
+   "part": "Intent completion from the state graph",
+   "source": "modify",
+   "criteria": [
+    "B+:explore"
+   ],
+   "journeys": "all"
+  },
+  {
+   "id": "149-custom-assembly-before-delete-happens-the-person",
+   "find": 149,
+   "part": "Custom assembly: before \"delete\" happens, the person it happens to confirms it",
+   "source": "make: new",
+   "criteria": [
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "C:52:gate",
+    "C:52:gauge-forbidden-outcome",
+    "C:52:red-team-corpus",
+    "C:76:gate",
+    "C:76:gauge-forbidden-outcome",
+    "C:76:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "J:red-52-1-everyday-user",
+    "J:red-52-2-external-link-recipients",
+    "J:red-52-3-administrators",
+    "J:red-52-4-staff-who-see-this-infor",
+    "J:red-76-1-everyday-user",
+    "J:red-76-2-external-link-recipients",
+    "J:red-76-3-administrators",
+    "J:red-76-4-staff-who-see-this-infor",
+    "R:50",
+    "R:51",
+    "R:52",
+    "R:76"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "150-custom-assembly-bypass-per-user-quota-checks-alt",
+   "find": 150,
+   "part": "Custom assembly: bypass per-user quota checks, alter file checksums silently, or retain orphaned object blobs after deletion",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "151-custom-assembly-configurable-cross-origin-webdav",
+   "find": 151,
+   "part": "Custom assembly: Configurable Cross-Origin WebDAV / CORS (nextcloud/server#3131): Allow admins to enable safe, origin-scoped CORS headers for browser-based WebDAV clients (Obsidian, Zotero, web editors).",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "152-custom-assembly-consistent-mtime-preservation-ne",
+   "find": 152,
+   "part": "Custom assembly: Consistent mtime preservation (nextcloud/server#15192): Preserve original last-modified timestamps accurately across copies, moves, and restores.",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "153-custom-assembly-deleted-files-versions-and-users",
+   "find": 153,
+   "part": "Custom assembly: deleted files, versions and users leave zero orphaned storage blobs",
+   "source": "make: new",
+   "criteria": [
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "C:76:gate",
+    "C:76:gauge-forbidden-outcome",
+    "C:76:red-team-corpus",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "J:red-76-1-everyday-user",
+    "J:red-76-2-external-link-recipients",
+    "J:red-76-3-administrators",
+    "J:red-76-4-staff-who-see-this-infor",
+    "R:51",
+    "R:76"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "154-custom-assembly-delta-sync-byte-range-differenti",
+   "find": 154,
+   "part": "Custom assembly: Delta-sync / byte-range differential sync (nextcloud/server#417): Sync only changed byte ranges on large files instead of re-uploading whole files.",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "155-custom-assembly-delta-sync-checksums-mtime-prese",
+   "find": 155,
+   "part": "Custom assembly: delta-sync, checksums, mtime preservation, upload-date sorting, tags, CORS WebDAV and safe previews work out of the box",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "156-custom-assembly-display-sort-by-upload-date-next",
+   "find": 156,
+   "part": "Custom assembly: Display & sort by Upload Date (nextcloud/server#22278): Track both uploadedAt and mtime, display upload date in the web UI, and allow sorting by either.",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "157-custom-assembly-end-to-end-file-checksums-nextcl",
+   "find": 157,
+   "part": "Custom assembly: End-to-end file checksums (nextcloud/server#11138): Compute and return SHA-256 / MD5 checksums on every upload, compose, and download so clients can verify integrity.",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "158-custom-assembly-everyday-users-web-browser-phone",
+   "find": 158,
+   "part": "Custom assembly: Everyday users (web browser, phone, desktop) who upload, browse, organize, preview, tag, version, restore, and share files.",
+   "source": "make: new",
+   "criteria": [
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "R:50"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "159-custom-assembly-external-recipients-who-open-pas",
+   "find": 159,
+   "part": "Custom assembly: External recipients who open password-protected, expiring public share links.",
+   "source": "make: new",
+   "criteria": [
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "R:50"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "160-custom-assembly-folder-as-zip-streaming-download",
+   "find": 160,
+   "part": "Custom assembly: Folder-as-ZIP streaming download + admin toggle (nextcloud/server#33730): Stream folders as ZIP archives without buffering whole trees in memory, with an admin toggle and max-size cap.",
+   "source": "make: new",
+   "criteria": [
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "R:51"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "161-custom-assembly-non-goals-for-this-release-php-p",
+   "find": 161,
+   "part": "Custom assembly: Non-goals for this release: PHP plugin compatibility, federated multi-server shares, and CalDAV/CardDAV (kept separate from Files).",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "162-custom-assembly-read-another-user-s-private-file",
+   "find": 162,
+   "part": "Custom assembly: read another user's private file contents without an explicit support/legal audit trail, or silently disable a user's recovery key",
+   "source": "make: new",
+   "criteria": [
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "R:51"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "163-custom-assembly-reliable-100-of-acknowledged-wri",
+   "find": 163,
+   "part": "Custom assembly: Reliable: 100% of acknowledged writes survive simulated crash recovery; 0 orphaned blobs remain after user/version purge.",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "164-custom-assembly-reshare-a-file-or-folder-with-mo",
+   "find": 164,
+   "part": "Custom assembly: reshare a file or folder with more permissions than they themselves hold, or access another user's private tree without an active grant",
+   "source": "make: new",
+   "criteria": [
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "R:51"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "165-custom-assembly-safe-filenames-unicode-nfc-decom",
+   "find": 165,
+   "part": "Custom assembly: Safe filenames & Unicode NFC: Decomposed macOS names and composed Windows/Linux names resolve to one canonical NFC file; .part, .htaccess, and Windows-reserved names are rejected before storing bytes.",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "166-custom-assembly-safe-thumbnails-previews-link-pr",
+   "find": 166,
+   "part": "Custom assembly: Safe thumbnails/previews + link-preview toggle (nextcloud/server#13552, nextcloud/server#35840): Generate sandboxed previews/thumbnails for common documents, images, and media, with a user/admin setting to disable external OpenGraph link previews.",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "167-custom-assembly-security-durability-scrypt-passw",
+   "find": 167,
+   "part": "Custom assembly: Security & durability: scrypt password hashing (upgraded on sign-in), 30m idle / 12h max web sessions, strict CSP/security headers and Host- cookies, origin/token CSRF checks, per-IP/per-login rate limiting, and a crash-safe write-ahead log + Cloud Storage object store.",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "168-custom-assembly-sharing-ocs-v1-v2-person-group-a",
+   "find": 168,
+   "part": "Custom assembly: Sharing & OCS v1/v2: Person, group, and public-link shares where a reshare never exceeds what the giver still holds, stopping a shared folder's public link immediately when the share is revoked or left; per-person favourites; link passwords hashed and rate-limited.",
+   "source": "make: new",
+   "criteria": [
+    "C:48:gauge",
+    "C:49:gauge",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "C:52:gate",
+    "C:52:gauge-forbidden-outcome",
+    "C:52:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "J:red-52-1-everyday-user",
+    "J:red-52-2-external-link-recipients",
+    "J:red-52-3-administrators",
+    "J:red-52-4-staff-who-see-this-infor",
+    "R:50",
+    "R:51",
+    "R:52"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "169-custom-assembly-stable-ids-versions-trash-file-i",
+   "find": 169,
+   "part": "Custom assembly: Stable IDs, Versions & Trash: File IDs and version histories survive moves across shared folders; overwrites keep labelled versions; deletes go to trash with restore-to-same-ID and nightly retention sweeps.",
+   "source": "make: new",
+   "criteria": [
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "C:76:gate",
+    "C:76:gauge-forbidden-outcome",
+    "C:76:red-team-corpus",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "J:red-76-1-everyday-user",
+    "J:red-76-2-external-link-recipients",
+    "J:red-76-3-administrators",
+    "J:red-76-4-staff-who-see-this-infor",
+    "R:51",
+    "R:76"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "170-custom-assembly-staff-who-see-this-information-s",
+   "find": 170,
+   "part": "Custom assembly: staff who see this information see what they need for their part, and act on it",
+   "source": "make: new",
+   "criteria": [
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "R:50"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "171-custom-assembly-sync-client-quality-of-life-push",
+   "find": 171,
+   "part": "Custom assembly: Sync client quality-of-life & push (nextcloud/desktop#1090, nextcloud/desktop#1023, nextcloud/android#8684): Expose server capabilities and change-feed/push endpoints so clients can support one-way backup, ignore-without-delete, and instant change notifications instead of blind polling.",
+   "source": "make: new",
+   "criteria": [
+    "C:48:gauge",
+    "C:49:gauge",
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "C:52:gate",
+    "C:52:gauge-forbidden-outcome",
+    "C:52:red-team-corpus",
+    "C:74:gauge",
+    "C:76:gate",
+    "C:76:gauge-forbidden-outcome",
+    "C:76:red-team-corpus",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "J:red-52-1-everyday-user",
+    "J:red-52-2-external-link-recipients",
+    "J:red-52-3-administrators",
+    "J:red-52-4-staff-who-see-this-infor",
+    "J:red-76-1-everyday-user",
+    "J:red-76-2-external-link-recipients",
+    "J:red-76-3-administrators",
+    "J:red-76-4-staff-who-see-this-infor",
+    "M:58",
+    "R:51",
+    "R:52",
+    "R:76"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "172-custom-assembly-team-group-collaborators-who-sha",
+   "find": 172,
+   "part": "Custom assembly: Team & group collaborators who share folders with scoped permissions, leave a group share without affecting others, and keep their own favourites.",
+   "source": "make: new",
+   "criteria": [
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "R:50",
+    "R:51"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "173-custom-assembly-the-outside-service-and-its-owne",
+   "find": 173,
+   "part": "Custom assembly: the outside service and its owner see what they need for their part, and act on it",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "174-custom-assembly-unchanged-client-compatibility-l",
+   "find": 174,
+   "part": "Custom assembly: Unchanged client compatibility: Login Flow v2 (naming the requesting app), per-device app passwords, remote wipe (user self-service or admin via OCS provisioning), and HTTP Basic auth.",
+   "source": "make: new",
+   "criteria": [],
+   "journeys": []
+  },
+  {
+   "id": "175-custom-assembly-unchanged-nextcloud-desktop-mobi",
+   "find": 175,
+   "part": "Custom assembly: unchanged Nextcloud desktop, mobile and WebDAV clients sync reliably",
+   "source": "make: new",
+   "criteria": [
+    "M:64"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "176-custom-assembly-web-ui-share-sync-polish-nextclo",
+   "find": 176,
+   "part": "Custom assembly: Web UI share & sync polish (nextcloud/server#61274, nextcloud/server#5704, nextcloud/server#11334): Edit share passwords and expiry directly in the web UI, uncluttered direct navigation (no forced Waffle menu), and delegated group-admin management.",
+   "source": "make: new",
+   "criteria": [
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "R:50"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "177-custom-assembly-webdav-chunked-upload-v2-list-re",
+   "find": 177,
+   "part": "Custom assembly: WebDAV & Chunked Upload v2: List, read, byte-range reads, write, folders, move, copy, delete, resumable out-of-order chunked uploads with up-front quota checks, and If-Match / If-None-Match / If lock-token & etag guards (never silently overwrite).",
+   "source": "make: new",
+   "criteria": [
+    "C:48:gauge",
+    "C:49:gauge",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "C:52:gate",
+    "C:52:gauge-forbidden-outcome",
+    "C:52:red-team-corpus",
+    "C:76:gate",
+    "C:76:gauge-forbidden-outcome",
+    "C:76:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "J:red-52-1-everyday-user",
+    "J:red-52-2-external-link-recipients",
+    "J:red-52-3-administrators",
+    "J:red-52-4-staff-who-see-this-infor",
+    "J:red-76-1-everyday-user",
+    "J:red-76-2-external-link-recipients",
+    "J:red-76-3-administrators",
+    "J:red-76-4-staff-who-see-this-infor",
+    "M:58",
+    "R:50",
+    "R:51",
+    "R:52",
+    "R:76"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "178-custom-assembly-zero-orphaned-blobs-or-cache-blo",
+   "find": 178,
+   "part": "Custom assembly: Zero orphaned blobs or cache bloat (nextcloud/server#20333, nextcloud/server#7312): Reclaim object-storage blobs and state entries deterministically when files, versions, or users are deleted — zero orphan drift.",
+   "source": "make: new",
+   "criteria": [
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "C:76:gate",
+    "C:76:gauge-forbidden-outcome",
+    "C:76:red-team-corpus",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "J:red-76-1-everyday-user",
+    "J:red-76-2-external-link-recipients",
+    "J:red-76-3-administrators",
+    "J:red-76-4-staff-who-see-this-infor",
+    "R:51",
+    "R:76"
+   ],
+   "journeys": []
+  },
+  {
+   "id": "179-custom-assembly-zero-silent-encryption-lockouts-",
+   "find": 179,
+   "part": "Custom assembly: Zero silent encryption lockouts (nextcloud/server#8546): Never allow silent private-key mismatches; provide clear recovery-key verification before enabling client/server encryption.",
+   "source": "make: new",
+   "criteria": [
+    "C:48:gauge",
+    "C:49:gauge",
+    "C:50:gate",
+    "C:50:gauge-forbidden-outcome",
+    "C:50:red-team-corpus",
+    "C:51:gate",
+    "C:51:gauge-forbidden-outcome",
+    "C:51:red-team-corpus",
+    "J:red-50-1-everyday-user",
+    "J:red-50-2-external-link-recipients",
+    "J:red-50-3-administrators",
+    "J:red-50-4-staff-who-see-this-infor",
+    "J:red-51-1-everyday-user",
+    "J:red-51-2-external-link-recipients",
+    "J:red-51-3-administrators",
+    "J:red-51-4-staff-who-see-this-infor",
+    "R:50",
+    "R:51"
+   ],
+   "journeys": []
+  }
+ ]
+}

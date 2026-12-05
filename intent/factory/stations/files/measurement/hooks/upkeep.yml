@@ -1,0 +1,19 @@
+# Installed by the product, byte for byte, as .github/workflows/zthr-upkeep.yml. Locked by the measurement setup.
+name: zthr-upkeep
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * *"
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: The measurement setup is what was locked
+        run: node measurement/acceptance/run.ts
+      - name: Product acceptance, strict (pending is not a pass)
+        run: ACCEPTANCE=strict node --test measurement/acceptance/product.test.ts
