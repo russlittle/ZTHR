@@ -1,0 +1,46 @@
+{
+  "family": "gemini",
+  "problem": "Nextcloud deployments require heavy PHP/DB maintenance and leave long-requested features (delta sync, checksums, upload-date sorting, CORS WebDAV, tag sync, orphan cleanup) on the backlog",
+  "why": "unchanged Nextcloud clients get fast, serverless Cloud Run/Cloud Storage sync with zero lost files and community-requested quality-of-life features",
+  "outcomes": [
+    "unchanged Nextcloud desktop, mobile and WebDAV clients sync reliably",
+    "delta-sync, checksums, mtime preservation, upload-date sorting, tags, CORS WebDAV and safe previews work out of the box",
+    "deleted files, versions and users leave zero orphaned storage blobs"
+  ],
+  "people": [
+    {
+      "name": "everyday users",
+      "side": "primary"
+    },
+    {
+      "name": "team collaborators",
+      "side": "primary"
+    },
+    {
+      "name": "external link recipients",
+      "side": "other"
+    },
+    {
+      "name": "administrators",
+      "side": "other"
+    }
+  ],
+  "measures": [
+    {
+      "text": "root etag no-change check",
+      "tolerance": "within 5 ms"
+    },
+    {
+      "text": "orphaned blobs after purge",
+      "tolerance": "at most zero"
+    }
+  ],
+  "constraints": [
+    "never: lose acknowledged writes on crash",
+    "never: allow a reshare to exceed the giver's remaining permissions"
+  ],
+  "nonGoals": [
+    "PHP plugin compatibility",
+    "federated multi-server shares"
+  ]
+}

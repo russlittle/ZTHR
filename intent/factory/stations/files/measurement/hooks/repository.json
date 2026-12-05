@@ -1,0 +1,45 @@
+{
+ "hooks": [
+  {
+   "on": "every change to product code",
+   "run": [
+    "node measurement/acceptance/run.ts (the setup is what was locked)",
+    "ACCEPTANCE=strict node --test measurement/acceptance/parts/<id>.test.ts for each part whose files changed, and every journey that traces to it"
+   ],
+   "then": "regenerate and re-stamp every doc and lesson whose stamps name a changed file; update as-built/manifest.json"
+  },
+  {
+   "on": "a library block the product uses changes",
+   "run": [
+    "the block criteria of every part that uses it"
+   ],
+   "then": "a block used as is must match its locked test file; a stricter block test is a new setup, issued as Class II"
+  },
+  {
+   "on": "a new revision of the intent is released",
+   "run": [
+    "the station, on the new release"
+   ],
+   "then": "the new setup supersedes this one; criteria added, changed or removed follow the change notice"
+  },
+  {
+   "on": "every night",
+   "run": [
+    "ACCEPTANCE=strict node --test measurement/acceptance/product.test.ts"
+   ],
+   "then": "a red result is a stop of the line, never a warning"
+  },
+  {
+   "on": "in use",
+   "run": [
+    "the reports and monitors named by the in-use criteria"
+   ],
+   "then": "a monitor that fires is an incident on what must never happen"
+  }
+ ],
+ "never": [
+  "edit anything under measurement/",
+  "edit tests/journeys/ from a part order",
+  "replace a stamp without regenerating the doc it stamps"
+ ]
+}

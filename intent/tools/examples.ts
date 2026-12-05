@@ -30,7 +30,7 @@ interface Rev {
 }
 
 export function gather(): string {
-  const read = (slug: string, f: string) => readFileSync(join(DIR, slug, f), 'utf8');
+  const read = (slug: string, f: string) => readFileSync(join(DIR, slug, f), 'utf8').replaceAll('\r\n', '\n');
   const json = (slug: string, f: string) => JSON.parse(read(slug, f)) as unknown;
   const slugs = readdirSync(DIR).filter((d) => statSync(join(DIR, d)).isDirectory() && existsSync(join(DIR, d, 'meta.json')));
   const all = slugs.map((slug) => {

@@ -44,7 +44,9 @@ async function main() {
   const { objects, persist } = await stores();
   const state = await State.open(persist);
   const maxChunk = env['FILES_MAX_CHUNK'] ? quotaBytes(env['FILES_MAX_CHUNK']) : null;
-  const files = new Files(state, objects, { defaultQuota: env['FILES_QUOTA'] ? quotaBytes(env['FILES_QUOTA']) : null, ...(maxChunk ? { maxChunk } : {}) });
+  const zipDownloads = env['FILES_DISABLE_ZIP'] ? !['1', 'true', 'yes'].includes(env['FILES_DISABLE_ZIP'].toLowerCase()) : true;
+  const corsOrigins = env['FILES_CORS_ORIGINS'] ? env['FILES_CORS_ORIGINS'].split(',').map((s) => s.trim()).filter(Boolean) : [];
+  const files = new Files(state, objects, { defaultQuota: env['FILES_QUOTA'] ? quotaBytes(env['FILES_QUOTA']) : null, zipDownloads, ...(maxChunk ? { maxChunk } : {}) });
   if (!files.people().length) {
     const id = env['FILES_ADMIN'];
     const pw = env['FILES_ADMIN_PASSWORD'];
@@ -54,7 +56,7 @@ async function main() {
     log({ severity: 'NOTICE', message: `created the first admin, ${id}` });
   }
   const port = Number(env['PORT'] ?? 8080);
-  const server = await serve(files, port, { ...(env['FILES_ORIGIN'] ? { origin: env['FILES_ORIGIN'] } : {}), proxyHops: Number(env['FILES_PROXY_HOPS'] ?? 0) || 0, log });
+  const server = await serve(files, port, { ...(env['FILES_ORIGIN'] ? { origin: env['FILES_ORIGIN'] } : {}), ...(corsOrigins.length ? { corsOrigins } : {}), proxyHops: Number(env['FILES_PROXY_HOPS'] ?? 0) || 0, log });
   log({ severity: 'NOTICE', message: `Files listening on ${port}`, store: env['FILES_STORE'] ?? 'disk' });
   const sweep = setInterval(async () => {
     try {

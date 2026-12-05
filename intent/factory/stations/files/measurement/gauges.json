@@ -1,0 +1,185 @@
+{
+ "schema": "zthr-gauges/1",
+ "gauges": [
+  {
+   "balloon": 58,
+   "measure": "root etag no-change check",
+   "tolerance": "within 5 ms",
+   "range": {
+    "kind": "time",
+    "maxMs": 5
+   },
+   "confidence": "provisional",
+   "mark": null,
+   "ratchet": {
+    "metric": "root etag no-change check (ms, at most)",
+    "direction": "down",
+    "floor": 5
+   },
+   "criterion": "M:58",
+   "judged": "before release"
+  },
+  {
+   "balloon": 59,
+   "measure": "orphaned blobs after purge",
+   "tolerance": "at most zero",
+   "range": {
+    "kind": "count",
+    "max": 0
+   },
+   "confidence": "provisional",
+   "mark": null,
+   "ratchet": {
+    "metric": "orphaned blobs after purge (count, at most)",
+    "direction": "down",
+    "floor": 0
+   },
+   "criterion": "M:59",
+   "judged": "in use"
+  },
+  {
+   "balloon": 60,
+   "measure": "visible response to every tap",
+   "tolerance": "within 100 milliseconds",
+   "range": {
+    "kind": "time",
+    "maxMs": 100
+   },
+   "confidence": "provisional",
+   "mark": null,
+   "ratchet": {
+    "metric": "visible response to every tap (ms, at most)",
+    "direction": "down",
+    "floor": 100
+   },
+   "criterion": "M:60",
+   "judged": "before release"
+  },
+  {
+   "balloon": 61,
+   "measure": "each screen ready",
+   "tolerance": "within 1 second on a mid-range phone",
+   "range": {
+    "kind": "time",
+    "maxMs": 1000
+   },
+   "confidence": "provisional",
+   "mark": null,
+   "ratchet": {
+    "metric": "each screen ready (ms, at most)",
+    "direction": "down",
+    "floor": 1000
+   },
+   "criterion": "M:61",
+   "judged": "before release"
+  },
+  {
+   "balloon": 62,
+   "measure": "a first-time person finishes the main task without help",
+   "tolerance": "nine in ten people",
+   "range": {
+    "kind": "rate",
+    "min": 0.9
+   },
+   "confidence": "provisional",
+   "mark": null,
+   "ratchet": {
+    "metric": "a first-time person finishes the main task without help (% of runs, at least)",
+    "direction": "up",
+    "floor": 90
+   },
+   "criterion": "M:62",
+   "judged": "in use"
+  },
+  {
+   "balloon": 63,
+   "measure": "works on a screen 320 pixels wide",
+   "tolerance": "no sideways scrolling",
+   "range": {
+    "kind": "rate",
+    "min": 1
+   },
+   "confidence": "provisional",
+   "mark": null,
+   "ratchet": {
+    "metric": "works on a screen 320 pixels wide (% of runs, at least)",
+    "direction": "up",
+    "floor": 100
+   },
+   "criterion": "M:63",
+   "judged": "in use"
+  },
+  {
+   "balloon": 64,
+   "measure": "usable on a slow connection",
+   "tolerance": "first screen within 3 seconds",
+   "range": {
+    "kind": "time",
+    "maxMs": 3000
+   },
+   "confidence": "provisional",
+   "mark": null,
+   "ratchet": {
+    "metric": "usable on a slow connection (ms, at most)",
+    "direction": "down",
+    "floor": 3000
+   },
+   "criterion": "M:64",
+   "judged": "before release"
+  },
+  {
+   "balloon": 65,
+   "measure": "Achieved in use: unchanged Nextcloud desktop, mobile and WebDAV clients sync reliably",
+   "tolerance": "every one",
+   "range": {
+    "kind": "rate",
+    "min": 1
+   },
+   "confidence": "firm",
+   "mark": null,
+   "ratchet": {
+    "metric": "Achieved in use: unchanged Nextcloud desktop, mobile and WebDAV clients sync reliably (% of runs, at least)",
+    "direction": "up",
+    "floor": 100
+   },
+   "criterion": "M:65",
+   "judged": "in use"
+  },
+  {
+   "balloon": 66,
+   "measure": "Achieved in use: delta-sync, checksums, mtime preservation, upload-date sorting, tags, CORS WebDAV and safe previews work out of the box",
+   "tolerance": "nine in ten people",
+   "range": {
+    "kind": "rate",
+    "min": 0.9
+   },
+   "confidence": "firm",
+   "mark": null,
+   "ratchet": {
+    "metric": "Achieved in use: delta-sync, checksums, mtime preservation, upload-date sorting, tags, CORS WebDAV and safe previews work out of the box (% of runs, at least)",
+    "direction": "up",
+    "floor": 90
+   },
+   "criterion": "M:66",
+   "judged": "in use"
+  },
+  {
+   "balloon": 67,
+   "measure": "Achieved in use: deleted files, versions and users leave zero orphaned storage blobs",
+   "tolerance": "every one",
+   "range": {
+    "kind": "rate",
+    "min": 1
+   },
+   "confidence": "firm",
+   "mark": null,
+   "ratchet": {
+    "metric": "Achieved in use: deleted files, versions and users leave zero orphaned storage blobs (% of runs, at least)",
+    "direction": "up",
+    "floor": 100
+   },
+   "criterion": "M:67",
+   "judged": "in use"
+  }
+ ]
+}

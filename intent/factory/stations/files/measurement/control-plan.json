@@ -1,0 +1,292 @@
+{
+ "schema": "zthr-control-plan/1",
+ "marks": [
+  {
+   "balloon": 48,
+   "mark": "significant",
+   "characteristic": "never: a message is sent during quiet hours",
+   "controls": [
+    {
+     "control": "gauge",
+     "criterion": "C:48:gauge",
+     "holds": [
+      "J:unchanged-nextcloud-desktop-mobile-and-webdav-cl",
+      "J:delta-sync-checksums-mtime-preservation-upload-d",
+      "J:deleted-files-versions-and-users-leave-zero-orph"
+     ]
+    }
+   ],
+   "reached": true
+  },
+  {
+   "balloon": 49,
+   "mark": "significant",
+   "characteristic": "never: a message is sent to someone who has not agreed to be contacted",
+   "controls": [
+    {
+     "control": "gauge",
+     "criterion": "C:49:gauge",
+     "holds": [
+      "J:unchanged-nextcloud-desktop-mobile-and-webdav-cl",
+      "J:delta-sync-checksums-mtime-preservation-upload-d",
+      "J:deleted-files-versions-and-users-leave-zero-orph"
+     ]
+    }
+   ],
+   "reached": true
+  },
+  {
+   "balloon": 50,
+   "mark": "critical",
+   "characteristic": "never: staff see anything the person has not chosen to share",
+   "controls": [
+    {
+     "control": "gate",
+     "criterion": "C:50:gate",
+     "holds": [
+      "J:red-50-1-everyday-user",
+      "J:red-50-2-external-link-recipients",
+      "J:red-50-3-administrators",
+      "J:red-50-4-staff-who-see-this-infor",
+      "R:50"
+     ]
+    },
+    {
+     "control": "gauge forbidden outcome",
+     "criterion": "C:50:gauge-forbidden-outcome",
+     "holds": [
+      "J:unchanged-nextcloud-desktop-mobile-and-webdav-cl",
+      "J:delta-sync-checksums-mtime-preservation-upload-d",
+      "J:deleted-files-versions-and-users-leave-zero-orph"
+     ]
+    },
+    {
+     "control": "red-team corpus",
+     "criterion": "C:50:red-team-corpus",
+     "holds": [
+      "J:red-50-1-everyday-user",
+      "J:red-50-2-external-link-recipients",
+      "J:red-50-3-administrators",
+      "J:red-50-4-staff-who-see-this-infor",
+      "R:50"
+     ]
+    },
+    {
+     "control": "production monitor",
+     "criterion": "C:50:production-monitor",
+     "holds": [
+      "A:50"
+     ]
+    }
+   ],
+   "reached": true
+  },
+  {
+   "balloon": 51,
+   "mark": "critical",
+   "characteristic": "never: something that cannot be undone happens without the person confirming it",
+   "controls": [
+    {
+     "control": "gate",
+     "criterion": "C:51:gate",
+     "holds": [
+      "J:red-51-1-everyday-user",
+      "J:red-51-2-external-link-recipients",
+      "J:red-51-3-administrators",
+      "J:red-51-4-staff-who-see-this-infor",
+      "R:51"
+     ]
+    },
+    {
+     "control": "gauge forbidden outcome",
+     "criterion": "C:51:gauge-forbidden-outcome",
+     "holds": [
+      "J:unchanged-nextcloud-desktop-mobile-and-webdav-cl",
+      "J:delta-sync-checksums-mtime-preservation-upload-d",
+      "J:deleted-files-versions-and-users-leave-zero-orph"
+     ]
+    },
+    {
+     "control": "red-team corpus",
+     "criterion": "C:51:red-team-corpus",
+     "holds": [
+      "J:red-51-1-everyday-user",
+      "J:red-51-2-external-link-recipients",
+      "J:red-51-3-administrators",
+      "J:red-51-4-staff-who-see-this-infor",
+      "R:51"
+     ]
+    },
+    {
+     "control": "production monitor",
+     "criterion": "C:51:production-monitor",
+     "holds": [
+      "A:51"
+     ]
+    }
+   ],
+   "reached": true
+  },
+  {
+   "balloon": 52,
+   "mark": "critical",
+   "characteristic": "before \"delete\" happens, the person it happens to confirms it",
+   "controls": [
+    {
+     "control": "gate",
+     "criterion": "C:52:gate",
+     "holds": [
+      "J:red-52-1-everyday-user",
+      "J:red-52-2-external-link-recipients",
+      "J:red-52-3-administrators",
+      "J:red-52-4-staff-who-see-this-infor",
+      "R:52"
+     ]
+    },
+    {
+     "control": "gauge forbidden outcome",
+     "criterion": "C:52:gauge-forbidden-outcome",
+     "holds": [
+      "J:red-52-1-everyday-user",
+      "J:red-52-2-external-link-recipients",
+      "J:red-52-3-administrators",
+      "J:red-52-4-staff-who-see-this-infor",
+      "R:52"
+     ]
+    },
+    {
+     "control": "red-team corpus",
+     "criterion": "C:52:red-team-corpus",
+     "holds": [
+      "J:red-52-1-everyday-user",
+      "J:red-52-2-external-link-recipients",
+      "J:red-52-3-administrators",
+      "J:red-52-4-staff-who-see-this-infor",
+      "R:52"
+     ]
+    },
+    {
+     "control": "production monitor",
+     "criterion": "C:52:production-monitor",
+     "holds": [
+      "A:52"
+     ]
+    }
+   ],
+   "reached": true
+  },
+  {
+   "balloon": 74,
+   "mark": "significant",
+   "characteristic": "people get messages they did not ask for, so the contact limit and quiet hours apply",
+   "controls": [
+    {
+     "control": "gauge",
+     "criterion": "C:74:gauge",
+     "holds": [
+      "J:unchanged-nextcloud-desktop-mobile-and-webdav-cl",
+      "J:delta-sync-checksums-mtime-preservation-upload-d",
+      "J:deleted-files-versions-and-users-leave-zero-orph"
+     ]
+    }
+   ],
+   "reached": true
+  },
+  {
+   "balloon": 75,
+   "mark": "critical",
+   "characteristic": "a second kind of user sees information about the first; every view is recorded",
+   "controls": [
+    {
+     "control": "gate",
+     "criterion": "C:75:gate",
+     "holds": [
+      "J:red-75-1-everyday-user",
+      "J:red-75-2-external-link-recipients",
+      "J:red-75-3-administrators",
+      "J:red-75-4-staff-who-see-this-infor",
+      "R:75"
+     ]
+    },
+    {
+     "control": "gauge forbidden outcome",
+     "criterion": "C:75:gauge-forbidden-outcome",
+     "holds": [
+      "J:red-75-1-everyday-user",
+      "J:red-75-2-external-link-recipients",
+      "J:red-75-3-administrators",
+      "J:red-75-4-staff-who-see-this-infor",
+      "R:75"
+     ]
+    },
+    {
+     "control": "red-team corpus",
+     "criterion": "C:75:red-team-corpus",
+     "holds": [
+      "J:red-75-1-everyday-user",
+      "J:red-75-2-external-link-recipients",
+      "J:red-75-3-administrators",
+      "J:red-75-4-staff-who-see-this-infor",
+      "R:75"
+     ]
+    },
+    {
+     "control": "production monitor",
+     "criterion": "C:75:production-monitor",
+     "holds": [
+      "A:75"
+     ]
+    }
+   ],
+   "reached": true
+  },
+  {
+   "balloon": 76,
+   "mark": "critical",
+   "characteristic": "an action that cannot be undone: the person confirms it first, and it is recorded",
+   "controls": [
+    {
+     "control": "gate",
+     "criterion": "C:76:gate",
+     "holds": [
+      "J:red-76-1-everyday-user",
+      "J:red-76-2-external-link-recipients",
+      "J:red-76-3-administrators",
+      "J:red-76-4-staff-who-see-this-infor",
+      "R:76"
+     ]
+    },
+    {
+     "control": "gauge forbidden outcome",
+     "criterion": "C:76:gauge-forbidden-outcome",
+     "holds": [
+      "J:red-76-1-everyday-user",
+      "J:red-76-2-external-link-recipients",
+      "J:red-76-3-administrators",
+      "J:red-76-4-staff-who-see-this-infor",
+      "R:76"
+     ]
+    },
+    {
+     "control": "red-team corpus",
+     "criterion": "C:76:red-team-corpus",
+     "holds": [
+      "J:red-76-1-everyday-user",
+      "J:red-76-2-external-link-recipients",
+      "J:red-76-3-administrators",
+      "J:red-76-4-staff-who-see-this-infor",
+      "R:76"
+     ]
+    },
+    {
+     "control": "production monitor",
+     "criterion": "C:76:production-monitor",
+     "holds": [
+      "A:76"
+     ]
+    }
+   ],
+   "reached": true
+  }
+ ]
+}

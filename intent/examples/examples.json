@@ -564,6 +564,121 @@
         "text": "// The rooms and bookings the library already keeps, brought in as provided.\n\nmodel Room {\n  id       Int       @id @default(autoincrement())\n  name     String    @unique\n  capacity Int\n  bookings Booking[]\n}\n\nmodel Booking {\n  id      Int      @id @default(autoincrement())\n  room    Room     @relation(fields: [roomId], references: [id])\n  roomId  Int\n  start   DateTime\n  end     DateTime\n  status  String\n  groupName String\n}\n"
       },
       "revisions": []
+    },
+    {
+      "slug": "files",
+      "meta": {
+        "order": 7,
+        "product": "Files — Nextcloud-compatible cloud files (example)",
+        "summary": "Clean-room Nextcloud-compatible file server on Cloud Run & Cloud Storage, combining the existing Files implementation with the highest-voted Nextcloud community backlog features.",
+        "state": "questions",
+        "line": {
+          "name": "Personal & team cloud storage",
+          "serves": "people, teams and organizations who want Nextcloud desktop, mobile and WebDAV sync without PHP or server upkeep",
+          "end": "every file syncs fast, never gets lost or orphaned, and costs near zero when idle"
+        },
+        "holder": {
+          "name": "Alex Rivera (an example)",
+          "role": "Product owner"
+        }
+      },
+      "words": "# Files — Nextcloud-Compatible Cloud Files\n\n## The end in mind\n\nUnchanged Nextcloud desktop, mobile, and WebDAV apps connect and sync reliably against a serverless, scale-to-zero Cloud Run and Cloud Storage backend, while delivering the everyday speed, safety, and quality-of-life features Nextcloud users have asked for on the backlog for years.\n\n## Who uses it\n\n- **Everyday users** (web browser, phone, desktop) who upload, browse, organize, preview, tag, version, restore, and share files.\n- **Team & group collaborators** who share folders with scoped permissions, leave a group share without affecting others, and keep their own favourites.\n- **External recipients** who open password-protected, expiring public share links.\n- **Desktop & mobile sync clients** (unchanged Nextcloud Desktop, Android, iOS, and third-party WebDAV apps) plus **browser WebDAV tools** (via configurable CORS).\n- **Administrators & group admins** who manage users, quotas, delegated groups, storage cleanup, and security policies.\n\n## What is already built (existing Files foundation)\n\n- **Unchanged client compatibility:** Login Flow v2 (naming the requesting app), per-device app passwords, remote wipe (user self-service or admin via OCS provisioning), and HTTP Basic auth.\n- **WebDAV & Chunked Upload v2:** List, read, byte-range reads, write, folders, move, copy, delete, resumable out-of-order chunked uploads with up-front quota checks, and `If-Match` / `If-None-Match` / `If` lock-token & etag guards (never silently overwrite).\n- **Safe filenames & Unicode NFC:** Decomposed macOS names and composed Windows/Linux names resolve to one canonical NFC file; `.part`, `.htaccess`, and Windows-reserved names are rejected before storing bytes.\n- **Stable IDs, Versions & Trash:** File IDs and version histories survive moves across shared folders; overwrites keep labelled versions; deletes go to trash with restore-to-same-ID and nightly retention sweeps.\n- **Sharing & OCS v1/v2:** Person, group, and public-link shares where a reshare never exceeds what the giver still holds, stopping a shared folder's public link immediately when the share is revoked or left; per-person favourites; link passwords hashed and rate-limited.\n- **Security & durability:** scrypt password hashing (upgraded on sign-in), 30m idle / 12h max web sessions, strict CSP/security headers and `__Host-` cookies, origin/token CSRF checks, per-IP/per-login rate limiting, and a crash-safe write-ahead log + Cloud Storage object store.\n\n## Community-requested features to win hearts & minds (from Nextcloud backlog)\n\n- **Delta-sync / byte-range differential sync (`server#417`):** Sync only changed byte ranges on large files instead of re-uploading whole files.\n- **End-to-end file checksums (`server#11138`):** Compute and return `SHA-256` / `MD5` checksums on every upload, compose, and download so clients can verify integrity.\n- **Consistent `mtime` preservation (`server#15192`):** Preserve original last-modified timestamps accurately across copies, moves, and restores.\n- **Display & sort by Upload Date (`server#22278`):** Track both `uploadedAt` and `mtime`, display upload date in the web UI, and allow sorting by either.\n- **Configurable Cross-Origin WebDAV / CORS (`server#3131`):** Allow admins to enable safe, origin-scoped CORS headers for browser-based WebDAV clients (Obsidian, Zotero, web editors).\n- **Tags, tag search, tag-based shares & tag sync (`server#1291`, `desktop#206`, `android#548`):** Tag files, filter/search by tag, share by tag, and expose tags over WebDAV so desktop and mobile clients sync them.\n- **Safe thumbnails/previews + link-preview toggle (`server#13552`, `server#35840`):** Generate sandboxed previews/thumbnails for common documents, images, and media, with a user/admin setting to disable external OpenGraph link previews.\n- **Folder-as-ZIP streaming download + admin toggle (`server#33730`):** Stream folders as ZIP archives without buffering whole trees in memory, with an admin toggle and max-size cap.\n- **Scoped app tokens & app-data cleanup (`server#26233`, `server#5539`):** Issue folder-scoped or read-only app passwords/OAuth tokens and let users/admins inspect and purge orphaned app data.\n- **Clean login-name rename (`server#5488`):** Rename a user's login name cleanly without breaking file IDs, shares, or sync clients.\n- **Zero orphaned blobs or cache bloat (`server#20333`, `server#7312`):** Reclaim object-storage blobs and state entries deterministically when files, versions, or users are deleted — zero orphan drift.\n- **Web UI share & sync polish (`server#61274`, `server#5704`, `server#11334`):** Edit share passwords and expiry directly in the web UI, uncluttered direct navigation (no forced Waffle menu), and delegated group-admin management.\n- **Sync client quality-of-life & push (`desktop#1090`, `desktop#1023`, `android#8684`):** Expose server capabilities and change-feed/push endpoints so clients can support one-way backup, ignore-without-delete, and instant change notifications instead of blind polling.\n- **Zero silent encryption lockouts (`server#8546`):** Never allow silent private-key mismatches; provide clear recovery-key verification before enabling client/server encryption.\n\n## The information\n\n- A **Person** has an immutable internal ID, a mutable `loginName`, display name, scrypt password hash, quota (counting active files, versions, and trash), admin/group-admin roles, disabled flag, and per-person favourites.\n- A **Node** (file or folder) has a stable numeric ID, parent, NFC-normalized name, `kind`, `size`, `etag` (propagating to ancestors), `uploadedAt`, `mtime`, object blob key, checksums (`SHA-256`, `MD5`), and `tags`.\n- A **Grant** (person, group, tag, or public link) records permissions (`read`, `update`, `create`, `delete`, `share`), expiry, optional hashed link password, and members who left.\n- A **Device** records app name, scoped permissions, hashed app password, last-used timestamp, and remote-wipe state.\n- A **Version** and **Trashed** entry track blob keys, sizes, labels, and retention deadlines so deletions always reclaim storage.\n\n## Constraints & non-goals\n\n- **Never** lose acknowledged writes on crash, **never** leave orphaned storage blobs after retention purge, and **never** allow a reshare to exceed the giver's remaining permissions.\n- **Never** auto-enable unrequested external network calls (like OpenGraph link previews) without explicit consent.\n- **Non-goals for this release:** PHP plugin compatibility, federated multi-server shares, and CalDAV/CardDAV (kept separate from Files).\n\n## Measures\n\n- **Snappy:** Checking that nothing changed returns in under 5 ms via root `etag`; listing 100 folders completes in under 500 ms.\n- **Reliable:** 100% of acknowledged writes survive simulated crash recovery; 0 orphaned blobs remain after user/version purge.\n- **Compatible:** Every WebDAV/OCS request matches the Nextcloud 32 oracle contract without breaking existing desktop/mobile sync clients.\n",
+      "readings": [
+        {
+          "family": "sample-a",
+          "problem": "Nextcloud deployments require heavy PHP/DB maintenance and leave long-requested features (delta sync, checksums, upload-date sorting, CORS WebDAV, tag sync, orphan cleanup) on the backlog",
+          "why": "unchanged Nextcloud clients get fast, serverless Cloud Run/Cloud Storage sync with zero lost files and community-requested quality-of-life features",
+          "outcomes": [
+            "unchanged Nextcloud desktop, mobile and WebDAV clients sync reliably",
+            "delta-sync, checksums, mtime preservation, upload-date sorting, tags, CORS WebDAV and safe previews work out of the box",
+            "deleted files, versions and users leave zero orphaned storage blobs"
+          ],
+          "people": [
+            {
+              "name": "everyday users",
+              "side": "primary"
+            },
+            {
+              "name": "team collaborators",
+              "side": "primary"
+            },
+            {
+              "name": "external link recipients",
+              "side": "other"
+            },
+            {
+              "name": "administrators",
+              "side": "other"
+            }
+          ],
+          "measures": [
+            {
+              "text": "root etag no-change check",
+              "tolerance": "under 5 ms"
+            },
+            {
+              "text": "orphaned blobs after purge",
+              "tolerance": "zero"
+            }
+          ],
+          "constraints": [
+            "never: lose acknowledged writes on crash",
+            "never: allow a reshare to exceed the giver's remaining permissions"
+          ],
+          "nonGoals": [
+            "PHP plugin compatibility",
+            "federated multi-server shares"
+          ]
+        },
+        {
+          "family": "sample-b",
+          "problem": "Nextcloud users wait years for reliable checksums, mtime preservation, scoped app tokens, folder ZIP caps, and clean login-name renames",
+          "why": "every file operation is deterministic, verifiable, and effortless for both end users and admins",
+          "outcomes": [
+            "unchanged Nextcloud desktop, mobile and WebDAV clients sync reliably",
+            "delta-sync, checksums, mtime preservation, upload-date sorting, tags, CORS WebDAV and safe previews work out of the box",
+            "deleted files, versions and users leave zero orphaned storage blobs"
+          ],
+          "people": [
+            {
+              "name": "everyday users",
+              "side": "primary"
+            },
+            {
+              "name": "team collaborators",
+              "side": "primary"
+            },
+            {
+              "name": "external link recipients",
+              "side": "other"
+            },
+            {
+              "name": "administrators",
+              "side": "other"
+            }
+          ],
+          "measures": [
+            {
+              "text": "root etag no-change check",
+              "tolerance": "under 5 ms"
+            },
+            {
+              "text": "orphaned blobs after purge",
+              "tolerance": "zero"
+            }
+          ],
+          "constraints": [
+            "never: lose acknowledged writes on crash",
+            "never: allow a reshare to exceed the giver's remaining permissions"
+          ],
+          "nonGoals": [
+            "PHP plugin compatibility",
+            "federated multi-server shares"
+          ]
+        }
+      ],
+      "answers": {},
+      "revisions": []
     }
   ]
 }

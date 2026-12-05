@@ -66,6 +66,10 @@ export interface Options {
   readonly maxChunk?: number;
   /** How people's login passwords are hashed; by default scrypt at N=2^14, r=8, p=1. */
   readonly passwords?: PasswordHasher;
+  /** Whether folder-as-ZIP downloads are allowed (default true). */
+  readonly zipDownloads?: boolean;
+  /** Maximum total uncompressed bytes allowed in a single folder ZIP download (default 256 MiB). */
+  readonly maxZipBytes?: number;
 }
 
 /**
@@ -103,6 +107,8 @@ export class Files {
   private readonly o: Options;
   /** Bytes each person's old versions and trash take, kept up to date by every change to either. */
   private keptTotals: Map<string, number>;
+  private changeSeq = 0;
+  private changeLog: { readonly seq: number; readonly at: number; readonly owner: string; readonly nodeId: number; readonly path: string; readonly kind: string; readonly etag?: string }[] = [];
 
   constructor(state: State, objects: ObjectStore, o: Options = {}) {
     this.state = state;
@@ -556,8 +562,10 @@ export class Files {
         if (blob.size - (before?.size ?? 0) > free) throw new Insufficient(blob.size - (before?.size ?? 0), free);
         keep = false;
       }
-      const sums = o.checksum?.length ? o.checksum : blob.checksums.filter((c) => c.startsWith('SHA1:') || c.startsWith('MD5:') || c.startsWith('ADLER32:'));
+      const sums = o.checksum?.length ? o.checksum : blob.checksums.filter((c) => c.startsWith('SHA256:') || c.startsWith('SHA1:') || c.startsWith('MD5:') || c.startsWith('ADLER32:'));
       const { node } = await this.tree.put(w.owner, w.path, { size: blob.size, blob: blob.key, ...(o.mtime ? { mtime: o.mtime } : {}), ...(o.mime ? { mime: o.mime } : {}), checksums: sums });
+      this.recordUploaded(node.id, Math.floor(this.now() / 1000));
+      this.recordChange(w.owner, node.id, w.path, before ? 'update' : 'create', node.etag);
       if (before?.blob) {
         if (keep) await this.keepVersion(before, user);
         else await this.objects.delete(before.blob);
@@ -584,7 +592,9 @@ export class Files {
     const w = await this.where(user, path);
     this.need(await this.parentWhere(user, path), CREATE, 'add folders');
     await this.checkLock(w, user, tokens);
-    return this.tree.mkdir(w.owner, w.path);
+    const node = await this.tree.mkdir(w.owner, w.path);
+    this.recordChange(w.owner, node.id, w.path, 'mkdir', node.etag);
+    return node;
   }
 
   /** Deletes to the trash: the item and everything under it can come back until the trash is swept. */
@@ -649,7 +659,10 @@ export class Files {
 
   /** What a move or copy replaced is gone for good: its bytes and its old versions with it. */
   private async discardReplaced(replaced: readonly Node[], owner: string): Promise<void> {
-    for (const n of replaced) if (n.blob) await this.objects.delete(n.blob);
+    for (const n of replaced) {
+      if (n.blob) await this.objects.delete(n.blob);
+      this.clearNodeMeta(n.id);
+    }
     await this.dropVersionsOf(replaced, owner);
   }
 
@@ -833,6 +846,83 @@ export class Files {
     if (node.parent === null) throw new Denied('your whole folder cannot be shared', 400);
     if (i.kind === 'person' && i.to && !this.person(i.to)) throw new NotFound(i.to);
     return this.grants.create({ resource: node.id, resourceKind: node.kind, by: user, giverHas: w.perms, kind: i.kind, ...(i.to ? { to: i.to } : {}), ...(i.permissions !== undefined ? { permissions: i.permissions } : {}), ...(i.password ? { password: i.password } : {}), ...(i.expires !== undefined ? { expires: i.expires } : {}), ...(i.note ? { note: i.note } : {}), ...(i.label ? { label: i.label } : {}) });
+  }
+
+  get zipEnabled(): boolean {
+    return this.o.zipDownloads ?? true;
+  }
+
+  get maxZipBytes(): number {
+    return this.o.maxZipBytes ?? 256 * 1024 * 1024;
+  }
+
+  uploadedAt(nodeId: number): number {
+    return (this.state.doc.uploaded ?? {})[String(nodeId)] ?? 0;
+  }
+
+  private recordUploaded(nodeId: number, ts: number): void {
+    const map = (this.state.doc.uploaded ??= {});
+    map[String(nodeId)] = ts;
+    this.state.mark('uploaded', String(nodeId));
+  }
+
+  private clearNodeMeta(nodeId: number): void {
+    const k = String(nodeId);
+    if (this.state.doc.tags && k in this.state.doc.tags) {
+      delete this.state.doc.tags[k];
+      this.state.mark('tags', k);
+    }
+    if (this.state.doc.uploaded && k in this.state.doc.uploaded) {
+      delete this.state.doc.uploaded[k];
+      this.state.mark('uploaded', k);
+    }
+  }
+
+  tagsOf(nodeId: number): string[] {
+    return [...((this.state.doc.tags ?? {})[String(nodeId)] ?? [])];
+  }
+
+  async setTags(user: string, path: string, rawTags: readonly string[]): Promise<string[]> {
+    const { w, node } = await this.resolve(user, path);
+    if (!node) throw new NotFound(path);
+    this.need(w, UPDATE, 'tag this');
+    const clean = [...new Set(rawTags.map((t) => t.trim().normalize('NFC')).filter(Boolean))].sort();
+    const map = (this.state.doc.tags ??= {});
+    if (clean.length) map[String(node.id)] = clean;
+    else delete map[String(node.id)];
+    this.state.mark('tags', String(node.id));
+    this.recordChange(w.owner, node.id, w.path, 'tags', node.etag);
+    return clean;
+  }
+
+  async searchByTag(user: string, tag: string): Promise<{ path: string; node: Node; tags: string[] }[]> {
+    const want = tag.trim().normalize('NFC').toLowerCase();
+    if (!want) return [];
+    const out: { path: string; node: Node; tags: string[] }[] = [];
+    const walk = async (dir: string): Promise<void> => {
+      for (const k of await this.children(user, dir)) {
+        const p = `${dir === '/' ? '' : dir}/${k.name}`;
+        const ts = this.tagsOf(k.node.id);
+        if (ts.some((t) => t.toLowerCase() === want)) out.push({ path: p, node: k.node, tags: ts });
+        if (k.node.kind === 'folder') await walk(p);
+      }
+    };
+    await walk('/');
+    return out;
+  }
+
+  recordChange(owner: string, nodeId: number, path: string, kind: string, etag?: string): number {
+    const seq = ++this.changeSeq;
+    this.changeLog.push({ seq, at: this.now(), owner, nodeId, path, kind, ...(etag ? { etag } : {}) });
+    if (this.changeLog.length > 5000) this.changeLog.splice(0, this.changeLog.length - 5000);
+    return seq;
+  }
+
+  changesSince(owner: string, since = 0): { seq: number; changes: readonly { seq: number; at: number; nodeId: number; path: string; kind: string; etag?: string }[] } {
+    return {
+      seq: this.changeSeq,
+      changes: this.changeLog.filter((c) => c.seq > since && c.owner === owner).map(({ owner: _o, ...rest }) => rest),
+    };
   }
 
   /** Refuses a login password the policy does not accept, saying why in the block's words. */

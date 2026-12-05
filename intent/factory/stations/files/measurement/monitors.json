@@ -1,0 +1,50 @@
+{
+ "schema": "zthr-monitors/1",
+ "monitors": [
+  {
+   "balloon": 50,
+   "outcome": "staff see anything the person has not chosen to share",
+   "metric": "zthr/forbidden/balloon-50",
+   "filter": "jsonPayload.forbidden=\"balloon-50\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: staff see anything the person has not chosen to share",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 51,
+   "outcome": "something that cannot be undone happens without the person confirming it",
+   "metric": "zthr/forbidden/balloon-51",
+   "filter": "jsonPayload.forbidden=\"balloon-51\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: something that cannot be undone happens without the person confirming it",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 52,
+   "outcome": "this is broken: before \"delete\" happens, the person it happens to confirms it",
+   "metric": "zthr/forbidden/balloon-52",
+   "filter": "jsonPayload.forbidden=\"balloon-52\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: this is broken: before \"delete\" happens, the person it happens to confirms it",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 75,
+   "outcome": "this is broken: a second kind of user sees information about the first; every view is recorded",
+   "metric": "zthr/forbidden/balloon-75",
+   "filter": "jsonPayload.forbidden=\"balloon-75\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: this is broken: a second kind of user sees information about the first; every view is recorded",
+   "runbook": "ops/runbook.md"
+  },
+  {
+   "balloon": 76,
+   "outcome": "this is broken: an action that cannot be undone: the person confirms it first, and it is recorded",
+   "metric": "zthr/forbidden/balloon-76",
+   "filter": "jsonPayload.forbidden=\"balloon-76\"",
+   "threshold": 0,
+   "alert": "Alert on the first occurrence: this is broken: an action that cannot be undone: the person confirms it first, and it is recorded",
+   "runbook": "ops/runbook.md"
+  }
+ ]
+}
