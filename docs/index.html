@@ -145,6 +145,9 @@
       padding-top: 20px; border-top: 1px solid var(--rule);
     }
     @media (max-width: 720px) { .hero-strip { grid-template-columns: repeat(2, 1fr); } }
+    a.hero-stat { display: block; text-decoration: none; border-radius: 8px; padding: 6px 8px; margin: -6px -8px; transition: background 0.15s; }
+    a.hero-stat:hover { background: var(--sheet-2); text-decoration: none; }
+    a.hero-stat:hover strong { color: var(--layout); }
     .hero-stat strong { display: block; font-family: var(--font-display); font-size: 1.2rem; color: var(--ink); }
     .hero-stat span { font-size: 13px; color: var(--ink-2); }
 
@@ -345,10 +348,10 @@
           <a class="btn btn-outline" href="#studio-factory">Open Intent Studio &amp; Factory</a>
         </div>
         <div class="hero-strip">
-          <div class="hero-stat"><strong>4 Volumes</strong><span>Free Like a Puppy &rarr; Field</span></div>
-          <div class="hero-stat"><strong id="tbCounts">114 Rules</strong><span>Verified orthogonal patterns</span></div>
-          <div class="hero-stat"><strong>14 Papers</strong><span>Area PDFs + visual guides</span></div>
-          <div class="hero-stat"><strong>1 Live App</strong><span>Student Advocate (<a href="/reference">evidence</a>)</span></div>
+          <a class="hero-stat" href="#artifacts"><strong>4 Volumes</strong><span>Free Like a Puppy &rarr; Field</span></a>
+          <a class="hero-stat" href="#workbench" data-open-wb="patterns"><strong id="tbCounts">114 Rules</strong><span>Verified orthogonal patterns</span></a>
+          <a class="hero-stat" href="/papers/"><strong>14 Papers</strong><span>Area PDFs + visual guides</span></a>
+          <a class="hero-stat" href="/reference/"><strong>1 Live App</strong><span>Student Advocate (evidence)</span></a>
         </div>
       </div>
     </section>
