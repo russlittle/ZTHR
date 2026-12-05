@@ -16,7 +16,9 @@ import { csrf, csrfToken, headers as security, sessionCookie } from '../../inten
 import { Expired } from '../../intent/blocks/sessions/index.ts';
 import { NotFound } from '../../intent/blocks/tree/index.ts';
 import type { Files } from './app.ts';
+import { FEATURES } from './features.ts';
 import { esc, fields, header, signInAs, statusOf, type Reply, type Req } from './http.ts';
+import { VERSION } from './ocs.ts';
 import type { Person } from './state.ts';
 
 const CRC_TABLE = (() => {
@@ -171,7 +173,7 @@ label{display:block;font-size:.85rem;font-weight:600;margin-bottom:.2rem}input[t
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:40rem){td.hide,th.hide{display:none}}
 </style></head><body>
-<header><strong>Files</strong>${who ? `<form method="post" action="/logout"><input type="hidden" name="requesttoken" value="${esc(who.csrf)}"><span class="muted">${esc(who.person.display)}</span> <button type="submit">Sign out</button></form>` : ''}</header>
+<header><div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap"><strong><a href="/apps/files" style="text-decoration:none;color:inherit">Files</a></strong>${who ? `<nav aria-label="Primary"><a href="/apps/files">Files</a> · <a href="/apps/files/devices">Devices</a> · <a href="/apps/files/groups">Groups</a> · <a href="/apps/files/help">Training &amp; Help</a> · <a href="/apps/files/about">About</a></nav>` : ''}</div>${who ? `<form method="post" action="/logout"><input type="hidden" name="requesttoken" value="${esc(who.csrf)}"><span class="muted">${esc(who.person.display)}</span> <button type="submit">Sign out</button></form>` : ''}</header>
 <main>${body}</main>${who ? `<script src="/apps/files/files.js" defer></script>` : ''}</body></html>`;
 
 /** What the web interface's pages load: their own script, its WebDAV uploads, their inline styles and images. */
@@ -288,6 +290,8 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
   if (p === '/apps/files/devices') return devicesPage(files, r, who);
   if (p === '/apps/files/preview' || p === '/index.php/core/preview') return previewPage(files, r, who);
   if (p === '/apps/files/groups') return groupsPage(files, r, who);
+  if (p === '/apps/files/about') return aboutPage(who);
+  if (p === '/apps/files/help') return helpPage(who);
 
   if (p === '/apps/files/zip') {
     if (!files.zipEnabled) return page(403, 'ZIP disabled', '<h1>Folder ZIP downloads are disabled by the administrator</h1>', who);
@@ -479,6 +483,56 @@ async function groupsPage(files: Files, _r: Req, who: Who): Promise<Reply> {
     return `<tr><td><strong>${esc(g)}</strong></td><td>${members}</td></tr>`;
   });
   return page(200, 'Groups', `<h1>Managed groups</h1><nav aria-label="Folder path"><ol><li><a href="/apps/files">Your files</a></li><li aria-current="page">Groups</li></ol></nav>${rows.length ? `<table><thead><tr><th scope="col">Group</th><th scope="col">Members</th></tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p>No groups assigned yet.</p>'}`, who);
+}
+
+function aboutPage(who: Who): Reply {
+  const cats = ['Core Sync & Storage', 'Community Features', 'Sharing & Collaboration', 'Security & Admin'] as const;
+  const sections = cats.map((cat) => {
+    const items = FEATURES.filter((f) => f.category === cat);
+    return `<h2>${esc(cat)}</h2><table><thead><tr><th scope="col">Feature</th><th scope="col">What it does</th><th scope="col">Surface</th></tr></thead><tbody>${items.map((f) => `<tr><td><strong>${esc(f.title)}</strong></td><td>${esc(f.summary)}</td><td><code>${esc(f.surface)}</code></td></tr>`).join('')}</tbody></table>`;
+  });
+  return page(
+    200,
+    'About Files',
+    `<h1>About Files</h1><p class="muted">Clean-room, Nextcloud ${esc(VERSION.string)}-compatible file server for Cloud Run and Cloud Storage (FSL-1.1-ALv2).</p><p><a href="/apps/files/help">Open Training &amp; Help Guide</a> · <a href="/apps/files">Back to your files</a></p>${sections.join('')}`,
+    who,
+  );
+}
+
+function helpPage(who: Who): Reply {
+  return page(
+    200,
+    'Training & Help',
+    `<h1>Files Training &amp; Help Guide</h1>
+<p class="muted">Step-by-step guide for everyday users, team collaborators, and administrators.</p>
+<h2>1. Connecting Nextcloud Desktop, Mobile &amp; WebDAV Apps</h2>
+<ul>
+  <li>Open your Nextcloud Desktop, Android, iOS, or WebDAV client and enter this server's URL.</li>
+  <li>Sign in through the browser approval flow (Login Flow v2) — each device receives its own app password.</li>
+  <li>To create a read-only or folder-scoped app password, request <code>/ocs/v2.php/core/getapppassword?scope=read&amp;prefix=/docs</code>.</li>
+  <li>If a device is lost, open <a href="/apps/files/devices">Devices and apps</a> and click <strong>Sign out</strong> or <strong>Wipe</strong>.</li>
+</ul>
+<h2>2. Organizing, Tagging, Sorting &amp; Downloading</h2>
+<ul>
+  <li><strong>Upload Date &amp; Sorting:</strong> Click <em>Name</em>, <em>Size</em>, <em>Modified (UTC)</em>, or <em>Uploaded (UTC)</em> column headers to sort.</li>
+  <li><strong>Tags:</strong> Enter comma-separated tags in any row and click <strong>Tag</strong>, or filter by tag at the top (or via <code>PROPPATCH oc:tags</code>).</li>
+  <li><strong>Folder ZIP Download:</strong> Click <strong>Download folder ZIP</strong> or <strong>ZIP</strong> on any folder to stream an archive.</li>
+  <li><strong>Previews:</strong> Open <code>/apps/files/preview?path=...</code> for sandboxed text and image previews.</li>
+</ul>
+<h2>3. Sharing &amp; Collaboration</h2>
+<ul>
+  <li>Click <strong>Share link</strong> on any file or folder, then optionally set a link password and UTC expiry date right in the banner.</li>
+  <li>Reshares never exceed what the giver holds; if a share is revoked or left, downstream public links stop automatically.</li>
+</ul>
+<h2>4. Administrator &amp; Group-Admin Tasks</h2>
+<ul>
+  <li><strong>CORS for browser WebDAV tools:</strong> Set <code>FILES_CORS_ORIGINS</code> (comma-separated origins or <code>*</code>).</li>
+  <li><strong>Disable ZIP downloads:</strong> Set <code>FILES_DISABLE_ZIP=true</code>.</li>
+  <li><strong>Delegated group admins:</strong> Grant via <code>POST /ocs/v2.php/cloud/users/&lt;id&gt;/groupadmin</code> and view in <a href="/apps/files/groups">Groups</a>.</li>
+  <li><strong>Login-name rename:</strong> Rename safely via <code>POST /ocs/v2.php/cloud/users/&lt;id&gt;/rename</code> with <code>newid=...</code> without breaking file IDs or shares.</li>
+</ul>`,
+    who,
+  );
 }
 
 /** Uploads each chosen file straight to WebDAV with the session's request token, then reloads the folder. */
