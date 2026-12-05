@@ -286,6 +286,8 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
   }
 
   if (p === '/apps/files/devices') return devicesPage(files, r, who);
+  if (p === '/apps/files/preview' || p === '/index.php/core/preview') return previewPage(files, r, who);
+  if (p === '/apps/files/groups') return groupsPage(files, r, who);
 
   if (p === '/apps/files/zip') {
     if (!files.zipEnabled) return page(403, 'ZIP disabled', '<h1>Folder ZIP downloads are disabled by the administrator</h1>', who);
@@ -426,6 +428,57 @@ async function devicesPage(files: Files, r: Req, who: Who): Promise<Reply> {
 ${list.length ? `<table><caption class="sr">${esc(title)}</caption><thead><tr><th scope="col">App</th><th scope="col" class="num hide">Last used (UTC)</th><th scope="col"><span class="sr">Actions</span></th></tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p>No apps are signed in.</p>'}`,
     who,
   );
+}
+
+async function previewPage(files: Files, r: Req, who: Who): Promise<Reply> {
+  const fileId = Number(r.url.searchParams.get('fileId') ?? NaN);
+  const pathParam = (r.url.searchParams.get('path') ?? '').normalize('NFC');
+  let node = pathParam ? (await files.resolve(who.person.id, pathParam)).node : undefined;
+  if (!node && Number.isFinite(fileId)) {
+    const candidate = await files.tree.get(fileId);
+    if (candidate) {
+      if (candidate.owner === who.person.id) node = candidate;
+      else {
+        const grants = await files.grants.live((g) => g.resource === candidate.id && ((g.kind === 'person' && g.to === who.person.id) || (g.kind === 'group' && !!g.to && who.person.groups.includes(g.to))));
+        if (grants.length) node = candidate;
+      }
+    }
+  }
+  if (!node || node.kind !== 'file') return { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: 'No preview available' };
+  const ext = node.name.split('.').pop()?.toLowerCase() ?? '';
+  const imageTypes: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+  let bytes: Uint8Array = new Uint8Array(0);
+  if (node.size > 0 && node.blob) {
+    const raw = await files.objects.get(node.blob);
+    if (raw instanceof Uint8Array) bytes = raw;
+    else {
+      const parts: Uint8Array[] = [];
+      for await (const c of raw) parts.push(c);
+      const len = parts.reduce((n, b) => n + b.length, 0);
+      bytes = new Uint8Array(len);
+      let pos = 0;
+      for (const b of parts) { bytes.set(b, pos); pos += b.length; }
+    }
+  }
+  if (ext in imageTypes) {
+    return { status: 200, headers: { 'content-type': imageTypes[ext]!, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=300' }, body: bytes };
+  }
+  if (['txt', 'md', 'json', 'csv', 'ts', 'js', 'log', 'yaml', 'yml'].includes(ext)) {
+    const lines = new TextDecoder().decode(bytes.slice(0, 2048)).split(/\r?\n/).slice(0, 8);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200"><rect width="320" height="200" fill="#ffffff" stroke="#c9d3dd"/><text x="12" y="24" font-family="monospace" font-size="11" font-weight="bold" fill="#1b2430">${esc(node.name)}</text>${lines.map((l, i) => `<text x="12" y="${46 + i * 18}" font-family="monospace" font-size="10" fill="#4a5866">${esc(l.slice(0, 44))}</text>`).join('')}</svg>`;
+    return { status: 200, headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'content-security-policy': "default-src 'none'", 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=300' }, body: svg };
+  }
+  return { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: 'Preview not supported for this file type' };
+}
+
+async function groupsPage(files: Files, _r: Req, who: Who): Promise<Reply> {
+  const managed = who.person.admin ? [...new Set(files.people().flatMap((p) => p.groups))].sort() : (who.person.groupAdmins ?? []);
+  if (!who.person.admin && !managed.length) return page(403, 'Not allowed', '<h1>Only admins or group admins manage groups</h1>', who);
+  const rows = managed.map((g) => {
+    const members = files.people().filter((p) => p.groups.includes(g)).map((p) => esc(p.id)).join(', ') || 'none';
+    return `<tr><td><strong>${esc(g)}</strong></td><td>${members}</td></tr>`;
+  });
+  return page(200, 'Groups', `<h1>Managed groups</h1><nav aria-label="Folder path"><ol><li><a href="/apps/files">Your files</a></li><li aria-current="page">Groups</li></ol></nav>${rows.length ? `<table><thead><tr><th scope="col">Group</th><th scope="col">Members</th></tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p>No groups assigned yet.</p>'}`, who);
 }
 
 /** Uploads each chosen file straight to WebDAV with the session's request token, then reloads the folder. */

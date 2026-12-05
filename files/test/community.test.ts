@@ -161,3 +161,102 @@ test('folder ZIP download (#33730): streams valid ZIP and enforces admin toggle 
     disabled.server.close();
   }
 });
+
+test('binary delta-sync PATCH (#417): splices changed bytes and keeps previous version', async () => {
+  const { files, server, origin, auth } = await startTestServer();
+  try {
+    await fetch(`${origin}/remote.php/dav/files/ana/delta.txt`, {
+      method: 'PUT',
+      headers: { authorization: auth },
+      body: 'hello world',
+    });
+    const patch = await fetch(`${origin}/remote.php/dav/files/ana/delta.txt`, {
+      method: 'PATCH',
+      headers: { authorization: auth, 'content-range': 'bytes 6-10/11' },
+      body: 'there',
+    });
+    assert.equal(patch.status, 204);
+    const get = await fetch(`${origin}/remote.php/dav/files/ana/delta.txt`, { headers: { authorization: auth } });
+    assert.equal(await get.text(), 'hello there');
+    const { node } = await files.resolve('ana', '/delta.txt');
+    assert.equal((files.state.doc.versions[String(node!.id)] ?? []).length, 1);
+  } finally {
+    server.close();
+  }
+});
+
+test('safe previews (#13552), scoped app passwords (#26233), login rename (#5488), and group-admin delegation (#11334)', async () => {
+  const { files, server, origin, auth } = await startTestServer();
+  try {
+    await files.addPerson('bob', 'bob strong password!');
+    await files.addPerson('carol', 'carol strong pass!');
+    await files.mkdir('ana', '/docs');
+    await files.mkdir('ana', '/private');
+    const b1 = await files.objects.put((async function* () { yield Buffer.from('line 1\nline 2'); })());
+    await files.commitFile('ana', '/docs/readme.txt', b1);
+
+    // 1. Safe preview in browser session
+    const login = await fetch(`${origin}/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'user=ana&password=a+very+strong+password',
+      redirect: 'manual',
+    });
+    const cookie = login.headers.get('set-cookie')?.split(';')[0] ?? '';
+    const prev = await fetch(`${origin}/apps/files/preview?path=/docs/readme.txt`, { headers: { cookie } });
+    assert.equal(prev.status, 200);
+    assert.equal(prev.headers.get('content-security-policy'), "default-src 'none'");
+    assert.match(await prev.text(), /line 1/);
+
+    // 2. Scoped app password (read-only + /docs prefix)
+    const tokRes = await fetch(`${origin}/ocs/v2.php/core/getapppassword?scope=read&prefix=/docs&format=json`, {
+      headers: { authorization: auth, 'ocs-apirequest': 'true' },
+    });
+    const tokJson = (await tokRes.json()) as { ocs: { data: { apppassword: string } } };
+    const scopedAuth = `Basic ${Buffer.from(`ana:${tokJson.ocs.data.apppassword}`).toString('base64')}`;
+    const okRead = await fetch(`${origin}/remote.php/dav/files/ana/docs/readme.txt`, { headers: { authorization: scopedAuth } });
+    assert.equal(okRead.status, 200);
+    const blockedWrite = await fetch(`${origin}/remote.php/dav/files/ana/docs/readme.txt`, { method: 'PUT', headers: { authorization: scopedAuth }, body: 'nope' });
+    assert.equal(blockedWrite.status, 403);
+    const blockedPrefix = await fetch(`${origin}/remote.php/dav/files/ana/private/`, { method: 'PROPFIND', headers: { authorization: scopedAuth, depth: '0' } });
+    assert.equal(blockedPrefix.status, 403);
+
+    // 3. Delegated group-admin
+    const ga = await fetch(`${origin}/ocs/v2.php/cloud/users/bob/groupadmin?format=json`, {
+      method: 'POST',
+      headers: { authorization: auth, 'ocs-apirequest': 'true', 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'groupid=design',
+    });
+    assert.equal(ga.status, 200);
+    const bobAuth = `Basic ${Buffer.from('bob:bob strong password!').toString('base64')}`;
+    const okGrp = await fetch(`${origin}/ocs/v2.php/cloud/users/carol/groups?format=json`, {
+      method: 'POST',
+      headers: { authorization: bobAuth, 'ocs-apirequest': 'true', 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'groupid=design',
+    });
+    assert.equal(okGrp.status, 200);
+    assert.ok(files.person('carol')!.groups.includes('design'));
+    const badGrp = await fetch(`${origin}/ocs/v2.php/cloud/users/carol/groups?format=json`, {
+      method: 'POST',
+      headers: { authorization: bobAuth, 'ocs-apirequest': 'true', 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'groupid=ops',
+    });
+    assert.equal(badGrp.status, 403);
+
+    // 4. Clean login-name rename (bob -> robert)
+    const bobFile = await files.objects.put((async function* () { yield Buffer.from('owned by bob'); })());
+    const { node: bobNode } = await files.commitFile('bob', '/hello.txt', bobFile);
+    const ren = await fetch(`${origin}/ocs/v2.php/cloud/users/bob/rename?format=json`, {
+      method: 'POST',
+      headers: { authorization: auth, 'ocs-apirequest': 'true', 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'newid=robert',
+    });
+    assert.equal(ren.status, 200);
+    assert.equal(files.person('bob'), undefined);
+    assert.ok(files.person('robert'));
+    const robertRes = await files.resolve('robert', '/hello.txt');
+    assert.equal(robertRes.node?.id, bobNode.id);
+  } finally {
+    server.close();
+  }
+});

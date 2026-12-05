@@ -110,7 +110,7 @@ async function route(files: Files, r: Req, origin: string): Promise<Reply> {
   const p = r.path;
   if (p === '/status.php') return status();
   if (p === '/' || p === '/index.php') return { status: 303, headers: { location: '/apps/files' } };
-  if (p === '/login' || p === '/logout' || p.startsWith('/apps/files')) return web(files, r, origin);
+  if (p === '/login' || p === '/logout' || p.startsWith('/apps/files') || p === '/index.php/core/preview') return web(files, r, origin);
   if (p === '/.well-known/caldav' || p === '/.well-known/carddav') return { status: 301, headers: { location: '/remote.php/dav/' } };
   if (p === '/robots.txt') return { status: 200, headers: { 'content-type': 'text/plain' }, body: 'User-agent: *\nDisallow: /\n' };
   if (p.startsWith('/index.php/login/v2')) return loginFlow(files, r, p.slice('/index.php/login/v2'.length), origin);

@@ -281,6 +281,19 @@ async function ifHeaderHolds(files: Files, r: Req, user: string, base: string, p
 }
 
 async function filesArea(files: Files, r: Req, path: string, user: string, base: string): Promise<Reply> {
+  if (r.device !== undefined) {
+    const scope = files.deviceScope(r.device);
+    if (scope?.readOnly && !['GET', 'HEAD', 'PROPFIND', 'OPTIONS', 'REPORT'].includes(r.method)) {
+      return davError(403, 'this app password is read-only');
+    }
+    if (scope?.prefix) {
+      const pfx = scope.prefix.startsWith('/') ? scope.prefix : `/${scope.prefix}`;
+      const norm = path.replace(/\/+$/, '') || '/';
+      if (norm !== '/' && norm !== pfx && !norm.startsWith(`${pfx}/`)) {
+        return davError(403, `this app password is scoped to ${pfx}`);
+      }
+    }
+  }
   const tokens = ifTokens(header(r, 'if'));
   if (!(await ifHeaderHolds(files, r, user, base, path))) return davError(412, 'the If header does not hold for this resource');
   switch (r.method) {
@@ -316,6 +329,20 @@ async function filesArea(files: Files, r: Req, path: string, user: string, base:
         }
       const { node, created } = await files.commitFile(user, path, blob, { ...(mtime > 0 ? { mtime: Math.floor(mtime) } : {}), ...(want.length ? { checksum: want } : {}), ifMatch: header(r, 'if-match') ?? null, ifNoneMatch: header(r, 'if-none-match') ?? null, tokens });
       return { status: created ? 201 : 204, headers: { etag: `"${node.etag}"`, 'oc-etag': `"${node.etag}"`, 'oc-fileid': pad(node.id, files.instance), ...(mtime > 0 ? { 'x-oc-mtime': 'accepted' } : {}) } };
+    }
+    case 'PATCH': {
+      if (path.endsWith('/')) return davError(400, 'a file name is needed');
+      const cr = header(r, 'content-range');
+      const mRange = cr ? /^bytes\s+(\d+)-\d+\/(?:\d+|\*)$/i.exec(cr.trim()) : null;
+      const offset = mRange ? Number(mRange[1]) : Number(header(r, 'x-zthr-offset') ?? 0);
+      const parts: Uint8Array[] = [];
+      for await (const c of stream(r)) parts.push(c);
+      const len = parts.reduce((n, b) => n + b.length, 0);
+      const patch = new Uint8Array(len);
+      let pos = 0;
+      for (const b of parts) { patch.set(b, pos); pos += b.length; }
+      const { node } = await files.patchFile(user, path, offset, patch, { ifMatch: header(r, 'if-match') ?? null, tokens });
+      return { status: 204, headers: { etag: `"${node.etag}"`, 'oc-etag': `"${node.etag}"`, 'oc-fileid': pad(node.id, files.instance) } };
     }
     case 'MKCOL': {
       if (Number(header(r, 'content-length') ?? 0) > 0) return davError(415, 'MKCOL with a body is not supported');

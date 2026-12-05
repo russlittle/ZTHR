@@ -26,6 +26,7 @@ export interface Person {
   readonly quota: number | null;
   readonly admin: boolean;
   readonly groups: readonly string[];
+  readonly groupAdmins?: readonly string[];
   readonly email?: string;
   readonly created: number;
   readonly disabled?: boolean;
@@ -73,10 +74,11 @@ export interface Doc {
   versions: Record<string, Version[]>;
   tags?: Record<string, string[]>;
   uploaded?: Record<string, number>;
+  deviceScopes?: Record<string, { readonly readOnly?: boolean; readonly prefix?: string }>;
 }
 
-export type Collection = 'nodes' | 'people' | 'devices' | 'grants' | 'sessions' | 'trash' | 'versions' | 'tags' | 'uploaded';
-const COLLECTIONS: readonly Collection[] = ['nodes', 'people', 'devices', 'grants', 'sessions', 'trash', 'versions', 'tags', 'uploaded'];
+export type Collection = 'nodes' | 'people' | 'devices' | 'grants' | 'sessions' | 'trash' | 'versions' | 'tags' | 'uploaded' | 'deviceScopes';
+const COLLECTIONS: readonly Collection[] = ['nodes', 'people', 'devices', 'grants', 'sessions', 'trash', 'versions', 'tags', 'uploaded', 'deviceScopes'];
 
 /** One entry in the log: the records written (a value) or removed (null), and the counters as they now stand. */
 interface Delta {
@@ -231,7 +233,7 @@ export const removeDiskState = (dir: string) => rm(dir, { recursive: true, force
 
 const instanceId = () => `oc${Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => b.toString(16).padStart(2, '0')).join('')}`;
 
-export const emptyDoc = (): Doc => ({ schema: 'zthr-files/1', instance: instanceId(), seq: { node: 0, grant: 0, device: 0 }, nodes: {}, people: {}, devices: {}, grants: {}, sessions: {}, trash: {}, versions: {}, tags: {}, uploaded: {} });
+export const emptyDoc = (): Doc => ({ schema: 'zthr-files/1', instance: instanceId(), seq: { node: 0, grant: 0, device: 0 }, nodes: {}, people: {}, devices: {}, grants: {}, sessions: {}, trash: {}, versions: {}, tags: {}, uploaded: {}, deviceScopes: {} });
 
 export interface StateOptions {
   /** Write a snapshot after this many log entries. */
@@ -267,6 +269,7 @@ export class State {
     const doc = snap.doc;
     doc.tags ??= {};
     doc.uploaded ??= {};
+    doc.deviceScopes ??= {};
     let n = snap.n;
     for (const line of log) {
       const d = JSON.parse(line) as Delta;
@@ -280,7 +283,7 @@ export class State {
     return st;
   }
 
-  private reindex() {
+  reindex(): void {
     this.kids.clear();
     this.roots.clear();
     for (const n of Object.values(this.doc.nodes)) this.index(n);
