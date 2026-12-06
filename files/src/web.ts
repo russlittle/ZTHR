@@ -13,11 +13,12 @@ import { parseCookieHeader } from '../../intent/blocks/cors-cookies/index.ts';
 import { randomId } from '../../intent/blocks/crypto/index.ts';
 import { encodePath } from '../../intent/blocks/dav/index.ts';
 import { csrf, csrfToken, headers as security, sessionCookie } from '../../intent/blocks/secheaders/index.ts';
+import { CREATE, READ } from '../../intent/blocks/grants/index.ts';
 import { Expired } from '../../intent/blocks/sessions/index.ts';
 import { NotFound } from '../../intent/blocks/tree/index.ts';
 import type { Files } from './app.ts';
 import { FEATURES } from './features.ts';
-import { esc, fields, header, signInAs, statusOf, type Reply, type Req } from './http.ts';
+import { esc, fields, header, signInAs, statusOf, text, type Reply, type Req } from './http.ts';
 import { VERSION } from './ocs.ts';
 import type { Person } from './state.ts';
 
@@ -235,12 +236,72 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
   const user = who.person.id;
 
   if (r.method === 'POST') {
-    const f = await fields(r);
+    const raw = await text(r);
+    const params = new URLSearchParams(raw);
+    const f: Record<string, string> = {};
+    for (const [k, v] of params) f[k] = v;
     if (refused(files, r, who, f['requesttoken'], origin)) return page(403, 'Not allowed', '<h1>That request could not be checked</h1><p>Go back, reload the page and try again.</p>', who);
     const dir = `/${(f['dir'] ?? '/').normalize('NFC').split('/').filter(Boolean).join('/')}`;
     const pathField = (f['path'] ?? '').normalize('NFC');
     const back = (note = '') => ({ status: 303, headers: { location: `/apps/files?dir=${encodeURIComponent(dir)}${note ? `&note=${encodeURIComponent(note)}` : ''}` } });
     try {
+      if (p === '/apps/files/bulk') {
+        const selected = params.getAll('paths').flatMap((s) => s.split('\n')).map((s) => s.trim().normalize('NFC')).filter(Boolean);
+        const op = (f['op'] ?? '').trim();
+        if (!selected.length) return back('Select at least one item.');
+        if (op === 'delete') {
+          for (const sp of selected) await files.remove(user, sp);
+          return back(`Moved ${selected.length} item(s) to trash.`);
+        }
+        if (op === 'tag') {
+          const tags = (f['tags'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+          for (const sp of selected) await files.setTags(user, sp, tags);
+          return back(`Updated tags on ${selected.length} item(s).`);
+        }
+        if (op === 'zip') {
+          if (!files.zipEnabled) return page(403, 'ZIP disabled', '<h1>Folder ZIP downloads are disabled by the administrator</h1>', who);
+          const entries: { name: string; data: Uint8Array; mtime: number }[] = [];
+          let total = 0;
+          const addNode = async (sp: string, rel: string): Promise<void> => {
+            const { node } = await files.resolve(user, sp);
+            if (!node) return;
+            if (node.kind === 'file') {
+              total += node.size;
+              if (total > files.maxZipBytes) throw new Error(`selection exceeds the ${size(files.maxZipBytes)} ZIP limit`);
+              const rawBytes = node.size ? await files.objects.get(node.blob!) : new Uint8Array(0);
+              let data: Uint8Array;
+              if (rawBytes instanceof Uint8Array) data = rawBytes;
+              else {
+                const chunks: Uint8Array[] = [];
+                for await (const c of rawBytes) chunks.push(c);
+                data = new Uint8Array(chunks.reduce((n, b) => n + b.length, 0));
+                let off = 0;
+                for (const c of chunks) { data.set(c, off); off += c.length; }
+              }
+              entries.push({ name: rel, data, mtime: node.mtime });
+            } else {
+              for (const k of await files.children(user, sp)) await addNode(`${sp === '/' ? '' : sp}/${k.name}`, `${rel}/${k.name}`);
+            }
+          };
+          for (const sp of selected) await addNode(sp, sp.split('/').filter(Boolean).pop() ?? 'item');
+          const zip = buildZip(entries);
+          return { status: 200, headers: { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="zthr-files-bulk.zip"', 'content-length': String(zip.length), 'cache-control': 'private, no-store' }, body: zip };
+        }
+        return back('Unknown bulk action.');
+      }
+      if (p === '/apps/files/favorite') {
+        const on = f['on'] === '1' || f['on'] === 'true';
+        const { node } = await files.resolve(user, pathField);
+        if (node) files.setFavorite(user, node, on);
+        return back(on ? 'Added to favorites.' : 'Removed from favorites.');
+      }
+      if (p === '/apps/files/diff/restore') {
+        const vid = (f['v'] ?? '').trim();
+        const { node } = await files.resolve(user, pathField);
+        if (!node || node.kind !== 'file') return back('File not found.');
+        await files.restoreVersion(user, node.id, vid);
+        return back(`Restored version ${vid}.`);
+      }
       if (p === '/apps/files/mkdir') {
         const name = (f['name'] ?? '').normalize('NFC').trim();
         await files.mkdir(user, `${dir === '/' ? '' : dir}/${name}`);
@@ -269,7 +330,12 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
         return { status: 303, headers: { location: `/apps/files/devices?${whose !== user ? `user=${encodeURIComponent(whose)}&` : ''}note=${encodeURIComponent(note)}` } };
       }
       if (p === '/apps/files/share') {
-        const g = await files.share(user, pathField, { kind: 'link' });
+        const drop = f['file_drop'] === '1' || f['file_drop'] === 'true';
+        const perms = drop ? READ | CREATE : READ;
+        if (files.enforceLinkPassword && !(f['password'] ?? '').trim()) return back('Administrator policy requires a password on public links.');
+        const expires = files.maxLinkExpiryDays !== null ? files.now() + files.maxLinkExpiryDays * 86_400_000 : undefined;
+        const g = await files.share(user, pathField, { kind: 'link', permissions: perms, ...(f['password'] ? { password: f['password'] } : {}), ...(expires ? { expires } : {}) });
+        if (f['hide_download'] === '1') files.setHideDownload(g.id, true);
         return back(`link:${g.token}`);
       }
       if (p === '/apps/files/share/update') {
@@ -278,8 +344,14 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
         if (!g || g.by !== user) return back('No such share link.');
         const password = (f['password'] ?? '').trim();
         const expiresRaw = (f['expires'] ?? '').trim();
-        const expires = expiresRaw ? Date.parse(`${expiresRaw}T23:59:59Z`) : null;
-        await files.grants.update(id, user, g.permissions, { ...(password ? { password } : {}), ...(expiresRaw ? { expires: Number.isFinite(expires) ? expires : null } : { expires: null }) });
+        let expires = expiresRaw ? Date.parse(`${expiresRaw}T23:59:59Z`) : null;
+        if (files.maxLinkExpiryDays !== null) {
+          const cap = files.now() + files.maxLinkExpiryDays * 86_400_000;
+          if (!expires || expires > cap) expires = cap;
+        }
+        const perms = f['file_drop'] === '1' ? (g.permissions | CREATE) : f['file_drop'] === '0' ? (g.permissions & ~CREATE) : g.permissions;
+        await files.grants.update(id, user, perms, { ...(password ? { password } : {}), ...(expires ? { expires: Number.isFinite(expires) ? expires : null } : { expires: null }) });
+        if (f['hide_download'] === '1' || f['hide_download'] === '0') files.setHideDownload(id, f['hide_download'] === '1');
         return back('Updated the share link settings.');
       }
       if (p === '/apps/files/tags') {
@@ -296,6 +368,8 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
   if (p === '/apps/files/devices') return devicesPage(files, r, who);
   if (p === '/apps/files/preview' || p === '/index.php/core/preview') return previewPage(files, r, who);
   if (p === '/apps/files/groups') return groupsPage(files, r, who);
+  if (p === '/apps/files/activity') return activityPage(files, who);
+  if (p === '/apps/files/diff') return diffPage(files, r, who);
   if (p === '/apps/files/about') return aboutPage(who);
   if (p === '/apps/files/help') return helpPage(who);
 
@@ -355,11 +429,16 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
     const { node } = await files.resolve(user, dir);
     if (!node || node.kind !== 'folder') return page(404, 'Not found', `<h1>That folder is not here</h1><p><a href="/apps/files">Back to your files</a></p>`, who);
     const tagFilter = (r.url.searchParams.get('tag') ?? '').trim();
+    const qFilter = (r.url.searchParams.get('q') ?? '').trim();
+    const favOnly = r.url.searchParams.get('fav') === '1';
     const sortBy = (r.url.searchParams.get('sort') ?? 'name').toLowerCase();
     const sortDir = (r.url.searchParams.get('dir_sort') ?? 'asc').toLowerCase() === 'desc' ? -1 : 1;
-    let kids = tagFilter
-      ? (await files.searchByTag(user, tagFilter)).map((m) => ({ name: m.path.slice(1), node: m.node, w: { owner: m.node.owner, path: m.path, perms: 31 }, fullPath: m.path }))
-      : (await files.children(user, dir)).map((k) => ({ ...k, fullPath: `${dir === '/' ? '' : dir}/${k.name}` }));
+    let kids = qFilter
+      ? (await files.search(user, qFilter, { ...(tagFilter ? { tag: tagFilter } : {}) })).map((m) => ({ name: m.path.slice(1), node: m.node, w: { owner: m.node.owner, path: m.path, perms: 31 }, fullPath: m.path, snippet: m.snippet }))
+      : tagFilter
+      ? (await files.searchByTag(user, tagFilter)).map((m) => ({ name: m.path.slice(1), node: m.node, w: { owner: m.node.owner, path: m.path, perms: 31 }, fullPath: m.path, snippet: undefined as string | undefined }))
+      : (await files.children(user, dir)).map((k) => ({ ...k, fullPath: `${dir === '/' ? '' : dir}/${k.name}`, snippet: undefined as string | undefined }));
+    if (favOnly) kids = kids.filter((k) => files.isFavorite(user, k.node));
     kids = [...kids].sort((a, b) => {
       if (sortBy === 'size') return (a.node.size - b.node.size) * sortDir;
       if (sortBy === 'mtime') return (a.node.mtime - b.node.mtime) * sortDir;
@@ -375,7 +454,7 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
     if (note.startsWith('link:')) {
       const tok = note.slice(5);
       const g = Object.values(files.state.doc.grants).find((x) => x.token === tok && x.by === user);
-      noteHtml = `<div class="note" role="status"><p>Anyone with this link can download it:</p><p><input type="text" readonly value="${esc(`${origin}/s/${tok}`)}" aria-label="Share link" style="width:100%" data-copy></p>${g ? `<form method="post" action="/apps/files/share/update" class="bar">${csrf}<input type="hidden" name="grant" value="${g.id}"><div><label for="spw">Link password (optional)</label><input type="password" id="spw" name="password" placeholder="Set password"></div><div><label for="sexp">Expires (UTC)</label><input type="text" id="sexp" name="expires" placeholder="YYYY-MM-DD"></div><button type="submit">Save link settings</button></form>` : ''}</div>`;
+      noteHtml = `<div class="note" role="status"><p>Anyone with this link can open it:</p><p><input type="text" readonly value="${esc(`${origin}/s/${tok}`)}" aria-label="Share link" style="width:100%" data-copy></p>${g ? `<form method="post" action="/apps/files/share/update" class="bar">${csrf}<input type="hidden" name="grant" value="${g.id}"><div><label for="spw">Link password</label><input type="password" id="spw" name="password" placeholder="Set password"></div><div><label for="sexp">Expires (UTC)</label><input type="text" id="sexp" name="expires" placeholder="YYYY-MM-DD"></div><label><input type="checkbox" name="hide_download" value="1"${files.isHideDownload(g.id) ? ' checked' : ''}> View-only (hide download)</label><label><input type="checkbox" name="file_drop" value="1"${(g.permissions & CREATE) !== 0 ? ' checked' : ''}> File Drop (allow upload)</label><button type="submit">Save link settings</button></form>` : ''}</div>`;
     } else if (note) {
       noteHtml = `<div class="note" role="status">${esc(note)}</div>`;
     }
@@ -383,7 +462,7 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
     const free = await files.free(user);
     const sortLink = (col: string, label: string) => {
       const nextDir = sortBy === col && sortDir === 1 ? 'desc' : 'asc';
-      return `<a href="/apps/files?dir=${encodeURIComponent(dir)}&sort=${col}&dir_sort=${nextDir}${tagFilter ? `&tag=${encodeURIComponent(tagFilter)}` : ''}">${label}</a>`;
+      return `<a href="/apps/files?dir=${encodeURIComponent(dir)}&sort=${col}&dir_sort=${nextDir}${tagFilter ? `&tag=${encodeURIComponent(tagFilter)}` : ''}${qFilter ? `&q=${encodeURIComponent(qFilter)}` : ''}${favOnly ? '&fav=1' : ''}">${label}</a>`;
     };
     const rows = kids.map((k) => {
       const path = k.fullPath;
@@ -391,20 +470,27 @@ export async function web(files: Files, r: Req, origin: string): Promise<Reply> 
       const shared = 'via' in k.w && k.w.via ? ` <span class="muted">shared by ${esc(files.person(k.node.owner)?.display ?? k.node.owner)}</span>` : '';
       const nodeTags = files.tagsOf(k.node.id);
       const tagBadges = nodeTags.map((t) => ` <a class="muted" href="/apps/files?tag=${encodeURIComponent(t)}">#${esc(t)}</a>`).join('');
+      const snip = k.snippet ? `<div class="muted" style="font-size:.8rem">…${esc(k.snippet)}…</div>` : '';
       const upTs = files.uploadedAt(k.node.id);
+      const isFav = files.isFavorite(user, k.node);
+      const hasVers = k.node.kind === 'file' && files.versionsOf(k.node.id).length > 0;
+      const diffAction = hasVers ? `<a class="btn" href="/apps/files/diff?path=${encodeURIComponent(path)}">Diff</a>` : '';
       const zipAction = k.node.kind === 'folder' && files.zipEnabled ? `<a class="btn" href="/apps/files/zip?dir=${encodeURIComponent(path)}">ZIP<span class="sr"> ${esc(k.name)}</span></a>` : '';
-      return `<tr><td>${open}${shared}${tagBadges}</td><td class="num">${k.node.kind === 'file' ? size(k.node.size) : ''}</td><td class="num hide">${when(k.node.mtime)}</td><td class="num hide">${upTs ? when(upTs) : ''}</td><td><div class="actions">${zipAction}<form method="post" action="/apps/files/tags">${csrf}<input type="hidden" name="path" value="${esc(path)}"><input type="text" name="tags" value="${esc(nodeTags.join(', '))}" aria-label="Tags for ${esc(k.name)}" placeholder="tags" style="width:7rem"><button type="submit">Tag</button></form><form method="post" action="/apps/files/share">${csrf}<input type="hidden" name="path" value="${esc(path)}"><button type="submit">Share link<span class="sr"> for ${esc(k.name)}</span></button></form><form method="post" action="/apps/files/delete">${csrf}<input type="hidden" name="path" value="${esc(path)}"><button type="submit">Delete<span class="sr"> ${esc(k.name)}</span></button></form></div></td></tr>`;
+      return `<tr><td><input type="checkbox" form="bulk-form" name="paths" value="${esc(path)}" aria-label="Select ${esc(k.name)}"> ${open}${shared}${tagBadges}${snip}</td><td class="num">${k.node.kind === 'file' ? size(k.node.size) : ''}</td><td class="num hide">${when(k.node.mtime)}</td><td class="num hide">${upTs ? when(upTs) : ''}</td><td><div class="actions"><form method="post" action="/apps/files/favorite">${csrf}<input type="hidden" name="path" value="${esc(path)}"><input type="hidden" name="on" value="${isFav ? '0' : '1'}"><button type="submit" title="Toggle favorite">${isFav ? '★' : '☆'}</button></form>${diffAction}${zipAction}<form method="post" action="/apps/files/tags">${csrf}<input type="hidden" name="path" value="${esc(path)}"><input type="text" name="tags" value="${esc(nodeTags.join(', '))}" aria-label="Tags for ${esc(k.name)}" placeholder="tags" style="width:7rem"><button type="submit">Tag</button></form><form method="post" action="/apps/files/share">${csrf}<input type="hidden" name="path" value="${esc(path)}"><button type="submit">Share link<span class="sr"> for ${esc(k.name)}</span></button></form><form method="post" action="/apps/files/delete">${csrf}<input type="hidden" name="path" value="${esc(path)}"><button type="submit">Delete<span class="sr"> ${esc(k.name)}</span></button></form></div></td></tr>`;
     });
+    const heading = qFilter ? `Search: ${qFilter}` : favOnly ? 'Favorites' : tagFilter ? `Tagged #${tagFilter}` : (steps.at(-1) ?? 'Your files');
     return page(
       200,
-      steps.at(-1) ?? 'Your files',
-      `<h1>${esc(tagFilter ? `Tagged #${tagFilter}` : (steps.at(-1) ?? 'Your files'))}</h1><nav aria-label="Folder path"><ol>${crumbs.join('')}</ol></nav>${noteHtml}
+      heading,
+      `<h1>${esc(heading)}</h1><nav aria-label="Folder path"><ol>${crumbs.join('')}</ol></nav>${noteHtml}
 <div class="bar"><form method="post" action="/apps/files/mkdir">${csrf}<div><label for="newdir">New folder</label><input type="text" id="newdir" name="name" required></div><button type="submit">Make it</button></form>
 <form id="up" data-base="/remote.php/dav/files/${esc(encodePath(user))}${esc(encodePath(dir === '/' ? '' : dir))}" data-token="${esc(who.csrf)}"><div><label for="files">Upload files</label><input type="file" id="files" multiple></div><button class="primary" type="submit">Upload</button></form>
-<form method="get" action="/apps/files"><div><label for="tagq">Filter by tag</label><input type="text" id="tagq" name="tag" value="${esc(tagFilter)}" placeholder="e.g. tax"></div><button type="submit">Filter</button></form>${files.zipEnabled && !tagFilter ? `<a class="btn" href="/apps/files/zip?dir=${encodeURIComponent(dir)}">Download folder ZIP</a>` : ''}</div>
+<form method="get" action="/apps/files"><div><label for="searchq">Search</label><input type="text" id="searchq" name="q" value="${esc(qFilter)}" placeholder="name, tag, or text"></div><button type="submit">Search</button></form>
+<form method="get" action="/apps/files"><div><label for="tagq">Filter by tag</label><input type="text" id="tagq" name="tag" value="${esc(tagFilter)}" placeholder="e.g. tax"></div><button type="submit">Filter</button></form><a class="btn" href="/apps/files?fav=${favOnly ? '0' : '1'}">${favOnly ? 'All files' : 'Favorites ★'}</a>${files.zipEnabled && !tagFilter && !qFilter ? `<a class="btn" href="/apps/files/zip?dir=${encodeURIComponent(dir)}">Download folder ZIP</a>` : ''}</div>
+<form id="bulk-form" method="post" action="/apps/files/bulk" class="bar">${csrf}<select name="op" aria-label="Bulk action"><option value="zip">Bulk ZIP</option><option value="tag">Bulk Tag</option><option value="delete">Bulk Delete</option></select><input type="text" name="tags" placeholder="tags (for Bulk Tag)" style="width:9rem"><button type="submit">Apply to selected</button></form>
 <p id="progress" class="muted" role="status" aria-live="polite"></p>
 ${kids.length ? `<table><caption class="sr">Files and folders in ${esc(steps.at(-1) ?? 'your files')}</caption><thead><tr><th scope="col">${sortLink('name', 'Name')}</th><th scope="col" class="num">${sortLink('size', 'Size')}</th><th scope="col" class="num hide">${sortLink('mtime', 'Modified (UTC)')}</th><th scope="col" class="num hide">${sortLink('uploaded', 'Uploaded (UTC)')}</th><th scope="col"><span class="sr">Actions</span></th></tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p>This folder is empty. Upload files, or make a folder.</p>'}
-<p class="muted">${size(used)} used${free !== undefined ? `, ${size(free)} free` : ''}. <a href="/apps/files/devices">Devices and apps</a></p>`,
+<p class="muted">${size(used)} used${free !== undefined ? `, ${size(free)} free` : ''}. <a href="/apps/files/activity">Activity &amp; Dedup</a> · <a href="/apps/files/devices">Devices and apps</a></p>`,
       who,
     );
   }
@@ -489,6 +575,77 @@ async function groupsPage(files: Files, _r: Req, who: Who): Promise<Reply> {
     return `<tr><td><strong>${esc(g)}</strong></td><td>${members}</td></tr>`;
   });
   return page(200, 'Groups', `<h1>Managed groups</h1><nav aria-label="Folder path"><ol><li><a href="/apps/files">Your files</a></li><li aria-current="page">Groups</li></ol></nav>${rows.length ? `<table><thead><tr><th scope="col">Group</th><th scope="col">Members</th></tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p>No groups assigned yet.</p>'}`, who);
+}
+
+function activityPage(files: Files, who: Who): Reply {
+  const stats = files.storageStats(who.person.id);
+  const events = files.activitiesOf(who.person.id, 100);
+  const rows = events.map((e) => `<tr><td>${when(Math.floor(e.at / 1000))}</td><td><code>${esc(e.type)}</code></td><td>${esc(e.path)}</td><td>${esc(e.actor)}</td></tr>`).join('');
+  return page(
+    200,
+    'Activity & Storage Deduplication',
+    `<h1>Activity &amp; Storage Deduplication</h1>
+<p class="muted">Logical bytes: <strong>${size(stats.logicalBytes)}</strong> · Physical blobs: <strong>${size(stats.physicalBytes)}</strong> · Saved by deduplication: <strong>${size(stats.savedBytes)}</strong> (${stats.dedupRatio}x)</p>
+<p><a href="/apps/files">Back to your files</a></p>
+${events.length ? `<table><thead><tr><th scope="col">Time (UTC)</th><th scope="col">Event</th><th scope="col">Path</th><th scope="col">Actor</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No recorded activity yet.</p>'}`,
+    who,
+  );
+}
+
+async function diffPage(files: Files, r: Req, who: Who): Promise<Reply> {
+  const user = who.person.id;
+  const path = (r.url.searchParams.get('path') ?? '').normalize('NFC');
+  const { node } = await files.resolve(user, path);
+  if (!node || node.kind !== 'file') return page(404, 'Not found', '<h1>File not found</h1>', who);
+  const versions = files.versionsOf(node.id);
+  const against = (r.url.searchParams.get('against') ?? '').normalize('NFC');
+  const vid = (r.url.searchParams.get('v') ?? versions[0]?.id ?? '').trim();
+  const readBytes = async (blob?: string) => {
+    if (!blob) return '';
+    const raw = await files.objects.get(blob);
+    if (raw instanceof Uint8Array) return Buffer.from(raw.slice(0, 65_536)).toString('utf8');
+    const chunks: Uint8Array[] = [];
+    for await (const c of raw) chunks.push(c);
+    return Buffer.concat(chunks).slice(0, 65_536).toString('utf8');
+  };
+  const currentText = await readBytes(node.blob);
+  let baseText = '';
+  let baseLabel = 'No prior version';
+  if (against) {
+    const other = await files.resolve(user, against);
+    if (other.node?.kind === 'file') {
+      baseText = await readBytes(other.node.blob);
+      baseLabel = against;
+    }
+  } else if (vid) {
+    const v = versions.find((x) => x.id === vid);
+    if (v) {
+      baseText = await readBytes(v.blob);
+      baseLabel = `Version ${v.id}${v.label ? ` (${v.label})` : ''}`;
+    }
+  }
+  const curLines = currentText.split('\n');
+  const oldLines = baseText.split('\n');
+  const maxLen = Math.max(curLines.length, oldLines.length);
+  const diffLines: string[] = [];
+  for (let i = 0; i < maxLen; i++) {
+    const o = oldLines[i];
+    const c = curLines[i];
+    if (o === c) diffLines.push(`  ${o ?? ''}`);
+    else {
+      if (o !== undefined) diffLines.push(`- ${o}`);
+      if (c !== undefined) diffLines.push(`+ ${c}`);
+    }
+  }
+  const csrf = `<input type="hidden" name="requesttoken" value="${esc(who.csrf)}">`;
+  const verLinks = versions.map((v) => `<a class="btn" href="/apps/files/diff?path=${encodeURIComponent(path)}&amp;v=${encodeURIComponent(v.id)}">${esc(v.id)}</a>`).join(' ');
+  const restoreBtn = !against && vid ? `<form method="post" action="/apps/files/diff/restore">${csrf}<input type="hidden" name="path" value="${esc(path)}"><input type="hidden" name="v" value="${esc(vid)}"><button type="submit">Restore version ${esc(vid)}</button></form>` : '';
+  return page(
+    200,
+    `Diff: ${node.name}`,
+    `<h1>Diff: ${esc(node.name)}</h1><p class="muted">Comparing <strong>${esc(baseLabel)}</strong> → <strong>current</strong></p><p>${verLinks}</p>${restoreBtn}<pre style="padding:1rem;border:1px solid var(--line);border-radius:6px;overflow:auto">${esc(diffLines.join('\n'))}</pre><p><a href="/apps/files">Back to your files</a></p>`,
+    who,
+  );
 }
 
 function aboutPage(who: Who): Reply {

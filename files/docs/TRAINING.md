@@ -23,3 +23,10 @@ Hands-on walkthroughs for onboarding new users, team collaborators, and administ
 2. Delegate a group admin with `POST /ocs/v2.php/cloud/users/<id>/groupadmin` and verify they can add/remove members in their managed group only (`/apps/files/groups`).
 3. Rename a user login with `POST /ocs/v2.php/cloud/users/<id>/rename` and confirm file IDs and shares remain intact.
 4. Review WAL durability, `node tools/docs-check.ts`, and `node --test "test/**/*.test.ts"`.
+
+
+## Module 5: Power-User Productivity, File Drop & Flow Automation
+1. **Search & Favorites:** Use the Search bar (`/apps/files?q=...`) to match filenames, tags, or file text, and star key items with `★` (`/apps/files?fav=1`).
+2. **Bulk Actions & Diffs:** Select multiple rows to download a **Bulk ZIP**, batch-tag, or batch-delete; click **Diff** on versioned files to inspect line-by-line changes before restoring.
+3. **File Drop & View-Only Links:** Create a **File Drop** folder link for external submissions or a **View-only (hide download)** link for preview-only distribution.
+4. **Activity, Dedup & Webhooks:** Review the **Activity & Dedup** page (`/apps/files/activity`) and configure signed **Flow Event Webhooks** (`FILES_WEBHOOK_URL`) for downstream automation.

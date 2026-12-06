@@ -5,7 +5,7 @@
  * here: each person's view of their own files plus what is shared with them, the permission letters clients read,
  * quota, the trash, and versions.
  */
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { Devices, NotSignedIn } from '../../intent/blocks/devices/index.ts';
 import { ALL, CREATE, DELETE, FILE_MAX, Grants, READ, SHARE, UPDATE, checkPassword, reaches, type Grant } from '../../intent/blocks/grants/index.ts';
 import { Leases, memoryLeases } from '../../intent/blocks/leases/index.ts';
@@ -18,7 +18,7 @@ import { Sessions } from '../../intent/blocks/sessions/index.ts';
 import { Exists, MissingParent, NotFound, Tree, steps, type Node } from '../../intent/blocks/tree/index.ts';
 import { checkName as safeName } from '../../intent/blocks/uploadsafe/index.ts';
 import { NEXTCLOUD_RULES, Uploads } from '../../intent/blocks/uploads/index.ts';
-import type { Person, State, Trashed, Version } from './state.ts';
+import type { ActivityEvent, Person, State, Trashed, Version, WebhookConfig } from './state.ts';
 
 export class Denied extends Error {
   readonly status: number;
@@ -70,6 +70,13 @@ export interface Options {
   readonly zipDownloads?: boolean;
   /** Maximum total uncompressed bytes allowed in a single folder ZIP download (default 256 MiB). */
   readonly maxZipBytes?: number;
+  /** Require a password on all newly created or updated public link shares. */
+  readonly enforceLinkPassword?: boolean;
+  /** Maximum expiry days allowed on public link shares (null = unlimited). */
+  readonly maxLinkExpiryDays?: number | null;
+  /** Optional default Flow webhook URL and HMAC secret. */
+  readonly webhookUrl?: string;
+  readonly webhookSecret?: string;
 }
 
 /**
@@ -108,7 +115,27 @@ export class Files {
   /** Bytes each person's old versions and trash take, kept up to date by every change to either. */
   private keptTotals: Map<string, number>;
   private changeSeq = 0;
+  private activitySeq = 0;
   private changeLog: { readonly seq: number; readonly at: number; readonly owner: string; readonly nodeId: number; readonly path: string; readonly kind: string; readonly etag?: string }[] = [];
+  private deliveries: { readonly id: string; readonly webhookId: string; readonly event: string; readonly status: number; readonly at: number; readonly error?: string }[] = [];
+  private fileDrops = new Set<number>();
+
+  isFileDrop(grantId: number): boolean {
+    return this.fileDrops.has(grantId);
+  }
+
+  setFileDrop(grantId: number, on: boolean): void {
+    if (on) this.fileDrops.add(grantId);
+    else this.fileDrops.delete(grantId);
+  }
+
+  private async readBlob(blob: string): Promise<Buffer> {
+    const raw = await this.objects.get(blob);
+    if (raw instanceof Uint8Array) return Buffer.from(raw);
+    const chunks: Uint8Array[] = [];
+    for await (const c of raw) chunks.push(c);
+    return Buffer.concat(chunks);
+  }
 
   constructor(state: State, objects: ObjectStore, o: Options = {}) {
     this.state = state;
@@ -134,6 +161,14 @@ export class Files {
 
   get maxChunk(): number {
     return this.o.maxChunk ?? NEXTCLOUD_RULES.maxBytes;
+  }
+
+  get enforceLinkPassword(): boolean {
+    return this.o.enforceLinkPassword ?? false;
+  }
+
+  get maxLinkExpiryDays(): number | null {
+    return this.o.maxLinkExpiryDays ?? null;
   }
 
   get instance(): string {
@@ -325,7 +360,7 @@ export class Files {
     if (!p) throw new NotFound(id);
     const root = await this.tree.root(id);
     const all = [root, ...(await this.tree.descendants(root))];
-    for (const n of all) if (n.blob) await this.objects.delete(n.blob);
+    for (const n of all) if (n.blob) await this.deleteBlobIfUnused(n.blob, n.id);
     await this.dropVersionsOf(all, id);
     await this.state.nodes.commit([], all.map((n) => n.id));
     for (const g of await this.grants.live((g) => g.by === id || g.to === id)) await this.state.grants.delete(g.id);
@@ -440,7 +475,7 @@ export class Files {
     for (const n of nodes) {
       const list = this.state.doc.versions[String(n.id)];
       if (!list) continue;
-      for (const v of list) await this.objects.delete(v.blob);
+      for (const v of list) await this.deleteBlobIfUnused(v.blob);
       if (this.state.doc.versions[String(n.id)] !== list) continue;
       delete this.state.doc.versions[String(n.id)];
       this.state.mark('versions', String(n.id));
@@ -471,7 +506,7 @@ export class Files {
 
   private async dropVersion(file: string, v: Version): Promise<void> {
     if (!(this.state.doc.versions[file] ?? []).includes(v)) return;
-    await this.objects.delete(v.blob);
+    await this.deleteBlobIfUnused(v.blob);
     const list = this.state.doc.versions[file] ?? [];
     if (!list.includes(v)) return;
     this.state.doc.versions[file] = list.filter((x) => x !== v);
@@ -653,12 +688,16 @@ export class Files {
         keep = false;
       }
       const sums = o.checksum?.length ? o.checksum : blob.checksums.filter((c) => c.startsWith('SHA256:') || c.startsWith('SHA1:') || c.startsWith('MD5:') || c.startsWith('ADLER32:'));
-      const { node } = await this.tree.put(w.owner, w.path, { size: blob.size, blob: blob.key, ...(o.mtime ? { mtime: o.mtime } : {}), ...(o.mime ? { mime: o.mime } : {}), checksums: sums });
+      const sha256 = sums.find((c) => c.startsWith('SHA256:'));
+      const dedupKey = sha256 ? this.findBlobByChecksum(blob.size, sha256, blob.key) : undefined;
+      const finalKey = dedupKey ?? blob.key;
+      const { node } = await this.tree.put(w.owner, w.path, { size: blob.size, blob: finalKey, ...(o.mtime ? { mtime: o.mtime } : {}), ...(o.mime ? { mime: o.mime } : {}), checksums: sums });
+      if (dedupKey) await this.objects.delete(blob.key);
       this.recordUploaded(node.id, Math.floor(this.now() / 1000));
       this.recordChange(w.owner, node.id, w.path, before ? 'update' : 'create', node.etag);
       if (before?.blob) {
         if (keep) await this.keepVersion(before, user);
-        else await this.objects.delete(before.blob);
+        else await this.deleteBlobIfUnused(before.blob);
       }
       return { node, created: !before };
     } catch (e) {
@@ -750,7 +789,7 @@ export class Files {
   /** What a move or copy replaced is gone for good: its bytes and its old versions with it. */
   private async discardReplaced(replaced: readonly Node[], owner: string): Promise<void> {
     for (const n of replaced) {
-      if (n.blob) await this.objects.delete(n.blob);
+      if (n.blob) await this.deleteBlobIfUnused(n.blob);
       this.clearNodeMeta(n.id);
     }
     await this.dropVersionsOf(replaced, owner);
@@ -768,7 +807,7 @@ export class Files {
     if (b.node) this.needToReplace(b.w, b.node);
     const free = await this.makeRoom(b.w.owner, a.node.size - (b.node?.size ?? 0));
     if (free !== undefined && a.node.size - (b.node?.size ?? 0) > free) throw new Insufficient(a.node.size, free);
-    const dup = async (blob: string) => (await this.objects.compose([blob])).key;
+    const dup = async (blob: string) => blob;
     if (a.w.owner === b.w.owner) {
       const r = await this.tree.copy(a.w.owner, a.w.path, b.w.path, overwrite, dup);
       await this.discardReplaced(r.replaced, b.w.owner);
@@ -795,7 +834,7 @@ export class Files {
     this.state.doc.versions[String(old.id)] = list;
     this.state.mark('versions', String(old.id));
     this.adjustKept(old.owner, old.size - dropped.reduce((a, v) => a + v.size, 0));
-    for (const v of dropped) await this.objects.delete(v.blob);
+    for (const v of dropped) await this.deleteBlobIfUnused(v.blob);
   }
 
   versionsOf(fileId: number): Version[] {
@@ -877,7 +916,7 @@ export class Files {
 
   async purgeTrash(t: Trashed): Promise<void> {
     if (this.state.doc.trash[`${t.owner}\u0000${t.id}`] !== t) return;
-    for (const n of t.nodes) if (n.blob) await this.objects.delete(n.blob);
+    for (const n of t.nodes) if (n.blob) await this.deleteBlobIfUnused(n.blob);
     await this.dropVersionsOf(t.nodes, t.owner);
     if (this.state.doc.trash[`${t.owner}\u0000${t.id}`] !== t) return;
     delete this.state.doc.trash[`${t.owner}\u0000${t.id}`];
@@ -950,7 +989,7 @@ export class Files {
     return (this.state.doc.uploaded ?? {})[String(nodeId)] ?? 0;
   }
 
-  private recordUploaded(nodeId: number, ts: number): void {
+  recordUploaded(nodeId: number, ts: number): void {
     const map = (this.state.doc.uploaded ??= {});
     map[String(nodeId)] = ts;
     this.state.mark('uploaded', String(nodeId));
@@ -1005,7 +1044,163 @@ export class Files {
     const seq = ++this.changeSeq;
     this.changeLog.push({ seq, at: this.now(), owner, nodeId, path, kind, ...(etag ? { etag } : {}) });
     if (this.changeLog.length > 5000) this.changeLog.splice(0, this.changeLog.length - 5000);
+    const eventType = kind === 'create' ? 'file.created' : kind === 'update' ? 'file.updated' : kind === 'tags' ? 'tag.added' : `file.${kind}`;
+    this.recordActivity(owner, owner, eventType, path);
+    void this.emitWebhook(eventType, { owner, nodeId, path, kind, ...(etag ? { etag } : {}) });
     return seq;
+  }
+
+  recordActivity(owner: string, actor: string, type: string, path: string, detail?: string): ActivityEvent {
+    const ev: ActivityEvent = { id: ++this.activitySeq, at: this.now(), owner, actor, type, path, ...(detail ? { detail } : {}) };
+    const acts = (this.state.doc.activities ??= {});
+    const list = (acts[owner] ??= []);
+    list.unshift(ev);
+    if (list.length > 500) list.length = 500;
+    return ev;
+  }
+
+  activitiesOf(user: string, limit = 50, typeFilter?: string): readonly ActivityEvent[] {
+    const list = this.state.doc.activities?.[user] ?? [];
+    const filtered = typeFilter ? list.filter((e) => e.type === typeFilter) : list;
+    return filtered.slice(0, Math.max(1, Math.min(200, limit)));
+  }
+
+  isHideDownload(grantId: number): boolean {
+    return !!this.state.doc.hideDownloads?.[String(grantId)];
+  }
+
+  setHideDownload(grantId: number, on: boolean): void {
+    const map = (this.state.doc.hideDownloads ??= {});
+    if (on) map[String(grantId)] = true;
+    else delete map[String(grantId)];
+  }
+
+  async search(user: string, term: string, o: { limit?: number; tag?: string; content?: boolean } = {}): Promise<{ node: Node; path: string; tags: readonly string[]; snippet?: string }[]> {
+    const q = term.trim().toLowerCase();
+    const limit = Math.max(1, Math.min(200, o.limit ?? 50));
+    const hits: { node: Node; path: string; tags: readonly string[]; snippet?: string }[] = [];
+    const seen = new Set<number>();
+    const scanNode = async (n: Node, fullPath: string) => {
+      if (hits.length >= limit || seen.has(n.id)) return;
+      seen.add(n.id);
+      const tags = this.tagsOf(n.id);
+      if (o.tag && !tags.includes(o.tag)) return;
+      let matched = !q || n.name.toLowerCase().includes(q) || fullPath.toLowerCase().includes(q) || (n.mime ?? '').toLowerCase().includes(q) || tags.some((t) => t.toLowerCase().includes(q));
+      let snippet: string | undefined;
+      if (!matched && q && o.content !== false && n.kind === 'file' && n.blob && n.size > 0 && n.size <= 262_144) {
+        const mime = n.mime ?? '';
+        if (mime.startsWith('text/') || mime === 'application/json' || /\.(md|txt|json|csv|xml|log|ts|js|yaml|yml)$/i.test(n.name)) {
+          try {
+            const raw = (await this.readBlob(n.blob)).toString('utf8');
+            const idx = raw.toLowerCase().indexOf(q);
+            if (idx >= 0) {
+              matched = true;
+              const start = Math.max(0, idx - 30);
+              const end = Math.min(raw.length, idx + q.length + 50);
+              snippet = raw.slice(start, end).replace(/\s+/g, ' ').trim();
+            }
+          } catch { /* ignore unreadable blob */ }
+        }
+      }
+      if (matched && fullPath !== '/') hits.push({ node: n, path: fullPath, tags, ...(snippet ? { snippet } : {}) });
+    };
+    const walk = async (node: Node, prefix: string) => {
+      if (hits.length >= limit) return;
+      for (const kid of await this.tree.list(node)) {
+        const p = prefix === '/' ? `/${kid.name}` : `${prefix}/${kid.name}`;
+        await scanNode(kid, p);
+        if (kid.kind === 'folder') await walk(kid, p);
+      }
+    };
+    const root = await this.tree.resolve(user, '/');
+    if (root) await walk(root, '/');
+    for (const m of await this.mounts(user)) {
+      await scanNode(m.node, `/${m.name}`);
+      if (m.node.kind === 'folder') await walk(m.node, `/${m.name}`);
+    }
+    return hits;
+  }
+
+  storageStats(user?: string): { logicalBytes: number; physicalBytes: number; savedBytes: number; dedupRatio: number; uniqueBlobs: number; totalFiles: number } {
+    const blobs = new Map<string, number>();
+    let logicalBytes = 0;
+    let totalFiles = 0;
+    for (const n of Object.values(this.state.doc.nodes)) {
+      if (n.kind !== 'file' || !n.blob) continue;
+      if (user && n.owner !== user) continue;
+      totalFiles++;
+      logicalBytes += n.size;
+      if (!blobs.has(n.blob)) blobs.set(n.blob, n.size);
+    }
+    let physicalBytes = 0;
+    for (const s of blobs.values()) physicalBytes += s;
+    const savedBytes = Math.max(0, logicalBytes - physicalBytes);
+    const dedupRatio = physicalBytes > 0 ? Number((logicalBytes / physicalBytes).toFixed(2)) : 1;
+    return { logicalBytes, physicalBytes, savedBytes, dedupRatio, uniqueBlobs: blobs.size, totalFiles };
+  }
+
+  private findBlobByChecksum(size: number, sha256: string, excludeKey: string): string | undefined {
+    for (const n of Object.values(this.state.doc.nodes)) {
+      if (n.kind === 'file' && n.blob && n.blob !== excludeKey && n.size === size && n.checksums?.includes(sha256)) {
+        return n.blob;
+      }
+    }
+    return undefined;
+  }
+
+  private async deleteBlobIfUnused(blob: string, ignoreNodeId?: number): Promise<void> {
+    for (const n of Object.values(this.state.doc.nodes)) if (n.id !== ignoreNodeId && n.blob === blob) return;
+    for (const list of Object.values(this.state.doc.versions)) for (const v of list) if (v.blob === blob) return;
+    for (const t of Object.values(this.state.doc.trash)) for (const n of t.nodes) if (n.blob === blob) return;
+    await this.objects.delete(blob);
+  }
+
+  listWebhooks(): readonly WebhookConfig[] {
+    return Object.values(this.state.doc.webhooks ?? {});
+  }
+
+  addWebhook(url: string, events: readonly string[], secret?: string): WebhookConfig {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Denied('webhook URL must be http or https', 400);
+    const id = randomBytes(8).toString('hex');
+    const hook: WebhookConfig = { id, url: u.toString(), events: events.length ? [...events] : ['*'], ...(secret ? { secret } : {}), createdAt: this.now() };
+    (this.state.doc.webhooks ??= {})[id] = hook;
+    return hook;
+  }
+
+  removeWebhook(id: string): boolean {
+    const hooks = this.state.doc.webhooks;
+    if (!hooks?.[id]) return false;
+    delete hooks[id];
+    return true;
+  }
+
+  webhookDeliveries(limit = 50) {
+    return this.deliveries.slice(0, limit);
+  }
+
+  async emitWebhook(event: string, payload: Record<string, unknown>): Promise<void> {
+    const hooks: WebhookConfig[] = [...this.listWebhooks()];
+    if (this.o.webhookUrl) {
+      hooks.push({ id: 'env', url: this.o.webhookUrl, events: ['*'], ...(this.o.webhookSecret ? { secret: this.o.webhookSecret } : {}), createdAt: 0 });
+    }
+    for (const h of hooks) {
+      if (!h.events.includes('*') && !h.events.includes(event)) continue;
+      const body = JSON.stringify({ event, timestamp: this.now(), payload });
+      const sig = h.secret ? createHmac('sha256', h.secret).update(body).digest('hex') : '';
+      try {
+        const res = await fetch(h.url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...(sig ? { 'x-zthr-signature': `sha256=${sig}` } : {}) },
+          body,
+          signal: AbortSignal.timeout(3000),
+        });
+        this.deliveries.unshift({ id: randomBytes(6).toString('hex'), webhookId: h.id, event, status: res.status, at: this.now() });
+      } catch (e) {
+        this.deliveries.unshift({ id: randomBytes(6).toString('hex'), webhookId: h.id, event, status: 0, at: this.now(), error: e instanceof Error ? e.message : String(e) });
+      }
+      if (this.deliveries.length > 200) this.deliveries.length = 200;
+    }
   }
 
   changesSince(owner: string, since = 0): { seq: number; changes: readonly { seq: number; at: number; nodeId: number; path: string; kind: string; etag?: string }[] } {

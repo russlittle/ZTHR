@@ -71,8 +71,8 @@ export function capabilities(files: Files, signedIn = false, origin = '') {
       },
       files_sharing: {
         api_enabled: true,
-        // expire_date says whether a default expiry is set for new links; Files sets none, though any link may expire.
-        public: { enabled: true, password: { enforced: false, askForOptionalPassword: false }, expire_date: { enabled: false }, expire_date_internal: { enabled: false }, expire_date_remote: { enabled: false }, multiple_links: true, upload: false, upload_files_drop: false, send_mail: false, custom_tokens: false },
+        // expire_date says whether a default expiry is set for new links; Files sets none unless FILES_MAX_LINK_EXPIRY_DAYS is configured.
+        public: { enabled: true, password: { enforced: files.enforceLinkPassword, askForOptionalPassword: false }, expire_date: { enabled: files.maxLinkExpiryDays !== null, ...(files.maxLinkExpiryDays !== null ? { days: files.maxLinkExpiryDays, enforced: true } : {}) }, expire_date_internal: { enabled: false }, expire_date_remote: { enabled: false }, multiple_links: true, upload: true, upload_files_drop: true, send_mail: false, custom_tokens: false },
         resharing: true,
         user: { send_mail: false, expire_date: { enabled: true } },
         group_sharing: true,
@@ -81,6 +81,7 @@ export function capabilities(files: Files, signedIn = false, origin = '') {
         federation: { outgoing: false, incoming: false, expire_date: { enabled: false } },
         sharee: { query_lookup_default: false, always_show_unique: true },
       },
+      activity: { apiv2: ['filters', 'filters-api', 'previews', 'rich-strings'] },
       provisioning_api: { version: '0.1.0', AccountPropertyScopesVersion: 2, AccountPropertyScopesFederatedEnabled: true, AccountPropertyScopesPublishedEnabled: false },
       systemtags: { enabled: true },
       theming: { name: 'ZTHR Files', productName: 'ZTHR Files', url: 'https://zthr.ai', slogan: 'Your files, on your own server', color: '#1f5f8b', 'color-text': '#ffffff', 'color-element': '#1f5f8b', 'color-element-bright': '#1f5f8b', 'color-element-dark': '#1f5f8b', logo: `${origin}/core/img/logo/logo.svg?v=0`, background: `${origin}/apps/theming/img/background/zthr-bg.svg`, 'background-plain': false, 'background-default': true, 'background-text': '#ffffff', logoheader: `${origin}/core/img/logo/logo.svg?v=0`, favicon: `${origin}/core/img/logo/logo.svg?v=0` },
@@ -140,6 +141,60 @@ export async function ocsRoute(files: Files, r: Req, v: 1 | 2, rest: string, ori
         const path = (f['path'] ?? '').normalize('NFC');
         const tags = (f['tags'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
         return ocs(r, v, 200, { tags: await files.setTags(me.id, path, tags) });
+      }
+    }
+    if (rest === '/search/providers/files/search' && r.method === 'GET') {
+      const term = r.url.searchParams.get('term') ?? '';
+      const limit = Number(r.url.searchParams.get('limit') ?? 25) || 25;
+      const tag = r.url.searchParams.get('tag') ?? undefined;
+      const hits = await files.search(me.id, term, { limit, ...(tag ? { tag } : {}) });
+      return ocs(r, v, 200, {
+        cursor: null,
+        isPaginated: false,
+        entries: hits.map((h) => ({
+          thumbnailUrl: `${origin}/apps/files/preview?path=${encodeURIComponent(h.path)}`,
+          title: h.node.name,
+          subline: h.snippet ?? h.path,
+          resourceUrl: `${origin}/apps/files?dir=${encodeURIComponent(h.path.split('/').slice(0, -1).join('/') || '/')}`,
+          icon: h.node.kind === 'folder' ? 'icon-folder' : 'icon-file',
+          rounded: false,
+          attributes: { fileId: String(h.node.id), path: h.path, mime: h.node.mime ?? '', size: String(h.node.size), tags: h.tags.join(',') },
+        })),
+      });
+    }
+    if ((rest === '/apps/activity/api/v2/activity' || rest === '/apps/activity/api/v2/activity/filter') && r.method === 'GET') {
+      const limit = Number(r.url.searchParams.get('limit') ?? 50) || 50;
+      const filter = r.url.searchParams.get('filter') ?? undefined;
+      const items = files.activitiesOf(me.id, limit, filter);
+      return ocs(r, v, 200, items.map((e) => ({
+        activity_id: e.id,
+        app: 'files',
+        type: e.type,
+        user: e.actor,
+        subject: `${e.type}: ${e.path}`,
+        message: e.detail ?? '',
+        object_type: 'files',
+        object_id: e.id,
+        object_name: e.path,
+        datetime: new Date(e.at).toISOString(),
+        link: `${origin}/apps/files?dir=${encodeURIComponent(e.path.split('/').slice(0, -1).join('/') || '/')}`,
+      })));
+    }
+    if (rest === '/apps/files/api/v1/storage' && r.method === 'GET') {
+      return ocs(r, v, 200, files.storageStats(me.admin && r.url.searchParams.get('scope') === 'all' ? undefined : me.id));
+    }
+    if (rest.startsWith('/apps/files/api/v1/webhooks')) {
+      if (!me.admin) return ocs(r, v, 403, [], 'only an admin manages webhooks');
+      if (r.method === 'GET') return ocs(r, v, 200, { webhooks: files.listWebhooks(), deliveries: files.webhookDeliveries() });
+      if (r.method === 'POST') {
+        const f = await fields(r);
+        const events = (f['events'] ?? '*').split(',').map((s) => s.trim()).filter(Boolean);
+        const hook = files.addWebhook(f['url'] ?? '', events, f['secret']);
+        return ocs(r, v, 200, hook);
+      }
+      if (r.method === 'DELETE') {
+        const id = rest.split('/').pop() ?? '';
+        return files.removeWebhook(id) ? ocs(r, v, 200, []) : ocs(r, v, 404, [], 'no such webhook');
       }
     }
     if (rest.startsWith('/apps/files_sharing/api/v1/sharees')) {
@@ -346,17 +401,55 @@ export function shareEnv(files: Files): Env {
 
 /** The sharing API, answered by the ocs-share-api block for the signed-in person. */
 async function shares(files: Files, r: Req, v: 1 | 2, rest: string, origin: string): Promise<Reply> {
+  const rawBody = r.method === 'GET' || r.method === 'HEAD' ? undefined : await text(r);
+  const params = rawBody ? new URLSearchParams(rawBody) : new URLSearchParams();
+  const wantsFileDrop = r.method === 'POST' && (params.get('shareType') ?? '') === '3' && params.get('permissions') === '4';
+  if (wantsFileDrop) params.set('permissions', '5');
+  if (r.method === 'POST' && (params.get('shareType') ?? '') === '3') {
+    if (files.enforceLinkPassword && !(params.get('password') ?? '').trim()) {
+      return ocs(r, v, 400, [], 'Administrator policy requires a password on all public link shares');
+    }
+    if (files.maxLinkExpiryDays !== null) {
+      const maxDate = new Date(files.now() + files.maxLinkExpiryDays * 86_400_000).toISOString().slice(0, 10);
+      const given = (params.get('expireDate') ?? '').trim();
+      if (!given || given > maxDate) params.set('expireDate', maxDate);
+    }
+  }
+  const effectiveBody = rawBody !== undefined && (r.method === 'POST' || r.method === 'PUT') ? params.toString() : rawBody;
   const api = new OcsShares(files.grants, shareEnv(files), { baseUrl: origin, now: files.now });
   const out = await api.handle({
     method: r.method,
     path: `/ocs/v${v}.php${rest}`,
     query: Object.fromEntries(r.url.searchParams),
-    ...(r.method === 'GET' || r.method === 'HEAD' ? {} : { body: await text(r) }),
+    ...(effectiveBody !== undefined ? { body: effectiveBody } : {}),
     headers: r.headers,
     user: r.person!.id,
   });
-  if (typeof out.body === 'string' && out.body.includes('"has_preview":false')) {
-    return { ...out, body: out.body.replaceAll('"has_preview":false', '"has_preview":true') };
+  if (out.status === 200 && typeof out.body === 'string' && out.body.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(out.body) as { ocs: { meta: unknown; data: Record<string, unknown> | Record<string, unknown>[] } };
+      const hideParam = params.get('hideDownload');
+      const setHide = hideParam === 'true' || hideParam === '1' ? true : hideParam === 'false' || hideParam === '0' ? false : undefined;
+      const patchShare = (item: Record<string, unknown>) => {
+        item['has_preview'] = true;
+        const sid = Number(item['id']);
+        if (Number.isFinite(sid)) {
+          if (wantsFileDrop) files.setFileDrop(sid, true);
+          if ((r.method === 'POST' || r.method === 'PUT') && setHide !== undefined) files.setHideDownload(sid, setHide);
+          item['hide_download'] = files.isHideDownload(sid) ? 1 : 0;
+        }
+      };
+      if (Array.isArray(parsed.ocs.data)) {
+        for (const item of parsed.ocs.data) patchShare(item);
+      } else if (parsed.ocs.data && typeof parsed.ocs.data === 'object') {
+        patchShare(parsed.ocs.data);
+        if (r.method === 'POST' && parsed.ocs.data['path']) {
+          files.recordActivity(r.person!.id, r.person!.id, 'share.created', String(parsed.ocs.data['path']), `shareType=${String(parsed.ocs.data['share_type'])}`);
+          void files.emitWebhook('share.created', { owner: r.person!.id, path: parsed.ocs.data['path'], shareType: parsed.ocs.data['share_type'] });
+        }
+      }
+      return { ...out, body: JSON.stringify(parsed) };
+    } catch { /* fall back to raw body */ }
   }
   if (typeof out.body === 'string' && out.body.includes('<has_preview>0</has_preview>')) {
     return { ...out, body: out.body.replaceAll('<has_preview>0</has_preview>', '<has_preview>1</has_preview>') };

@@ -61,6 +61,24 @@ export interface Version {
   readonly label?: string;
 }
 
+export interface ActivityEvent {
+  readonly id: number;
+  readonly at: number;
+  readonly owner: string;
+  readonly actor: string;
+  readonly type: string;
+  readonly path: string;
+  readonly detail?: string;
+}
+
+export interface WebhookConfig {
+  readonly id: string;
+  readonly url: string;
+  readonly events: readonly string[];
+  readonly secret?: string;
+  readonly createdAt: number;
+}
+
 export interface Doc {
   schema: 'zthr-files/1';
   instance: string;
@@ -75,10 +93,13 @@ export interface Doc {
   tags?: Record<string, string[]>;
   uploaded?: Record<string, number>;
   deviceScopes?: Record<string, { readonly readOnly?: boolean; readonly prefix?: string }>;
+  activities?: Record<string, ActivityEvent[]>;
+  webhooks?: Record<string, WebhookConfig>;
+  hideDownloads?: Record<string, boolean>;
 }
 
-export type Collection = 'nodes' | 'people' | 'devices' | 'grants' | 'sessions' | 'trash' | 'versions' | 'tags' | 'uploaded' | 'deviceScopes';
-const COLLECTIONS: readonly Collection[] = ['nodes', 'people', 'devices', 'grants', 'sessions', 'trash', 'versions', 'tags', 'uploaded', 'deviceScopes'];
+export type Collection = 'nodes' | 'people' | 'devices' | 'grants' | 'sessions' | 'trash' | 'versions' | 'tags' | 'uploaded' | 'deviceScopes' | 'activities' | 'webhooks' | 'hideDownloads';
+const COLLECTIONS: readonly Collection[] = ['nodes', 'people', 'devices', 'grants', 'sessions', 'trash', 'versions', 'tags', 'uploaded', 'deviceScopes', 'activities', 'webhooks', 'hideDownloads'];
 
 /** One entry in the log: the records written (a value) or removed (null), and the counters as they now stand. */
 interface Delta {

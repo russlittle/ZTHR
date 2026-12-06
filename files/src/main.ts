@@ -45,8 +45,12 @@ async function main() {
   const state = await State.open(persist);
   const maxChunk = env['FILES_MAX_CHUNK'] ? quotaBytes(env['FILES_MAX_CHUNK']) : null;
   const zipDownloads = env['FILES_DISABLE_ZIP'] ? !['1', 'true', 'yes'].includes(env['FILES_DISABLE_ZIP'].toLowerCase()) : true;
+  const enforceLinkPassword = env['FILES_ENFORCE_LINK_PASSWORD'] ? ['1', 'true', 'yes'].includes(env['FILES_ENFORCE_LINK_PASSWORD'].toLowerCase()) : false;
+  const maxLinkExpiryDays = env['FILES_MAX_LINK_EXPIRY_DAYS'] ? Math.max(1, Number(env['FILES_MAX_LINK_EXPIRY_DAYS']) || 0) || null : null;
+  const webhookUrl = env['FILES_WEBHOOK_URL']?.trim() || undefined;
+  const webhookSecret = env['FILES_WEBHOOK_SECRET']?.trim() || undefined;
   const corsOrigins = env['FILES_CORS_ORIGINS'] ? env['FILES_CORS_ORIGINS'].split(',').map((s) => s.trim()).filter(Boolean) : [];
-  const files = new Files(state, objects, { defaultQuota: env['FILES_QUOTA'] ? quotaBytes(env['FILES_QUOTA']) : null, zipDownloads, ...(maxChunk ? { maxChunk } : {}) });
+  const files = new Files(state, objects, { defaultQuota: env['FILES_QUOTA'] ? quotaBytes(env['FILES_QUOTA']) : null, zipDownloads, enforceLinkPassword, maxLinkExpiryDays, ...(webhookUrl ? { webhookUrl } : {}), ...(webhookSecret ? { webhookSecret } : {}), ...(maxChunk ? { maxChunk } : {}) });
   if (!files.people().length) {
     const id = env['FILES_ADMIN'];
     const pw = env['FILES_ADMIN_PASSWORD'];
