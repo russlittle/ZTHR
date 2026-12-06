@@ -150,7 +150,7 @@ test('capabilities: an etag with 304, only features Files has, and the person\'s
     assert.deepEqual(c.files.file_conversions, []);
     assert.deepEqual(c.files_sharing.public.expire_date, { enabled: false }, 'no default expiry for links');
     assert.deepEqual(c.files_sharing.public.expire_date_internal, { enabled: false });
-    assert.equal(c.theming.productName, 'Files');
+    assert.equal(c.theming.productName, 'ZTHR Files');
     // What is claimed as refused is refused.
     for (const name of c.files.forbidden_filename_basenames as string[]) assert.equal((await ana(`/remote.php/dav/files/ana/${name}.txt`, { method: 'PUT', body: 'x' })).status, 400, name);
     for (const end of c.files.forbidden_filename_extensions as string[]) assert.equal((await ana(`/remote.php/dav/files/ana/${encodeURIComponent(`x${end}`)}`, { method: 'PUT', body: 'x' })).status, 400, JSON.stringify(end));

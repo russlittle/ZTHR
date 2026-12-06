@@ -81,7 +81,7 @@ export function capabilities(files: Files, signedIn = false) {
         federation: { outgoing: false, incoming: false, expire_date: { enabled: false } },
         sharee: { query_lookup_default: false, always_show_unique: true },
       },
-      theming: { name: 'Files', productName: 'Files', url: 'https://zthr.ai', slogan: 'Your files, on your own server', color: '#1f5f8b', 'color-text': '#ffffff', 'color-element': '#1f5f8b', 'color-element-bright': '#1f5f8b', 'color-element-dark': '#1f5f8b', logo: '', background: '', 'background-plain': true, 'background-default': true, 'background-text': '#ffffff', logoheader: '', favicon: '' },
+      theming: { name: 'ZTHR Files', productName: 'ZTHR Files', url: 'https://zthr.ai', slogan: 'Your files, on your own server', color: '#1f5f8b', 'color-text': '#ffffff', 'color-element': '#1f5f8b', 'color-element-bright': '#1f5f8b', 'color-element-dark': '#1f5f8b', logo: '', background: '', 'background-plain': true, 'background-default': true, 'background-text': '#ffffff', logoheader: '', favicon: '' },
       notifications: { 'ocs-endpoints': ['list', 'get', 'delete', 'delete-all'], push: [] },
     },
   };

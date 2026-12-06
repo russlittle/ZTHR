@@ -1,6 +1,6 @@
 {
   "order": 7,
-  "product": "Files — Nextcloud-compatible cloud files (example)",
+  "product": "ZTHR Files — Nextcloud-compatible cloud files (example)",
   "summary": "Clean-room Nextcloud-compatible file server on Cloud Run & Cloud Storage, combining the existing Files implementation with the highest-voted Nextcloud community backlog features.",
   "state": "questions",
   "line": {

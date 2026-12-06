@@ -15,7 +15,7 @@ import { basicCredentials, esc, fields, header, html, json, signInAs, statusOf, 
 import { mimeOf } from './mime.ts';
 import { VERSION } from './ocs.ts';
 
-export const status = (): Reply => json(200, { installed: true, maintenance: false, needsDbUpgrade: false, version: `${VERSION.major}.${VERSION.minor}.${VERSION.micro}.0`, versionstring: VERSION.string, edition: '', productname: 'Files', extendedSupport: false });
+export const status = (): Reply => json(200, { installed: true, maintenance: false, needsDbUpgrade: false, version: `${VERSION.major}.${VERSION.minor}.${VERSION.micro}.0`, versionstring: VERSION.string, edition: '', productname: 'ZTHR Files', extendedSupport: false });
 
 const page = (title: string, body: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
