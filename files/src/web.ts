@@ -204,6 +204,12 @@ const dirOf = (r: Req) => {
 
 export async function web(files: Files, r: Req, origin: string): Promise<Reply> {
   const p = r.path;
+  if (p === '/core/img/logo/logo.svg' && r.method === 'GET') {
+    return { status: 200, headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=3600' }, body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f5f8b"/><text x="32" y="42" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="26" fill="#fff">ZF</text></svg>' };
+  }
+  if (p === '/apps/theming/img/background/zthr-bg.svg' && r.method === 'GET') {
+    return { status: 200, headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=3600' }, body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f2f46"/><stop offset="100%" stop-color="#1f5f8b"/></linearGradient></defs><rect width="1200" height="800" fill="url(#g)"/></svg>' };
+  }
   if (p === '/login' && r.method === 'GET') return webSession(files, r) ? { status: 303, headers: { location: '/apps/files' } } : loginForm(safeNext(r.url.searchParams.get('next') ?? undefined));
   if (p === '/login' && r.method === 'POST') {
     const f = await fields(r);

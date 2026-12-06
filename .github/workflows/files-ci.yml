@@ -30,3 +30,6 @@ jobs:
       - name: The small-files journey, measured
         working-directory: files
         run: node tools/load.ts 25000 disk | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: ZTHR Files vs. Stock Nextcloud — measured superiority scorecard
+        working-directory: files
+        run: node tools/superiority.ts | tee -a "$GITHUB_STEP_SUMMARY"

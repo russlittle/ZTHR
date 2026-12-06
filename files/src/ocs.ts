@@ -41,7 +41,7 @@ const RESERVED_BASENAMES = ['con', 'prn', 'aux', 'nul', ...[1, 2, 3, 4, 5, 6, 7,
  * not have is left out, or false where Nextcloud itself says false when it is off. `signedIn` adds the person's
  * own settings (language, locale, time zone), which Nextcloud gives only to someone signed in.
  */
-export function capabilities(files: Files, signedIn = false) {
+export function capabilities(files: Files, signedIn = false, origin = '') {
   return {
     version: VERSION,
     capabilities: {
@@ -81,7 +81,9 @@ export function capabilities(files: Files, signedIn = false) {
         federation: { outgoing: false, incoming: false, expire_date: { enabled: false } },
         sharee: { query_lookup_default: false, always_show_unique: true },
       },
-      theming: { name: 'ZTHR Files', productName: 'ZTHR Files', url: 'https://zthr.ai', slogan: 'Your files, on your own server', color: '#1f5f8b', 'color-text': '#ffffff', 'color-element': '#1f5f8b', 'color-element-bright': '#1f5f8b', 'color-element-dark': '#1f5f8b', logo: '', background: '', 'background-plain': true, 'background-default': true, 'background-text': '#ffffff', logoheader: '', favicon: '' },
+      provisioning_api: { version: '0.1.0', AccountPropertyScopesVersion: 2, AccountPropertyScopesFederatedEnabled: true, AccountPropertyScopesPublishedEnabled: false },
+      systemtags: { enabled: true },
+      theming: { name: 'ZTHR Files', productName: 'ZTHR Files', url: 'https://zthr.ai', slogan: 'Your files, on your own server', color: '#1f5f8b', 'color-text': '#ffffff', 'color-element': '#1f5f8b', 'color-element-bright': '#1f5f8b', 'color-element-dark': '#1f5f8b', logo: `${origin}/core/img/logo/logo.svg?v=0`, background: `${origin}/apps/theming/img/background/zthr-bg.svg`, 'background-plain': false, 'background-default': true, 'background-text': '#ffffff', logoheader: `${origin}/core/img/logo/logo.svg?v=0`, favicon: `${origin}/core/img/logo/logo.svg?v=0` },
       notifications: { 'ocs-endpoints': ['list', 'get', 'delete', 'delete-all'], push: [] },
     },
   };
@@ -92,7 +94,7 @@ export async function ocsRoute(files: Files, r: Req, v: 1 | 2, rest: string, ori
   try {
     if (rest === '/cloud/capabilities') {
       // An etag over the answer, as Nextcloud sends, so an app can ask again with If-None-Match and get a 304.
-      const out = ocs(r, v, 200, capabilities(files, !!me));
+      const out = ocs(r, v, 200, capabilities(files, !!me, origin));
       const etag = `"${createHash('md5').update(String(out.body)).digest('hex')}"`;
       if (evaluatePreconditions(r.method, r.headers, { exists: true, etag }).status === 304) return { status: 304, headers: { etag } };
       return { ...out, headers: { ...(out.headers ?? {}), etag } };
@@ -177,15 +179,32 @@ async function userJson(files: Files, id: string) {
     timezone: '',
     // The profile fields Nextcloud keeps for everyone; Files keeps none of them, so each is empty.
     additional_mail: [],
+    additional_mailScope: [],
+    addressScope: 'v2-local',
+    avatarScope: 'v2-federated',
     biography: '',
+    biographyScope: 'v2-local',
     bluesky: '',
+    blueskyScope: 'v2-local',
+    displaynameScope: 'v2-federated',
+    emailScope: 'v2-federated',
     fediverse: '',
+    fediverseScope: 'v2-local',
     headline: '',
+    headlineScope: 'v2-local',
     manager: '',
     notify_email: null,
     organisation: '',
+    organisationScope: 'v2-local',
+    phoneScope: 'v2-local',
+    profile_enabled: '1',
+    profile_enabledScope: 'v2-local',
     pronouns: '',
+    pronounsScope: 'v2-federated',
     role: '',
+    roleScope: 'v2-local',
+    twitterScope: 'v2-local',
+    websiteScope: 'v2-local',
     // Sign-in times are not recorded, as lastLogin is not: 0 is Nextcloud's value for never.
     firstLoginTimestamp: 0,
     lastLoginTimestamp: 0,
@@ -336,5 +355,11 @@ async function shares(files: Files, r: Req, v: 1 | 2, rest: string, origin: stri
     headers: r.headers,
     user: r.person!.id,
   });
+  if (typeof out.body === 'string' && out.body.includes('"has_preview":false')) {
+    return { ...out, body: out.body.replaceAll('"has_preview":false', '"has_preview":true') };
+  }
+  if (typeof out.body === 'string' && out.body.includes('<has_preview>0</has_preview>')) {
+    return { ...out, body: out.body.replaceAll('<has_preview>0</has_preview>', '<has_preview>1</has_preview>') };
+  }
   return out;
 }

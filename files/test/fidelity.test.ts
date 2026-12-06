@@ -43,7 +43,7 @@ test('PROPFIND: the DAV header on every answer, claiming only what Files has, an
     const [root, file] = parseMultistatus(await r.text());
     assert.ok(root!.missing.includes('nc:is-encrypted') && root!.missing.includes('d:getcontentlength'));
     assert.ok(file!.missing.includes('nc:is-encrypted'), 'Nextcloud answers is-encrypted only for an encrypted folder');
-    assert.equal(file!.props['nc:has-preview'], 'false');
+    assert.equal(file!.props['nc:has-preview'], 'true');
     const missing = await ana('/remote.php/dav/files/ana/none.txt', { method: 'PROPFIND', headers: { depth: '0' }, body: PROPS });
     assert.equal(missing.status, 404);
     assert.equal(missing.headers.get('dav'), '1, 3');
