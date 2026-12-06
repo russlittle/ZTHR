@@ -61,7 +61,7 @@ async function extraPropsFor(files: Files, s: Seen): Promise<Map<string, Out | n
   set(OC, 'downloadURL', '');
   set(OC, 'data-fingerprint', '');
   set(NC, 'data-fingerprint', '');
-  set(NC, 'has-preview', 'false');
+  set(NC, 'has-preview', n.kind === 'file' ? 'true' : 'false');
   set(NC, 'mount-type', s.w.via ? 'shared' : '');
   set(NC, 'is-mount-root', s.mountRoot ? 'true' : 'false');
   set(NC, 'hidden', 'false');
@@ -305,7 +305,8 @@ async function filesArea(files: Files, r: Req, path: string, user: string, base:
       if (!node) throw new NotFound(path);
       if (node.kind === 'folder') return { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: 'This is a folder. Open it with a Nextcloud app or a WebDAV client.\n' };
       const range = parseRange(header(r, 'range'), node.size);
-      const common = { etag: `"${node.etag}"`, 'oc-etag': `"${node.etag}"`, 'last-modified': httpDate(node.mtime), 'accept-ranges': 'bytes', 'content-type': node.mime ?? mimeOf(node.name), 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(node.name)}`, ...(node.checksums?.length ? { 'oc-checksum': node.checksums[0]! } : {}) };
+      const ocSum = node.checksums?.find((c) => c.startsWith('SHA256:')) ?? node.checksums?.[0];
+      const common = { etag: `"${node.etag}"`, 'oc-etag': `"${node.etag}"`, 'last-modified': httpDate(node.mtime), 'accept-ranges': 'bytes', 'content-type': node.mime ?? mimeOf(node.name), 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(node.name)}`, ...(ocSum ? { 'oc-checksum': ocSum } : {}) };
       if (range === 'unsatisfiable') return { status: 416, headers: { 'content-range': `bytes */${node.size}` } };
       if (range) return { status: 206, headers: { ...common, 'content-range': `bytes ${range.start}-${range.end}/${node.size}`, 'content-length': String(range.end - range.start + 1) }, body: r.method === 'HEAD' ? '' : await files.objects.get(node.blob!, range) };
       return { status: 200, headers: { ...common, 'content-length': String(node.size) }, body: r.method === 'HEAD' || node.size === 0 ? '' : await files.objects.get(node.blob!) };
