@@ -360,9 +360,9 @@ export class Files {
     if (!p) throw new NotFound(id);
     const root = await this.tree.root(id);
     const all = [root, ...(await this.tree.descendants(root))];
-    for (const n of all) if (n.blob) await this.deleteBlobIfUnused(n.blob, n.id);
-    await this.dropVersionsOf(all, id);
     await this.state.nodes.commit([], all.map((n) => n.id));
+    await this.dropVersionsOf(all, id);
+    for (const n of all) if (n.blob) await this.deleteBlobIfUnused(n.blob);
     for (const g of await this.grants.live((g) => g.by === id || g.to === id)) await this.state.grants.delete(g.id);
     for (const d of await this.devices.list(id)) await this.devices.revoke(id, d.id);
     for (const t of Object.values(this.state.doc.trash).filter((t) => t.owner === id)) await this.purgeTrash(t);
@@ -475,11 +475,10 @@ export class Files {
     for (const n of nodes) {
       const list = this.state.doc.versions[String(n.id)];
       if (!list) continue;
-      for (const v of list) await this.deleteBlobIfUnused(v.blob);
-      if (this.state.doc.versions[String(n.id)] !== list) continue;
       delete this.state.doc.versions[String(n.id)];
       this.state.mark('versions', String(n.id));
       this.adjustKept(owner, -list.reduce((a, v) => a + v.size, 0));
+      for (const v of list) await this.deleteBlobIfUnused(v.blob);
     }
   }
 
@@ -505,13 +504,12 @@ export class Files {
   }
 
   private async dropVersion(file: string, v: Version): Promise<void> {
-    if (!(this.state.doc.versions[file] ?? []).includes(v)) return;
-    await this.deleteBlobIfUnused(v.blob);
     const list = this.state.doc.versions[file] ?? [];
     if (!list.includes(v)) return;
     this.state.doc.versions[file] = list.filter((x) => x !== v);
     this.state.mark('versions', file);
     this.adjustKept(this.versionOwner(file), -v.size);
+    await this.deleteBlobIfUnused(v.blob);
   }
 
   /** Bytes left; undefined when the person has no limit. */
@@ -916,12 +914,11 @@ export class Files {
 
   async purgeTrash(t: Trashed): Promise<void> {
     if (this.state.doc.trash[`${t.owner}\u0000${t.id}`] !== t) return;
-    for (const n of t.nodes) if (n.blob) await this.deleteBlobIfUnused(n.blob);
-    await this.dropVersionsOf(t.nodes, t.owner);
-    if (this.state.doc.trash[`${t.owner}\u0000${t.id}`] !== t) return;
     delete this.state.doc.trash[`${t.owner}\u0000${t.id}`];
     this.state.mark('trash', `${t.owner}\u0000${t.id}`);
     this.adjustKept(t.owner, -t.nodes[0]!.size);
+    await this.dropVersionsOf(t.nodes, t.owner);
+    for (const n of t.nodes) if (n.blob) await this.deleteBlobIfUnused(n.blob);
   }
 
   async emptyTrash(owner: string): Promise<number> {
