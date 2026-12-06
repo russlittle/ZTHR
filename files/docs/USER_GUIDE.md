@@ -40,3 +40,14 @@
 - **Atomic Login-Name Rename** (`POST /ocs/v2.php/cloud/users/<id>/rename`)
 - **Delegated Group-Admin Management** (`/apps/files/groups`, `/ocs/v2.php/cloud/users/<id>/groupadmin`)
 - **Crash-Safe WAL & Zero Orphaned Blobs** (`disk` / Cloud Storage `gcs`)
+
+
+## Additional User Features
+
+- **Instant Unified & Content Search:** Search filenames, tags, MIME types, and text/markdown/JSON content via `/apps/files?q=...` or `GET /ocs/v2.php/search/providers/files/search?term=...`.
+- **Anonymous File Drop Upload Links:** Share a folder with `File Drop` (`publicUpload=true` or `permissions=4`) so external recipients can drop files via `/s/<token>/upload` without an account.
+- **View-Only Share Links (Hide Download):** Enable `hideDownload=true` (or check *View-only (hide download)* in the web UI) to render inline sandboxed previews while blocking raw downloads (`403`).
+- **Real-Time Activity & Audit Feed:** Inspect uploads, edits, tags, shares, and file drops in `/apps/files/activity` or `GET /ocs/v2.php/apps/activity/api/v2/activity`.
+- **Starred Favorites & Filter:** Click `☆` / `★` in any row (`POST /apps/files/favorite`), use WebDAV `oc:favorite`, and filter with `/apps/files?fav=1`.
+- **Multi-Select Bulk ZIP, Tag & Delete:** Select multiple checkboxes and use `POST /apps/files/bulk` (`op=zip`, `op=tag`, `op=delete`) to act on batches at once.
+- **Side-by-Side Version & Conflict Diff:** Click `Diff` on any versioned file (`/apps/files/diff?path=...`) to compare line-by-line against prior versions or conflict copies and restore with one click.

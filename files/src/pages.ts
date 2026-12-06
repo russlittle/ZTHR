@@ -7,11 +7,12 @@ import { BadToken, sign, verify } from '../../intent/blocks/crypto/index.ts';
 import { parseCookieHeader, serializeSetCookie } from '../../intent/blocks/cors-cookies/index.ts';
 import { NotSignedIn } from '../../intent/blocks/devices/index.ts';
 import { encodePath, httpDate } from '../../intent/blocks/dav/index.ts';
-import { Refused, Throttled, type Grant } from '../../intent/blocks/grants/index.ts';
+import { CREATE, READ, Refused, Throttled, type Grant } from '../../intent/blocks/grants/index.ts';
 import { parseRange } from '../../intent/blocks/objects/index.ts';
 import type { Node } from '../../intent/blocks/tree/index.ts';
+import { checkName as safeName } from '../../intent/blocks/uploadsafe/index.ts';
 import type { Files } from './app.ts';
-import { basicCredentials, esc, fields, header, html, json, signInAs, statusOf, type Reply, type Req } from './http.ts';
+import { basicCredentials, esc, fields, header, html, json, signInAs, statusOf, stream, type Reply, type Req } from './http.ts';
 import { mimeOf } from './mime.ts';
 import { VERSION } from './ocs.ts';
 
@@ -157,21 +158,89 @@ export async function link(files: Files, r: Req, token: string, rest: string): P
   }
   const got = await openLink(files, r, token);
   if (!('g' in got)) return got;
-  const { node } = got;
+  const { g, node } = got;
+  const hideDownload = files.isHideDownload(g.id);
+  const canUpload = node.kind === 'folder' && (g.permissions & CREATE) !== 0;
+  const canRead = (g.permissions & READ) !== 0 && !files.isFileDrop(g.id);
+
+  // File Drop / public upload into shared folder
+  if (canUpload && (r.method === 'POST' || r.method === 'PUT') && (rest === '/upload' || rest.startsWith('/upload/'))) {
+    const ct = header(r, 'content-type') ?? '';
+    let rawName = (rest.startsWith('/upload/') ? decodeURIComponent(rest.slice('/upload/'.length)) : '') || r.url.searchParams.get('name') || header(r, 'x-filename') || '';
+    let streamOrBody: AsyncIterable<Uint8Array>;
+    if (r.method === 'POST' && ct.includes('application/x-www-form-urlencoded')) {
+      const f = await fields(r);
+      rawName = (f['name'] ?? rawName).trim();
+      const buf = Buffer.from(f['content'] ?? '', 'utf8');
+      streamOrBody = (async function* () { yield buf; })();
+    } else {
+      streamOrBody = stream(r);
+    }
+    rawName = rawName.trim().normalize('NFC');
+    if (!rawName || rawName.includes('/')) return html(400, page('Bad filename', '<h1>Specify a valid filename</h1>'));
+    safeName(rawName);
+    const baseDir = await files.tree.pathOf(node);
+    const targetPath = baseDir === '/' ? `/${rawName}` : `${baseDir}/${rawName}`;
+    const blob = await files.objects.put(streamOrBody);
+    try {
+      const free = await files.free(node.owner);
+      if (free !== undefined && blob.size > free) {
+        await files.objects.delete(blob.key);
+        return html(507, page('Insufficient storage', '<h1>Owner storage quota exceeded</h1>'));
+      }
+      const sums = blob.checksums.filter((c) => c.startsWith('SHA256:') || c.startsWith('SHA1:') || c.startsWith('MD5:') || c.startsWith('ADLER32:'));
+      const put = await files.tree.put(node.owner, targetPath, { size: blob.size, blob: blob.key, mime: mimeOf(rawName), checksums: sums });
+      files.recordUploaded(put.node.id, Math.floor(files.now() / 1000));
+      files.recordChange(node.owner, put.node.id, targetPath, 'create', put.node.etag);
+      files.recordActivity(node.owner, 'public-link', 'file.dropped', targetPath, `token=${token}`);
+      if (r.method === 'PUT') return { status: 201, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify({ ok: true, name: rawName, size: blob.size }) };
+      return html(201, page('Uploaded', `<h1>Uploaded ${esc(rawName)}</h1><p class="muted">${size(blob.size)} received.</p><a class="btn" href="/s/${esc(token)}">Back</a>`));
+    } catch (e) {
+      await files.objects.delete(blob.key);
+      throw e;
+    }
+  }
+
+  if (rest === '/preview' || rest.startsWith('/preview/')) {
+    const target = rest === '/preview' ? node : await files.tree.resolve(node.owner, `${await files.tree.pathOf(node)}/${decodeURIComponent(rest.slice('/preview/'.length))}`);
+    if (!target || target.kind !== 'file' || !target.blob) return html(404, page('Not found', '<h1>No preview available</h1>'));
+    const mime = target.mime ?? mimeOf(target.name);
+    const raw = target.size ? await files.objects.get(target.blob) : new Uint8Array();
+    let bytes: Uint8Array;
+    if (raw instanceof Uint8Array) bytes = raw;
+    else {
+      const chunks: Uint8Array[] = [];
+      for await (const c of raw) chunks.push(c);
+      bytes = Buffer.concat(chunks);
+    }
+    if (mime.startsWith('image/') && mime !== 'image/svg+xml') {
+      return { status: 200, headers: { 'content-type': mime, 'content-disposition': 'inline', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' }, body: bytes };
+    }
+    const text = Buffer.from(bytes.slice(0, 65_536)).toString('utf8');
+    return { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'", 'x-content-type-options': 'nosniff' }, body: `<!doctype html><pre style="font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap;margin:1rem">${esc(text)}</pre>` };
+  }
+
   if (rest === '/download') {
+    if (hideDownload) return html(403, page('View-only share', '<h1>Downloads disabled</h1><p>This share link is view-only.</p>'));
     if (node.kind === 'folder') return html(400, page('Folder', '<h1>Folders download one file at a time</h1><p>Open a file in the folder to download it.</p>'));
     return fileReply(files, r, node);
   }
   const sub = /^\/download\/(.+)$/.exec(rest);
   if (sub && node.kind === 'folder') {
+    if (hideDownload) return html(403, page('View-only share', '<h1>Downloads disabled</h1><p>This share link is view-only.</p>'));
     const inner = await files.tree.resolve(node.owner, `${await files.tree.pathOf(node)}/${decodeURIComponent(sub[1]!)}`);
     if (!inner || inner.kind !== 'file') return html(404, page('Not found', '<h1>That file is not in this folder</h1>'));
     return fileReply(files, r, inner);
   }
-  if (node.kind === 'file')
-    return html(200, page(node.name, `<h1>${esc(node.name)}</h1><p class="muted">${size(node.size)} · shared by ${esc(files.person(node.owner)?.display ?? node.owner)}</p><a class="btn" href="/s/${esc(token)}/download">Download</a>`));
+  if (node.kind === 'file') {
+    const previewFrame = `<iframe sandbox title="Preview" src="/s/${esc(token)}/preview" style="width:100%;height:18rem;border:1px solid var(--line);border-radius:6px;margin-top:.75rem"></iframe>`;
+    const action = hideDownload ? `<p class="muted">View-only link (downloads disabled)</p>${previewFrame}` : `<a class="btn" href="/s/${esc(token)}/download">Download</a>${previewFrame}`;
+    return html(200, page(node.name, `<h1>${esc(node.name)}</h1><p class="muted">${size(node.size)} · shared by ${esc(files.person(node.owner)?.display ?? node.owner)}</p>${action}`));
+  }
+  const uploadBox = canUpload ? `<div style="margin:1rem 0;padding:.8rem;border:1px dashed var(--line);border-radius:6px"><strong>File Drop</strong><p class="muted">Upload a file directly to this shared folder (<code>PUT /s/${esc(token)}/upload/&lt;filename&gt;</code> or form below).</p><form method="post" action="/s/${esc(token)}/upload"><label for="drop-name">Filename</label><input id="drop-name" name="name" placeholder="notes.txt" required><label for="drop-body">Content</label><input id="drop-body" name="content" placeholder="File contents..." required><button type="submit">Drop File</button></form></div>` : '';
+  if (!canRead) return html(200, page(node.name, `<h1>${esc(node.name)}</h1><p class="muted">File Drop shared by ${esc(files.person(node.owner)?.display ?? node.owner)}</p>${uploadBox}`));
   const kids = (await files.tree.list(node)).filter((k) => k.kind === 'file');
-  return html(200, page(node.name, `<h1>${esc(node.name)}</h1><p class="muted">Shared by ${esc(files.person(node.owner)?.display ?? node.owner)}</p>${kids.length ? `<ul>${kids.map((k) => `<li><a href="/s/${esc(token)}/download/${encodePath(k.name).slice(0)}">${esc(k.name)}</a> <span class="muted">${size(k.size)}</span></li>`).join('')}</ul>` : '<p>This folder is empty.</p>'}`));
+  return html(200, page(node.name, `<h1>${esc(node.name)}</h1><p class="muted">Shared by ${esc(files.person(node.owner)?.display ?? node.owner)}</p>${uploadBox}${kids.length ? `<ul>${kids.map((k) => `<li>${hideDownload ? `<a href="/s/${esc(token)}/preview/${encodePath(k.name).slice(0)}">${esc(k.name)}</a>` : `<a href="/s/${esc(token)}/download/${encodePath(k.name).slice(0)}">${esc(k.name)}</a>`} <span class="muted">${size(k.size)}</span></li>`).join('')}</ul>` : '<p>This folder is empty.</p>'}`));
 }
 
 async function fileReply(files: Files, r: Req, node: Node): Promise<Reply> {

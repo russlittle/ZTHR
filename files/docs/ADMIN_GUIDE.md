@@ -23,3 +23,11 @@
 
 ## Deploying to Cloud Run
 See [../deploy/README.md](../deploy/README.md) and [../deploy/build.yaml](../deploy/build.yaml) for Cloud Storage bucket setup, Secret Manager, and `gcloud run deploy`.
+
+
+## Storage Deduplication, Share Guardrails & Flow Webhooks
+
+- **Content-Addressed Blob Deduplication:** Identical `SHA-256` uploads and copy-on-write copies reuse immutable blobs automatically; query savings via `GET /ocs/v2.php/apps/files/api/v1/storage` or `/apps/files/activity`.
+- **Enforced Share Password & Expiry Policy:** Set `FILES_ENFORCE_LINK_PASSWORD=true` to require passwords on all new public links, and `FILES_MAX_LINK_EXPIRY_DAYS=<days>` to cap link lifetimes automatically.
+- **Signed Flow Event Webhooks:** Set `FILES_WEBHOOK_URL` and `FILES_WEBHOOK_SECRET`, or manage hooks via `/ocs/v2.php/apps/files/api/v1/webhooks` (`X-ZTHR-Signature: sha256=...`).
+- **Measured Superiority Scorecard:** Run `node tools/superiority.ts` to verify measured bandwidth, integrity, search, deduplication, and runtime wins against stock Nextcloud.

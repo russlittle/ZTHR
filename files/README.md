@@ -242,10 +242,10 @@ On Cloud Run each write adds an object upload and a log entry to the bucket; tho
 
 ## Documentation, Training & In-App Help
 
-- **In-app pages:** [About Files](/apps/files/about) (live feature catalog and version) and [Training & Help](/apps/files/help).
+- **In-app pages:** [About Files](/apps/files/about) (live feature catalog and version), [Training & Help](/apps/files/help), and [Activity & Dedup](/apps/files/activity).
 - **Repo guides (enforced by `node tools/docs-check.ts` and `test/docs.test.ts`):**
-  - [User Guide](docs/USER_GUIDE.md) — client setup, WebDAV & chunked sync, delta-sync `PATCH`, checksums, upload-date sorting, tags, ZIP downloads, previews, and sharing.
-  - [Admin Guide](docs/ADMIN_GUIDE.md) — environment variables (`FILES_CORS_ORIGINS`, `FILES_DISABLE_ZIP`), scoped app passwords, atomic login-name rename, delegated group-admin management, incremental change-feed, and Cloud Run deployment.
+  - [User Guide](docs/USER_GUIDE.md) — client setup, WebDAV & chunked sync, delta-sync `PATCH`, checksums, upload-date sorting, tags, ZIP downloads, previews, Instant Unified & Content Search, Starred Favorites & Filter, Multi-Select Bulk ZIP, Tag & Delete, Side-by-Side Version & Conflict Diff, Anonymous File Drop Upload Links, View-Only Share Links (Hide Download), and Real-Time Activity & Audit Feed.
+  - [Admin Guide](docs/ADMIN_GUIDE.md) — environment variables (`FILES_CORS_ORIGINS`, `FILES_DISABLE_ZIP`, `FILES_ENFORCE_LINK_PASSWORD`, `FILES_MAX_LINK_EXPIRY_DAYS`, `FILES_WEBHOOK_URL`), Content-Addressed Blob Deduplication, Enforced Share Password & Expiry Policy, Signed Flow Event Webhooks, scoped app passwords, atomic login-name rename, delegated group-admin management, incremental change-feed, and Cloud Run deployment.
   - [Training Guide](docs/TRAINING.md) — hands-on onboarding modules for users, sync clients, collaborators, and administrators.
 
 ## Run it
