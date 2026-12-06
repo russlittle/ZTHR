@@ -152,7 +152,7 @@ export function cookieAuth(files: Files, r: Req, origin: string): boolean {
 }
 
 const shell = (title: string, body: string, who?: { person: Person; csrf: string }) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Files</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · ZTHR Files</title>
 <style>
 :root{color-scheme:light dark;--fg:#1b2430;--bg:#f6f8fa;--card:#fff;--line:#c9d3dd;--accent:#1f5f8b;--muted:#4a5866;--hover:#eef3f7}
 @media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--bg:#0f1720;--card:#16212d;--line:#2d3b49;--accent:#7ab8e6;--muted:#a7b4c2;--hover:#1d2b3a}}
@@ -173,7 +173,7 @@ label{display:block;font-size:.85rem;font-weight:600;margin-bottom:.2rem}input[t
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:40rem){td.hide,th.hide{display:none}}
 </style></head><body>
-<header><div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap"><strong><a href="/apps/files" style="text-decoration:none;color:inherit">Files</a></strong>${who ? `<nav aria-label="Primary"><a href="/apps/files">Files</a> · <a href="/apps/files/devices">Devices</a> · <a href="/apps/files/groups">Groups</a> · <a href="/apps/files/help">Training &amp; Help</a> · <a href="/apps/files/about">About</a></nav>` : ''}</div>${who ? `<form method="post" action="/logout"><input type="hidden" name="requesttoken" value="${esc(who.csrf)}"><span class="muted">${esc(who.person.display)}</span> <button type="submit">Sign out</button></form>` : ''}</header>
+<header><div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap"><strong><a href="/apps/files" style="text-decoration:none;color:inherit">ZTHR Files</a></strong>${who ? `<nav aria-label="Primary"><a href="/apps/files">Files</a> · <a href="/apps/files/devices">Devices</a> · <a href="/apps/files/groups">Groups</a> · <a href="/apps/files/help">Training &amp; Help</a> · <a href="/apps/files/about">About</a></nav>` : ''}</div>${who ? `<form method="post" action="/logout"><input type="hidden" name="requesttoken" value="${esc(who.csrf)}"><span class="muted">${esc(who.person.display)}</span> <button type="submit">Sign out</button></form>` : ''}</header>
 <main>${body}</main>${who ? `<script src="/apps/files/files.js" defer></script>` : ''}</body></html>`;
 
 /** What the web interface's pages load: their own script, its WebDAV uploads, their inline styles and images. */
@@ -493,8 +493,8 @@ function aboutPage(who: Who): Reply {
   });
   return page(
     200,
-    'About Files',
-    `<h1>About Files</h1><p class="muted">Clean-room, Nextcloud ${esc(VERSION.string)}-compatible file server for Cloud Run and Cloud Storage (FSL-1.1-ALv2).</p><p><a href="/apps/files/help">Open Training &amp; Help Guide</a> · <a href="/apps/files">Back to your files</a></p>${sections.join('')}`,
+    'About ZTHR Files',
+    `<h1>About ZTHR Files</h1><p class="muted">Clean-room, Nextcloud ${esc(VERSION.string)}-compatible file server for Cloud Run and Cloud Storage (FSL-1.1-ALv2).</p><p><a href="/apps/files/help">Open Training &amp; Help Guide</a> · <a href="/apps/files">Back to your files</a></p>${sections.join('')}`,
     who,
   );
 }
@@ -503,7 +503,7 @@ function helpPage(who: Who): Reply {
   return page(
     200,
     'Training & Help',
-    `<h1>Files Training &amp; Help Guide</h1>
+    `<h1>ZTHR Files Training &amp; Help Guide</h1>
 <p class="muted">Step-by-step guide for everyday users, team collaborators, and administrators.</p>
 <h2>1. Connecting Nextcloud Desktop, Mobile &amp; WebDAV Apps</h2>
 <ul>
