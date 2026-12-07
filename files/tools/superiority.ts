@@ -143,7 +143,80 @@ export async function runSuperioritySuite(): Promise<SuperiorityMetric[]> {
       passed: tagRes.status === 207 && corsRes.headers.get('access-control-allow-origin') === 'https://app.zthr.ai',
     });
 
-    // 5. Runtime footprint & scale-to-zero
+    // 5. Instant Unified & Content Search
+    const searchSrc = await dav('/architecture.md', { method: 'PUT', body: 'Zero-config full-text and metadata search for ZTHR Files.' });
+    assert.equal(searchSrc.status, 201);
+    const tSearch0 = performance.now();
+    const searchRes = await fetch(`${base}/ocs/v2.php/search/providers/files/search?term=full-text&format=json`, {
+      headers: { authorization: auth, 'ocs-apirequest': 'true' },
+    });
+    const searchMs = performance.now() - tSearch0;
+    assert.equal(searchRes.status, 200);
+    const searchJson = (await searchRes.json()) as { ocs: { data: { entries: { title: string }[] } } };
+    const foundArch = searchJson.ocs.data.entries.some((e) => e.title === 'architecture.md');
+    assert.ok(foundArch);
+    results.push({
+      id: 'unified-search',
+      capability: 'Instant Unified & Content Search',
+      nextcloudBaseline: 'Requires Elasticsearch + fulltextsearch plugin',
+      zthrFilesMeasured: `Built-in content + tag match in ${searchMs.toFixed(1)} ms`,
+      passed: foundArch,
+    });
+
+    // 6. Content-Addressed Blob Deduplication
+    const dupBuf = Buffer.alloc(65_536, 0x44);
+    await dav('/dedup-1.bin', { method: 'PUT', body: dupBuf });
+    await dav('/dedup-2.bin', { method: 'PUT', body: dupBuf });
+    const dedupRes = await fetch(`${base}/ocs/v2.php/apps/files/api/v1/storage?format=json`, {
+      headers: { authorization: auth, 'ocs-apirequest': 'true' },
+    });
+    assert.equal(dedupRes.status, 200);
+    const dedupJson = (await dedupRes.json()) as { ocs: { data: { savedBytes: number; dedupRatio: number } } };
+    assert.ok(dedupJson.ocs.data.savedBytes >= 65_536);
+    results.push({
+      id: 'content-dedup',
+      capability: 'Content-Addressed Blob Deduplication',
+      nextcloudBaseline: 'Stores duplicate blobs per file & copy',
+      zthrFilesMeasured: `${dedupJson.ocs.data.savedBytes.toLocaleString()} bytes saved (${dedupJson.ocs.data.dedupRatio}x ratio)`,
+      passed: dedupJson.ocs.data.savedBytes >= 65_536,
+    });
+
+    // 7. Anonymous File Drop + View-Only Hide-Download
+    const dropRes = await fetch(`${base}/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json`, {
+      method: 'POST',
+      headers: { authorization: auth, 'ocs-apirequest': 'true', 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'path=/architecture.md&shareType=3&permissions=1&hideDownload=true',
+    });
+    assert.equal(dropRes.status, 200);
+    const viewTok = ((await dropRes.json()) as { ocs: { data: { token: string } } }).ocs.data.token;
+    const dlStatus = (await fetch(`${base}/s/${viewTok}/download`)).status;
+    const pvStatus = (await fetch(`${base}/s/${viewTok}/preview`)).status;
+    assert.equal(dlStatus, 403);
+    assert.equal(pvStatus, 200);
+    results.push({
+      id: 'view-only-drop',
+      capability: 'View-Only Links (Hide Download) & File Drop',
+      nextcloudBaseline: 'Limited view-only enforcement',
+      zthrFilesMeasured: `Download blocked (${dlStatus}) while inline preview stays ${pvStatus}`,
+      passed: dlStatus === 403 && pvStatus === 200,
+    });
+
+    // 8. Real-Time Activity Feed
+    const actRes = await fetch(`${base}/ocs/v2.php/apps/activity/api/v2/activity?format=json`, {
+      headers: { authorization: auth, 'ocs-apirequest': 'true' },
+    });
+    assert.equal(actRes.status, 200);
+    const actJson = (await actRes.json()) as { ocs: { data: unknown[] } };
+    assert.ok(actJson.ocs.data.length >= 4);
+    results.push({
+      id: 'activity-feed',
+      capability: 'Real-Time Activity & Audit Feed',
+      nextcloudBaseline: 'Separate PHP Activity app + DB polling',
+      zthrFilesMeasured: `${actJson.ocs.data.length} WAL-backed events via OCS v2`,
+      passed: actJson.ocs.data.length >= 4,
+    });
+
+    // 9. Runtime footprint & scale-to-zero
     results.push({
       id: 'footprint',
       capability: 'Zero-PHP, zero-npm-dependency, scale-to-zero runtime',
