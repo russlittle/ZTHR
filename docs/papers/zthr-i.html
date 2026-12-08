@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZTHR-I — Free Like a Puppy · ZTHR</title>
+  <meta name="description" content="A Pattern Language for Chartering, Sizing, Licensing, and Sustaining AI-Built Software (C1-C27)." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="/papers/manuscript.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="/">
+        <span class="brand-mark">ZTHR</span>
+        <span>Zero Trust, High Reliability</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/papers/" aria-current="page">Papers</a>
+        <a href="/plant">Plant</a>
+        <a href="/line/">How It Works</a>
+        <a href="/reference/">Reference App</a>
+        <a href="/intent">Studio</a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Toggle light/dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="paper-switcher">
+    <div class="paper-switcher-in">
+      <div class="paper-tabs" role="navigation" aria-label="ZTHR Canon Papers">
+      <a class="paper-tab" href="/papers/">14 Station PDFs</a>
+      <a class="paper-tab" href="/papers/series-overview">Series Overview</a>
+      <a class="paper-tab" href="/papers/zthr-i" aria-current="page">Paper I · Free Like a Puppy</a>
+      <a class="paper-tab" href="/papers/zthr-ii">Paper II · Intent as the Datum</a>
+      <a class="paper-tab" href="/papers/zthr-iii">Paper III · The Fixture Inversion</a>
+      <a class="paper-tab" href="/papers/zthr-iv">Paper IV · Shipped Is Not Done</a>
+      </div>
+      <a class="source-link" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_I_Free_Like_a_Puppy_v2.0.md" target="_blank" rel="noopener">Markdown Source on GitHub &nearr;</a>
+    </div>
+  </div>
+
+  <main class="layout">
+    <aside class="toc" aria-label="Table of Contents">
+      <p class="toc-title">Contents</p>
+      <ul>
+        <li><a class="toc-h2" href="#a-pattern-language-for-chartering-sizing-licensing-and-sustaining-ai-built-software">A Pattern Language for Chartering, Sizing, Licensing, and Sustaining AI-Built Software</a></li>
+        <li><a class="toc-h2" href="#abstract">Abstract</a></li>
+        <li><a class="toc-h2" href="#1-the-problem-acquisition-dropped-to-compute-ownership-did-not">1. The problem: acquisition dropped to compute, ownership did not</a></li>
+        <li><a class="toc-h2" href="#2-principle-one-earn-the-job-breed-the-line">2. Principle one: earn the job, breed the line</a></li>
+        <li><a class="toc-h2" href="#3-principle-two-engineer-the-operating-envelope">3. Principle two: engineer the operating envelope</a></li>
+        <li><a class="toc-h3" href="#the-review-question">The review question</a></li>
+        <li><a class="toc-h2" href="#4-how-to-read-the-patterns">4. How to read the patterns</a></li>
+        <li><a class="toc-h2" href="#5-the-job-the-line-economics-c1c7">5. The Job, the Line &amp; Economics (C1–C7)</a></li>
+        <li><a class="toc-h3" href="#pattern-c1-define-the-job-not-the-feature-list">Pattern C1. Define the Job, Not the Feature List</a></li>
+        <li><a class="toc-h3" href="#pattern-c2-breed-the-line-dont-hand-raise-pets">Pattern C2. Breed the Line, Don’t Hand-Raise Pets</a></li>
+        <li><a class="toc-h3" href="#pattern-c3-size-the-real-demand">Pattern C3. Size the Real Demand</a></li>
+        <li><a class="toc-h3" href="#pattern-c4-metered-unit-economics">Pattern C4. Metered Unit Economics</a></li>
+        <li><a class="toc-h3" href="#pattern-c5-tier-commitment-to-uncertainty">Pattern C5. Tier Commitment to Uncertainty</a></li>
+        <li><a class="toc-h3" href="#pattern-c6-operating-capacity-step-function-walls">Pattern C6. Operating Capacity &amp; Step-Function Walls</a></li>
+        <li><a class="toc-h3" href="#pattern-c7-pay-for-the-plant-explicitly">Pattern C7. Pay for the Plant Explicitly</a></li>
+        <li><a class="toc-h2" href="#6-authority-conditions-transition-c8c10">6. Authority, Conditions &amp; Transition (C8–C10)</a></li>
+        <li><a class="toc-h3" href="#pattern-c8-authority-decision-boundaries">Pattern C8. Authority &amp; Decision Boundaries</a></li>
+        <li><a class="toc-h3" href="#pattern-c9-users-as-operating-conditions">Pattern C9. Users as Operating Conditions</a></li>
+        <li><a class="toc-h3" href="#pattern-c10-adoption-switching-cost-reality">Pattern C10. Adoption &amp; Switching-Cost Reality</a></li>
+        <li><a class="toc-h2" href="#7-scale-envelopes-c11c13">7. Scale &amp; Envelopes (C11–C13)</a></li>
+        <li><a class="toc-h3" href="#pattern-c11-declare-the-operating-envelope-step-up-triggers">Pattern C11. Declare the Operating Envelope &amp; Step-Up Triggers</a></li>
+        <li><a class="toc-h3" href="#pattern-c12-right-size-architecture-authorship-tier">Pattern C12. Right-Size Architecture &amp; Authorship Tier</a></li>
+        <li><a class="toc-h3" href="#pattern-c13-cost-to-serve-as-a-hard-tolerance">Pattern C13. Cost-to-Serve as a Hard Tolerance</a></li>
+        <li><a class="toc-h2" href="#8-counterparties-licensing-c14c17">8. Counterparties &amp; Licensing (C14–C17)</a></li>
+        <li><a class="toc-h3" href="#pattern-c14-rent-vs-roll-your-own">Pattern C14. Rent vs. Roll Your Own</a></li>
+        <li><a class="toc-h3" href="#pattern-c15-commercial-technical-integration-contracts">Pattern C15. Commercial &amp; Technical Integration Contracts</a></li>
+        <li><a class="toc-h3" href="#pattern-c16-own-the-license-boundary-open-vs-closed-source">Pattern C16. Own the License Boundary (Open vs. Closed Source)</a></li>
+        <li><a class="toc-h3" href="#pattern-c17-degrade-without-dying">Pattern C17. Degrade Without Dying</a></li>
+        <li><a class="toc-h2" href="#9-training-self-reliance-operations-c18c22">9. Training, Self-Reliance &amp; Operations (C18–C22)</a></li>
+        <li><a class="toc-h3" href="#pattern-c18-train-out-the-helpdesk-self-service-first">Pattern C18. Train Out the Helpdesk (Self-Service First)</a></li>
+        <li><a class="toc-h3" href="#pattern-c19-tiered-escalation-bounded-autonomy">Pattern C19. Tiered Escalation &amp; Bounded Autonomy</a></li>
+        <li><a class="toc-h3" href="#pattern-c20-bound-the-irreducible-human-exception-queue">Pattern C20. Bound the Irreducible Human Exception Queue</a></li>
+        <li><a class="toc-h3" href="#pattern-c21-operator-tooling-runbooks-are-first-class-scope">Pattern C21. Operator Tooling &amp; Runbooks Are First-Class Scope</a></li>
+        <li><a class="toc-h3" href="#pattern-c22-workforce-sustainment-the-broken-apprenticeship-ladder">Pattern C22. Workforce Sustainment &amp; The Broken Apprenticeship Ladder</a></li>
+        <li><a class="toc-h2" href="#10-promises-launch-lifecycle-c23c27">10. Promises, Launch &amp; Lifecycle (C23–C27)</a></li>
+        <li><a class="toc-h3" href="#pattern-c23-promise-to-datum-parity-the-promise-ledger">Pattern C23. Promise-to-Datum Parity (The Promise Ledger)</a></li>
+        <li><a class="toc-h3" href="#pattern-c24-first-contact-is-a-locked-journey">Pattern C24. First Contact Is a Locked Journey</a></li>
+        <li><a class="toc-h3" href="#pattern-c25-price-tracks-real-cost-drivers">Pattern C25. Price Tracks Real Cost Drivers</a></li>
+        <li><a class="toc-h3" href="#pattern-c26-service-launch-readiness-gate-commercial-fai">Pattern C26. Service &amp; Launch Readiness Gate (Commercial FAI)</a></li>
+        <li><a class="toc-h3" href="#pattern-c27-live-value-loop-clean-retirement">Pattern C27. Live Value Loop &amp; Clean Retirement</a></li>
+        <li><a class="toc-h2" href="#11-authority-boundaries-and-structural-denial">11. Authority, boundaries, and structural denial</a></li>
+        <li><a class="toc-h2" href="#12-closed-loops-and-system-dynamics">12. Closed loops and system dynamics</a></li>
+        <li><a class="toc-h2" href="#13-following-the-455-receipt-anchor-thread-through-zthr-i">13. Following the 4:55 receipt anchor thread through ZTHR-I</a></li>
+        <li><a class="toc-h2" href="#14-what-changes-for-people">14. What changes for people</a></li>
+        <li><a class="toc-h2" href="#15-adopting-zthr-i-in-four-stages">15. Adopting ZTHR-I in four stages</a></li>
+        <li><a class="toc-h2" href="#16-how-to-evaluate-it-unified-series-scorecard">16. How to evaluate it — unified series scorecard</a></li>
+        <li><a class="toc-h2" href="#17-lineage">17. Lineage</a></li>
+        <li><a class="toc-h2" href="#18-what-this-language-does-not-claim">18. What this language does not claim</a></li>
+        <li><a class="toc-h2" href="#19-anticipated-objections-and-open-questions">19. Anticipated objections and open questions</a></li>
+        <li><a class="toc-h2" href="#20-conclusion">20. Conclusion</a></li>
+        <li><a class="toc-h2" href="#appendix-a-canonical-pattern-index-c1c27">Appendix A. Canonical pattern index (C1–C27)</a></li>
+        <li><a class="toc-h2" href="#appendix-b-glossary-terms-anchored-in-zthr-i">Appendix B. Glossary terms anchored in ZTHR-I</a></li>
+      </ul>
+    </aside>
+
+    <article class="article">
+<h1><strong>ZTHR-I — Free Like a Puppy</strong></h1>
+<h2 id="a-pattern-language-for-chartering-sizing-licensing-and-sustaining-ai-built-software"><strong>A Pattern Language for Chartering, Sizing, Licensing, and Sustaining AI-Built Software</strong></h2>
+<p><strong>Why cheap code does not repeal the physics of owning, feeding, training, scaling, and retiring software—and how to steward a working breeding line instead of hand-raising pets.</strong></p>
+<p>Russ Little · Pattern paper · Unified Canon v2.0 · Dec 2, 2026<br />
+Schema <code>ZTHR-QMS-2.0</code> · Canonical Registry SHA-256: <code>01d2add0b8c0</code> · © 2026 Russ Little. Licensed under CC BY 4.0.<br />
+Part of the four-volume <strong>ZTHR Manufacturing Quality System</strong> (<em>ZTHR I–IV</em>; series anchor DOI <code>10.5281/zenodo.23826734</code>).</p>
+<hr />
+<h2 id="abstract"><strong>Abstract</strong></h2>
+<p>Open-source veterans know the honest answer to &lsquo;How much does it cost?&rsquo;: it is free like a puppy. AI software factories bring that physics to custom software at fleet scale—you are stewarding a breeding line (<code>C1–C27</code>), not one pet.</p>
+<p><strong><em>Central proposition.</em></strong> <em>AI factories collapse software acquisition to compute without repealing operating physics.</em></p>
+<hr />
+<h2 id="1-the-problem-acquisition-dropped-to-compute-ownership-did-not"><strong>1. The problem: acquisition dropped to compute, ownership did not</strong></h2>
+<p>AI factories remove the six-month payroll filter overnight, exposing unfed puppies, envelope mismatch, and promise shear (<code>C23</code>).</p>
+<hr />
+<h2 id="2-principle-one-earn-the-job-breed-the-line"><strong>2. Principle one: earn the job, breed the line</strong></h2>
+<p>Software exists to do an observable job (<code>C1</code>, <code>I12</code>) and belongs to a breeding line (<code>C2</code>, <code>C5</code>, <code>C7</code>).</p>
+<hr />
+<h2 id="3-principle-two-engineer-the-operating-envelope"><strong>3. Principle two: engineer the operating envelope</strong></h2>
+<p>Real operating constraints (<code>C9–C23</code>, <code>B26</code>, <code>P3</code>) are engineered alongside the software.</p>
+<h3 id="the-review-question"><strong>The review question</strong></h3>
+<blockquote>
+<p><strong><em>What job is this bred to do, what real meters and human desks feed it, and what proves it still earns its keep?</em></strong></p>
+</blockquote>
+<hr />
+<h2 id="4-how-to-read-the-patterns"><strong>4. How to read the patterns</strong></h2>
+<p>Every pattern is stated in four parts—<strong>Problem</strong>, <strong>Forces</strong>, <strong>Pattern</strong>, and <strong>Consequences</strong>—independent of cloud provider, language, or model vendor. Global ID prefixes (<code>C</code>, <code>I</code>, <code>B</code>, <code>P</code>) keep cross-volume citations unambiguous across all 114 patterns in the ZTHR canon.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Family</th>
+<th style="text-align: left;">Pattern Range</th>
+<th style="text-align: right;">Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">The Job, the Line &amp; Economics</td>
+<td style="text-align: left;"><code>C1–C7</code></td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td style="text-align: left;">Authority, Conditions &amp; Transition</td>
+<td style="text-align: left;"><code>C8–C10</code></td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr>
+<td style="text-align: left;">Scale &amp; Envelopes</td>
+<td style="text-align: left;"><code>C11–C13</code></td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr>
+<td style="text-align: left;">Counterparties &amp; Licensing</td>
+<td style="text-align: left;"><code>C14–C17</code></td>
+<td style="text-align: right;">4</td>
+</tr>
+<tr>
+<td style="text-align: left;">Training, Self-Reliance &amp; Operations</td>
+<td style="text-align: left;"><code>C18–C22</code></td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr>
+<td style="text-align: left;">Promises, Launch &amp; Lifecycle</td>
+<td style="text-align: left;"><code>C23–C27</code></td>
+<td style="text-align: right;">5</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Upstream seam received:</strong> Closes <strong>SEAM-4</strong> from <em>ZTHR IV</em> (<code>P8</code>, <code>P19</code>).<br />
+<strong>Downstream artifact released:</strong> <code>Product &amp; Service Charter (charter.json + Promise Ledger)</code> — Opens <strong>SEAM-1</strong> into <em>ZTHR II</em>.</p>
+<hr />
+<h2 id="5-the-job-the-line-economics-c1c7"><strong>5. The Job, the Line &amp; Economics (<code>C1–C7</code>)</strong></h2>
+<h3 id="pattern-c1-define-the-job-not-the-feature-list"><strong>Pattern C1. Define the Job, Not the Feature List</strong></h3>
+<p><strong>Problem.</strong> Cheap generation turns vague feature wishlists into running software that solves no measurable problem and lingers forever.</p>
+<p><strong>Forces.</strong> Balances the job, the line &amp; economics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C2</code>, <code>C3</code>, <code>C5</code>, <code>C8</code>, <code>C9</code>, <code>C27</code>, <code>I12</code>).</p>
+<p><strong>Pattern.</strong> Open every charter with one observable real-world job, the live metric proving it works, a fast 30/60/90-day proof window, and explicit kill or pivot triggers.</p>
+<p><strong>Consequences.</strong> Enforces <strong>State the observable real-world job, fast 30/60/90-day live proof window, and kill criteria before capture.</strong> Connects upstream from Entry boundary and feeds downstream into <code>C2</code>, <code>C3</code>, <code>C5</code>, <code>C8</code>, <code>C9</code>, <code>C27</code>, <code>I12</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Executive, Product.</p>
+<h3 id="pattern-c2-breed-the-line-dont-hand-raise-pets"><strong>Pattern C2. Breed the Line, Don&rsquo;t Hand-Raise Pets</strong></h3>
+<p><strong>Problem.</strong> Treating every app as a bespoke pet re-solves auth, notifications, billing bridges, and recovery flows repeatedly without compounding.</p>
+<p><strong>Forces.</strong> Balances the job, the line &amp; economics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C5</code>, <code>C7</code>, <code>C14</code>, <code>C18</code>, <code>I20</code>, <code>I21</code>, <code>B2</code>, <code>P15</code>).</p>
+<p><strong>Pattern.</strong> Classify each major capability as inherited from the product line, local delta, or candidate bloodline trait built as a first article for catalog promotion.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Classify every capability as inherited, local delta, or candidate bloodline trait for fleet reuse.</strong> Connects upstream from <code>C1</code> and feeds downstream into <code>C5</code>, <code>C7</code>, <code>C14</code>, <code>C18</code>, <code>I20</code>, <code>I21</code>, <code>B2</code>, <code>P15</code>. Adoption stage: <strong>Stage 4</strong> · Primary roles: Executive, Product, Engineering.</p>
+<h3 id="pattern-c3-size-the-real-demand"><strong>Pattern C3. Size the Real Demand</strong></h3>
+<p><strong>Problem.</strong> Idealized TAM guesses yield architectures wildly mismatched to actual concurrency, deadlines, and user adoption ceilings.</p>
+<p><strong>Forces.</strong> Balances the job, the line &amp; economics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C4</code>, <code>C9</code>, <code>C11</code>, <code>C20</code>).</p>
+<p><strong>Pattern.</strong> Separate aspirational reach from working demand: launch and 90-day active users, peak concurrency spikes, monthly job volume, and historical log reconciliation.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Ground active users, concurrent peak spikes, and throughput in real adoption constraints—not slide-deck TAM.</strong> Connects upstream from <code>C1</code> and feeds downstream into <code>C4</code>, <code>C9</code>, <code>C11</code>, <code>C20</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Executive, Product, Operations.</p>
+<h3 id="pattern-c4-metered-unit-economics"><strong>Pattern C4. Metered Unit Economics</strong></h3>
+<p><strong>Problem.</strong> Craft 3-year maintenance-squad TCOs distort build decisions, while ignoring variable AI/API meters creates silent cost blowups.</p>
+<p><strong>Forces.</strong> Balances the job, the line &amp; economics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C7</code>, <code>C13</code>, <code>C14</code>, <code>C25</code>, <code>C27</code>).</p>
+<p><strong>Pattern.</strong> Model economics in factory meters: runtime infra, inference tokens, recurring verification CI compute, third-party API tolls, exception minutes/1k jobs, and fractional plant share.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Price runtime, tokens, verification burn, API tolls, exceptions, and plant share per unit of work—never craft dev spreadsheets.</strong> Connects upstream from <code>C3</code> and feeds downstream into <code>C7</code>, <code>C13</code>, <code>C14</code>, <code>C25</code>, <code>C27</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Executive, Product, Engineering.</p>
+<h3 id="pattern-c5-tier-commitment-to-uncertainty"><strong>Pattern C5. Tier Commitment to Uncertainty</strong></h3>
+<p><strong>Problem.</strong> Full datum rigor on an unproven guess stalls learning; letting an un-gauged prototype drift into live production creates operational debt.</p>
+<p><strong>Forces.</strong> Balances the job, the line &amp; economics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C6</code>, <code>I1</code>, <code>I17</code>).</p>
+<p><strong>Pattern.</strong> Enforce three tiers—Disposable Probe (time-boxed, isolated, auto-teardown), Governed Product (signed datum + gauges), and Bloodline Asset—requiring a fresh Revision 1 datum to graduate.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Separate Disposable Probes, Governed Products, and Bloodline Assets with hard graduation gates.</strong> Connects upstream from <code>C1</code>, <code>C2</code> and feeds downstream into <code>C6</code>, <code>I1</code>, <code>I17</code>. Adoption stage: <strong>Stage 4</strong> · Primary roles: Executive, Product.</p>
+<h3 id="pattern-c6-operating-capacity-step-function-walls"><strong>Pattern C6. Operating Capacity &amp; Step-Function Walls</strong></h3>
+<p><strong>Problem.</strong> Code generation outruns domain authority, Metrology calibration WIP, real-world exception desks, and 24/7 adversarial defense.</p>
+<p><strong>Forces.</strong> Balances the job, the line &amp; economics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C7</code>, <code>C8</code>, <code>C12</code>, <code>C20</code>, <code>P20</code>).</p>
+<p><strong>Pattern.</strong> Govern intake against four step-function scaling tiers (Micro-Plant through Hyperscale); crossing a wall requires training down load, retiring an asset, or funding the next staffing tier.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Bound portfolio intake by honest holder, Metrology, exception-desk, and exposure walls—never craft ratios or shoebox fantasies.</strong> Connects upstream from <code>C5</code> and feeds downstream into <code>C7</code>, <code>C8</code>, <code>C12</code>, <code>C20</code>, <code>P20</code>. Adoption stage: <strong>Stage 4</strong> · Primary roles: Executive, Operations, Metrology.</p>
+<h3 id="pattern-c7-pay-for-the-plant-explicitly"><strong>Pattern C7. Pay for the Plant Explicitly</strong></h3>
+<p><strong>Problem.</strong> Evaluating AI-built apps solely on marginal token cost hides fixed platform CapEx, Metrology staffing, and verification compute.</p>
+<p><strong>Forces.</strong> Balances the job, the line &amp; economics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C22</code>, <code>P15</code>, <code>P21</code>).</p>
+<p><strong>Pattern.</strong> Maintain a transparent Plant P&amp;L allocated across live products and test breakeven against Minimum Efficient Scale; rent a shared plant below breakeven.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Track factory CapEx/OpEx in a separate Plant P&amp;L justified by horizontal reuse at Minimum Efficient Scale.</strong> Connects upstream from <code>C2</code>, <code>C4</code>, <code>C6</code> and feeds downstream into <code>C22</code>, <code>P15</code>, <code>P21</code>. Adoption stage: <strong>Stage 4</strong> · Primary roles: Executive, Engineering.</p>
+<hr />
+<h2 id="6-authority-conditions-transition-c8c10"><strong>6. Authority, Conditions &amp; Transition (<code>C8–C10</code>)</strong></h2>
+<h3 id="pattern-c8-authority-decision-boundaries"><strong>Pattern C8. Authority &amp; Decision Boundaries</strong></h3>
+<p><strong>Problem.</strong> Unspoken ownership across departments forces engineers and generators to guess policy mid-build and breaks Zero Trust.</p>
+<p><strong>Forces.</strong> Balances authority, conditions &amp; transition rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C12</code>, <code>C19</code>, <code>C26</code>, <code>I16</code>, <code>B19</code>, <code>P13</code>).</p>
+<p><strong>Pattern.</strong> Map four functional authorities independent of org titles, settle balloon-level precedence upfront, and bar single-person overlap of Obligation, Metrology, and Release at high consequence.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Name Economic, Obligation, Operating, and Risk authorities and resolve overlaps before capture begins.</strong> Connects upstream from <code>C1</code>, <code>C6</code> and feeds downstream into <code>C12</code>, <code>C19</code>, <code>C26</code>, <code>I16</code>, <code>B19</code>, <code>P13</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Executive, Product, Legal, Operations.</p>
+<h3 id="pattern-c9-users-as-operating-conditions"><strong>Pattern C9. Users as Operating Conditions</strong></h3>
+<p><strong>Problem.</strong> Demographic marketing posters tell builders and gauges nothing about how software is actually stressed in the field.</p>
+<p><strong>Forces.</strong> Balances authority, conditions &amp; transition rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C10</code>, <code>C18</code>, <code>C24</code>, <code>I5</code>, <code>I23</code>, <code>B15</code>, <code>P6</code>).</p>
+<p><strong>Pattern.</strong> Specify real operating conditions on both sides of every workflow (device dimensions, network floor, lighting/noise, frequency, assistive tech) and feed them straight into gauges.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Specify real devices, connectivity, physical environments, and accessibility constraints instead of decorative personas.</strong> Connects upstream from <code>C1</code>, <code>C3</code> and feeds downstream into <code>C10</code>, <code>C18</code>, <code>C24</code>, <code>I5</code>, <code>I23</code>, <code>B15</code>, <code>P6</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Marketing.</p>
+<h3 id="pattern-c10-adoption-switching-cost-reality"><strong>Pattern C10. Adoption &amp; Switching-Cost Reality</strong></h3>
+<p><strong>Problem.</strong> Superior software fails in live use when nobody engineers the painful transition from legacy portals, spreadsheets, or paper.</p>
+<p><strong>Forces.</strong> Balances authority, conditions &amp; transition rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C24</code>, <code>C27</code>, <code>I13</code>, <code>I24</code>).</p>
+<p><strong>Pattern.</strong> Document displaced tools, required historical data migration, parallel-run parity windows, and immediate day-one payoff for frontline workers before building.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Engineer data migration, parallel runs, and day-one user payoff to overcome incumbent switching friction.</strong> Connects upstream from <code>C9</code> and feeds downstream into <code>C24</code>, <code>C27</code>, <code>I13</code>, <code>I24</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Marketing, Operations.</p>
+<hr />
+<h2 id="7-scale-envelopes-c11c13"><strong>7. Scale &amp; Envelopes (<code>C11–C13</code>)</strong></h2>
+<h3 id="pattern-c11-declare-the-operating-envelope-step-up-triggers"><strong>Pattern C11. Declare the Operating Envelope &amp; Step-Up Triggers</strong></h3>
+<p><strong>Problem.</strong> Open-ended scale produces either fragile toys that buckle on launch week or over-engineered fortresses for small internal tools.</p>
+<p><strong>Forces.</strong> Balances scale &amp; envelopes rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C12</code>, <code>C13</code>, <code>C27</code>, <code>I8</code>, <code>P8</code>).</p>
+<p><strong>Pattern.</strong> Declare steady/peak concurrency, throughput, latency, availability, retention, and jurisdiction paired with numeric SPC step-up triggers monitored continuously in Serving.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Fix concurrency, retention, availability, and numeric SPC triggers for architectural step-up.</strong> Connects upstream from <code>C3</code> and feeds downstream into <code>C12</code>, <code>C13</code>, <code>C27</code>, <code>I8</code>, <code>P8</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Engineering, Operations.</p>
+<h3 id="pattern-c12-right-size-architecture-authorship-tier"><strong>Pattern C12. Right-Size Architecture &amp; Authorship Tier</strong></h3>
+<p><strong>Problem.</strong> Uniform controls either smother low-risk tools or leave regulated public surfaces dangerously under-guarded.</p>
+<p><strong>Forces.</strong> Balances scale &amp; envelopes rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B6</code>, <code>P7</code>, <code>P10</code>).</p>
+<p><strong>Pattern.</strong> Bind the Operating Envelope, exposure tier, and harm consequence directly to ZTHR III authorship tiers, multi-family review depth, twin requirements, and human separation of duties.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Map audience exposure, data sensitivity, and harm directly onto ZTHR authorship tiers and infrastructure posture.</strong> Connects upstream from <code>C6</code>, <code>C8</code>, <code>C11</code> and feeds downstream into <code>B6</code>, <code>P7</code>, <code>P10</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering, Metrology, Legal.</p>
+<h3 id="pattern-c13-cost-to-serve-as-a-hard-tolerance"><strong>Pattern C13. Cost-to-Serve as a Hard Tolerance</strong></h3>
+<p><strong>Problem.</strong> An uncached model loop or chatty API retry can multiply unit operating cost tenfold without tripping any functional error.</p>
+<p><strong>Forces.</strong> Balances scale &amp; envelopes rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C15</code>, <code>C25</code>, <code>I8</code>, <code>P6</code>, <code>P8</code>).</p>
+<p><strong>Pattern.</strong> Encode unit token, API, compute, and storage budgets as machine-readable datum tolerances measured in pre-release journeys and enforced via live SPC budget ceilings.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Enforce unit compute, token, and API ceilings as build-failing pre-release and live SPC tolerances.</strong> Connects upstream from <code>C4</code>, <code>C11</code> and feeds downstream into <code>C15</code>, <code>C25</code>, <code>I8</code>, <code>P6</code>, <code>P8</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Executive, Engineering, Operations.</p>
+<hr />
+<h2 id="8-counterparties-licensing-c14c17"><strong>8. Counterparties &amp; Licensing (<code>C14–C17</code>)</strong></h2>
+<h3 id="pattern-c14-rent-vs-roll-your-own"><strong>Pattern C14. Rent vs. Roll Your Own</strong></h3>
+<p><strong>Problem.</strong> Teams either pay permanent SaaS rent for core workflows or waste effort reinventing commodity payment/payroll plumbing.</p>
+<p><strong>Forces.</strong> Balances counterparties &amp; licensing rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C15</code>, <code>C16</code>).</p>
+<p><strong>Pattern.</strong> Evaluate SaaS rental, open-source adoption, and in-house breeding on differentiation, metered cost vs. rent, data sovereignty, liability transfer, and horizontal reuse.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Rent liability-heavy commodities; roll your own where domain fit, data ownership, unit cost, and breeding-line reuse win.</strong> Connects upstream from <code>C2</code>, <code>C4</code> and feeds downstream into <code>C15</code>, <code>C16</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Executive, Product, Engineering.</p>
+<h3 id="pattern-c15-commercial-technical-integration-contracts"><strong>Pattern C15. Commercial &amp; Technical Integration Contracts</strong></h3>
+<p><strong>Problem.</strong> Code integrated strictly from API docs breaks in production when commercial rate cliffs, data-use limits, or sudden deprecations hit.</p>
+<p><strong>Forces.</strong> Balances counterparties &amp; licensing rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C17</code>, <code>C26</code>, <code>B32</code>, <code>P21</code>).</p>
+<p><strong>Pattern.</strong> Record every external dependency as a coupled technical-and-commercial contract; feed technical failure semantics to calibrated digital twins and pricing cliffs to cost tolerances.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Couple external API schemas and failure modes with pricing cliffs, data rights, SLAs, and deprecation terms.</strong> Connects upstream from <code>C13</code>, <code>C14</code> and feeds downstream into <code>C17</code>, <code>C26</code>, <code>B32</code>, <code>P21</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Engineering, Legal.</p>
+<h3 id="pattern-c16-own-the-license-boundary-open-vs-closed-source"><strong>Pattern C16. Own the License Boundary (Open vs. Closed Source)</strong></h3>
+<p><strong>Problem.</strong> AI agents pull copyleft code or non-commercial weights into proprietary builds while teams ship without clear outbound IP boundaries.</p>
+<p><strong>Forces.</strong> Balances counterparties &amp; licensing rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C25</code>, <code>C26</code>, <code>I14</code>, <code>B7</code>, <code>B34</code>).</p>
+<p><strong>Pattern.</strong> Enforce a deterministic inbound license gate on code, containers, datasets, and weights; declare outbound licensing explicitly across datum, bloodline catalog, product code, and data.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Enforce inbound dependency/model-weight license allowlists and declare outbound open/closed strategy per artifact.</strong> Connects upstream from <code>C14</code> and feeds downstream into <code>C25</code>, <code>C26</code>, <code>I14</code>, <code>B7</code>, <code>B34</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Executive, Engineering, Legal.</p>
+<h3 id="pattern-c17-degrade-without-dying"><strong>Pattern C17. Degrade Without Dying</strong></h3>
+<p><strong>Problem.</strong> Sunny-day integrations turn a partner throttle, price shock, or model outage into a complete application crash.</p>
+<p><strong>Forces.</strong> Balances counterparties &amp; licensing rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C18</code>, <code>B27</code>, <code>B30</code>, <code>B32</code>, <code>P21</code>).</p>
+<p><strong>Pattern.</strong> Specify exact degraded modes—queued idempotent retry, secondary model family, deterministic rule fallback, or read-only staleness—and verify each against simulated outages in twins.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Define and twin-test explicit fallback modes for every external dependency and AI model provider.</strong> Connects upstream from <code>C15</code> and feeds downstream into <code>C18</code>, <code>B27</code>, <code>B30</code>, <code>B32</code>, <code>P21</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Operations.</p>
+<hr />
+<h2 id="9-training-self-reliance-operations-c18c22"><strong>9. Training, Self-Reliance &amp; Operations (<code>C18–C22</code>)</strong></h2>
+<h3 id="pattern-c18-train-out-the-helpdesk-self-service-first"><strong>Pattern C18. Train Out the Helpdesk (Self-Service First)</strong></h3>
+<p><strong>Problem.</strong> Accepting high ticket volume as normal forces human desks to absorb preventable status checks and simple reversals.</p>
+<p><strong>Forces.</strong> Balances training, self-reliance &amp; operations rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C19</code>, <code>C20</code>, <code>C21</code>, <code>I12</code>).</p>
+<p><strong>Pattern.</strong> Build live two-sided status visibility, policy-bounded self-service recovery, and datum-derived help upfront; route every recurring post-launch ticket back into the datum or catalog.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Engineer transparent status and safe self-service recovery upfront; treat recurring support tickets as breeding-line defects.</strong> Connects upstream from <code>C2</code>, <code>C9</code>, <code>C17</code> and feeds downstream into <code>C19</code>, <code>C20</code>, <code>C21</code>, <code>I12</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Operations.</p>
+<h3 id="pattern-c19-tiered-escalation-bounded-autonomy"><strong>Pattern C19. Tiered Escalation &amp; Bounded Autonomy</strong></h3>
+<p><strong>Problem.</strong> Without explicit escalation authority, trivial issues interrupt engineers or frontline operators make unauthorized overrides.</p>
+<p><strong>Forces.</strong> Balances training, self-reliance &amp; operations rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C20</code>, <code>C21</code>, <code>C26</code>, <code>B27</code>, <code>B30</code>).</p>
+<p><strong>Pattern.</strong> Enforce four authority tiers—Tier 0 (self-service + bounded deterministic-sandwich AI), Tier 1 (audited ops tools), Tier 2 (ops/Metrology triage), Tier 3 (Class I obligation authority).</p>
+<p><strong>Consequences.</strong> Enforces <strong>Bound Tier 0–3 authority strictly so runtime AI and frontline staff never invent policy or waive controls.</strong> Connects upstream from <code>C8</code>, <code>C18</code> and feeds downstream into <code>C20</code>, <code>C21</code>, <code>C26</code>, <code>B27</code>, <code>B30</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Product, Operations, Legal.</p>
+<h3 id="pattern-c20-bound-the-irreducible-human-exception-queue"><strong>Pattern C20. Bound the Irreducible Human Exception Queue</strong></h3>
+<p><strong>Problem.</strong> Fail-closed safety routes uncertain cases to humans; unstaffed receiving queues create fatal pressure to loosen safety gates.</p>
+<p><strong>Forces.</strong> Balances training, self-reliance &amp; operations rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C21</code>, <code>C26</code>, <code>B30</code>, <code>P8</code>).</p>
+<p><strong>Pattern.</strong> Model irreducible exception minutes per 1,000 jobs against peak demand, fund capacity before launch, and trigger automated triage whenever SPC sees arrival rates breach budget.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Size real human desks strictly to the irreducible exception arrival rate per 1,000 jobs and guard under SPC.</strong> Connects upstream from <code>C3</code>, <code>C6</code>, <code>C18</code>, <code>C19</code> and feeds downstream into <code>C21</code>, <code>C26</code>, <code>B30</code>, <code>P8</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Executive, Operations.</p>
+<h3 id="pattern-c21-operator-tooling-runbooks-are-first-class-scope"><strong>Pattern C21. Operator Tooling &amp; Runbooks Are First-Class Scope</strong></h3>
+<p><strong>Problem.</strong> Shipping polished customer UI with zero admin tools forces raw database edits during the first incident, shattering audit trails.</p>
+<p><strong>Forces.</strong> Balances training, self-reliance &amp; operations rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C26</code>, <code>I6</code>, <code>B29</code>, <code>P23</code>).</p>
+<p><strong>Pattern.</strong> Balloon operator inspect/replay/override tools and system-derived runbooks directly inside the signed datum under full RBAC, audit logging, and UAT commissioning.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Specify audited inspect, replay, and bounded override tools in the datum; prohibit routine raw-SQL fixes.</strong> Connects upstream from <code>C18</code>, <code>C19</code>, <code>C20</code> and feeds downstream into <code>C26</code>, <code>I6</code>, <code>B29</code>, <code>P23</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Operations.</p>
+<h3 id="pattern-c22-workforce-sustainment-the-broken-apprenticeship-ladder"><strong>Pattern C22. Workforce Sustainment &amp; The Broken Apprenticeship Ladder</strong></h3>
+<p><strong>Problem.</strong> When factories absorb junior coding work, the traditional pipeline producing senior systems and Metrology engineers dries up.</p>
+<p><strong>Forces.</strong> Balances training, self-reliance &amp; operations rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P1</code>, <code>P2</code>, <code>P20</code>).</p>
+<p><strong>Pattern.</strong> Rotate developing engineers through escape forensics, Metrology falsification and digital twins, isolated catalog part authoring, and UAT commissioning; measure QMS outcomes, not LOC.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Reproduce senior systems and Metrology judgment through structured QMS apprenticeship rotations.</strong> Connects upstream from <code>C7</code> and feeds downstream into <code>P1</code>, <code>P2</code>, <code>P20</code>. Adoption stage: <strong>Stage 4</strong> · Primary roles: Executive, Engineering, Metrology.</p>
+<hr />
+<h2 id="10-promises-launch-lifecycle-c23c27"><strong>10. Promises, Launch &amp; Lifecycle (<code>C23–C27</code>)</strong></h2>
+<h3 id="pattern-c23-promise-to-datum-parity-the-promise-ledger"><strong>Pattern C23. Promise-to-Datum Parity (The Promise Ledger)</strong></h3>
+<p><strong>Problem.</strong> Commercial promises (&lsquo;instant sync&rsquo;, &lsquo;same-day cancellation&rsquo;) drift from engineering specs, breaking trust despite green boards.</p>
+<p><strong>Forces.</strong> Balances promises, launch &amp; lifecycle rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C26</code>, <code>C27</code>, <code>I6</code>, <code>I18</code>, <code>B14</code>, <code>P13</code>).</p>
+<p><strong>Pattern.</strong> Maintain a traceable Promise Ledger mapping every factual external claim to a signed balloon and live gauge; block publication on unlinked claims and flag impacts on Class I changes.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Bind every factual marketing, sales, and ad claim in a Promise Ledger linked to signed balloons and active gauges.</strong> Connects upstream from Entry boundary and feeds downstream into <code>C26</code>, <code>C27</code>, <code>I6</code>, <code>I18</code>, <code>B14</code>, <code>P13</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Marketing, Legal.</p>
+<h3 id="pattern-c24-first-contact-is-a-locked-journey"><strong>Pattern C24. First Contact Is a Locked Journey</strong></h3>
+<p><strong>Problem.</strong> Teams verify authenticated steady-state screens while signup, empty states, and initial imports quietly lose users.</p>
+<p><strong>Forces.</strong> Balances promises, launch &amp; lifecycle rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C26</code>, <code>I23</code>, <code>B15</code>, <code>P6</code>).</p>
+<p><strong>Pattern.</strong> Lock First Contact to First Completed Job as an executable functional journey tested in Serving/UAT under target user operating conditions and time/action budgets.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Gauge acquisition, onboarding, migration, and time-to-first-completed-job end to end in Serving/UAT.</strong> Connects upstream from <code>C9</code>, <code>C10</code> and feeds downstream into <code>C26</code>, <code>I23</code>, <code>B15</code>, <code>P6</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Product, Marketing, Engineering.</p>
+<h3 id="pattern-c25-price-tracks-real-cost-drivers"><strong>Pattern C25. Price Tracks Real Cost Drivers</strong></h3>
+<p><strong>Problem.</strong> Flat unlimited subscriptions invert margin when AI inference, SMS tolls, or exception queues scale with power users.</p>
+<p><strong>Forces.</strong> Balances promises, launch &amp; lifecycle rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C26</code>, <code>C27</code>).</p>
+<p><strong>Pattern.</strong> Tie commercial packaging and internal usage visibility directly to metered cost drivers; stress-test pricing tiers against adversarial and power-user load profiles before launch.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Align commercial pricing units to dominant metered cost drivers so heavy adoption stays margin-positive.</strong> Connects upstream from <code>C4</code>, <code>C13</code>, <code>C16</code> and feeds downstream into <code>C26</code>, <code>C27</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Executive, Product, Marketing.</p>
+<h3 id="pattern-c26-service-launch-readiness-gate-commercial-fai"><strong>Pattern C26. Service &amp; Launch Readiness Gate (Commercial FAI)</strong></h3>
+<p><strong>Problem.</strong> Technically working apps fail launch week because partner keys, billing plans, help docs, or exception desks were never wired.</p>
+<p><strong>Forces.</strong> Balances promises, launch &amp; lifecycle rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>C27</code>, <code>P7</code>, <code>P10</code>).</p>
+<p><strong>Pattern.</strong> Require inspectable Commercial FAI evidence—active partner creds, clean C16 license scan, reconciled Promise Ledger, live docs, verified operator tools, and SPC telemetry—before broad opening.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Hold broad release until Commercial FAI proves billing, partners, licenses, docs, promises, and exception desks are wired.</strong> Connects upstream from <code>C8</code>, <code>C15</code>, <code>C16</code>, <code>C19</code>, <code>C20</code>, <code>C21</code>, <code>C23</code>, <code>C24</code>, <code>C25</code> and feeds downstream into <code>C27</code>, <code>P7</code>, <code>P10</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Marketing, Operations, Legal.</p>
+<h3 id="pattern-c27-live-value-loop-clean-retirement"><strong>Pattern C27. Live Value Loop &amp; Clean Retirement</strong></h3>
+<p><strong>Problem.</strong> Launched apps linger for years after their job ends, consuming compute, audit surface, and holder attention forever.</p>
+<p><strong>Forces.</strong> Balances promises, launch &amp; lifecycle rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I18</code>, <code>P8</code>, <code>P19</code>).</p>
+<p><strong>Pattern.</strong> Evaluate live value, retention, unit meters, and exception load at the 30/60/90-day proof window and continuously thereafter—routing cleanly to Hold, Scale Up, Class I Revision, or Retirement (P19).</p>
+<p><strong>Consequences.</strong> Enforces <strong>Review live job completion and meters against kill criteria to hold, scale up, revise, or cleanly decommission.</strong> Connects upstream from <code>C1</code>, <code>C4</code>, <code>C10</code>, <code>C11</code>, <code>C23</code>, <code>C25</code>, <code>C26</code> and feeds downstream into <code>I18</code>, <code>P8</code>, <code>P19</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Executive, Product, Operations.</p>
+<hr />
+<h2 id="11-authority-boundaries-and-structural-denial"><strong>11. Authority, boundaries, and structural denial</strong></h2>
+<p>Four functional authorities (<code>C8</code>) and the four-tier step-function scaling curve (<code>C6</code>).</p>
+<hr />
+<h2 id="12-closed-loops-and-system-dynamics"><strong>12. Closed loops and system dynamics</strong></h2>
+<p>Volume I anchors <strong>Loop 3</strong> (<code>C8</code>, <code>C23</code>), <strong>Loop 4</strong> (<code>C2</code>, <code>C18</code>), and <strong>Loop 7</strong> (<code>C27</code>, <code>P19</code>).</p>
+<hr />
+<h2 id="13-following-the-455-receipt-anchor-thread-through-zthr-i"><strong>13. Following the 4:55 receipt anchor thread through ZTHR-I</strong></h2>
+<p>Student Operations charters a billing reminder system for 14,000 enrolled students (<code>C1</code>, <code>C2</code>, <code>C3</code>, <code>C4</code>, <code>C6</code>, <code>C13</code>, <code>C15</code>, <code>C16</code>, <code>C18</code>, <code>C21</code>, <code>C23</code>).</p>
+<hr />
+<h2 id="14-what-changes-for-people"><strong>14. What changes for people</strong></h2>
+<p>Product leaders replace ROI fiction with 30/60/90-day live proof and real meters (<code>C22</code>).</p>
+<hr />
+<h2 id="15-adopting-zthr-i-in-four-stages"><strong>15. Adopting ZTHR-I in four stages</strong></h2>
+<p>Stages 1–4 across <code>C1–C27</code>.</p>
+<hr />
+<h2 id="16-how-to-evaluate-it-unified-series-scorecard"><strong>16. How to evaluate it — unified series scorecard</strong></h2>
+<p>All four ZTHR volumes report against one shared six-metric executive scorecard so reuse economics, unit meters, intent completion, and recall latency stay comparable across the entire enterprise:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">ID</th>
+<th style="text-align: left;">Shared Series Metric</th>
+<th style="text-align: left;">What It Tests</th>
+<th style="text-align: left;">Governing Patterns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><code>M1</code></td>
+<td style="text-align: left;"><strong>Live Intent Completion Rate</strong></td>
+<td style="text-align: left;">Are real users completing the jobs the software was bred to do?</td>
+<td style="text-align: left;"><code>C1</code>, <code>I12</code>, <code>P6</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M2</code></td>
+<td style="text-align: left;"><strong>Cost per Recurring vs. Novel Obligation</strong></td>
+<td style="text-align: left;">Is horizontal breeding-line reuse driving recurring obligation cost down?</td>
+<td style="text-align: left;"><code>C2</code>, <code>C7</code>, <code>B2</code>, <code>P15</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M3</code></td>
+<td style="text-align: left;"><strong>Metered Unit Cost-to-Serve &amp; Plant P&amp;L Ratio</strong></td>
+<td style="text-align: left;">Are runtime, tokens, verification burn, and Plant P&amp;L inside tolerance?</td>
+<td style="text-align: left;"><code>C4</code>, <code>C7</code>, <code>C13</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M4</code></td>
+<td style="text-align: left;"><strong>Irreducible Exception Minutes / 1,000 Jobs</strong></td>
+<td style="text-align: left;">Are we training out routine support while funding real human judgment desks?</td>
+<td style="text-align: left;"><code>C18</code>, <code>C20</code>, <code>B30</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M5</code></td>
+<td style="text-align: left;"><strong>Escaped Defect Rate &amp; Unplugged-Logic Rejections</strong></td>
+<td style="text-align: left;">Are FAT/SAT/Metrology catching defects before users ever touch them?</td>
+<td style="text-align: left;"><code>B8</code>, <code>B11</code>, <code>P5</code>, <code>P6</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M6</code></td>
+<td style="text-align: left;"><strong>Metrology Recall &amp; Service Bulletin Closure Latency</strong></td>
+<td style="text-align: left;">How fast do gauge recalls and security/catalog fixes reach live Serving across the fleet?</td>
+<td style="text-align: left;"><code>P3</code>, <code>P4</code>, <code>P15</code>, <code>P16</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Factory-Scale Reference Meters:</strong> Off-peak DeepSeek (<code>$0.15/$0.60</code> per 1M tokens, <code>$0.003</code> cache hit) + independent review (<code>B20</code>).</p>
+<hr />
+<h2 id="17-lineage"><strong>17. Lineage</strong></h2>
+<p>Open-source stewardship, NPI/APQP, MIL-HDBK-502A, Cloud FinOps, SPDX/OpenChain.</p>
+<hr />
+<h2 id="18-what-this-language-does-not-claim"><strong>18. What this language does not claim</strong></h2>
+<p>Not that a charter guarantees market demand or replaces SaaS for commodity liability (<code>C14</code>).</p>
+<hr />
+<h2 id="19-anticipated-objections-and-open-questions"><strong>19. Anticipated objections and open questions</strong></h2>
+<p>Disposable Probes (<code>C5</code>) require three fields; regulated products enforce cost, license, and promise checks deterministically.</p>
+<hr />
+<h2 id="20-conclusion"><strong>20. Conclusion</strong></h2>
+<p><strong>SEAM-1</strong> hands the Charter straight to <strong>ZTHR II (<em>Intent as the Datum</em>)</strong>.</p>
+<hr />
+<h2 id="appendix-a-canonical-pattern-index-c1c27"><strong>Appendix A. Canonical pattern index (<code>C1–C27</code>)</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">ID</th>
+<th style="text-align: left;">Pattern</th>
+<th style="text-align: left;">Family</th>
+<th style="text-align: center;">Stage</th>
+<th style="text-align: left;">In one line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>C1</code></td>
+<td style="text-align: left;">Define the Job, Not the Feature List</td>
+<td style="text-align: left;">The Job, the Line &amp; Economics</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">State the observable real-world job, fast 30/60/90-day live proof window, and kill criteria before capture.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C2</code></td>
+<td style="text-align: left;">Breed the Line, Don&rsquo;t Hand-Raise Pets</td>
+<td style="text-align: left;">The Job, the Line &amp; Economics</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: left;">Classify every capability as inherited, local delta, or candidate bloodline trait for fleet reuse.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C3</code></td>
+<td style="text-align: left;">Size the Real Demand</td>
+<td style="text-align: left;">The Job, the Line &amp; Economics</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Ground active users, concurrent peak spikes, and throughput in real adoption constraints—not slide-deck TAM.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C4</code></td>
+<td style="text-align: left;">Metered Unit Economics</td>
+<td style="text-align: left;">The Job, the Line &amp; Economics</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Price runtime, tokens, verification burn, API tolls, exceptions, and plant share per unit of work—never craft dev spreadsheets.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C5</code></td>
+<td style="text-align: left;">Tier Commitment to Uncertainty</td>
+<td style="text-align: left;">The Job, the Line &amp; Economics</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: left;">Separate Disposable Probes, Governed Products, and Bloodline Assets with hard graduation gates.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C6</code></td>
+<td style="text-align: left;">Operating Capacity &amp; Step-Function Walls</td>
+<td style="text-align: left;">The Job, the Line &amp; Economics</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: left;">Bound portfolio intake by honest holder, Metrology, exception-desk, and exposure walls—never craft ratios or shoebox fantasies.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C7</code></td>
+<td style="text-align: left;">Pay for the Plant Explicitly</td>
+<td style="text-align: left;">The Job, the Line &amp; Economics</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: left;">Track factory CapEx/OpEx in a separate Plant P&amp;L justified by horizontal reuse at Minimum Efficient Scale.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C8</code></td>
+<td style="text-align: left;">Authority &amp; Decision Boundaries</td>
+<td style="text-align: left;">Authority, Conditions &amp; Transition</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Name Economic, Obligation, Operating, and Risk authorities and resolve overlaps before capture begins.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C9</code></td>
+<td style="text-align: left;">Users as Operating Conditions</td>
+<td style="text-align: left;">Authority, Conditions &amp; Transition</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Specify real devices, connectivity, physical environments, and accessibility constraints instead of decorative personas.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C10</code></td>
+<td style="text-align: left;">Adoption &amp; Switching-Cost Reality</td>
+<td style="text-align: left;">Authority, Conditions &amp; Transition</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Engineer data migration, parallel runs, and day-one user payoff to overcome incumbent switching friction.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C11</code></td>
+<td style="text-align: left;">Declare the Operating Envelope &amp; Step-Up Triggers</td>
+<td style="text-align: left;">Scale &amp; Envelopes</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Fix concurrency, retention, availability, and numeric SPC triggers for architectural step-up.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C12</code></td>
+<td style="text-align: left;">Right-Size Architecture &amp; Authorship Tier</td>
+<td style="text-align: left;">Scale &amp; Envelopes</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Map audience exposure, data sensitivity, and harm directly onto ZTHR authorship tiers and infrastructure posture.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C13</code></td>
+<td style="text-align: left;">Cost-to-Serve as a Hard Tolerance</td>
+<td style="text-align: left;">Scale &amp; Envelopes</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Enforce unit compute, token, and API ceilings as build-failing pre-release and live SPC tolerances.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C14</code></td>
+<td style="text-align: left;">Rent vs. Roll Your Own</td>
+<td style="text-align: left;">Counterparties &amp; Licensing</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Rent liability-heavy commodities; roll your own where domain fit, data ownership, unit cost, and breeding-line reuse win.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C15</code></td>
+<td style="text-align: left;">Commercial &amp; Technical Integration Contracts</td>
+<td style="text-align: left;">Counterparties &amp; Licensing</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Couple external API schemas and failure modes with pricing cliffs, data rights, SLAs, and deprecation terms.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C16</code></td>
+<td style="text-align: left;">Own the License Boundary (Open vs. Closed Source)</td>
+<td style="text-align: left;">Counterparties &amp; Licensing</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Enforce inbound dependency/model-weight license allowlists and declare outbound open/closed strategy per artifact.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C17</code></td>
+<td style="text-align: left;">Degrade Without Dying</td>
+<td style="text-align: left;">Counterparties &amp; Licensing</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Define and twin-test explicit fallback modes for every external dependency and AI model provider.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C18</code></td>
+<td style="text-align: left;">Train Out the Helpdesk (Self-Service First)</td>
+<td style="text-align: left;">Training, Self-Reliance &amp; Operations</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Engineer transparent status and safe self-service recovery upfront; treat recurring support tickets as breeding-line defects.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C19</code></td>
+<td style="text-align: left;">Tiered Escalation &amp; Bounded Autonomy</td>
+<td style="text-align: left;">Training, Self-Reliance &amp; Operations</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Bound Tier 0–3 authority strictly so runtime AI and frontline staff never invent policy or waive controls.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C20</code></td>
+<td style="text-align: left;">Bound the Irreducible Human Exception Queue</td>
+<td style="text-align: left;">Training, Self-Reliance &amp; Operations</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Size real human desks strictly to the irreducible exception arrival rate per 1,000 jobs and guard under SPC.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C21</code></td>
+<td style="text-align: left;">Operator Tooling &amp; Runbooks Are First-Class Scope</td>
+<td style="text-align: left;">Training, Self-Reliance &amp; Operations</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Specify audited inspect, replay, and bounded override tools in the datum; prohibit routine raw-SQL fixes.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C22</code></td>
+<td style="text-align: left;">Workforce Sustainment &amp; The Broken Apprenticeship Ladder</td>
+<td style="text-align: left;">Training, Self-Reliance &amp; Operations</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: left;">Reproduce senior systems and Metrology judgment through structured QMS apprenticeship rotations.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C23</code></td>
+<td style="text-align: left;">Promise-to-Datum Parity (The Promise Ledger)</td>
+<td style="text-align: left;">Promises, Launch &amp; Lifecycle</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Bind every factual marketing, sales, and ad claim in a Promise Ledger linked to signed balloons and active gauges.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C24</code></td>
+<td style="text-align: left;">First Contact Is a Locked Journey</td>
+<td style="text-align: left;">Promises, Launch &amp; Lifecycle</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Gauge acquisition, onboarding, migration, and time-to-first-completed-job end to end in Serving/UAT.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C25</code></td>
+<td style="text-align: left;">Price Tracks Real Cost Drivers</td>
+<td style="text-align: left;">Promises, Launch &amp; Lifecycle</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Align commercial pricing units to dominant metered cost drivers so heavy adoption stays margin-positive.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C26</code></td>
+<td style="text-align: left;">Service &amp; Launch Readiness Gate (Commercial FAI)</td>
+<td style="text-align: left;">Promises, Launch &amp; Lifecycle</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Hold broad release until Commercial FAI proves billing, partners, licenses, docs, promises, and exception desks are wired.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>C27</code></td>
+<td style="text-align: left;">Live Value Loop &amp; Clean Retirement</td>
+<td style="text-align: left;">Promises, Launch &amp; Lifecycle</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Review live job completion and meters against kill criteria to hold, scale up, revise, or cleanly decommission.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="appendix-b-glossary-terms-anchored-in-zthr-i"><strong>Appendix B. Glossary terms anchored in ZTHR-I</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Term</th>
+<th style="text-align: center;">Volume</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Bloodline Asset</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">A qualified foundation block, catalog part, capture rule, digital twin, or gauge bred to inherit across all descendants in a product line (C2).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Charter</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">Upstream machine- and human-readable artifact declaring a product&rsquo;s job, demand envelope, metered unit economics, authorities, license boundary, exception model, and Promise Ledger.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Commercial FAI</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">Service &amp; Launch Readiness Gate verifying billing, partner keys, Promise Ledger, docs, licenses, and exception desks are wired before broad launch (C26).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Promise Ledger</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">Traceable register linking every factual claim in marketing, sales, ads, and help docs to a signed datum balloon and active gauge (C23).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Step-Function Wall</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">Non-linear capacity ceiling—domain breadth, Metrology WIP, exception volume, adversarial exposure, or SZT separation—requiring an honest tier step-up (C6).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><em>Generated from <code>registry/ecosystem.json</code> (<code>ZTHR-QMS-2.0</code>, SHA-256: <code>01d2add0b8c00e5a609ed28864959257bc34003856c3a8b632bd4b7bf0aea27f</code>) under Pattern <code>B4</code> (Single Source, Generated Mirrors).</em></p>
+      <nav class="paper-footer" aria-label="Paper navigation">
+        <a href="/papers/series-overview">&larr; Series Overview</a>
+        <a href="/papers/zthr-ii">Paper II · Intent as the Datum &rarr;</a>
+      </nav>
+    </article>
+  </main>
+
+  <script src="/papers/manuscript.js" defer></script>
+</body>
+</html>
