@@ -13,7 +13,11 @@ import {
 const action: OutboundAction = { studentId: 's1', kind: 'email', recipient: 'landlord@example.com', content: { body: 'Can we set up a payment plan?' } };
 
 describe('approval tokens', () => {
-  const svc = new ApprovalService(randomBytes(32));
+  // Made inside each test, so a service that refuses a good secret fails the tests rather than the file's loading.
+  let svc: ApprovalService;
+  beforeEach(() => {
+    svc = new ApprovalService(randomBytes(32));
+  });
   it('admits exactly the approved action once', () => {
     const t = svc.issue(action);
     expect(svc.consume(t, action)).toEqual({ ok: true });
