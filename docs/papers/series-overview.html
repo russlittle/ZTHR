@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZTHR Series Overview — Zero Trust, High Reliability · ZTHR</title>
+  <meta name="description" content="Overview of the four-volume ZTHR Manufacturing Quality System (ZTHR I-IV, 114 patterns)." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="/papers/manuscript.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="/">
+        <span class="brand-mark">ZTHR</span>
+        <span>Zero Trust, High Reliability</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/papers/" aria-current="page">Papers</a>
+        <a href="/plant">Plant</a>
+        <a href="/line/">How It Works</a>
+        <a href="/reference/">Reference App</a>
+        <a href="/intent">Studio</a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Toggle light/dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="paper-switcher">
+    <div class="paper-switcher-in">
+      <div class="paper-tabs" role="navigation" aria-label="ZTHR Canon Papers">
+      <a class="paper-tab" href="/papers/series-overview" aria-current="page">Series Overview</a>
+      <a class="paper-tab" href="/papers/zthr-i">Paper I · Free Like a Puppy</a>
+      <a class="paper-tab" href="/papers/zthr-ii">Paper II · Intent as the Datum</a>
+      <a class="paper-tab" href="/papers/zthr-iii">Paper III · The Fixture Inversion</a>
+      <a class="paper-tab" href="/papers/zthr-iv">Paper IV · Shipped Is Not Done</a>
+      </div>
+      <a class="source-link" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_Series_Overview_v2.0.md" target="_blank" rel="noopener">Markdown Source on GitHub &nearr;</a>
+    </div>
+  </div>
+
+  <main class="layout">
+    <aside class="toc" aria-label="Table of Contents">
+      <p class="toc-title">Contents</p>
+      <ul>
+        <li><a class="toc-h2" href="#1-the-four-volumes-114-patterns-zero-overlap">1. The Four Volumes (114 Patterns, Zero Overlap)</a></li>
+        <li><a class="toc-h2" href="#2-the-four-typed-artifact-seams">2. The Four Typed Artifact Seams</a></li>
+        <li><a class="toc-h2" href="#3-the-eight-closed-loops">3. The Eight Closed Loops</a></li>
+        <li><a class="toc-h2" href="#4-shared-six-metric-executive-scorecard">4. Shared Six-Metric Executive Scorecard</a></li>
+        <li><a class="toc-h2" href="#5-complete-published-zthr-v1-v1-p1p33-unified-v2-crosswalk">5. Complete Published ZTHR v1 (v1 P1–P33) -&gt; Unified v2 Crosswalk</a></li>
+        <li><a class="toc-h2" href="#6-master-glossary">6. Master Glossary</a></li>
+      </ul>
+    </aside>
+
+    <article class="article">
+<h1><strong>ZTHR Manufacturing Quality System (v2.0) — Series Overview &amp; Master Registry</strong></h1>
+<p><strong>Zero Trust – High Reliability: A Four-Volume Pattern Language for AI-Built Software</strong><br />
+Russ Little · Dec 2, 2026 · Schema <code>ZTHR-QMS-2.0</code> · Canonical SHA-256: <code>01d2add0b8c0</code> · CC BY 4.0<br />
+Series Anchor DOI: <code>10.5281/zenodo.23826734</code></p>
+<hr />
+<h2 id="1-the-four-volumes-114-patterns-zero-overlap"><strong>1. The Four Volumes (114 Patterns, Zero Overlap)</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Volume</th>
+<th style="text-align: left;">Title</th>
+<th style="text-align: center;">Prefix</th>
+<th style="text-align: center;">Patterns</th>
+<th style="text-align: left;">Released Artifact</th>
+<th style="text-align: left;">Review Question</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>ZTHR-I</strong></td>
+<td style="text-align: left;"><strong>Free Like a Puppy</strong></td>
+<td style="text-align: center;"><code>C</code></td>
+<td style="text-align: center;">27</td>
+<td style="text-align: left;"><code>Product &amp; Service Charter (charter.json + Promise Ledger)</code></td>
+<td style="text-align: left;"><em>What job is this bred to do, what real meters and human desks feed it, and what proves it still earns its keep?</em></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ZTHR-II</strong></td>
+<td style="text-align: left;"><strong>Intent as the Datum</strong></td>
+<td style="text-align: center;"><code>I</code></td>
+<td style="text-align: center;">28</td>
+<td style="text-align: left;"><code>Signed, Content-Hashed Datum Package (datum-package.tar + manifest.sha256)</code></td>
+<td style="text-align: left;"><em>Which balloon asks for that, who confirmed it, and what gauge measures it?</em></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ZTHR-III</strong></td>
+<td style="text-align: left;"><strong>The Fixture Inversion</strong></td>
+<td style="text-align: center;"><code>B</code></td>
+<td style="text-align: center;">35</td>
+<td style="text-align: left;"><code>FAT-Verified Candidate Build &amp; Signed Provenance Attestation (build-attestation.json)</code></td>
+<td style="text-align: left;"><em>Which fixture forces that, and has it been shown to bite?</em></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ZTHR-IV</strong></td>
+<td style="text-align: left;"><strong>Shipped Is Not Done</strong></td>
+<td style="text-align: center;"><code>P</code></td>
+<td style="text-align: center;">24</td>
+<td style="text-align: left;"><code>Certificate of Conformance (coc.json), FAI Evidence Packet &amp; In-Service SPC State</code></td>
+<td style="text-align: left;"><em>Can this gauge tell truth from a counterfeit, is the build wired and usable in Serving/UAT, and is the fleet healthy?</em></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2-the-four-typed-artifact-seams"><strong>2. The Four Typed Artifact Seams</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">Seam</th>
+<th style="text-align: center;">Boundary</th>
+<th style="text-align: left;">Typed Artifact</th>
+<th style="text-align: left;">Admission Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><code>SEAM-1</code></td>
+<td style="text-align: center;"><code>ZTHR-I -&gt; ZTHR-II</code></td>
+<td style="text-align: left;">Product &amp; Service Charter (charter.json + Promise Ledger)</td>
+<td style="text-align: left;">Charter Completeness &amp; Step-Function Tiering Gate (C5, C6, C8)</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>SEAM-2</code></td>
+<td style="text-align: center;"><code>ZTHR-II -&gt; ZTHR-III</code></td>
+<td style="text-align: left;">Signed, Content-Hashed Datum Package (datum-package.tar + manifest.sha256)</td>
+<td style="text-align: left;">Multi-Lens Read-Back (I26) + Scoped Signatures (I16) + Package Hash Seal (I27)</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>SEAM-3</code></td>
+<td style="text-align: center;"><code>ZTHR-III -&gt; ZTHR-IV</code></td>
+<td style="text-align: left;">FAT Candidate Build &amp; Signed Provenance Attestation (build-attestation.json)</td>
+<td style="text-align: left;">Zero-Bypass FAT Admission (B7) + Proven-to-Bite Proofs (B8) + Signed Provenance (B34)</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>SEAM-4</code></td>
+<td style="text-align: center;"><code>ZTHR-IV -&gt; ZTHR-I</code></td>
+<td style="text-align: left;">Certificate of Conformance (coc.json), FAI Packet &amp; In-Service SPC Telemetry</td>
+<td style="text-align: left;">SAT/FAI (P5-P7) + Commercial FAI (C26) + Serving Chain of Custody (P12)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-the-eight-closed-loops"><strong>3. The Eight Closed Loops</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">Loop</th>
+<th style="text-align: left;">Name</th>
+<th style="text-align: left;">Trigger</th>
+<th style="text-align: left;">Close Condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><code>LOOP-1</code></td>
+<td style="text-align: left;"><strong>Build, Rework &amp; Wiring Closure</strong></td>
+<td style="text-align: left;">Valid FAT bench gauge or SAT installed wiring/UX check rejects candidate</td>
+<td style="text-align: left;">Candidate passes independent QA FAT and wired Three-Axis SAT in Serving/UAT</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>LOOP-2</code></td>
+<td style="text-align: left;"><strong>Gauge Calibration, Satisfiability &amp; Fleet Recall</strong></td>
+<td style="text-align: left;">QA/Rework disputes false fail, or escape/audit exposes false pass</td>
+<td style="text-align: left;">Repaired gauge passes falsification, MSA, and Joint Satisfiability + where-used reassessment clears/quarantines fleet</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>LOOP-3</code></td>
+<td style="text-align: left;"><strong>Intent Change &amp; Assumption Retirement</strong></td>
+<td style="text-align: left;">Corroborated ambiguity, contradiction, or Class I scope shift</td>
+<td style="text-align: left;">New immutable datum revision released -&gt; Metrology updates gauges -&gt; Builder targets revision -&gt; Class II assumptions retired</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>LOOP-4</code></td>
+<td style="text-align: left;"><strong>Breeding-Line &amp; Catalog Promotion</strong></td>
+<td style="text-align: left;">Recurring rework class, capability built twice, or catalog part stretched past envelope</td>
+<td style="text-align: left;">Promoted to governed foundation or qualified catalog block (tested in consumer template) and rolled out via Service Bulletins</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>LOOP-5</code></td>
+<td style="text-align: left;"><strong>Field Escape, Break-Glass Re-Entry &amp; In-Service SPC</strong></td>
+<td style="text-align: left;">Production incident, SPC drift toward tolerance edge, or emergency break-glass hotfix</td>
+<td style="text-align: left;">Quarantined signal routed to Rework, Metrology recall, or Class I intent + proven-to-bite fixture added + break-glass reconciled within 24-72h</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>LOOP-6</code></td>
+<td style="text-align: left;"><strong>Exception, Deferral &amp; Ratchet Reset</strong></td>
+<td style="text-align: left;">Deferred finding, unmeasured balloon, stop-ship concession, or miscalibrated ratchet floor</td>
+<td style="text-align: left;">Mandatory expiry forces fix or re-authorization; stale entries fail build until retired; ratchet resets logged to immutable audit</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>LOOP-7</code></td>
+<td style="text-align: left;"><strong>Capture, Lexicon &amp; Value Calibration</strong></td>
+<td style="text-align: left;">Post-sign redlines, recurring clarifications, lexicon overrides, or 30/60/90-day kill-trigger breach</td>
+<td style="text-align: left;">Updated rule/lexicon replayed against historical intents; underperforming products revised or retired cleanly via P19</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>LOOP-8</code></td>
+<td style="text-align: left;"><strong>Control-Plane Authority, Security &amp; Supply-Chain Audit</strong></td>
+<td style="text-align: left;">Scheduled sweep, permission/rule change, or model provider shift</td>
+<td style="text-align: left;">Live branch rules/grants match committed policy, negative capability tests pass, and fleet re-qualifies cleanly on model/provider shifts</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="4-shared-six-metric-executive-scorecard"><strong>4. Shared Six-Metric Executive Scorecard</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">ID</th>
+<th style="text-align: left;">Shared Series Metric</th>
+<th style="text-align: left;">What It Tests</th>
+<th style="text-align: left;">Governing Patterns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><code>M1</code></td>
+<td style="text-align: left;"><strong>Live Intent Completion Rate</strong></td>
+<td style="text-align: left;">Are real users completing the jobs the software was bred to do?</td>
+<td style="text-align: left;"><code>C1</code>, <code>I12</code>, <code>P6</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M2</code></td>
+<td style="text-align: left;"><strong>Cost per Recurring vs. Novel Obligation</strong></td>
+<td style="text-align: left;">Is horizontal breeding-line reuse driving recurring obligation cost down?</td>
+<td style="text-align: left;"><code>C2</code>, <code>C7</code>, <code>B2</code>, <code>P15</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M3</code></td>
+<td style="text-align: left;"><strong>Metered Unit Cost-to-Serve &amp; Plant P&amp;L Ratio</strong></td>
+<td style="text-align: left;">Are runtime, tokens, verification burn, and Plant P&amp;L inside tolerance?</td>
+<td style="text-align: left;"><code>C4</code>, <code>C7</code>, <code>C13</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M4</code></td>
+<td style="text-align: left;"><strong>Irreducible Exception Minutes / 1,000 Jobs</strong></td>
+<td style="text-align: left;">Are we training out routine support while funding real human judgment desks?</td>
+<td style="text-align: left;"><code>C18</code>, <code>C20</code>, <code>B30</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M5</code></td>
+<td style="text-align: left;"><strong>Escaped Defect Rate &amp; Unplugged-Logic Rejections</strong></td>
+<td style="text-align: left;">Are FAT/SAT/Metrology catching defects before users ever touch them?</td>
+<td style="text-align: left;"><code>B8</code>, <code>B11</code>, <code>P5</code>, <code>P6</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M6</code></td>
+<td style="text-align: left;"><strong>Metrology Recall &amp; Service Bulletin Closure Latency</strong></td>
+<td style="text-align: left;">How fast do gauge recalls and security/catalog fixes reach live Serving across the fleet?</td>
+<td style="text-align: left;"><code>P3</code>, <code>P4</code>, <code>P15</code>, <code>P16</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="5-complete-published-zthr-v1-v1-p1p33-unified-v2-crosswalk"><strong>5. Complete Published ZTHR v1 (<code>v1 P1–P33</code>) -&gt; Unified v2 Crosswalk</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">Published v1</th>
+<th style="text-align: left;">v1 Pattern Name</th>
+<th style="text-align: left;">Unified v2 ID(s)</th>
+<th style="text-align: center;">Volume</th>
+<th style="text-align: left;">Disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><code>v1 P1</code></td>
+<td style="text-align: left;">Governed Foundation</td>
+<td style="text-align: left;"><code>B1</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim; fed by C2 &amp; I20</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P2</code></td>
+<td style="text-align: left;">Parts Catalog with Purpose Notes</td>
+<td style="text-align: left;"><code>B2</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim; paired with I21 envelopes</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P3</code></td>
+<td style="text-align: left;">Test the Part Where It Lives</td>
+<td style="text-align: left;"><code>B3</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P4</code></td>
+<td style="text-align: left;">Single Source, Generated Mirrors</td>
+<td style="text-align: left;"><code>B4</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim; drives zthr.ai + PDFs</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P5</code></td>
+<td style="text-align: left;">Describe, Never Write</td>
+<td style="text-align: left;"><code>B5</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P6</code></td>
+<td style="text-align: left;">Authorship Tiers by Consequence</td>
+<td style="text-align: left;"><code>B6</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim; right-sized by C12</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P7</code></td>
+<td style="text-align: left;">Zero-Bypass Admission</td>
+<td style="text-align: left;"><code>B7</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim; hardened by B35 quorum</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P8</code></td>
+<td style="text-align: left;">Prove the Gate Can Fail</td>
+<td style="text-align: left;"><code>B8</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim; fleet-governed by P1-P4</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P9</code></td>
+<td style="text-align: left;">Unknown Is a State</td>
+<td style="text-align: left;"><code>B9</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P10</code></td>
+<td style="text-align: left;">Ratchet</td>
+<td style="text-align: left;"><code>B10</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P11</code></td>
+<td style="text-align: left;">Mutation-Measured Tests</td>
+<td style="text-align: left;"><code>B11</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P12</code></td>
+<td style="text-align: left;">Measure From the Datum</td>
+<td style="text-align: left;"><code>B12</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P13</code></td>
+<td style="text-align: left;">Register, Don&rsquo;t Suppress</td>
+<td style="text-align: left;"><code>B13</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P14</code></td>
+<td style="text-align: left;">Documentation Derived From the System</td>
+<td style="text-align: left;"><code>B14</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained; extended commercially by C23 Promise Ledger</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P15</code></td>
+<td style="text-align: left;">Intent as the Primary Datum</td>
+<td style="text-align: left;"><code>I1</code>, <code>I6</code>, <code>I12</code>, <code>I23</code>, <code>I27</code></td>
+<td style="text-align: center;">ZTHR-II</td>
+<td style="text-align: left;">Graduated into full companion Volume II (I1-I28)</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P16</code></td>
+<td style="text-align: left;">Walk Like a User</td>
+<td style="text-align: left;"><code>B15</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P17</code></td>
+<td style="text-align: left;">Oracles From the Record</td>
+<td style="text-align: left;"><code>B16</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained; anchored to ZTHR II event semantics (4:55/5:00)</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P18</code></td>
+<td style="text-align: left;">Locked Intent</td>
+<td style="text-align: left;"><code>B17</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P19</code></td>
+<td style="text-align: left;">The Determinism Ladder</td>
+<td style="text-align: left;"><code>B18</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P20</code></td>
+<td style="text-align: left;">Roles Defined by What They Are Denied</td>
+<td style="text-align: left;"><code>B19</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P21</code></td>
+<td style="text-align: left;">Multi-Family Review</td>
+<td style="text-align: left;"><code>B20</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim; backed by P21 supply-chain resilience</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P22</code></td>
+<td style="text-align: left;">Diversity of Representation</td>
+<td style="text-align: left;"><code>B21</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P23</code></td>
+<td style="text-align: left;">Done Means Serving</td>
+<td style="text-align: left;"><code>P9</code>, <code>P10</code>, <code>P11</code>, <code>P12</code></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Graduated into full Shipping &amp; Chain of Custody family</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P24</code></td>
+<td style="text-align: left;">The Persistent Operator</td>
+<td style="text-align: left;"><code>B22</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P25</code></td>
+<td style="text-align: left;">A Dispatch Is Not a Result</td>
+<td style="text-align: left;"><code>B23</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P26</code></td>
+<td style="text-align: left;">Leases</td>
+<td style="text-align: left;"><code>B24</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P27</code></td>
+<td style="text-align: left;">Bounded by Structure</td>
+<td style="text-align: left;"><code>B25</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P28</code></td>
+<td style="text-align: left;">The Deterministic Sandwich</td>
+<td style="text-align: left;"><code>B27</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P29</code></td>
+<td style="text-align: left;">Refuse to Start Misconfigured</td>
+<td style="text-align: left;"><code>B28</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P30</code></td>
+<td style="text-align: left;">Authorization by Absence</td>
+<td style="text-align: left;"><code>B29</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P31</code></td>
+<td style="text-align: left;">Fail Closed, Keep Serving the User</td>
+<td style="text-align: left;"><code>B30</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim; exception queue sized by C20</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P32</code></td>
+<td style="text-align: left;">Held Out Means Held Out</td>
+<td style="text-align: left;"><code>B31</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>v1 P33</code></td>
+<td style="text-align: left;">Twin What You Don&rsquo;t Own</td>
+<td style="text-align: left;"><code>B32</code></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Retained verbatim; fed by C15/C17 contracts</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="6-master-glossary"><strong>6. Master Glossary</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Term</th>
+<th style="text-align: center;">Volume</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Balloon</strong></td>
+<td style="text-align: center;">ZTHR-II</td>
+<td style="text-align: left;">A single independently changeable obligation on a schematic carrying a permanent semantic ID (I6).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Bloodline Asset</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">A qualified foundation block, catalog part, capture rule, digital twin, or gauge bred to inherit across all descendants in a product line (C2).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Certificate of Conformance (CoC)</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Immutable, content-hashed shipping manifest binding datum revision, build manifest, artifact digest, signed provenance, SAT/FAI verdicts, and Metrology gauge versions (P9).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Charter</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">Upstream machine- and human-readable artifact declaring a product&rsquo;s job, demand envelope, metered unit economics, authorities, license boundary, exception model, and Promise Ledger.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Class I vs. Class II Change</strong></td>
+<td style="text-align: center;">ZTHR-II</td>
+<td style="text-align: left;">Class I alters a signed obligation or tightens acceptance criteria (holder signature required); Class II settles in-scope detail preserving form, fit, and function under standing delegation (I18).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Commercial FAI</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">Service &amp; Launch Readiness Gate verifying billing, partner keys, Promise Ledger, docs, licenses, and exception desks are wired before broad launch (C26).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Datum</strong></td>
+<td style="text-align: center;">ZTHR-II</td>
+<td style="text-align: left;">The fixed, immutable, scoped-signed specification package for a release against which every candidate build and gauge is measured (I27).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Deterministic Sandwich</strong></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Six-layer runtime architecture surrounding AI models with deterministic inbound screens, PII scrubbing, claim guards, record field verifiers, and an independent enumerated judge (B27).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>FAT vs. SAT</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Factory Acceptance Testing (pre-merge bench checks) vs. Site Acceptance Testing (wired, unmocked verification in live Serving/UAT eliminating unplugged logic, P5).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>First Article Inspection (FAI)</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Balloon-by-balloon witnessed commissioning evidence packet in Serving/UAT required for new products and Class I revisions before marking Intent Complete (P7).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Fixture Inversion</strong></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Moving repeatable quality out of the author&rsquo;s skill into governed jigs, falsification-proven gauges, and locked journeys so generators iterate to compliance.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Gage R&amp;R (MSA)</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Measurement System Analysis quantifying repeatability, reproducibility, bias, and discrimination of non-deterministic judges before allowing automated gating (P2).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Joint Fixture Satisfiability</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Metrology proof that a newly added check does not contradict existing checks, verified by passing the entire combined fixture set on a clean reference build (P3).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Metrology vs. QA</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">QA inspects builds against locked gauges and routes rework or disputes; Metrology calibrates, falsifies, qualifies, and recalls the gauges across the fleet (P1).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Promise Ledger</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">Traceable register linking every factual claim in marketing, sales, ads, and help docs to a signed datum balloon and active gauge (C23).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Step-Function Wall</strong></td>
+<td style="text-align: center;">ZTHR-I</td>
+<td style="text-align: left;">Non-linear capacity ceiling—domain breadth, Metrology WIP, exception volume, adversarial exposure, or SZT separation—requiring an honest tier step-up (C6).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Symmetric Zero Trust (SZT)</strong></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">No author, reviewer, runtime model, operator, check, or report gains authority by asserting success; claims count only on evidence the claimant does not control.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Zero-Fatigue Exhaustiveness</strong></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Machines suffer no working-memory overload or gate resentment; check suites stay uncompromised and iterate until convergence or stuck-state contradiction (B26).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><em>Generated deterministically from <code>registry/ecosystem.json</code> (SHA-256: <code>01d2add0b8c00e5a609ed28864959257bc34003856c3a8b632bd4b7bf0aea27f</code>) under Pattern <code>B4</code>.</em></p>
+      <nav class="paper-footer" aria-label="Paper navigation">
+        <a href="/papers/">&larr; All 14 Station Papers</a>
+        <a href="/papers/zthr-i">Paper I · Free Like a Puppy &rarr;</a>
+      </nav>
+    </article>
+  </main>
+
+  <script src="/papers/manuscript.js" defer></script>
+</body>
+</html>

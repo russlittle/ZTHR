@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZTHR-IV — Shipped Is Not Done · ZTHR</title>
+  <meta name="description" content="A Pattern Language for Metrology Calibration, Live Commissioning, and Fleet Stewardship (P1-P24)." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="/papers/manuscript.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="/">
+        <span class="brand-mark">ZTHR</span>
+        <span>Zero Trust, High Reliability</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/papers/" aria-current="page">Papers</a>
+        <a href="/plant">Plant</a>
+        <a href="/line/">How It Works</a>
+        <a href="/reference/">Reference App</a>
+        <a href="/intent">Studio</a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Toggle light/dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="paper-switcher">
+    <div class="paper-switcher-in">
+      <div class="paper-tabs" role="navigation" aria-label="ZTHR Canon Papers">
+      <a class="paper-tab" href="/papers/series-overview">Series Overview</a>
+      <a class="paper-tab" href="/papers/zthr-i">Paper I · Free Like a Puppy</a>
+      <a class="paper-tab" href="/papers/zthr-ii">Paper II · Intent as the Datum</a>
+      <a class="paper-tab" href="/papers/zthr-iii">Paper III · The Fixture Inversion</a>
+      <a class="paper-tab" href="/papers/zthr-iv" aria-current="page">Paper IV · Shipped Is Not Done</a>
+      </div>
+      <a class="source-link" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_IV_Shipped_Is_Not_Done_v2.0.md" target="_blank" rel="noopener">Markdown Source on GitHub &nearr;</a>
+    </div>
+  </div>
+
+  <main class="layout">
+    <aside class="toc" aria-label="Table of Contents">
+      <p class="toc-title">Contents</p>
+      <ul>
+        <li><a class="toc-h2" href="#a-pattern-language-for-metrology-commissioning-shipping-and-fleet-governance">A Pattern Language for Metrology, Commissioning, Shipping, and Fleet Governance</a></li>
+        <li><a class="toc-h2" href="#abstract">Abstract</a></li>
+        <li><a class="toc-h2" href="#1-the-problem-bench-green-builds-ship-unplugged-logic-on-uncalibrated-gauges">1. The problem: bench-green builds ship unplugged logic on uncalibrated gauges</a></li>
+        <li><a class="toc-h2" href="#2-principle-one-separate-the-inspector-from-the-calibration-lab">2. Principle one: separate the inspector from the calibration lab</a></li>
+        <li><a class="toc-h2" href="#3-principle-two-shipped-is-not-done-fat-sat-fai-spc">3. Principle two: shipped is not done (FAT -&gt; SAT -&gt; FAI -&gt; SPC)</a></li>
+        <li><a class="toc-h3" href="#the-review-question">The review question</a></li>
+        <li><a class="toc-h2" href="#4-how-to-read-the-patterns">4. How to read the patterns</a></li>
+        <li><a class="toc-h2" href="#5-metrology-commissioning-p1p8">5. Metrology &amp; Commissioning (P1–P8)</a></li>
+        <li><a class="toc-h3" href="#pattern-p1-separate-the-inspector-from-the-calibration-lab">Pattern P1. Separate the Inspector From the Calibration Lab</a></li>
+        <li><a class="toc-h3" href="#pattern-p2-measurement-system-analysis-gage-rr-for-empirical-gauges">Pattern P2. Measurement System Analysis (Gage R&amp;R) for Empirical Gauges</a></li>
+        <li><a class="toc-h3" href="#pattern-p3-joint-fixture-satisfiability">Pattern P3. Joint Fixture Satisfiability</a></li>
+        <li><a class="toc-h3" href="#pattern-p4-calibration-recall-where-used-quarantine">Pattern P4. Calibration Recall &amp; Where-Used Quarantine</a></li>
+        <li><a class="toc-h3" href="#pattern-p5-bench-test-is-not-installed-verification-fat-vs-sat">Pattern P5. Bench Test Is Not Installed Verification (FAT vs. SAT)</a></li>
+        <li><a class="toc-h3" href="#pattern-p6-three-axis-commissioning-technical-wired-experiential">Pattern P6. Three-Axis Commissioning (Technical, Wired, Experiential)</a></li>
+        <li><a class="toc-h3" href="#pattern-p7-first-article-inspection-fai-in-uat-serving">Pattern P7. First Article Inspection (FAI) in UAT / Serving</a></li>
+        <li><a class="toc-h3" href="#pattern-p8-in-service-statistical-process-control-spc">Pattern P8. In-Service Statistical Process Control (SPC)</a></li>
+        <li><a class="toc-h2" href="#6-shipping-logistics-p9p13">6. Shipping &amp; Logistics (P9–P13)</a></li>
+        <li><a class="toc-h3" href="#pattern-p9-certificate-of-conformance-the-shipping-manifest-published-zthr-v1-v1-p23">Pattern P9. Certificate of Conformance (The Shipping Manifest) (Published ZTHR v1: v1 P23)</a></li>
+        <li><a class="toc-h3" href="#pattern-p10-staged-exposure-not-all-at-once-cutover-published-zthr-v1-v1-p23">Pattern P10. Staged Exposure, Not All-at-Once Cutover (Published ZTHR v1: v1 P23)</a></li>
+        <li><a class="toc-h3" href="#pattern-p11-reversible-dock-pre-staged-rollback-recovery-class-published-zthr-v1-v1-p23">Pattern P11. Reversible Dock (Pre-Staged Rollback &amp; Recovery Class) (Published ZTHR v1: v1 P23)</a></li>
+        <li><a class="toc-h3" href="#pattern-p12-chain-of-custody-to-the-serving-surface-published-zthr-v1-v1-p23">Pattern P12. Chain of Custody to the Serving Surface (Published ZTHR v1: v1 P23)</a></li>
+        <li><a class="toc-h3" href="#pattern-p13-stop-ship-authority-dock-quarantine">Pattern P13. Stop-Ship Authority &amp; Dock Quarantine</a></li>
+        <li><a class="toc-h2" href="#7-fleet-governance-p14p19">7. Fleet Governance (P14–P19)</a></li>
+        <li><a class="toc-h3" href="#pattern-p14-the-declared-fleet-register-asset-pedigree-ledger">Pattern P14. The Declared Fleet Register (Asset &amp; Pedigree Ledger)</a></li>
+        <li><a class="toc-h3" href="#pattern-p15-where-used-traceability-service-bulletins">Pattern P15. Where-Used Traceability &amp; Service Bulletins</a></li>
+        <li><a class="toc-h3" href="#pattern-p16-continuous-fleet-readiness-grading">Pattern P16. Continuous Fleet Readiness Grading</a></li>
+        <li><a class="toc-h3" href="#pattern-p17-fleet-wide-model-runtime-re-qualification">Pattern P17. Fleet-Wide Model &amp; Runtime Re-Qualification</a></li>
+        <li><a class="toc-h3" href="#pattern-p18-wave-rollouts-canary-applications">Pattern P18. Wave Rollouts &amp; Canary Applications</a></li>
+        <li><a class="toc-h3" href="#pattern-p19-controlled-retirement-decommissioning">Pattern P19. Controlled Retirement &amp; Decommissioning</a></li>
+        <li><a class="toc-h2" href="#8-plant-operations-continuity-p20p24">8. Plant Operations &amp; Continuity (P20–P24)</a></li>
+        <li><a class="toc-h3" href="#pattern-p20-master-production-scheduling-human-wip-limits">Pattern P20. Master Production Scheduling &amp; Human WIP Limits</a></li>
+        <li><a class="toc-h3" href="#pattern-p21-factory-model-compute-supply-chain-resilience">Pattern P21. Factory Model &amp; Compute Supply-Chain Resilience</a></li>
+        <li><a class="toc-h3" href="#pattern-p22-zero-factory-runtime-independence">Pattern P22. Zero-Factory Runtime Independence</a></li>
+        <li><a class="toc-h3" href="#pattern-p23-audited-break-glass-mandatory-re-entry-protocol">Pattern P23. Audited Break-Glass &amp; Mandatory Re-Entry Protocol</a></li>
+        <li><a class="toc-h3" href="#pattern-p24-immutable-evidentiary-retention-audit-defensibility">Pattern P24. Immutable Evidentiary Retention &amp; Audit Defensibility</a></li>
+        <li><a class="toc-h2" href="#9-authority-boundaries-and-structural-denial">9. Authority, boundaries, and structural denial</a></li>
+        <li><a class="toc-h2" href="#10-closed-loops-and-system-dynamics">10. Closed loops and system dynamics</a></li>
+        <li><a class="toc-h2" href="#11-following-the-455-receipt-anchor-thread-through-zthr-iv">11. Following the 4:55 receipt anchor thread through ZTHR-IV</a></li>
+        <li><a class="toc-h2" href="#12-what-changes-for-people">12. What changes for people</a></li>
+        <li><a class="toc-h2" href="#13-adopting-zthr-iv-in-four-stages">13. Adopting ZTHR-IV in four stages</a></li>
+        <li><a class="toc-h2" href="#14-how-to-evaluate-it-unified-series-scorecard">14. How to evaluate it — unified series scorecard</a></li>
+        <li><a class="toc-h2" href="#15-lineage">15. Lineage</a></li>
+        <li><a class="toc-h2" href="#16-what-this-language-does-not-claim">16. What this language does not claim</a></li>
+        <li><a class="toc-h2" href="#17-anticipated-objections-and-open-questions">17. Anticipated objections and open questions</a></li>
+        <li><a class="toc-h2" href="#18-conclusion">18. Conclusion</a></li>
+        <li><a class="toc-h2" href="#appendix-a-canonical-pattern-index-p1p24">Appendix A. Canonical pattern index (P1–P24)</a></li>
+        <li><a class="toc-h2" href="#appendix-b-glossary-terms-anchored-in-zthr-iv">Appendix B. Glossary terms anchored in ZTHR-IV</a></li>
+      </ul>
+    </aside>
+
+    <article class="article">
+<h1><strong>ZTHR-IV — Shipped Is Not Done</strong></h1>
+<h2 id="a-pattern-language-for-metrology-commissioning-shipping-and-fleet-governance"><strong>A Pattern Language for Metrology, Commissioning, Shipping, and Fleet Governance</strong></h2>
+<p><strong>Why a green bench test is not a working product—and how metrology, commissioning (FAT -&gt; SAT -&gt; FAI), shipping logistics, and fleet sustainment close every reverse loop.</strong></p>
+<p>Russ Little · Pattern paper · Unified Canon v2.0 · Dec 2, 2026<br />
+Schema <code>ZTHR-QMS-2.0</code> · Canonical Registry SHA-256: <code>01d2add0b8c0</code> · © 2026 Russ Little. Licensed under CC BY 4.0.<br />
+Part of the four-volume <strong>ZTHR Manufacturing Quality System</strong> (<em>ZTHR I–IV</em>; series anchor DOI <code>10.5281/zenodo.23826734</code>).</p>
+<hr />
+<h2 id="abstract"><strong>Abstract</strong></h2>
+<p><strong>ZTHR IV (<em>Shipped Is Not Done</em>)</strong> (<code>P1–P24</code>): Metrology &amp; Commissioning (<code>P1–P8</code>), Shipping &amp; Logistics (<code>P9–P13</code>), Fleet Governance (<code>P14–P19</code>), and Plant Operations &amp; Continuity (<code>P20–P24</code>).</p>
+<p><strong><em>Central proposition.</em></strong> <em>Merging code is a bench event; gauges must be calibrated and jointly satisfiable, builds commissioned in Serving/UAT, and the fleet governed until retirement.</em></p>
+<hr />
+<h2 id="1-the-problem-bench-green-builds-ship-unplugged-logic-on-uncalibrated-gauges"><strong>1. The problem: bench-green builds ship unplugged logic on uncalibrated gauges</strong></h2>
+<p>Calibration blindness, unplugged logic, and fleet sprawl.</p>
+<hr />
+<h2 id="2-principle-one-separate-the-inspector-from-the-calibration-lab"><strong>2. Principle one: separate the inspector from the calibration lab</strong></h2>
+<p>QA inspects builds; Metrology calibrates, falsifies (<code>B8</code>), qualifies (<code>P2</code>, <code>P3</code>), and recalls (<code>P4</code>).</p>
+<hr />
+<h2 id="3-principle-two-shipped-is-not-done-fat-sat-fai-spc"><strong>3. Principle two: shipped is not done (FAT -&gt; SAT -&gt; FAI -&gt; SPC)</strong></h2>
+<p>Site Acceptance Testing (<code>P5</code>), Three-Axis Commissioning (<code>P6</code>), FAI (<code>P7</code>), In-Service SPC (<code>P8</code>), and fleet governance (<code>P14–P24</code>).</p>
+<h3 id="the-review-question"><strong>The review question</strong></h3>
+<blockquote>
+<p><strong><em>Can this gauge tell truth from a counterfeit, is the build wired and usable in Serving/UAT, and is the fleet healthy?</em></strong></p>
+</blockquote>
+<hr />
+<h2 id="4-how-to-read-the-patterns"><strong>4. How to read the patterns</strong></h2>
+<p>Every pattern is stated in four parts—<strong>Problem</strong>, <strong>Forces</strong>, <strong>Pattern</strong>, and <strong>Consequences</strong>—independent of cloud provider, language, or model vendor. Global ID prefixes (<code>C</code>, <code>I</code>, <code>B</code>, <code>P</code>) keep cross-volume citations unambiguous across all 114 patterns in the ZTHR canon.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Family</th>
+<th style="text-align: left;">Pattern Range</th>
+<th style="text-align: right;">Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Metrology &amp; Commissioning</td>
+<td style="text-align: left;"><code>P1–P8</code></td>
+<td style="text-align: right;">8</td>
+</tr>
+<tr>
+<td style="text-align: left;">Shipping &amp; Logistics</td>
+<td style="text-align: left;"><code>P9–P13</code></td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fleet Governance</td>
+<td style="text-align: left;"><code>P14–P19</code></td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td style="text-align: left;">Plant Operations &amp; Continuity</td>
+<td style="text-align: left;"><code>P20–P24</code></td>
+<td style="text-align: right;">5</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Upstream seam received:</strong> Receives <strong>SEAM-3</strong> from <em>ZTHR III</em>.<br />
+<strong>Downstream artifact released:</strong> <code>Certificate of Conformance (coc.json), FAI Evidence Packet &amp; In-Service SPC State</code> — Closes <strong>SEAM-4</strong> back into <em>ZTHR I</em> (<code>P8</code>, <code>P19</code>).</p>
+<hr />
+<h2 id="5-metrology-commissioning-p1p8"><strong>5. Metrology &amp; Commissioning (<code>P1–P8</code>)</strong></h2>
+<h3 id="pattern-p1-separate-the-inspector-from-the-calibration-lab"><strong>Pattern P1. Separate the Inspector From the Calibration Lab</strong></h3>
+<p><strong>Problem.</strong> When one role runs checks and grades gauge health, schedule pressure loosens flaky tests and leaves vacuous passes green forever.</p>
+<p><strong>Forces.</strong> Balances metrology &amp; commissioning rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P2</code>, <code>P3</code>, <code>P4</code>, <code>P5</code>).</p>
+<p><strong>Pattern.</strong> Give QA authority to reject builds or open gauge disputes without editing gauges; give Metrology authority to calibrate, qualify, and recall gauges without waiving builds or redefining intent.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Split QA (executing locked gauges on builds) from Metrology (calibrating, falsifying, and recalling the gauges themselves).</strong> Connects upstream from <code>C22</code>, <code>I17</code>, <code>B8</code>, <code>B17</code>, <code>B19</code>, <code>B31</code>, <code>B32</code>, <code>B35</code> and feeds downstream into <code>P2</code>, <code>P3</code>, <code>P4</code>, <code>P5</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Metrology, Operations.</p>
+<h3 id="pattern-p2-measurement-system-analysis-gage-rr-for-empirical-gauges"><strong>Pattern P2. Measurement System Analysis (Gage R&amp;R) for Empirical Gauges</strong></h3>
+<p><strong>Problem.</strong> Teams treat noisy empirical judges like hardened steel gauges, causing false fails or passing broken builds on retry.</p>
+<p><strong>Forces.</strong> Balances metrology &amp; commissioning rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P3</code>, <code>P4</code>, <code>P17</code>).</p>
+<p><strong>Pattern.</strong> Run golden-set MSA measuring variance across runs and model families; disqualify any gauge whose noise consumes too much of the tolerance zone until hardened or pushed down the Determinism Ladder.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Qualify LLM judges, OCR readers, and synthetic evaluators on repeatability, reproducibility, bias, and discrimination before gating.</strong> Connects upstream from <code>C22</code>, <code>B9</code>, <code>B11</code>, <code>B12</code>, <code>B18</code>, <code>B20</code>, <code>B27</code>, <code>B31</code>, <code>P1</code> and feeds downstream into <code>P3</code>, <code>P4</code>, <code>P17</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology.</p>
+<h3 id="pattern-p3-joint-fixture-satisfiability"><strong>Pattern P3. Joint Fixture Satisfiability</strong></h3>
+<p><strong>Problem.</strong> Exhaustive factories easily accumulate hundreds of checks; the real failure mode at scale is two mutually incompatible gates nobody can satisfy at once.</p>
+<p><strong>Forces.</strong> Balances metrology &amp; commissioning rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P4</code>, <code>P5</code>).</p>
+<p><strong>Pattern.</strong> Whenever Metrology adds or tightens a gauge, prove both individual defect sensitivity (B8) and simultaneous passage on a clean reference build across the full combined fixture set.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Prove that adding a new check preserves simultaneous satisfiability across the entire combined fixture set.</strong> Connects upstream from <code>B8</code>, <code>B11</code>, <code>B26</code>, <code>P1</code>, <code>P2</code> and feeds downstream into <code>P4</code>, <code>P5</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Engineering.</p>
+<h3 id="pattern-p4-calibration-recall-where-used-quarantine"><strong>Pattern P4. Calibration Recall &amp; Where-Used Quarantine</strong></h3>
+<p><strong>Problem.</strong> Patching a broken test in one repo leaves sibling apps standing on invalid false passes or deformed by coerced rework.</p>
+<p><strong>Forces.</strong> Balances metrology &amp; commissioning rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P13</code>, <code>P15</code>, <code>P16</code>, <code>P20</code>).</p>
+<p><strong>Pattern.</strong> Halt blind rework on disputed gauges, preserve prior gauge revisions and verdicts under change control, query the where-used register, reassess every affected serving build on false pass, and audit recent rework commits on false fail.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Treat a defective shared gauge as a fleet recall—halting blind rework and reassessing every build judged by the bad gauge revision.</strong> Connects upstream from <code>I17</code>, <code>I18</code>, <code>B8</code>, <code>B17</code>, <code>B26</code>, <code>P1</code>, <code>P2</code>, <code>P3</code> and feeds downstream into <code>P13</code>, <code>P15</code>, <code>P16</code>, <code>P20</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Operations.</p>
+<h3 id="pattern-p5-bench-test-is-not-installed-verification-fat-vs-sat"><strong>Pattern P5. Bench Test Is Not Installed Verification (FAT vs. SAT)</strong></h3>
+<p><strong>Problem.</strong> AI builders routinely pass 100% of unit tests on logic that is never wired into live UI controls, routes, queues, or migrations (&lsquo;unplugged logic&rsquo;).</p>
+<p><strong>Forces.</strong> Balances metrology &amp; commissioning rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P6</code>, <code>P7</code>, <code>P9</code>).</p>
+<p><strong>Pattern.</strong> Split pre-merge bench checks (FAT) from installed commissioning (SAT); reject any build where a signed balloon cannot be reached and executed end to end through the deployed serving artifact.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Refuse to mark an intent complete at merge; require end-to-end wired Site Acceptance Testing in Serving/UAT with zero mocked internal seams.</strong> Connects upstream from <code>I23</code>, <code>I24</code>, <code>B11</code>, <code>B15</code>, <code>B17</code>, <code>B21</code>, <code>B32</code>, <code>P1</code>, <code>P3</code> and feeds downstream into <code>P6</code>, <code>P7</code>, <code>P9</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Metrology, Engineering, Operations.</p>
+<h3 id="pattern-p6-three-axis-commissioning-technical-wired-experiential"><strong>Pattern P6. Three-Axis Commissioning (Technical, Wired, Experiential)</strong></h3>
+<p><strong>Problem.</strong> Clean database assertions hide broken UX; pretty screens hide unwired backend state or broken hand-off receivers.</p>
+<p><strong>Forces.</strong> Balances metrology &amp; commissioning rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P7</code>, <code>P8</code>, <code>P9</code>).</p>
+<p><strong>Pattern.</strong> Verify every intent in Serving/UAT across three axes derived from the same datum: technical state/isolation, exact installed event wiring across both hand-off sides, and DOM-vs-pixel UX + Lexicon of Feel tolerances.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Commission every serving release simultaneously across technical accuracy, exact installed wiring, and real browser user experience.</strong> Connects upstream from <code>C9</code>, <code>C13</code>, <code>C24</code>, <code>I5</code>, <code>I8</code>, <code>I9</code>, <code>I12</code>, <code>I23</code>, <code>I25</code>, <code>B15</code>, <code>B16</code>, <code>B21</code>, <code>P5</code> and feeds downstream into <code>P7</code>, <code>P8</code>, <code>P9</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Metrology, Product, Operations.</p>
+<h3 id="pattern-p7-first-article-inspection-fai-in-uat-serving"><strong>Pattern P7. First Article Inspection (FAI) in UAT / Serving</strong></h3>
+<p><strong>Problem.</strong> Pushing new products or major scope changes straight to production gives holders zero witnessed proof that live reality matches what they signed.</p>
+<p><strong>Forces.</strong> Balances metrology &amp; commissioning rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P9</code>, <code>P10</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Produce an immutable FAI packet linking each balloon to its live execution trace, rendered capture, record oracle, and tolerance readout; automate routine Class II builds once the first article is qualified.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Require a complete balloon-by-balloon FAI evidence packet witnessed in Serving/UAT for new products and Class I revisions before Intent Complete.</strong> Connects upstream from <code>C12</code>, <code>C26</code>, <code>I9</code>, <code>I12</code>, <code>I16</code>, <code>I18</code>, <code>P5</code>, <code>P6</code> and feeds downstream into <code>P9</code>, <code>P10</code>, <code>P24</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Metrology, Operations.</p>
+<h3 id="pattern-p8-in-service-statistical-process-control-spc"><strong>Pattern P8. In-Service Statistical Process Control (SPC)</strong></h3>
+<p><strong>Problem.</strong> Infrastructure alerts catch crashes after users fail, missing slow behavioral, latency, or cost drift across live traffic.</p>
+<p><strong>Forces.</strong> Balances metrology &amp; commissioning rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P10</code>, <code>P13</code>, <code>P16</code>, <code>P18</code>, <code>P20</code>).</p>
+<p><strong>Pattern.</strong> Apply SPC run rules continuously to live intent completion, deferral/exception rates, latency, and metered unit cost; open governed triage on out-of-control trends before tolerance breach.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Monitor live intent completion, action counts, cost-to-serve, and exception rates against control limits to catch drift before outage.</strong> Connects upstream from <code>C11</code>, <code>C13</code>, <code>C20</code>, <code>C27</code>, <code>I8</code>, <code>B12</code>, <code>B30</code>, <code>B33</code>, <code>P6</code> and feeds downstream into <code>P10</code>, <code>P13</code>, <code>P16</code>, <code>P18</code>, <code>P20</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Operations, Metrology, Product.</p>
+<hr />
+<h2 id="6-shipping-logistics-p9p13"><strong>6. Shipping &amp; Logistics (<code>P9–P13</code>)</strong></h2>
+<h3 id="pattern-p9-certificate-of-conformance-the-shipping-manifest-published-zthr-v1-v1-p23"><strong>Pattern P9. Certificate of Conformance (The Shipping Manifest)</strong> <em>(Published ZTHR v1: v1 P23)</em></h3>
+<p><strong>Problem.</strong> Shipping by container tag or commit hash leaves audits and recalls unable to prove which datum or gauge versions qualified a running build.</p>
+<p><strong>Forces.</strong> Balances shipping &amp; logistics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P10</code>, <code>P11</code>, <code>P12</code>, <code>P13</code>, <code>P14</code>, <code>P15</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Refuse shipment without a complete machine-generated CoC linking datum revision, catalog part versions, artifact digest, signed provenance, migrations, SAT/FAI verdicts, and Metrology gauge versions.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Seal every shippable build with an immutable content-hashed CoC binding datum, manifest, artifact, provenance, and gauge calibration revisions.</strong> Connects upstream from <code>I10</code>, <code>I14</code>, <code>I17</code>, <code>I22</code>, <code>I27</code>, <code>B7</code>, <code>B14</code>, <code>B34</code>, <code>P5</code>, <code>P6</code>, <code>P7</code> and feeds downstream into <code>P10</code>, <code>P11</code>, <code>P12</code>, <code>P13</code>, <code>P14</code>, <code>P15</code>, <code>P24</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Operations, Metrology, Legal.</p>
+<h3 id="pattern-p10-staged-exposure-not-all-at-once-cutover-published-zthr-v1-v1-p23"><strong>Pattern P10. Staged Exposure, Not All-at-Once Cutover</strong> <em>(Published ZTHR v1: v1 P23)</em></h3>
+<p><strong>Problem.</strong> Cutting 100% of users over at once turns any unmodeled traffic edge case into a full-audience outage.</p>
+<p><strong>Forces.</strong> Balances shipping &amp; logistics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P11</code>, <code>P12</code>, <code>P18</code>).</p>
+<p><strong>Pattern.</strong> Ship through synthetic/internal ring -&gt; bounded user cohort -&gt; full serving, halting promotion automatically on any SPC drift and requiring backward-compatible migrations during overlap.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Promote certified builds across progressive traffic rings gated automatically by live In-Service SPC.</strong> Connects upstream from <code>C12</code>, <code>C26</code>, <code>I24</code>, <code>B22</code>, <code>P7</code>, <code>P8</code>, <code>P9</code> and feeds downstream into <code>P11</code>, <code>P12</code>, <code>P18</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Operations, Engineering.</p>
+<h3 id="pattern-p11-reversible-dock-pre-staged-rollback-recovery-class-published-zthr-v1-v1-p23"><strong>Pattern P11. Reversible Dock (Pre-Staged Rollback &amp; Recovery Class)</strong> <em>(Published ZTHR v1: v1 P23)</em></h3>
+<p><strong>Problem.</strong> Teams assume rollbacks work until a dropped schema column or external ledger write blocks recovery mid-incident.</p>
+<p><strong>Forces.</strong> Balances shipping &amp; logistics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P12</code>, <code>P23</code>).</p>
+<p><strong>Pattern.</strong> Record a verified rollback artifact before cutover and declare recovery class (traffic revert, forward repair, state restore, external compensation); bar unattended promotion on irreversible changes.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Capture verified rollback targets before traffic moves and require human release authorization for irreversible recovery classes.</strong> Connects upstream from <code>I13</code>, <code>P9</code>, <code>P10</code> and feeds downstream into <code>P12</code>, <code>P23</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Operations, Engineering.</p>
+<h3 id="pattern-p12-chain-of-custody-to-the-serving-surface-published-zthr-v1-v1-p23"><strong>Pattern P12. Chain of Custody to the Serving Surface</strong> <em>(Published ZTHR v1: v1 P23)</em></h3>
+<p><strong>Problem.</strong> Deploy scripts exit zero while stale caches, drifted configs, or unapplied migrations leave something else serving users.</p>
+<p><strong>Forces.</strong> Balances shipping &amp; logistics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P14</code>, <code>P16</code>, <code>P22</code>).</p>
+<p><strong>Pattern.</strong> Require an independent post-unload probe confirming serving-equals-built digest, clean client bundle, applied migrations, startup guards, and live smoke journey; unknown fails closed and rolls back.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Verify directly against the live serving surface that the exact CoC artifact, bundle, migrations, guards, and wired smoke journey are active.</strong> Connects upstream from <code>I15</code>, <code>B9</code>, <code>B21</code>, <code>B23</code>, <code>B28</code>, <code>B29</code>, <code>P9</code>, <code>P10</code>, <code>P11</code> and feeds downstream into <code>P14</code>, <code>P16</code>, <code>P22</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Operations, Metrology.</p>
+<h3 id="pattern-p13-stop-ship-authority-dock-quarantine"><strong>Pattern P13. Stop-Ship Authority &amp; Dock Quarantine</strong></h3>
+<p><strong>Problem.</strong> Pipeline momentum pushes already-green lots into production even after an upstream recall or critical defect is discovered.</p>
+<p><strong>Forces.</strong> Balances shipping &amp; logistics rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P15</code>, <code>P20</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Automatically quarantine every queued build whose CoC references a recalled gauge, critical part notice, or disputed Class I balloon; clear only via newly qualified build or audited time-limited concession.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Grant QA, Metrology, and Operations automated Stop-Ship dock holds quarantining builds tied to recalled gauges, parts, or disputed balloons.</strong> Connects upstream from <code>C8</code>, <code>C23</code>, <code>I18</code>, <code>B13</code>, <code>B25</code>, <code>P4</code>, <code>P8</code>, <code>P9</code> and feeds downstream into <code>P15</code>, <code>P20</code>, <code>P24</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Operations, Legal.</p>
+<hr />
+<h2 id="7-fleet-governance-p14p19"><strong>7. Fleet Governance (<code>P14–P19</code>)</strong></h2>
+<h3 id="pattern-p14-the-declared-fleet-register-asset-pedigree-ledger"><strong>Pattern P14. The Declared Fleet Register (Asset &amp; Pedigree Ledger)</strong></h3>
+<p><strong>Problem.</strong> High creation velocity breeds shadow apps and unowned surfaces that automation cannot safely govern.</p>
+<p><strong>Forces.</strong> Balances fleet governance rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P15</code>, <code>P16</code>, <code>P17</code>, <code>P18</code>, <code>P19</code>).</p>
+<p><strong>Pattern.</strong> Require every serving workload to register its product line, Domain/Ops/Risk owners, compliance scope, external sources, active CoC, and lifecycle state; flag or refuse unregistered endpoints.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Maintain one machine-checked ledger of every live product, owner, exposure tier, compliance regime, active CoC, and lifecycle state.</strong> Connects upstream from <code>I20</code>, <code>I25</code>, <code>B25</code>, <code>P9</code>, <code>P12</code> and feeds downstream into <code>P15</code>, <code>P16</code>, <code>P17</code>, <code>P18</code>, <code>P19</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Operations, Executive.</p>
+<h3 id="pattern-p15-where-used-traceability-service-bulletins"><strong>Pattern P15. Where-Used Traceability &amp; Service Bulletins</strong></h3>
+<p><strong>Problem.</strong> Publishing a fix to a shared library is routinely mistaken for fixing the thirty running apps still executing yesterday&rsquo;s version.</p>
+<p><strong>Forces.</strong> Balances fleet governance rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P16</code>, <code>P18</code>, <code>P20</code>).</p>
+<p><strong>Pattern.</strong> Query CoC/manifest where-used indexes, issue typed Service Bulletins (mandatory recall vs. routine upgrade with deadlines), dispatch bounded upgrade candidates, and close only on observed serving adoption.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Compute exact where-used blast radius for part fixes, patches, or recalls and track typed Service Bulletins until adoption is observed in Serving.</strong> Connects upstream from <code>C2</code>, <code>C7</code>, <code>I21</code>, <code>I22</code>, <code>I25</code>, <code>B1</code>, <code>B2</code>, <code>B22</code>, <code>B34</code>, <code>P4</code>, <code>P9</code>, <code>P13</code>, <code>P14</code> and feeds downstream into <code>P16</code>, <code>P18</code>, <code>P20</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Operations, Engineering, Metrology.</p>
+<h3 id="pattern-p16-continuous-fleet-readiness-grading"><strong>Pattern P16. Continuous Fleet Readiness Grading</strong></h3>
+<p><strong>Problem.</strong> Quiet stable apps suffer silent control rot—tweaked branch rules, expired risk items, aging proofs, or piling Class II assumptions.</p>
+<p><strong>Forces.</strong> Balances fleet governance rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P20</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Grade every fleet asset on schedule for gate integrity, zero bypass, serving-equals-built, Metrology currency, expired register items, assumption caps, and SPC health; unreadable checks report Unknown.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Run a read-only readiness sensor continuously across all registered assets, reporting unreadable signals as Unknown and revoking unattended shipping on rot.</strong> Connects upstream from <code>I19</code>, <code>B7</code>, <code>B9</code>, <code>B13</code>, <code>B35</code>, <code>P4</code>, <code>P8</code>, <code>P12</code>, <code>P14</code>, <code>P15</code> and feeds downstream into <code>P20</code>, <code>P24</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Operations, Metrology, Executive.</p>
+<h3 id="pattern-p17-fleet-wide-model-runtime-re-qualification"><strong>Pattern P17. Fleet-Wide Model &amp; Runtime Re-Qualification</strong></h3>
+<p><strong>Problem.</strong> Upstream provider updates silently shift behavior across running apps without a single line of application code changing.</p>
+<p><strong>Forces.</strong> Balances fleet governance rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P18</code>, <code>P21</code>).</p>
+<p><strong>Pattern.</strong> Use the Fleet Register where-used index to run affected products&rsquo; locked journeys, runtime deterministic-sandwich corpora, and calibrated twins against candidate models in parallel; quarantine drifting apps on pinned versions.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Treat AI model updates, deprecations, or major runtime shifts as supplier changes triggering parallel fleet re-qualification sweeps.</strong> Connects upstream from <code>B27</code>, <code>B31</code>, <code>B32</code>, <code>P2</code>, <code>P14</code> and feeds downstream into <code>P18</code>, <code>P21</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Metrology, Operations.</p>
+<h3 id="pattern-p18-wave-rollouts-canary-applications"><strong>Pattern P18. Wave Rollouts &amp; Canary Applications</strong></h3>
+<p><strong>Problem.</strong> Pushing a shared platform change to forty apps simultaneously turns one subtle flaw into a fleet-wide outage.</p>
+<p><strong>Forces.</strong> Balances fleet governance rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P20</code>).</p>
+<p><strong>Pattern.</strong> Partition the Fleet Register into Wave 0 (reference/synthetic), Wave 1 (low-exposure internal), Wave 2 (core internal), and Wave 3 (external/regulated); halt fleet promotion automatically on early-wave regression.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Roll shared foundation updates, new gates, and Service Bulletins across ordered exposure waves with SPC soak windows.</strong> Connects upstream from <code>P8</code>, <code>P10</code>, <code>P14</code>, <code>P15</code>, <code>P17</code> and feeds downstream into <code>P20</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Operations, Engineering.</p>
+<h3 id="pattern-p19-controlled-retirement-decommissioning"><strong>Pattern P19. Controlled Retirement &amp; Decommissioning</strong></h3>
+<p><strong>Problem.</strong> Cheap creation without structured retirement leaves abandoned zombie apps with stale credentials, unpatched dependencies, and alert noise.</p>
+<p><strong>Forces.</strong> Balances fleet governance rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P24</code>).</p>
+<p><strong>Pattern.</strong> Execute deterministic close-out on retirement disposition (C27): redirect active users, archive/migrate durable records per I13, revoke credentials and teardown endpoints, confirm non-response, and seal the register.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Make retirement a governed lifecycle stage that verifies zero traffic, archives durable records per statutory rules, tears down routes, and seals a Decommission Record.</strong> Connects upstream from <code>C27</code>, <code>I13</code>, <code>P14</code> and feeds downstream into <code>P24</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Operations, Product, Legal.</p>
+<hr />
+<h2 id="8-plant-operations-continuity-p20p24"><strong>8. Plant Operations &amp; Continuity (<code>P20–P24</code>)</strong></h2>
+<h3 id="pattern-p20-master-production-scheduling-human-wip-limits"><strong>Pattern P20. Master Production Scheduling &amp; Human WIP Limits</strong></h3>
+<p><strong>Problem.</strong> Elastic compute masks scarce human judgment; concurrent recalls, bulletins, model sweeps, and feature requests thrash Holders and Metrology engineers.</p>
+<p><strong>Forces.</strong> Balances plant operations &amp; continuity rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P21</code>).</p>
+<p><strong>Pattern.</strong> Enforce strict queue priority—Safety/Security Recall &gt; Calibration Recall &gt; Production Escape &gt; Service Bulletins &gt; New Product Introduction—with hard WIP caps on human sign-off and Metrology queues.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Schedule competing plant work under strict priority classes and explicit human WIP caps so emergencies never thrash control-plane roles.</strong> Connects upstream from <code>C6</code>, <code>C22</code>, <code>B26</code>, <code>P4</code>, <code>P8</code>, <code>P13</code>, <code>P15</code>, <code>P16</code>, <code>P18</code> and feeds downstream into <code>P21</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Operations, Executive, Metrology.</p>
+<h3 id="pattern-p21-factory-model-compute-supply-chain-resilience"><strong>Pattern P21. Factory Model &amp; Compute Supply-Chain Resilience</strong></h3>
+<p><strong>Problem.</strong> Provider throttling, sudden 2x–10x price shifts, silent weight regressions, or single-vendor outages can stall the entire factory floor.</p>
+<p><strong>Forces.</strong> Balances plant operations &amp; continuity rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P22</code>).</p>
+<p><strong>Pattern.</strong> Maintain pre-qualified multi-family provider substitutions, exploit off-peak batch scheduling for non-urgent sweeps (e.g., mutation and re-qualification), and enforce hard per-run token/compute circuit breakers.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Guard the plant&rsquo;s own model providers, multi-family slots, and build compute with pre-qualified fallbacks and spend circuit breakers.</strong> Connects upstream from <code>C7</code>, <code>C15</code>, <code>C17</code>, <code>B20</code>, <code>B32</code>, <code>P17</code>, <code>P20</code> and feeds downstream into <code>P22</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Engineering, Operations, Executive.</p>
+<h3 id="pattern-p22-zero-factory-runtime-independence"><strong>Pattern P22. Zero-Factory Runtime Independence</strong></h3>
+<p><strong>Problem.</strong> Runtime coupling back to factory services turns a CI/control-plane outage into a simultaneous outage across every customer-facing application.</p>
+<p><strong>Forces.</strong> Balances plant operations &amp; continuity rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P23</code>).</p>
+<p><strong>Pattern.</strong> Keep all runtime execution, deterministic safety sandwiches, startup guards, and fallback modes strictly independent of factory availability; verify survival in periodic factory-disconnect drills.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Ensure every deployed product operates, fails safe, and degrades cleanly even if the factory control plane is completely offline or compromised.</strong> Connects upstream from <code>B28</code>, <code>B30</code>, <code>P12</code>, <code>P21</code> and feeds downstream into <code>P23</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Operations.</p>
+<h3 id="pattern-p23-audited-break-glass-mandatory-re-entry-protocol"><strong>Pattern P23. Audited Break-Glass &amp; Mandatory Re-Entry Protocol</strong></h3>
+<p><strong>Problem.</strong> Absolute prohibition fails in genuine crises, while unaudited break-glass hotfixes become permanent unverified drift.</p>
+<p><strong>Forces.</strong> Balances plant operations &amp; continuity rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P24</code>).</p>
+<p><strong>Pattern.</strong> Permit emergency bypass only under multi-party human quorum (B35) with automatic audit logging and a mandatory 24–72 hour Re-Entry clock; failure to reconcile datum, catalog, and gauges freezes normal shipping.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Allow dual-authorized emergency hotfixes during real crises strictly under a hard re-entry clock that folds the change back into datum and gauges.</strong> Connects upstream from <code>C21</code>, <code>B7</code>, <code>B35</code>, <code>P11</code>, <code>P22</code> and feeds downstream into <code>P24</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Operations, Metrology, Legal.</p>
+<h3 id="pattern-p24-immutable-evidentiary-retention-audit-defensibility"><strong>Pattern P24. Immutable Evidentiary Retention &amp; Audit Defensibility</strong></h3>
+<p><strong>Problem.</strong> Regulators and courts examining autonomous releases require durable, tamper-evident proof of who authorized obligations and what actually ran years earlier.</p>
+<p><strong>Forces.</strong> Balances plant operations &amp; continuity rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (Terminal / archive boundary).</p>
+<p><strong>Pattern.</strong> Write detached cryptographic signatures, hashed datum packages, CoCs, FAI evidence, risk-register expiries, and retirement records to WORM/immutable archival storage matched to statutory horizons (e.g., 7+ years).</p>
+<p><strong>Consequences.</strong> Enforces <strong>Archive signed datums, scoped approvals, CoCs, FAI packets, break-glass logs, and decommission records on immutable storage for statutory retention windows.</strong> Connects upstream from <code>I13</code>, <code>I14</code>, <code>I16</code>, <code>I27</code>, <code>B13</code>, <code>B35</code>, <code>P7</code>, <code>P9</code>, <code>P13</code>, <code>P16</code>, <code>P19</code>, <code>P23</code> and feeds downstream into Terminal / archive boundary. Adoption stage: <strong>Stage 3</strong> · Primary roles: Legal, Operations, Executive.</p>
+<hr />
+<h2 id="9-authority-boundaries-and-structural-denial"><strong>9. Authority, boundaries, and structural denial</strong></h2>
+<p>QA cannot edit gauges, Metrology cannot waive builds, Release cannot bypass Stop-Ship (<code>P13</code>), break-glass (<code>P23</code>) requires quorum (<code>B35</code>).</p>
+<hr />
+<h2 id="10-closed-loops-and-system-dynamics"><strong>10. Closed loops and system dynamics</strong></h2>
+<ul>
+<li><strong>LOOP-1 — Build, Rework &amp; Wiring Closure:</strong> Valid FAT bench gauge or SAT installed wiring/UX check rejects candidate -&gt; Candidate passes independent QA FAT and wired Three-Axis SAT in Serving/UAT.</li>
+<li><strong>LOOP-2 — Gauge Calibration, Satisfiability &amp; Fleet Recall:</strong> QA/Rework disputes false fail, or escape/audit exposes false pass -&gt; Repaired gauge passes falsification, MSA, and Joint Satisfiability + where-used reassessment clears/quarantines fleet.</li>
+<li><strong>LOOP-3 — Intent Change &amp; Assumption Retirement:</strong> Corroborated ambiguity, contradiction, or Class I scope shift -&gt; New immutable datum revision released -&gt; Metrology updates gauges -&gt; Builder targets revision -&gt; Class II assumptions retired.</li>
+<li><strong>LOOP-4 — Breeding-Line &amp; Catalog Promotion:</strong> Recurring rework class, capability built twice, or catalog part stretched past envelope -&gt; Promoted to governed foundation or qualified catalog block (tested in consumer template) and rolled out via Service Bulletins.</li>
+<li><strong>LOOP-5 — Field Escape, Break-Glass Re-Entry &amp; In-Service SPC:</strong> Production incident, SPC drift toward tolerance edge, or emergency break-glass hotfix -&gt; Quarantined signal routed to Rework, Metrology recall, or Class I intent + proven-to-bite fixture added + break-glass reconciled within 24-72h.</li>
+<li><strong>LOOP-6 — Exception, Deferral &amp; Ratchet Reset:</strong> Deferred finding, unmeasured balloon, stop-ship concession, or miscalibrated ratchet floor -&gt; Mandatory expiry forces fix or re-authorization; stale entries fail build until retired; ratchet resets logged to immutable audit.</li>
+<li><strong>LOOP-7 — Capture, Lexicon &amp; Value Calibration:</strong> Post-sign redlines, recurring clarifications, lexicon overrides, or 30/60/90-day kill-trigger breach -&gt; Updated rule/lexicon replayed against historical intents; underperforming products revised or retired cleanly via P19.</li>
+<li><strong>LOOP-8 — Control-Plane Authority, Security &amp; Supply-Chain Audit:</strong> Scheduled sweep, permission/rule change, or model provider shift -&gt; Live branch rules/grants match committed policy, negative capability tests pass, and fleet re-qualifies cleanly on model/provider shifts.</li>
+</ul>
+<hr />
+<h2 id="11-following-the-455-receipt-anchor-thread-through-zthr-iv"><strong>11. Following the 4:55 receipt anchor thread through ZTHR-IV</strong></h2>
+<p>SAT (<code>P5</code>) catches an unplugged webhook, Three-Axis Commissioning (<code>P6</code>) + FAI (<code>P7</code>) + Commercial FAI (<code>C26</code>) seal CoC (<code>P9</code>) through <code>P10</code>, <code>P11</code>, <code>P12</code>, <code>P14</code>, <code>P8</code>, <code>P3</code>, <code>P4</code>, <code>P13</code>, <code>P15</code>, <code>P18</code>, <code>P17</code>, <code>P21</code>, <code>P19</code>, <code>P24</code>.</p>
+<hr />
+<h2 id="12-what-changes-for-people"><strong>12. What changes for people</strong></h2>
+<p>QA operates as independent inspection (<code>P1</code>), Metrology owns MSA and recalls, Operations manages MPS (<code>P20</code>) and waves (<code>P18</code>).</p>
+<hr />
+<h2 id="13-adopting-zthr-iv-in-four-stages"><strong>13. Adopting ZTHR-IV in four stages</strong></h2>
+<p>Stages 1–4 across <code>P1–P24</code>.</p>
+<hr />
+<h2 id="14-how-to-evaluate-it-unified-series-scorecard"><strong>14. How to evaluate it — unified series scorecard</strong></h2>
+<p>All four ZTHR volumes report against one shared six-metric executive scorecard so reuse economics, unit meters, intent completion, and recall latency stay comparable across the entire enterprise:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">ID</th>
+<th style="text-align: left;">Shared Series Metric</th>
+<th style="text-align: left;">What It Tests</th>
+<th style="text-align: left;">Governing Patterns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><code>M1</code></td>
+<td style="text-align: left;"><strong>Live Intent Completion Rate</strong></td>
+<td style="text-align: left;">Are real users completing the jobs the software was bred to do?</td>
+<td style="text-align: left;"><code>C1</code>, <code>I12</code>, <code>P6</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M2</code></td>
+<td style="text-align: left;"><strong>Cost per Recurring vs. Novel Obligation</strong></td>
+<td style="text-align: left;">Is horizontal breeding-line reuse driving recurring obligation cost down?</td>
+<td style="text-align: left;"><code>C2</code>, <code>C7</code>, <code>B2</code>, <code>P15</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M3</code></td>
+<td style="text-align: left;"><strong>Metered Unit Cost-to-Serve &amp; Plant P&amp;L Ratio</strong></td>
+<td style="text-align: left;">Are runtime, tokens, verification burn, and Plant P&amp;L inside tolerance?</td>
+<td style="text-align: left;"><code>C4</code>, <code>C7</code>, <code>C13</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M4</code></td>
+<td style="text-align: left;"><strong>Irreducible Exception Minutes / 1,000 Jobs</strong></td>
+<td style="text-align: left;">Are we training out routine support while funding real human judgment desks?</td>
+<td style="text-align: left;"><code>C18</code>, <code>C20</code>, <code>B30</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M5</code></td>
+<td style="text-align: left;"><strong>Escaped Defect Rate &amp; Unplugged-Logic Rejections</strong></td>
+<td style="text-align: left;">Are FAT/SAT/Metrology catching defects before users ever touch them?</td>
+<td style="text-align: left;"><code>B8</code>, <code>B11</code>, <code>P5</code>, <code>P6</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M6</code></td>
+<td style="text-align: left;"><strong>Metrology Recall &amp; Service Bulletin Closure Latency</strong></td>
+<td style="text-align: left;">How fast do gauge recalls and security/catalog fixes reach live Serving across the fleet?</td>
+<td style="text-align: left;"><code>P3</code>, <code>P4</code>, <code>P15</code>, <code>P16</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Sharpened Economic Thesis:</strong> Cost of satisfying a recurring obligation falls with qualified reuse.</p>
+<hr />
+<h2 id="15-lineage"><strong>15. Lineage</strong></h2>
+<p>ISO 10012, AIAG MSA, AS9102 FAI, FAA Airworthiness Directives, FAT/SAT, Western Electric SPC, APICS MPS.</p>
+<hr />
+<h2 id="16-what-this-language-does-not-claim"><strong>16. What this language does not claim</strong></h2>
+<p>Not that mechanical closure replaces market strategy or eliminates all correlated blind spots.</p>
+<hr />
+<h2 id="17-anticipated-objections-and-open-questions"><strong>17. Anticipated objections and open questions</strong></h2>
+<p>Class II builds flow automatically once First Article is qualified; 114 patterns are machine-enforced via <code>ecosystem.json</code>.</p>
+<hr />
+<h2 id="18-conclusion"><strong>18. Conclusion</strong></h2>
+<p>ZTHR IV closes the final seam back across <strong>SEAM-4</strong> to <strong>ZTHR I</strong>.</p>
+<hr />
+<h2 id="appendix-a-canonical-pattern-index-p1p24"><strong>Appendix A. Canonical pattern index (<code>P1–P24</code>)</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">ID</th>
+<th style="text-align: left;">Pattern</th>
+<th style="text-align: left;">Family</th>
+<th style="text-align: center;">Stage</th>
+<th style="text-align: left;">In one line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>P1</code></td>
+<td style="text-align: left;">Separate the Inspector From the Calibration Lab</td>
+<td style="text-align: left;">Metrology &amp; Commissioning</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Split QA (executing locked gauges on builds) from Metrology (calibrating, falsifying, and recalling the gauges themselves).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P2</code></td>
+<td style="text-align: left;">Measurement System Analysis (Gage R&amp;R) for Empirical Gauges</td>
+<td style="text-align: left;">Metrology &amp; Commissioning</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Qualify LLM judges, OCR readers, and synthetic evaluators on repeatability, reproducibility, bias, and discrimination before gating.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P3</code></td>
+<td style="text-align: left;">Joint Fixture Satisfiability</td>
+<td style="text-align: left;">Metrology &amp; Commissioning</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Prove that adding a new check preserves simultaneous satisfiability across the entire combined fixture set.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P4</code></td>
+<td style="text-align: left;">Calibration Recall &amp; Where-Used Quarantine</td>
+<td style="text-align: left;">Metrology &amp; Commissioning</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Treat a defective shared gauge as a fleet recall—halting blind rework and reassessing every build judged by the bad gauge revision.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P5</code></td>
+<td style="text-align: left;">Bench Test Is Not Installed Verification (FAT vs. SAT)</td>
+<td style="text-align: left;">Metrology &amp; Commissioning</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Refuse to mark an intent complete at merge; require end-to-end wired Site Acceptance Testing in Serving/UAT with zero mocked internal seams.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P6</code></td>
+<td style="text-align: left;">Three-Axis Commissioning (Technical, Wired, Experiential)</td>
+<td style="text-align: left;">Metrology &amp; Commissioning</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Commission every serving release simultaneously across technical accuracy, exact installed wiring, and real browser user experience.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P7</code></td>
+<td style="text-align: left;">First Article Inspection (FAI) in UAT / Serving</td>
+<td style="text-align: left;">Metrology &amp; Commissioning</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Require a complete balloon-by-balloon FAI evidence packet witnessed in Serving/UAT for new products and Class I revisions before Intent Complete.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P8</code></td>
+<td style="text-align: left;">In-Service Statistical Process Control (SPC)</td>
+<td style="text-align: left;">Metrology &amp; Commissioning</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Monitor live intent completion, action counts, cost-to-serve, and exception rates against control limits to catch drift before outage.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P9</code></td>
+<td style="text-align: left;">Certificate of Conformance (The Shipping Manifest)</td>
+<td style="text-align: left;">Shipping &amp; Logistics</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Seal every shippable build with an immutable content-hashed CoC binding datum, manifest, artifact, provenance, and gauge calibration revisions.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P10</code></td>
+<td style="text-align: left;">Staged Exposure, Not All-at-Once Cutover</td>
+<td style="text-align: left;">Shipping &amp; Logistics</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Promote certified builds across progressive traffic rings gated automatically by live In-Service SPC.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P11</code></td>
+<td style="text-align: left;">Reversible Dock (Pre-Staged Rollback &amp; Recovery Class)</td>
+<td style="text-align: left;">Shipping &amp; Logistics</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Capture verified rollback targets before traffic moves and require human release authorization for irreversible recovery classes.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P12</code></td>
+<td style="text-align: left;">Chain of Custody to the Serving Surface</td>
+<td style="text-align: left;">Shipping &amp; Logistics</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Verify directly against the live serving surface that the exact CoC artifact, bundle, migrations, guards, and wired smoke journey are active.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P13</code></td>
+<td style="text-align: left;">Stop-Ship Authority &amp; Dock Quarantine</td>
+<td style="text-align: left;">Shipping &amp; Logistics</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Grant QA, Metrology, and Operations automated Stop-Ship dock holds quarantining builds tied to recalled gauges, parts, or disputed balloons.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P14</code></td>
+<td style="text-align: left;">The Declared Fleet Register (Asset &amp; Pedigree Ledger)</td>
+<td style="text-align: left;">Fleet Governance</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Maintain one machine-checked ledger of every live product, owner, exposure tier, compliance regime, active CoC, and lifecycle state.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P15</code></td>
+<td style="text-align: left;">Where-Used Traceability &amp; Service Bulletins</td>
+<td style="text-align: left;">Fleet Governance</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Compute exact where-used blast radius for part fixes, patches, or recalls and track typed Service Bulletins until adoption is observed in Serving.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P16</code></td>
+<td style="text-align: left;">Continuous Fleet Readiness Grading</td>
+<td style="text-align: left;">Fleet Governance</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Run a read-only readiness sensor continuously across all registered assets, reporting unreadable signals as Unknown and revoking unattended shipping on rot.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P17</code></td>
+<td style="text-align: left;">Fleet-Wide Model &amp; Runtime Re-Qualification</td>
+<td style="text-align: left;">Fleet Governance</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Treat AI model updates, deprecations, or major runtime shifts as supplier changes triggering parallel fleet re-qualification sweeps.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P18</code></td>
+<td style="text-align: left;">Wave Rollouts &amp; Canary Applications</td>
+<td style="text-align: left;">Fleet Governance</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Roll shared foundation updates, new gates, and Service Bulletins across ordered exposure waves with SPC soak windows.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P19</code></td>
+<td style="text-align: left;">Controlled Retirement &amp; Decommissioning</td>
+<td style="text-align: left;">Fleet Governance</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Make retirement a governed lifecycle stage that verifies zero traffic, archives durable records per statutory rules, tears down routes, and seals a Decommission Record.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P20</code></td>
+<td style="text-align: left;">Master Production Scheduling &amp; Human WIP Limits</td>
+<td style="text-align: left;">Plant Operations &amp; Continuity</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Schedule competing plant work under strict priority classes and explicit human WIP caps so emergencies never thrash control-plane roles.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P21</code></td>
+<td style="text-align: left;">Factory Model &amp; Compute Supply-Chain Resilience</td>
+<td style="text-align: left;">Plant Operations &amp; Continuity</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Guard the plant&rsquo;s own model providers, multi-family slots, and build compute with pre-qualified fallbacks and spend circuit breakers.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P22</code></td>
+<td style="text-align: left;">Zero-Factory Runtime Independence</td>
+<td style="text-align: left;">Plant Operations &amp; Continuity</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Ensure every deployed product operates, fails safe, and degrades cleanly even if the factory control plane is completely offline or compromised.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P23</code></td>
+<td style="text-align: left;">Audited Break-Glass &amp; Mandatory Re-Entry Protocol</td>
+<td style="text-align: left;">Plant Operations &amp; Continuity</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Allow dual-authorized emergency hotfixes during real crises strictly under a hard re-entry clock that folds the change back into datum and gauges.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>P24</code></td>
+<td style="text-align: left;">Immutable Evidentiary Retention &amp; Audit Defensibility</td>
+<td style="text-align: left;">Plant Operations &amp; Continuity</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Archive signed datums, scoped approvals, CoCs, FAI packets, break-glass logs, and decommission records on immutable storage for statutory retention windows.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="appendix-b-glossary-terms-anchored-in-zthr-iv"><strong>Appendix B. Glossary terms anchored in ZTHR-IV</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Term</th>
+<th style="text-align: center;">Volume</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Certificate of Conformance (CoC)</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Immutable, content-hashed shipping manifest binding datum revision, build manifest, artifact digest, signed provenance, SAT/FAI verdicts, and Metrology gauge versions (P9).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>FAT vs. SAT</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Factory Acceptance Testing (pre-merge bench checks) vs. Site Acceptance Testing (wired, unmocked verification in live Serving/UAT eliminating unplugged logic, P5).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>First Article Inspection (FAI)</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Balloon-by-balloon witnessed commissioning evidence packet in Serving/UAT required for new products and Class I revisions before marking Intent Complete (P7).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Gage R&amp;R (MSA)</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Measurement System Analysis quantifying repeatability, reproducibility, bias, and discrimination of non-deterministic judges before allowing automated gating (P2).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Joint Fixture Satisfiability</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">Metrology proof that a newly added check does not contradict existing checks, verified by passing the entire combined fixture set on a clean reference build (P3).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Metrology vs. QA</strong></td>
+<td style="text-align: center;">ZTHR-IV</td>
+<td style="text-align: left;">QA inspects builds against locked gauges and routes rework or disputes; Metrology calibrates, falsifies, qualifies, and recalls the gauges across the fleet (P1).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><em>Generated from <code>registry/ecosystem.json</code> (<code>ZTHR-QMS-2.0</code>, SHA-256: <code>01d2add0b8c00e5a609ed28864959257bc34003856c3a8b632bd4b7bf0aea27f</code>) under Pattern <code>B4</code> (Single Source, Generated Mirrors).</em></p>
+      <nav class="paper-footer" aria-label="Paper navigation">
+        <a href="/papers/zthr-iii">&larr; Paper III · The Fixture Inversion</a>
+        <a href="/#artifacts">Back to ZTHR Overview &rarr;</a>
+      </nav>
+    </article>
+  </main>
+
+  <script src="/papers/manuscript.js" defer></script>
+</body>
+</html>

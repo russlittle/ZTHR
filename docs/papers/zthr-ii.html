@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZTHR-II — Intent as the Datum · ZTHR</title>
+  <meta name="description" content="A Pattern Language for Turning Human Intent into Verifiable Software Specifications (I1-I28)." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="/papers/manuscript.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="/">
+        <span class="brand-mark">ZTHR</span>
+        <span>Zero Trust, High Reliability</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/papers/" aria-current="page">Papers</a>
+        <a href="/plant">Plant</a>
+        <a href="/line/">How It Works</a>
+        <a href="/reference/">Reference App</a>
+        <a href="/intent">Studio</a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Toggle light/dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="paper-switcher">
+    <div class="paper-switcher-in">
+      <div class="paper-tabs" role="navigation" aria-label="ZTHR Canon Papers">
+      <a class="paper-tab" href="/papers/series-overview">Series Overview</a>
+      <a class="paper-tab" href="/papers/zthr-i">Paper I · Free Like a Puppy</a>
+      <a class="paper-tab" href="/papers/zthr-ii" aria-current="page">Paper II · Intent as the Datum</a>
+      <a class="paper-tab" href="/papers/zthr-iii">Paper III · The Fixture Inversion</a>
+      <a class="paper-tab" href="/papers/zthr-iv">Paper IV · Shipped Is Not Done</a>
+      </div>
+      <a class="source-link" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_II_Intent_as_the_Datum_v2.0.md" target="_blank" rel="noopener">Markdown Source on GitHub &nearr;</a>
+    </div>
+  </div>
+
+  <main class="layout">
+    <aside class="toc" aria-label="Table of Contents">
+      <p class="toc-title">Contents</p>
+      <ul>
+        <li><a class="toc-h2" href="#a-pattern-language-for-capturing-measuring-and-governing-what-software-must-do">A Pattern Language for Capturing, Measuring, and Governing What Software Must Do</a></li>
+        <li><a class="toc-h2" href="#abstract">Abstract</a></li>
+        <li><a class="toc-h2" href="#1-the-problem-fidelity-is-lost-at-every-hand-off">1. The problem: fidelity is lost at every hand-off</a></li>
+        <li><a class="toc-h2" href="#2-principle-one-the-expert-closest-to-the-work">2. Principle one: the expert closest to the work</a></li>
+        <li><a class="toc-h2" href="#3-principle-two-measured-not-described">3. Principle two: measured, not described</a></li>
+        <li><a class="toc-h3" href="#the-review-question">The review question</a></li>
+        <li><a class="toc-h2" href="#4-how-to-read-the-patterns">4. How to read the patterns</a></li>
+        <li><a class="toc-h2" href="#5-capture-i1i5">5. Capture (I1–I5)</a></li>
+        <li><a class="toc-h3" href="#pattern-i1-rough-is-fine">Pattern I1. Rough Is Fine</a></li>
+        <li><a class="toc-h3" href="#pattern-i2-independent-readers-compared">Pattern I2. Independent Readers, Compared</a></li>
+        <li><a class="toc-h3" href="#pattern-i3-deterministic-before-model">Pattern I3. Deterministic Before Model</a></li>
+        <li><a class="toc-h3" href="#pattern-i4-ask-only-what-changes-the-build">Pattern I4. Ask Only What Changes the Build</a></li>
+        <li><a class="toc-h3" href="#pattern-i5-the-lexicon-of-feel">Pattern I5. The Lexicon of Feel</a></li>
+        <li><a class="toc-h2" href="#6-schematic-i6i11">6. Schematic (I6–I11)</a></li>
+        <li><a class="toc-h3" href="#pattern-i6-balloon-every-statement">Pattern I6. Balloon Every Statement</a></li>
+        <li><a class="toc-h3" href="#pattern-i7-say-who-supplied-it">Pattern I7. Say Who Supplied It</a></li>
+        <li><a class="toc-h3" href="#pattern-i8-a-tolerance-on-every-measure">Pattern I8. A Tolerance on Every Measure</a></li>
+        <li><a class="toc-h3" href="#pattern-i9-mark-the-special-characteristics">Pattern I9. Mark the Special Characteristics</a></li>
+        <li><a class="toc-h3" href="#pattern-i10-title-and-revision-blocks">Pattern I10. Title and Revision Blocks</a></li>
+        <li><a class="toc-h3" href="#pattern-i11-notes-are-not-requirements">Pattern I11. Notes Are Not Requirements</a></li>
+        <li><a class="toc-h2" href="#7-outcomes-information-i12i15">7. Outcomes &amp; Information (I12–I15)</a></li>
+        <li><a class="toc-h3" href="#pattern-i12-outcomes-before-build">Pattern I12. Outcomes Before Build</a></li>
+        <li><a class="toc-h3" href="#pattern-i13-information-is-the-asset">Pattern I13. Information Is the Asset</a></li>
+        <li><a class="toc-h3" href="#pattern-i14-compliance-inside-the-intent">Pattern I14. Compliance Inside the Intent</a></li>
+        <li><a class="toc-h3" href="#pattern-i15-defined-always-enabled-by-choice">Pattern I15. Defined Always, Enabled by Choice</a></li>
+        <li><a class="toc-h2" href="#8-authority-change-i16i19">8. Authority &amp; Change (I16–I19)</a></li>
+        <li><a class="toc-h3" href="#pattern-i16-the-holder-signs">Pattern I16. The Holder Signs</a></li>
+        <li><a class="toc-h3" href="#pattern-i17-release-under-change-control">Pattern I17. Release Under Change Control</a></li>
+        <li><a class="toc-h3" href="#pattern-i18-class-ii-by-delegation-class-i-by-signature">Pattern I18. Class II by Delegation, Class I by Signature</a></li>
+        <li><a class="toc-h3" href="#pattern-i19-assumptions-wait-for-confirmation">Pattern I19. Assumptions Wait for Confirmation</a></li>
+        <li><a class="toc-h2" href="#9-composition-i20i25">9. Composition (I20–I25)</a></li>
+        <li><a class="toc-h3" href="#pattern-i20-product-lines-before-products">Pattern I20. Product Lines Before Products</a></li>
+        <li><a class="toc-h3" href="#pattern-i21-parts-have-envelopes-not-just-names">Pattern I21. Parts Have Envelopes, Not Just Names</a></li>
+        <li><a class="toc-h3" href="#pattern-i22-assemble-from-qualified-parts">Pattern I22. Assemble From Qualified Parts</a></li>
+        <li><a class="toc-h3" href="#pattern-i23-journeys-from-the-intent">Pattern I23. Journeys From the Intent</a></li>
+        <li><a class="toc-h3" href="#pattern-i24-brownfield-baselines-dual-run-parity">Pattern I24. Brownfield Baselines &amp; Dual-Run Parity</a></li>
+        <li><a class="toc-h3" href="#pattern-i25-cross-product-domain-contracts">Pattern I25. Cross-Product Domain Contracts</a></li>
+        <li><a class="toc-h2" href="#10-hand-off-i26i28">10. Hand-Off (I26–I28)</a></li>
+        <li><a class="toc-h3" href="#pattern-i26-read-back-through-multiple-lenses">Pattern I26. Read Back Through Multiple Lenses</a></li>
+        <li><a class="toc-h3" href="#pattern-i27-plain-self-contained-hashed-package">Pattern I27. Plain, Self-Contained, Hashed Package</a></li>
+        <li><a class="toc-h3" href="#pattern-i28-derived-agent-brief-never-authoritative">Pattern I28. Derived Agent Brief, Never Authoritative</a></li>
+        <li><a class="toc-h2" href="#11-authority-boundaries-and-structural-denial">11. Authority, boundaries, and structural denial</a></li>
+        <li><a class="toc-h2" href="#12-closed-loops-and-system-dynamics">12. Closed loops and system dynamics</a></li>
+        <li><a class="toc-h2" href="#13-following-the-455-receipt-anchor-thread-through-zthr-ii">13. Following the 4:55 receipt anchor thread through ZTHR-II</a></li>
+        <li><a class="toc-h2" href="#14-what-changes-for-people">14. What changes for people</a></li>
+        <li><a class="toc-h2" href="#15-adopting-zthr-ii-in-four-stages">15. Adopting ZTHR-II in four stages</a></li>
+        <li><a class="toc-h2" href="#16-how-to-evaluate-it-unified-series-scorecard">16. How to evaluate it — unified series scorecard</a></li>
+        <li><a class="toc-h2" href="#17-lineage">17. Lineage</a></li>
+        <li><a class="toc-h2" href="#18-what-this-language-does-not-claim">18. What this language does not claim</a></li>
+        <li><a class="toc-h2" href="#19-anticipated-objections-and-open-questions">19. Anticipated objections and open questions</a></li>
+        <li><a class="toc-h2" href="#20-conclusion">20. Conclusion</a></li>
+        <li><a class="toc-h2" href="#appendix-a-canonical-pattern-index-i1i28">Appendix A. Canonical pattern index (I1–I28)</a></li>
+        <li><a class="toc-h2" href="#appendix-b-glossary-terms-anchored-in-zthr-ii">Appendix B. Glossary terms anchored in ZTHR-II</a></li>
+      </ul>
+    </aside>
+
+    <article class="article">
+<h1><strong>ZTHR-II — Intent as the Datum</strong></h1>
+<h2 id="a-pattern-language-for-capturing-measuring-and-governing-what-software-must-do"><strong>A Pattern Language for Capturing, Measuring, and Governing What Software Must Do</strong></h2>
+<p><strong>Why what software must do should be stated once by the person who knows the work, measured like an engineering drawing, and released as a signed reference any factory can build to.</strong></p>
+<p>Russ Little · Pattern paper · Unified Canon v2.0 · Dec 2, 2026<br />
+Schema <code>ZTHR-QMS-2.0</code> · Canonical Registry SHA-256: <code>01d2add0b8c0</code> · © 2026 Russ Little. Licensed under CC BY 4.0.<br />
+Part of the four-volume <strong>ZTHR Manufacturing Quality System</strong> (<em>ZTHR I–IV</em>; series anchor DOI <code>10.5281/zenodo.23826734</code>).</p>
+<hr />
+<h2 id="abstract"><strong>Abstract</strong></h2>
+<p>Unified v2.0 edition of <strong>ZTHR II (<em>Intent as the Datum</em>)</strong> (<code>I1–I28</code>), adding <code>I24</code> (Brownfield Baselines &amp; Dual-Run Parity) and <code>I25</code> (Cross-Product Domain Contracts).</p>
+<p><strong><em>Central proposition.</em></strong> <em>What software must do is stated once, read back as a numbered schematic, and released as a content-hashed datum package (<code>I27</code>).</em></p>
+<hr />
+<h2 id="1-the-problem-fidelity-is-lost-at-every-hand-off"><strong>1. The problem: fidelity is lost at every hand-off</strong></h2>
+<p>Paraphrase drift, vibe specifications, and specification-by-code (<code>I24</code>).</p>
+<hr />
+<h2 id="2-principle-one-the-expert-closest-to-the-work"><strong>2. Principle one: the expert closest to the work</strong></h2>
+<p>No participant may add, reword, or assume intent and pass it as the Domain Holder&rsquo;s (<code>I7</code>, <code>I16</code>).</p>
+<hr />
+<h2 id="3-principle-two-measured-not-described"><strong>3. Principle two: measured, not described</strong></h2>
+<p>Addressable (<code>I6</code>), Attributable (<code>I7</code>), Assessable (<code>I8</code>, <code>I12</code>), Honest, Approved (<code>I16</code>), Fixed (<code>I17</code>).</p>
+<h3 id="the-review-question"><strong>The review question</strong></h3>
+<blockquote>
+<p><strong><em>Which balloon asks for that, who confirmed it, and what gauge measures it?</em></strong></p>
+</blockquote>
+<hr />
+<h2 id="4-how-to-read-the-patterns"><strong>4. How to read the patterns</strong></h2>
+<p>Every pattern is stated in four parts—<strong>Problem</strong>, <strong>Forces</strong>, <strong>Pattern</strong>, and <strong>Consequences</strong>—independent of cloud provider, language, or model vendor. Global ID prefixes (<code>C</code>, <code>I</code>, <code>B</code>, <code>P</code>) keep cross-volume citations unambiguous across all 114 patterns in the ZTHR canon.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Family</th>
+<th style="text-align: left;">Pattern Range</th>
+<th style="text-align: right;">Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Capture</td>
+<td style="text-align: left;"><code>I1–I5</code></td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr>
+<td style="text-align: left;">Schematic</td>
+<td style="text-align: left;"><code>I6–I11</code></td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td style="text-align: left;">Outcomes &amp; Information</td>
+<td style="text-align: left;"><code>I12–I15</code></td>
+<td style="text-align: right;">4</td>
+</tr>
+<tr>
+<td style="text-align: left;">Authority &amp; Change</td>
+<td style="text-align: left;"><code>I16–I19</code></td>
+<td style="text-align: right;">4</td>
+</tr>
+<tr>
+<td style="text-align: left;">Composition</td>
+<td style="text-align: left;"><code>I20–I25</code></td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hand-Off</td>
+<td style="text-align: left;"><code>I26–I28</code></td>
+<td style="text-align: right;">3</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Upstream seam received:</strong> Receives <strong>SEAM-1</strong> from <em>ZTHR I</em>.<br />
+<strong>Downstream artifact released:</strong> <code>Signed, Content-Hashed Datum Package (datum-package.tar + manifest.sha256)</code> — Opens <strong>SEAM-2</strong> into <em>ZTHR III</em>.</p>
+<hr />
+<h2 id="5-capture-i1i5"><strong>5. Capture (<code>I1–I5</code>)</strong></h2>
+<h3 id="pattern-i1-rough-is-fine"><strong>Pattern I1. Rough Is Fine</strong></h3>
+<p><strong>Problem.</strong> Demanding formal templates upfront excludes domain experts and forces translation through intermediaries, introducing paraphrase drift.</p>
+<p><strong>Forces.</strong> Balances capture rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I2</code>, <code>I3</code>, <code>I6</code>, <code>I7</code>).</p>
+<p><strong>Pattern.</strong> Ingest notes, transcripts, sketches, demos, or existing docs into one canonical intake while keeping verbatim source words strictly separable from derived structure.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Accept intent in whatever rough form experts supply while preserving exact verbatim wording and origin.</strong> Connects upstream from <code>C5</code> and feeds downstream into <code>I2</code>, <code>I3</code>, <code>I6</code>, <code>I7</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Engineering.</p>
+<h3 id="pattern-i2-independent-readers-compared"><strong>Pattern I2. Independent Readers, Compared</strong></h3>
+<p><strong>Problem.</strong> A single model or analyst resolves ambiguity silently, mixing what the expert said with plausible guesses.</p>
+<p><strong>Forces.</strong> Balances capture rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I4</code>, <code>I7</code>, <code>I24</code>, <code>B20</code>).</p>
+<p><strong>Pattern.</strong> Run two independent model families—or distinct domain specialists—into the same schema on verbatim words, turning disagreements into minimal concrete boundary questions.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Have at least two independent readers interpret consequential prose and surface every disagreement as a concrete example.</strong> Connects upstream from <code>I1</code> and feeds downstream into <code>I4</code>, <code>I7</code>, <code>I24</code>, <code>B20</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Engineering.</p>
+<h3 id="pattern-i3-deterministic-before-model"><strong>Pattern I3. Deterministic Before Model</strong></h3>
+<p><strong>Problem.</strong> Routing every capture step through generative models makes specification non-reproducible and drifts across runs.</p>
+<p><strong>Forces.</strong> Balances capture rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I4</code>, <code>I5</code>, <code>I8</code>, <code>I27</code>, <code>B18</code>).</p>
+<p><strong>Pattern.</strong> Execute versioned deterministic rules in fixed order for missing units, incomplete tables, required pairings, critical control checks, lexicon lookups, and package assembly.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Run repeatable deterministic rules for normalization, structural gaps, pairings, lexicon lookups, and packaging before calling models.</strong> Connects upstream from <code>I1</code> and feeds downstream into <code>I4</code>, <code>I5</code>, <code>I8</code>, <code>I27</code>, <code>B18</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering, Metrology.</p>
+<h3 id="pattern-i4-ask-only-what-changes-the-build"><strong>Pattern I4. Ask Only What Changes the Build</strong></h3>
+<p><strong>Problem.</strong> Exhaustive requirements questionnaires burn out domain experts, causing rushed answers or abandonment.</p>
+<p><strong>Forces.</strong> Balances capture rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I8</code>, <code>I16</code>, <code>I18</code>, <code>I19</code>).</p>
+<p><strong>Pattern.</strong> Trace every holder question to a deterministic gap or reader disagreement, show two concrete situations stating whose experience changes, and rank by harm and reversal cost.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Rank open questions by consequence and ask only minimal boundary questions whose answers alter what gets built.</strong> Connects upstream from <code>I2</code>, <code>I3</code> and feeds downstream into <code>I8</code>, <code>I16</code>, <code>I18</code>, <code>I19</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product.</p>
+<h3 id="pattern-i5-the-lexicon-of-feel"><strong>Pattern I5. The Lexicon of Feel</strong></h3>
+<p><strong>Problem.</strong> Experiential qualities vanish in engineering because prose cannot fail a build, while forcing jargon onto experts breaks authority.</p>
+<p><strong>Forces.</strong> Balances capture rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I8</code>, <code>I19</code>, <code>I23</code>, <code>P6</code>).</p>
+<p><strong>Pattern.</strong> Maintain a versioned design lexicon pairing experiential phrases with concrete examples and verifiable tolerances per audience context; surface mappings as assumptions for confirmation.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Map recurring human experiential phrases (&lsquo;calm&rsquo;, &lsquo;snappy&rsquo;) to versioned, context-scoped, machine-checkable measures.</strong> Connects upstream from <code>C9</code>, <code>I3</code> and feeds downstream into <code>I8</code>, <code>I19</code>, <code>I23</code>, <code>P6</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Marketing, Metrology.</p>
+<hr />
+<h2 id="6-schematic-i6i11"><strong>6. Schematic (<code>I6–I11</code>)</strong></h2>
+<h3 id="pattern-i6-balloon-every-statement"><strong>Pattern I6. Balloon Every Statement</strong></h3>
+<p><strong>Problem.</strong> Positional references (&lsquo;bullet 3 under alerts&rsquo;) break on the first edit, severing code, gauges, and audits from intent.</p>
+<p><strong>Forces.</strong> Balances schematic rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I7</code>, <code>I9</code>, <code>I10</code>, <code>I11</code>, <code>I17</code>, <code>I23</code>, <code>I27</code>).</p>
+<p><strong>Pattern.</strong> Key balloon IDs to semantic identity (recording parent links on splits); require code, gauges, manifests, Promise Ledger entries, and change notices to cite balloon IDs.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Assign every independently changeable obligation a permanent semantic balloon ID surviving reordering and edits.</strong> Connects upstream from <code>C21</code>, <code>C23</code>, <code>I1</code> and feeds downstream into <code>I7</code>, <code>I9</code>, <code>I10</code>, <code>I11</code>, <code>I17</code>, <code>I23</code>, <code>I27</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Engineering, Metrology.</p>
+<h3 id="pattern-i7-say-who-supplied-it"><strong>Pattern I7. Say Who Supplied It</strong></h3>
+<p><strong>Problem.</strong> Specifications blending verbatim expert words, model inferences, and defaults cannot be trusted line by line.</p>
+<p><strong>Forces.</strong> Balances schematic rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I16</code>, <code>I19</code>, <code>I26</code>).</p>
+<p><strong>Pattern.</strong> Track source, proposer, and confirmation state on every balloon and render provenance cleanly on read-back; only holder words or explicit confirmation elevate a line to confirmed.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Record original source, proposer, and confirmation authority separately on every statement.</strong> Connects upstream from <code>I1</code>, <code>I2</code>, <code>I6</code> and feeds downstream into <code>I16</code>, <code>I19</code>, <code>I26</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Legal.</p>
+<h3 id="pattern-i8-a-tolerance-on-every-measure"><strong>Pattern I8. A Tolerance on Every Measure</strong></h3>
+<p><strong>Problem.</strong> Words like &lsquo;fast&rsquo;, &lsquo;same day&rsquo;, and &lsquo;rarely&rsquo; read like requirements yet cannot deterministically fail a build.</p>
+<p><strong>Forces.</strong> Balances schematic rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I9</code>, <code>I12</code>, <code>I23</code>, <code>B12</code>, <code>P6</code>, <code>P8</code>).</p>
+<p><strong>Pattern.</strong> Specify exact units, reference events, calendars/boundaries, and variation bounds (or worked examples + named assessor for qualitative outcomes); raise missing tolerances as questions.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Require quantity, unit, reference event, observation boundary, and allowed variation on every measurable obligation.</strong> Connects upstream from <code>C11</code>, <code>C13</code>, <code>I3</code>, <code>I4</code>, <code>I5</code> and feeds downstream into <code>I9</code>, <code>I12</code>, <code>I23</code>, <code>B12</code>, <code>P6</code>, <code>P8</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Metrology.</p>
+<h3 id="pattern-i9-mark-the-special-characteristics"><strong>Pattern I9. Mark the Special Characteristics</strong></h3>
+<p><strong>Problem.</strong> Uniform requirement lists bury the few invariants whose failure causes irreversible harm or legal breach.</p>
+<p><strong>Forces.</strong> Balances schematic rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I14</code>, <code>I27</code>, <code>B8</code>, <code>B9</code>, <code>P6</code>, <code>P7</code>).</p>
+<p><strong>Pattern.</strong> Mark critical/significant balloons, bind each to a named control, owner, rationale, and boundary evidence (e.g., actual delayed dispatch paths); block release if unbound.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Flag the rare high-harm obligations as critical/significant and bind each to an explicit, evidenced control.</strong> Connects upstream from <code>I6</code>, <code>I8</code> and feeds downstream into <code>I14</code>, <code>I27</code>, <code>B8</code>, <code>B9</code>, <code>P6</code>, <code>P7</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Metrology, Legal.</p>
+<h3 id="pattern-i10-title-and-revision-blocks"><strong>Pattern I10. Title and Revision Blocks</strong></h3>
+<p><strong>Problem.</strong> Git commit diffs record text edits, not semantic intent revisions, approval scope, or business rationale.</p>
+<p><strong>Forces.</strong> Balances schematic rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I17</code>, <code>I18</code>, <code>I27</code>, <code>P9</code>).</p>
+<p><strong>Pattern.</strong> Include a Title Block (identity, job, authorities, revision, open gaps, approvals) and Revision Block (change class, affected balloons, plain-language reason + immutable archive).</p>
+<p><strong>Consequences.</strong> Enforces <strong>Give every schematic structured identity, named authorities, lifecycle state, and plain-language revision history.</strong> Connects upstream from <code>I6</code> and feeds downstream into <code>I17</code>, <code>I18</code>, <code>I27</code>, <code>P9</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Legal.</p>
+<h3 id="pattern-i11-notes-are-not-requirements"><strong>Pattern I11. Notes Are Not Requirements</strong></h3>
+<p><strong>Problem.</strong> Temporary workarounds written beside obligations lose context and harden into permanent unintended requirements.</p>
+<p><strong>Forces.</strong> Balances schematic rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I18</code>, <code>I19</code>, <code>I27</code>).</p>
+<p><strong>Pattern.</strong> Store engineering notes (with owner and retirement condition) and deployment variants in separate linked sections; notes never alter what the software owes users.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Isolate temporary implementation compromises and deployment variants from binding business obligations.</strong> Connects upstream from <code>I6</code> and feeds downstream into <code>I18</code>, <code>I19</code>, <code>I27</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Product.</p>
+<hr />
+<h2 id="7-outcomes-information-i12i15"><strong>7. Outcomes &amp; Information (<code>I12–I15</code>)</strong></h2>
+<h3 id="pattern-i12-outcomes-before-build"><strong>Pattern I12. Outcomes Before Build</strong></h3>
+<p><strong>Problem.</strong> Criteria invented after looking at generated screens turn evaluation into rationalization.</p>
+<p><strong>Forces.</strong> Balances outcomes &amp; information rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I23</code>, <code>B15</code>, <code>P6</code>, <code>P7</code>).</p>
+<p><strong>Pattern.</strong> Require every outcome—including forbidden states and the receiving side of hand-offs—to declare assessment method, target, and evidence before build; incomplete outcomes block release.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Define who is served, accomplishment criteria, forbidden results, passing targets, and inspectable evidence before generation.</strong> Connects upstream from <code>C1</code>, <code>C18</code>, <code>I8</code> and feeds downstream into <code>I23</code>, <code>B15</code>, <code>P6</code>, <code>P7</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Metrology.</p>
+<h3 id="pattern-i13-information-is-the-asset"><strong>Pattern I13. Information Is the Asset</strong></h3>
+<p><strong>Problem.</strong> Screens are rebuilt frequently while durable information outlives every UI, stack, and vendor; sloppy fields collapse vital distinctions.</p>
+<p><strong>Forces.</strong> Balances outcomes &amp; information rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I14</code>, <code>I15</code>, <code>I24</code>, <code>I25</code>, <code>B16</code>, <code>P11</code>, <code>P19</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Approve domain record meanings, event distinctions (e.g., desk receipt vs. ledger post), retention rules, and migration invariants explicitly; explicit legacy schemas override inference.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Specify durable records, semantic event distinctions, lifecycle, sensitivity, and non-destructive migration alongside intent.</strong> Connects upstream from <code>C10</code> and feeds downstream into <code>I14</code>, <code>I15</code>, <code>I24</code>, <code>I25</code>, <code>B16</code>, <code>P11</code>, <code>P19</code>, <code>P24</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Engineering, Legal.</p>
+<h3 id="pattern-i14-compliance-inside-the-intent"><strong>Pattern I14. Compliance Inside the Intent</strong></h3>
+<p><strong>Problem.</strong> Post-build compliance audits uncover missing audit trails, prohibited field capture, and unguarded exports too late.</p>
+<p><strong>Forces.</strong> Balances outcomes &amp; information rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I27</code>, <code>B7</code>, <code>B28</code>, <code>P9</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Carry machine-readable compliance scope, sensitive-data rules, inbound license rules, and named attestors for non-software practices inside the released datum package.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Encode regulatory applicability, sensitive-data inventory, control owners, and software-vs-org boundaries inside the datum.</strong> Connects upstream from <code>C16</code>, <code>I9</code>, <code>I13</code> and feeds downstream into <code>I27</code>, <code>B7</code>, <code>B28</code>, <code>P9</code>, <code>P24</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Legal, Product, Engineering.</p>
+<h3 id="pattern-i15-defined-always-enabled-by-choice"><strong>Pattern I15. Defined Always, Enabled by Choice</strong></h3>
+<p><strong>Problem.</strong> Bolted-on APIs and agent tools bypass primary screen authorization, isolation, and audit guarantees.</p>
+<p><strong>Forces.</strong> Balances outcomes &amp; information rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I25</code>, <code>I27</code>, <code>B29</code>, <code>P12</code>).</p>
+<p><strong>Pattern.</strong> Where multi-surface or partner reuse is credible, define contracts once from the datum and govern surface enablement through release config; disabled surfaces fail closed.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Define reusable APIs, events, and agent tools once from the datum under identical isolation/audit rules, toggling enablement via config.</strong> Connects upstream from <code>I13</code> and feeds downstream into <code>I25</code>, <code>I27</code>, <code>B29</code>, <code>P12</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Engineering, Product.</p>
+<hr />
+<h2 id="8-authority-change-i16i19"><strong>8. Authority &amp; Change (<code>I16–I19</code>)</strong></h2>
+<h3 id="pattern-i16-the-holder-signs"><strong>Pattern I16. The Holder Signs</strong></h3>
+<p><strong>Problem.</strong> Committee ownership blurs accountability; forcing non-engineers to sign dense technical appendices invites rubber-stamping.</p>
+<p><strong>Forces.</strong> Balances authority &amp; change rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I17</code>, <code>I18</code>, <code>I26</code>, <code>I27</code>, <code>P7</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Record scoped signatures (business promise, event semantics, gauge mapping) against plain read-backs; altering a single word in scope invalidates approval until re-signed.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Bind cryptographic approval to both exact reviewed content and the signer&rsquo;s specific scope of competence.</strong> Connects upstream from <code>C8</code>, <code>I4</code>, <code>I7</code> and feeds downstream into <code>I17</code>, <code>I18</code>, <code>I26</code>, <code>I27</code>, <code>P7</code>, <code>P24</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Legal.</p>
+<h3 id="pattern-i17-release-under-change-control"><strong>Pattern I17. Release Under Change Control</strong></h3>
+<p><strong>Problem.</strong> Living docs edited in place make it impossible to tell why a previously passing build now fails.</p>
+<p><strong>Forces.</strong> Balances authority &amp; change rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I18</code>, <code>I27</code>, <code>B17</code>, <code>P1</code>, <code>P4</code>, <code>P9</code>).</p>
+<p><strong>Pattern.</strong> Publish immutable numbered revisions; separate code repairs, Metrology gauge repairs (preserving prior gauges/verdicts), and authorized datum revisions; require human authorization to edit locked journeys.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Build strictly against immutable revisions and separate implementation repairs, gauge repairs, and datum revisions.</strong> Connects upstream from <code>C5</code>, <code>I6</code>, <code>I10</code>, <code>I16</code> and feeds downstream into <code>I18</code>, <code>I27</code>, <code>B17</code>, <code>P1</code>, <code>P4</code>, <code>P9</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Engineering, Metrology.</p>
+<h3 id="pattern-i18-class-ii-by-delegation-class-i-by-signature"><strong>Pattern I18. Class II by Delegation, Class I by Signature</strong></h3>
+<p><strong>Problem.</strong> Escalating every minor clarification stalls the factory; resolving genuine policy changes silently in code drifts intent.</p>
+<p><strong>Forces.</strong> Balances authority &amp; change rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I19</code>, <code>P4</code>, <code>P7</code>, <code>P13</code>).</p>
+<p><strong>Pattern.</strong> Classify changes balloon by balloon: within-tolerance, implementation bug, gauge defect (Metrology), Class II delegated clarification (preserves form/fit/function), or Class I holder-signed revision.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Route minor in-scope clarifications under standing delegation while requiring holder signatures for obligation or stricter-gate shifts.</strong> Connects upstream from <code>C23</code>, <code>C27</code>, <code>I4</code>, <code>I10</code>, <code>I11</code>, <code>I16</code>, <code>I17</code> and feeds downstream into <code>I19</code>, <code>P4</code>, <code>P7</code>, <code>P13</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Engineering, Metrology.</p>
+<h3 id="pattern-i19-assumptions-wait-for-confirmation"><strong>Pattern I19. Assumptions Wait for Confirmation</strong></h3>
+<p><strong>Problem.</strong> Unconfirmed factory clarifications quietly harden into permanent product behavior if never reviewed by the holder.</p>
+<p><strong>Forces.</strong> Balances authority &amp; change rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I26</code>, <code>P16</code>).</p>
+<p><strong>Pattern.</strong> Mark every non-holder default with supplier, rationale, and cap; require explicit confirmation, edit, or rejection at the next Class I signature or cap breach.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Keep delegated defaults and lexicon mappings visibly marked as unconfirmed assumptions and retire them on a hard cadence.</strong> Connects upstream from <code>I4</code>, <code>I5</code>, <code>I7</code>, <code>I11</code>, <code>I18</code> and feeds downstream into <code>I26</code>, <code>P16</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Engineering.</p>
+<hr />
+<h2 id="9-composition-i20i25"><strong>9. Composition (<code>I20–I25</code>)</strong></h2>
+<h3 id="pattern-i20-product-lines-before-products"><strong>Pattern I20. Product Lines Before Products</strong></h3>
+<p><strong>Problem.</strong> Starting every product from a blank page repeats boilerplate decisions and breeds contradictory conventions across siblings.</p>
+<p><strong>Forces.</strong> Balances composition rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I21</code>, <code>I25</code>, <code>B1</code>, <code>P14</code>).</p>
+<p><strong>Pattern.</strong> Maintain versioned product-line datums carrying shared policies, lexicon entries, and compliance baselines; individual products declare their inherited line revision and delta.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Inherit shared domain context, identity, audit, and compliance baselines from a versioned product line so new products specify only their delta.</strong> Connects upstream from <code>C2</code> and feeds downstream into <code>I21</code>, <code>I25</code>, <code>B1</code>, <code>P14</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Product, Engineering.</p>
+<h3 id="pattern-i21-parts-have-envelopes-not-just-names"><strong>Pattern I21. Parts Have Envelopes, Not Just Names</strong></h3>
+<p><strong>Problem.</strong> Generators pick parts by plausible names and stretch them beyond what they were qualified to handle.</p>
+<p><strong>Forces.</strong> Balances composition rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I22</code>, <code>B2</code>, <code>P15</code>).</p>
+<p><strong>Pattern.</strong> Require every catalog part to carry a machine-readable envelope (load, compliance scope, companion controls, prohibited uses) checked against the product&rsquo;s charter and datum.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Document each catalog part&rsquo;s qualified operating envelope, exclusions, companion controls, and known failure modes.</strong> Connects upstream from <code>C2</code>, <code>I20</code> and feeds downstream into <code>I22</code>, <code>B2</code>, <code>P15</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Engineering, Metrology.</p>
+<h3 id="pattern-i22-assemble-from-qualified-parts"><strong>Pattern I22. Assemble From Qualified Parts</strong></h3>
+<p><strong>Problem.</strong> Undocumented reuse hides where shared code lives, preventing fleet-wide impact analysis when a part needs patching.</p>
+<p><strong>Forces.</strong> Balances composition rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I27</code>, <code>B2</code>, <code>B3</code>, <code>P9</code>, <code>P15</code>).</p>
+<p><strong>Pattern.</strong> Emit a version-pinned build manifest tracing every balloon either to a qualified catalog part number (inside its envelope) or an explicitly scoped custom delta.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Compile an explicit build manifest mapping balloons to exact pinned catalog part versions and isolated local deltas.</strong> Connects upstream from <code>I21</code> and feeds downstream into <code>I27</code>, <code>B2</code>, <code>B3</code>, <code>P9</code>, <code>P15</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Engineering.</p>
+<h3 id="pattern-i23-journeys-from-the-intent"><strong>Pattern I23. Journeys From the Intent</strong></h3>
+<p><strong>Problem.</strong> Component checks pass individually while tolerance stack-up breaks the real activity a user came to accomplish.</p>
+<p><strong>Forces.</strong> Balances composition rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I26</code>, <code>I27</code>, <code>B15</code>, <code>B16</code>, <code>B17</code>, <code>P5</code>, <code>P6</code>).</p>
+<p><strong>Pattern.</strong> Generate functional journeys directly from confirmed outcomes, operating conditions, and lexicon tolerances—explicitly verifying both initiating and receiving sides of every hand-off.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Derive whole-activity user journeys—covering both sides of hand-offs—directly from signed balloons and outcomes.</strong> Connects upstream from <code>C9</code>, <code>C24</code>, <code>I5</code>, <code>I6</code>, <code>I8</code>, <code>I12</code> and feeds downstream into <code>I26</code>, <code>I27</code>, <code>B15</code>, <code>B16</code>, <code>B17</code>, <code>P5</code>, <code>P6</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Metrology.</p>
+<h3 id="pattern-i24-brownfield-baselines-dual-run-parity"><strong>Pattern I24. Brownfield Baselines &amp; Dual-Run Parity</strong></h3>
+<p><strong>Problem.</strong> Most enterprises inherit undocumented legacy monoliths; guessing specs misses critical rules while blindly copying code enshrines historical bugs.</p>
+<p><strong>Forces.</strong> Balances composition rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I26</code>, <code>I27</code>, <code>B16</code>, <code>P5</code>, <code>P10</code>).</p>
+<p><strong>Pattern.</strong> Wrap legacy surfaces in external journeys first, extract an unconfirmed baseline datum for holder triage (confirming obligations while pruning bugs), and run dual-run shadow parity until unexplained divergence reaches zero before slice cutover.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Extract unconfirmed baseline datums from legacy systems and verify strangler-fig replacements via dual-run shadow parity without enshrining bugs.</strong> Connects upstream from <code>C10</code>, <code>I2</code>, <code>I13</code> and feeds downstream into <code>I26</code>, <code>I27</code>, <code>B16</code>, <code>P5</code>, <code>P10</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Product, Engineering, Metrology.</p>
+<h3 id="pattern-i25-cross-product-domain-contracts"><strong>Pattern I25. Cross-Product Domain Contracts</strong></h3>
+<p><strong>Problem.</strong> Individual apps can each pass their own datum while inter-product seams break from semantic drift (e.g., differing definitions of &lsquo;paid&rsquo;).</p>
+<p><strong>Forces.</strong> Balances composition rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I27</code>, <code>B32</code>, <code>P6</code>, <code>P14</code>, <code>P15</code>).</p>
+<p><strong>Pattern.</strong> Publish shared canonical domain contracts owned above individual products and run cross-application end-to-end journeys and consumer-driven contract gates before any sibling ships a breaking semantic change.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Govern shared canonical domain entities and events at the product-line or enterprise level with consumer-driven contract checks.</strong> Connects upstream from <code>I13</code>, <code>I15</code>, <code>I20</code> and feeds downstream into <code>I27</code>, <code>B32</code>, <code>P6</code>, <code>P14</code>, <code>P15</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Product, Engineering, Metrology.</p>
+<hr />
+<h2 id="10-hand-off-i26i28"><strong>10. Hand-Off (<code>I26–I28</code>)</strong></h2>
+<h3 id="pattern-i26-read-back-through-multiple-lenses"><strong>Pattern I26. Read Back Through Multiple Lenses</strong></h3>
+<p><strong>Problem.</strong> Dense monolithic specs hide contradictions across roles until users encounter them in production.</p>
+<p><strong>Forces.</strong> Balances hand-off rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I27</code>).</p>
+<p><strong>Pattern.</strong> Project the single schematic into tailored read-backs—frontline user, counterparty/receiver, operator, compliance, and engineer—highlighting unconfirmed assumptions and concrete 4:55/5:00-style boundary cases before signing.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Render the schematic back through plain role-specific lenses and worked boundary cases before collecting signatures.</strong> Connects upstream from <code>I7</code>, <code>I16</code>, <code>I19</code>, <code>I23</code>, <code>I24</code> and feeds downstream into <code>I27</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Product, Legal, Operations.</p>
+<h3 id="pattern-i27-plain-self-contained-hashed-package"><strong>Pattern I27. Plain, Self-Contained, Hashed Package</strong></h3>
+<p><strong>Problem.</strong> Specifications trapped inside proprietary vendor tools lock teams in and prevent clean rebuilds across new models or factories.</p>
+<p><strong>Forces.</strong> Balances hand-off rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>I28</code>, <code>B4</code>, <code>B12</code>, <code>P9</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Export a deterministic, human- and machine-readable package pinned by a root content hash so any factory, stack, or independent rebuilder can verify and build to identical terms.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Release the complete datum—schematic, contracts, data model, compliance, manifest, and journeys—as a tool-independent, content-hashed bundle.</strong> Connects upstream from <code>I3</code>, <code>I6</code>, <code>I9</code>, <code>I10</code>, <code>I11</code>, <code>I14</code>, <code>I15</code>, <code>I16</code>, <code>I17</code>, <code>I22</code>, <code>I23</code>, <code>I24</code>, <code>I25</code>, <code>I26</code> and feeds downstream into <code>I28</code>, <code>B4</code>, <code>B12</code>, <code>P9</code>, <code>P24</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering, Metrology.</p>
+<h3 id="pattern-i28-derived-agent-brief-never-authoritative"><strong>Pattern I28. Derived Agent Brief, Never Authoritative</strong></h3>
+<p><strong>Problem.</strong> Hand-edited agent prompts drift from signed requirements within days and quietly substitute prompt prose for real obligations.</p>
+<p><strong>Forces.</strong> Balances hand-off rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B4</code>, <code>B5</code>, <code>B26</code>).</p>
+<p><strong>Pattern.</strong> Generate execution briefs deterministically from the hashed datum package with freshness checks (B4); briefs guide search speed but never override the package or its locked gauges.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Compile concise execution briefs for coding agents from the hashed package while keeping the package itself sole authority.</strong> Connects upstream from <code>I27</code> and feeds downstream into <code>B4</code>, <code>B5</code>, <code>B26</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering.</p>
+<hr />
+<h2 id="11-authority-boundaries-and-structural-denial"><strong>11. Authority, boundaries, and structural denial</strong></h2>
+<p>Scoped approvals (<code>I16</code>), Class II assumptions (<code>I18</code>, <code>I19</code>), and separation from gauge defects (<code>P1</code>, <code>P4</code>).</p>
+<hr />
+<h2 id="12-closed-loops-and-system-dynamics"><strong>12. Closed loops and system dynamics</strong></h2>
+<p>Governs <strong>Loop 3</strong> (<code>I18</code>, <code>I19</code>) and <strong>Loop 7</strong> (<code>I3</code>, <code>I5</code>).</p>
+<hr />
+<h2 id="13-following-the-455-receipt-anchor-thread-through-zthr-ii"><strong>13. Following the 4:55 receipt anchor thread through ZTHR-II</strong></h2>
+<p>The 4:55 desk receipt vs. 5:00 ERP ledger batch resolved via <code>I1</code>, <code>I2</code>, <code>I4</code>, <code>I6</code>, <code>I9</code>, <code>I13</code>, <code>I24</code>, <code>I25</code>, <code>I26</code>, <code>I16</code>, <code>I27</code>, <code>I28</code>.</p>
+<hr />
+<h2 id="14-what-changes-for-people"><strong>14. What changes for people</strong></h2>
+<p>Domain Holders answer ranked boundary questions (<code>I4</code>) and sign plain read-backs (<code>I26</code>).</p>
+<hr />
+<h2 id="15-adopting-zthr-ii-in-four-stages"><strong>15. Adopting ZTHR-II in four stages</strong></h2>
+<p>Stages 1–4 across <code>I1–I28</code>.</p>
+<hr />
+<h2 id="16-how-to-evaluate-it-unified-series-scorecard"><strong>16. How to evaluate it — unified series scorecard</strong></h2>
+<p>All four ZTHR volumes report against one shared six-metric executive scorecard so reuse economics, unit meters, intent completion, and recall latency stay comparable across the entire enterprise:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">ID</th>
+<th style="text-align: left;">Shared Series Metric</th>
+<th style="text-align: left;">What It Tests</th>
+<th style="text-align: left;">Governing Patterns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><code>M1</code></td>
+<td style="text-align: left;"><strong>Live Intent Completion Rate</strong></td>
+<td style="text-align: left;">Are real users completing the jobs the software was bred to do?</td>
+<td style="text-align: left;"><code>C1</code>, <code>I12</code>, <code>P6</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M2</code></td>
+<td style="text-align: left;"><strong>Cost per Recurring vs. Novel Obligation</strong></td>
+<td style="text-align: left;">Is horizontal breeding-line reuse driving recurring obligation cost down?</td>
+<td style="text-align: left;"><code>C2</code>, <code>C7</code>, <code>B2</code>, <code>P15</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M3</code></td>
+<td style="text-align: left;"><strong>Metered Unit Cost-to-Serve &amp; Plant P&amp;L Ratio</strong></td>
+<td style="text-align: left;">Are runtime, tokens, verification burn, and Plant P&amp;L inside tolerance?</td>
+<td style="text-align: left;"><code>C4</code>, <code>C7</code>, <code>C13</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M4</code></td>
+<td style="text-align: left;"><strong>Irreducible Exception Minutes / 1,000 Jobs</strong></td>
+<td style="text-align: left;">Are we training out routine support while funding real human judgment desks?</td>
+<td style="text-align: left;"><code>C18</code>, <code>C20</code>, <code>B30</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M5</code></td>
+<td style="text-align: left;"><strong>Escaped Defect Rate &amp; Unplugged-Logic Rejections</strong></td>
+<td style="text-align: left;">Are FAT/SAT/Metrology catching defects before users ever touch them?</td>
+<td style="text-align: left;"><code>B8</code>, <code>B11</code>, <code>P5</code>, <code>P6</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M6</code></td>
+<td style="text-align: left;"><strong>Metrology Recall &amp; Service Bulletin Closure Latency</strong></td>
+<td style="text-align: left;">How fast do gauge recalls and security/catalog fixes reach live Serving across the fleet?</td>
+<td style="text-align: left;"><code>P3</code>, <code>P4</code>, <code>P15</code>, <code>P16</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Volume II Health Checks:</strong> Post-sign redline rate, assumption age (<code>I19</code>), brownfield divergence (<code>I24</code>).</p>
+<hr />
+<h2 id="17-lineage"><strong>17. Lineage</strong></h2>
+<p>ASME Y14.5 GD&amp;T, AS9102, APQP/PPAP, strangler-fig modernization, CDC testing.</p>
+<hr />
+<h2 id="18-what-this-language-does-not-claim"><strong>18. What this language does not claim</strong></h2>
+<p>Not that a signed datum proves market wisdom (<code>C27</code>) or replaces legal certification (<code>I14</code>).</p>
+<hr />
+<h2 id="19-anticipated-objections-and-open-questions"><strong>19. Anticipated objections and open questions</strong></h2>
+<p>Datum locks one small release for days while code regenerates cheaply.</p>
+<hr />
+<h2 id="20-conclusion"><strong>20. Conclusion</strong></h2>
+<p>Across <strong>SEAM-2</strong>, <strong>ZTHR III (<em>The Fixture Inversion</em>)</strong> builds inside governed jigs and gauges.</p>
+<hr />
+<h2 id="appendix-a-canonical-pattern-index-i1i28"><strong>Appendix A. Canonical pattern index (<code>I1–I28</code>)</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">ID</th>
+<th style="text-align: left;">Pattern</th>
+<th style="text-align: left;">Family</th>
+<th style="text-align: center;">Stage</th>
+<th style="text-align: left;">In one line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>I1</code></td>
+<td style="text-align: left;">Rough Is Fine</td>
+<td style="text-align: left;">Capture</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Accept intent in whatever rough form experts supply while preserving exact verbatim wording and origin.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I2</code></td>
+<td style="text-align: left;">Independent Readers, Compared</td>
+<td style="text-align: left;">Capture</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Have at least two independent readers interpret consequential prose and surface every disagreement as a concrete example.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I3</code></td>
+<td style="text-align: left;">Deterministic Before Model</td>
+<td style="text-align: left;">Capture</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Run repeatable deterministic rules for normalization, structural gaps, pairings, lexicon lookups, and packaging before calling models.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I4</code></td>
+<td style="text-align: left;">Ask Only What Changes the Build</td>
+<td style="text-align: left;">Capture</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Rank open questions by consequence and ask only minimal boundary questions whose answers alter what gets built.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I5</code></td>
+<td style="text-align: left;">The Lexicon of Feel</td>
+<td style="text-align: left;">Capture</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Map recurring human experiential phrases (&lsquo;calm&rsquo;, &lsquo;snappy&rsquo;) to versioned, context-scoped, machine-checkable measures.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I6</code></td>
+<td style="text-align: left;">Balloon Every Statement</td>
+<td style="text-align: left;">Schematic</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Assign every independently changeable obligation a permanent semantic balloon ID surviving reordering and edits.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I7</code></td>
+<td style="text-align: left;">Say Who Supplied It</td>
+<td style="text-align: left;">Schematic</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Record original source, proposer, and confirmation authority separately on every statement.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I8</code></td>
+<td style="text-align: left;">A Tolerance on Every Measure</td>
+<td style="text-align: left;">Schematic</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Require quantity, unit, reference event, observation boundary, and allowed variation on every measurable obligation.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I9</code></td>
+<td style="text-align: left;">Mark the Special Characteristics</td>
+<td style="text-align: left;">Schematic</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Flag the rare high-harm obligations as critical/significant and bind each to an explicit, evidenced control.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I10</code></td>
+<td style="text-align: left;">Title and Revision Blocks</td>
+<td style="text-align: left;">Schematic</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Give every schematic structured identity, named authorities, lifecycle state, and plain-language revision history.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I11</code></td>
+<td style="text-align: left;">Notes Are Not Requirements</td>
+<td style="text-align: left;">Schematic</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Isolate temporary implementation compromises and deployment variants from binding business obligations.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I12</code></td>
+<td style="text-align: left;">Outcomes Before Build</td>
+<td style="text-align: left;">Outcomes &amp; Information</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Define who is served, accomplishment criteria, forbidden results, passing targets, and inspectable evidence before generation.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I13</code></td>
+<td style="text-align: left;">Information Is the Asset</td>
+<td style="text-align: left;">Outcomes &amp; Information</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Specify durable records, semantic event distinctions, lifecycle, sensitivity, and non-destructive migration alongside intent.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I14</code></td>
+<td style="text-align: left;">Compliance Inside the Intent</td>
+<td style="text-align: left;">Outcomes &amp; Information</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Encode regulatory applicability, sensitive-data inventory, control owners, and software-vs-org boundaries inside the datum.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I15</code></td>
+<td style="text-align: left;">Defined Always, Enabled by Choice</td>
+<td style="text-align: left;">Outcomes &amp; Information</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Define reusable APIs, events, and agent tools once from the datum under identical isolation/audit rules, toggling enablement via config.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I16</code></td>
+<td style="text-align: left;">The Holder Signs</td>
+<td style="text-align: left;">Authority &amp; Change</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Bind cryptographic approval to both exact reviewed content and the signer&rsquo;s specific scope of competence.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I17</code></td>
+<td style="text-align: left;">Release Under Change Control</td>
+<td style="text-align: left;">Authority &amp; Change</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Build strictly against immutable revisions and separate implementation repairs, gauge repairs, and datum revisions.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I18</code></td>
+<td style="text-align: left;">Class II by Delegation, Class I by Signature</td>
+<td style="text-align: left;">Authority &amp; Change</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Route minor in-scope clarifications under standing delegation while requiring holder signatures for obligation or stricter-gate shifts.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I19</code></td>
+<td style="text-align: left;">Assumptions Wait for Confirmation</td>
+<td style="text-align: left;">Authority &amp; Change</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Keep delegated defaults and lexicon mappings visibly marked as unconfirmed assumptions and retire them on a hard cadence.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I20</code></td>
+<td style="text-align: left;">Product Lines Before Products</td>
+<td style="text-align: left;">Composition</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Inherit shared domain context, identity, audit, and compliance baselines from a versioned product line so new products specify only their delta.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I21</code></td>
+<td style="text-align: left;">Parts Have Envelopes, Not Just Names</td>
+<td style="text-align: left;">Composition</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Document each catalog part&rsquo;s qualified operating envelope, exclusions, companion controls, and known failure modes.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I22</code></td>
+<td style="text-align: left;">Assemble From Qualified Parts</td>
+<td style="text-align: left;">Composition</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Compile an explicit build manifest mapping balloons to exact pinned catalog part versions and isolated local deltas.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I23</code></td>
+<td style="text-align: left;">Journeys From the Intent</td>
+<td style="text-align: left;">Composition</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Derive whole-activity user journeys—covering both sides of hand-offs—directly from signed balloons and outcomes.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I24</code></td>
+<td style="text-align: left;">Brownfield Baselines &amp; Dual-Run Parity</td>
+<td style="text-align: left;">Composition</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Extract unconfirmed baseline datums from legacy systems and verify strangler-fig replacements via dual-run shadow parity without enshrining bugs.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I25</code></td>
+<td style="text-align: left;">Cross-Product Domain Contracts</td>
+<td style="text-align: left;">Composition</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Govern shared canonical domain entities and events at the product-line or enterprise level with consumer-driven contract checks.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I26</code></td>
+<td style="text-align: left;">Read Back Through Multiple Lenses</td>
+<td style="text-align: left;">Hand-Off</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Render the schematic back through plain role-specific lenses and worked boundary cases before collecting signatures.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I27</code></td>
+<td style="text-align: left;">Plain, Self-Contained, Hashed Package</td>
+<td style="text-align: left;">Hand-Off</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Release the complete datum—schematic, contracts, data model, compliance, manifest, and journeys—as a tool-independent, content-hashed bundle.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>I28</code></td>
+<td style="text-align: left;">Derived Agent Brief, Never Authoritative</td>
+<td style="text-align: left;">Hand-Off</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Compile concise execution briefs for coding agents from the hashed package while keeping the package itself sole authority.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="appendix-b-glossary-terms-anchored-in-zthr-ii"><strong>Appendix B. Glossary terms anchored in ZTHR-II</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Term</th>
+<th style="text-align: center;">Volume</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Balloon</strong></td>
+<td style="text-align: center;">ZTHR-II</td>
+<td style="text-align: left;">A single independently changeable obligation on a schematic carrying a permanent semantic ID (I6).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Class I vs. Class II Change</strong></td>
+<td style="text-align: center;">ZTHR-II</td>
+<td style="text-align: left;">Class I alters a signed obligation or tightens acceptance criteria (holder signature required); Class II settles in-scope detail preserving form, fit, and function under standing delegation (I18).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Datum</strong></td>
+<td style="text-align: center;">ZTHR-II</td>
+<td style="text-align: left;">The fixed, immutable, scoped-signed specification package for a release against which every candidate build and gauge is measured (I27).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><em>Generated from <code>registry/ecosystem.json</code> (<code>ZTHR-QMS-2.0</code>, SHA-256: <code>01d2add0b8c00e5a609ed28864959257bc34003856c3a8b632bd4b7bf0aea27f</code>) under Pattern <code>B4</code> (Single Source, Generated Mirrors).</em></p>
+      <nav class="paper-footer" aria-label="Paper navigation">
+        <a href="/papers/zthr-i">&larr; Paper I · Free Like a Puppy</a>
+        <a href="/papers/zthr-iii">Paper III · The Fixture Inversion &rarr;</a>
+      </nav>
+    </article>
+  </main>
+
+  <script src="/papers/manuscript.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZTHR-III — The Fixture Inversion · ZTHR</title>
+  <meta name="description" content="A Pattern Language for Autonomous AI Software Factories and Falsification-Proven Quality (B1-B35)." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" />
+  <link rel="stylesheet" href="/papers/manuscript.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="/">
+        <span class="brand-mark">ZTHR</span>
+        <span>Zero Trust, High Reliability</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/papers/" aria-current="page">Papers</a>
+        <a href="/plant">Plant</a>
+        <a href="/line/">How It Works</a>
+        <a href="/reference/">Reference App</a>
+        <a href="/intent">Studio</a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Toggle light/dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="paper-switcher">
+    <div class="paper-switcher-in">
+      <div class="paper-tabs" role="navigation" aria-label="ZTHR Canon Papers">
+      <a class="paper-tab" href="/papers/series-overview">Series Overview</a>
+      <a class="paper-tab" href="/papers/zthr-i">Paper I · Free Like a Puppy</a>
+      <a class="paper-tab" href="/papers/zthr-ii">Paper II · Intent as the Datum</a>
+      <a class="paper-tab" href="/papers/zthr-iii" aria-current="page">Paper III · The Fixture Inversion</a>
+      <a class="paper-tab" href="/papers/zthr-iv">Paper IV · Shipped Is Not Done</a>
+      </div>
+      <a class="source-link" href="https://github.com/russlittle/ZTHR/blob/main/manuscripts/ZTHR_III_The_Fixture_Inversion_v2.0.md" target="_blank" rel="noopener">Markdown Source on GitHub &nearr;</a>
+    </div>
+  </div>
+
+  <main class="layout">
+    <aside class="toc" aria-label="Table of Contents">
+      <p class="toc-title">Contents</p>
+      <ul>
+        <li><a class="toc-h2" href="#a-pattern-language-for-autonomous-construction-verification-and-runtime-containment">A Pattern Language for Autonomous Construction, Verification, and Runtime Containment</a></li>
+        <li><a class="toc-h2" href="#abstract">Abstract</a></li>
+        <li><a class="toc-h2" href="#1-the-problem-generation-outran-assurance">1. The problem: generation outran assurance</a></li>
+        <li><a class="toc-h2" href="#2-principle-one-symmetric-zero-trust-szt">2. Principle one: Symmetric Zero Trust (SZT)</a></li>
+        <li><a class="toc-h2" href="#3-principle-two-the-fixture-inversion-and-zero-fatigue-exhaustiveness">3. Principle two: the Fixture Inversion (and Zero-Fatigue Exhaustiveness)</a></li>
+        <li><a class="toc-h3" href="#the-review-question">The review question</a></li>
+        <li><a class="toc-h2" href="#4-how-to-read-the-patterns">4. How to read the patterns</a></li>
+        <li><a class="toc-h2" href="#5-construction-jigs-b1b6">5. Construction (Jigs) (B1–B6)</a></li>
+        <li><a class="toc-h3" href="#pattern-b1-governed-foundation-published-zthr-v1-v1-p1">Pattern B1. Governed Foundation (Published ZTHR v1: v1 P1)</a></li>
+        <li><a class="toc-h3" href="#pattern-b2-parts-catalog-with-purpose-notes-published-zthr-v1-v1-p2">Pattern B2. Parts Catalog with Purpose Notes (Published ZTHR v1: v1 P2)</a></li>
+        <li><a class="toc-h3" href="#pattern-b3-test-the-part-where-it-lives-published-zthr-v1-v1-p3">Pattern B3. Test the Part Where It Lives (Published ZTHR v1: v1 P3)</a></li>
+        <li><a class="toc-h3" href="#pattern-b4-single-source-generated-mirrors-published-zthr-v1-v1-p4">Pattern B4. Single Source, Generated Mirrors (Published ZTHR v1: v1 P4)</a></li>
+        <li><a class="toc-h3" href="#pattern-b5-describe-never-write-published-zthr-v1-v1-p5">Pattern B5. Describe, Never Write (Published ZTHR v1: v1 P5)</a></li>
+        <li><a class="toc-h3" href="#pattern-b6-authorship-tiers-by-consequence-published-zthr-v1-v1-p6">Pattern B6. Authorship Tiers by Consequence (Published ZTHR v1: v1 P6)</a></li>
+        <li><a class="toc-h2" href="#6-verification-gauges-b7b14">6. Verification (Gauges) (B7–B14)</a></li>
+        <li><a class="toc-h3" href="#pattern-b7-zero-bypass-admission-published-zthr-v1-v1-p7">Pattern B7. Zero-Bypass Admission (Published ZTHR v1: v1 P7)</a></li>
+        <li><a class="toc-h3" href="#pattern-b8-prove-the-gate-can-fail-published-zthr-v1-v1-p8">Pattern B8. Prove the Gate Can Fail (Published ZTHR v1: v1 P8)</a></li>
+        <li><a class="toc-h3" href="#pattern-b9-unknown-is-a-state-published-zthr-v1-v1-p9">Pattern B9. Unknown Is a State (Published ZTHR v1: v1 P9)</a></li>
+        <li><a class="toc-h3" href="#pattern-b10-ratchet-published-zthr-v1-v1-p10">Pattern B10. Ratchet (Published ZTHR v1: v1 P10)</a></li>
+        <li><a class="toc-h3" href="#pattern-b11-mutation-measured-tests-published-zthr-v1-v1-p11">Pattern B11. Mutation-Measured Tests (Published ZTHR v1: v1 P11)</a></li>
+        <li><a class="toc-h3" href="#pattern-b12-measure-from-the-datum-published-zthr-v1-v1-p12">Pattern B12. Measure From the Datum (Published ZTHR v1: v1 P12)</a></li>
+        <li><a class="toc-h3" href="#pattern-b13-register-dont-suppress-published-zthr-v1-v1-p13">Pattern B13. Register, Don’t Suppress (Published ZTHR v1: v1 P13)</a></li>
+        <li><a class="toc-h3" href="#pattern-b14-documentation-derived-from-the-system-published-zthr-v1-v1-p14">Pattern B14. Documentation Derived From the System (Published ZTHR v1: v1 P14)</a></li>
+        <li><a class="toc-h2" href="#7-intent-execution-b15b17">7. Intent Execution (B15–B17)</a></li>
+        <li><a class="toc-h3" href="#pattern-b15-walk-like-a-user-published-zthr-v1-v1-p16">Pattern B15. Walk Like a User (Published ZTHR v1: v1 P16)</a></li>
+        <li><a class="toc-h3" href="#pattern-b16-oracles-from-the-record-published-zthr-v1-v1-p17">Pattern B16. Oracles From the Record (Published ZTHR v1: v1 P17)</a></li>
+        <li><a class="toc-h3" href="#pattern-b17-locked-intent-published-zthr-v1-v1-p18">Pattern B17. Locked Intent (Published ZTHR v1: v1 P18)</a></li>
+        <li><a class="toc-h2" href="#8-independence-b18b21">8. Independence (B18–B21)</a></li>
+        <li><a class="toc-h3" href="#pattern-b18-the-determinism-ladder-published-zthr-v1-v1-p19">Pattern B18. The Determinism Ladder (Published ZTHR v1: v1 P19)</a></li>
+        <li><a class="toc-h3" href="#pattern-b19-roles-defined-by-what-they-are-denied-published-zthr-v1-v1-p20">Pattern B19. Roles Defined by What They Are Denied (Published ZTHR v1: v1 P20)</a></li>
+        <li><a class="toc-h3" href="#pattern-b20-multi-family-review-published-zthr-v1-v1-p21">Pattern B20. Multi-Family Review (Published ZTHR v1: v1 P21)</a></li>
+        <li><a class="toc-h3" href="#pattern-b21-diversity-of-representation-published-zthr-v1-v1-p22">Pattern B21. Diversity of Representation (Published ZTHR v1: v1 P22)</a></li>
+        <li><a class="toc-h2" href="#9-autonomous-floor-control-b22b26">9. Autonomous Floor Control (B22–B26)</a></li>
+        <li><a class="toc-h3" href="#pattern-b22-the-persistent-operator-published-zthr-v1-v1-p24">Pattern B22. The Persistent Operator (Published ZTHR v1: v1 P24)</a></li>
+        <li><a class="toc-h3" href="#pattern-b23-a-dispatch-is-not-a-result-published-zthr-v1-v1-p25">Pattern B23. A Dispatch Is Not a Result (Published ZTHR v1: v1 P25)</a></li>
+        <li><a class="toc-h3" href="#pattern-b24-leases-published-zthr-v1-v1-p26">Pattern B24. Leases (Published ZTHR v1: v1 P26)</a></li>
+        <li><a class="toc-h3" href="#pattern-b25-bounded-by-structure-published-zthr-v1-v1-p27">Pattern B25. Bounded by Structure (Published ZTHR v1: v1 P27)</a></li>
+        <li><a class="toc-h3" href="#pattern-b26-stuck-state-convergence-zero-fatigue-exhaustiveness">Pattern B26. Stuck-State Convergence &amp; Zero-Fatigue Exhaustiveness</a></li>
+        <li><a class="toc-h2" href="#10-runtime-environment-b27b32">10. Runtime &amp; Environment (B27–B32)</a></li>
+        <li><a class="toc-h3" href="#pattern-b27-the-deterministic-sandwich-published-zthr-v1-v1-p28">Pattern B27. The Deterministic Sandwich (Published ZTHR v1: v1 P28)</a></li>
+        <li><a class="toc-h3" href="#pattern-b28-refuse-to-start-misconfigured-published-zthr-v1-v1-p29">Pattern B28. Refuse to Start Misconfigured (Published ZTHR v1: v1 P29)</a></li>
+        <li><a class="toc-h3" href="#pattern-b29-authorization-by-absence-published-zthr-v1-v1-p30">Pattern B29. Authorization by Absence (Published ZTHR v1: v1 P30)</a></li>
+        <li><a class="toc-h3" href="#pattern-b30-fail-closed-keep-serving-the-user-published-zthr-v1-v1-p31">Pattern B30. Fail Closed, Keep Serving the User (Published ZTHR v1: v1 P31)</a></li>
+        <li><a class="toc-h3" href="#pattern-b31-held-out-means-held-out-published-zthr-v1-v1-p32">Pattern B31. Held Out Means Held Out (Published ZTHR v1: v1 P32)</a></li>
+        <li><a class="toc-h3" href="#pattern-b32-twin-what-you-dont-own-published-zthr-v1-v1-p33">Pattern B32. Twin What You Don’t Own (Published ZTHR v1: v1 P33)</a></li>
+        <li><a class="toc-h2" href="#11-plant-security-b33b35">11. Plant Security (B33–B35)</a></li>
+        <li><a class="toc-h3" href="#pattern-b33-inbound-signal-quarantine">Pattern B33. Inbound Signal Quarantine</a></li>
+        <li><a class="toc-h3" href="#pattern-b34-signed-catalog-build-provenance">Pattern B34. Signed Catalog &amp; Build Provenance</a></li>
+        <li><a class="toc-h3" href="#pattern-b35-multi-party-control-plane-quorum">Pattern B35. Multi-Party Control-Plane Quorum</a></li>
+        <li><a class="toc-h2" href="#12-authority-boundaries-and-structural-denial">12. Authority, boundaries, and structural denial</a></li>
+        <li><a class="toc-h2" href="#13-closed-loops-and-system-dynamics">13. Closed loops and system dynamics</a></li>
+        <li><a class="toc-h2" href="#14-following-the-455-receipt-anchor-thread-through-zthr-iii">14. Following the 4:55 receipt anchor thread through ZTHR-III</a></li>
+        <li><a class="toc-h2" href="#15-what-changes-for-people">15. What changes for people</a></li>
+        <li><a class="toc-h2" href="#16-adopting-zthr-iii-in-four-stages">16. Adopting ZTHR-III in four stages</a></li>
+        <li><a class="toc-h2" href="#17-how-to-evaluate-it-unified-series-scorecard">17. How to evaluate it — unified series scorecard</a></li>
+        <li><a class="toc-h2" href="#18-lineage">18. Lineage</a></li>
+        <li><a class="toc-h2" href="#19-what-this-language-does-not-claim">19. What this language does not claim</a></li>
+        <li><a class="toc-h2" href="#20-anticipated-objections-and-open-questions">20. Anticipated objections and open questions</a></li>
+        <li><a class="toc-h2" href="#21-conclusion">21. Conclusion</a></li>
+        <li><a class="toc-h2" href="#appendix-a-canonical-pattern-index-b1b35">Appendix A. Canonical pattern index (B1–B35)</a></li>
+        <li><a class="toc-h2" href="#appendix-b-glossary-terms-anchored-in-zthr-iii">Appendix B. Glossary terms anchored in ZTHR-III</a></li>
+      </ul>
+    </aside>
+
+    <article class="article">
+<h1><strong>ZTHR-III — The Fixture Inversion</strong></h1>
+<h2 id="a-pattern-language-for-autonomous-construction-verification-and-runtime-containment"><strong>A Pattern Language for Autonomous Construction, Verification, and Runtime Containment</strong></h2>
+<p><strong>Why software built by AI earns its quality from governed jigs, falsification-proven gauges, independent representations, and plant security—never from trusting the author.</strong></p>
+<p>Russ Little · Pattern paper · Unified Canon v2.0 · Dec 2, 2026<br />
+Schema <code>ZTHR-QMS-2.0</code> · Canonical Registry SHA-256: <code>01d2add0b8c0</code> · © 2026 Russ Little. Licensed under CC BY 4.0.<br />
+Part of the four-volume <strong>ZTHR Manufacturing Quality System</strong> (<em>ZTHR I–IV</em>; series anchor DOI <code>10.5281/zenodo.23826734</code>).</p>
+<hr />
+<h2 id="abstract"><strong>Abstract</strong></h2>
+<p>Unified v2.0 edition of <strong>ZTHR III (<em>The Fixture Inversion</em>)</strong> (<code>B1–B35</code>), adding <code>B26</code> (Stuck-State Convergence) and Plant Security (<code>B33–B35</code>).</p>
+<p><strong><em>Central proposition.</em></strong> <em>Nothing is accepted because it says so; quality comes from governed jigs, falsification-proven gauges, and a quorum-governed control plane.</em></p>
+<hr />
+<h2 id="1-the-problem-generation-outran-assurance"><strong>1. The problem: generation outran assurance</strong></h2>
+<p>Reviewer bottleneck, echo chamber (<code>B20</code>), and probabilistic governance.</p>
+<hr />
+<h2 id="2-principle-one-symmetric-zero-trust-szt"><strong>2. Principle one: Symmetric Zero Trust (SZT)</strong></h2>
+<p>Claims count only on evidence the claimant does not control; extends to Plant Security (<code>B33–B35</code>).</p>
+<hr />
+<h2 id="3-principle-two-the-fixture-inversion-and-zero-fatigue-exhaustiveness"><strong>3. Principle two: the Fixture Inversion (and Zero-Fatigue Exhaustiveness)</strong></h2>
+<p>Jigs (<code>B1–B6</code>), gauges (<code>B7–B14</code>), locked journeys (<code>B15–B17</code>), and <code>B26</code> stuck-state convergence (<code>P3</code>, <code>P4</code>, <code>I18</code>).</p>
+<h3 id="the-review-question"><strong>The review question</strong></h3>
+<blockquote>
+<p><strong><em>Which fixture forces that, and has it been shown to bite?</em></strong></p>
+</blockquote>
+<hr />
+<h2 id="4-how-to-read-the-patterns"><strong>4. How to read the patterns</strong></h2>
+<p>Every pattern is stated in four parts—<strong>Problem</strong>, <strong>Forces</strong>, <strong>Pattern</strong>, and <strong>Consequences</strong>—independent of cloud provider, language, or model vendor. Global ID prefixes (<code>C</code>, <code>I</code>, <code>B</code>, <code>P</code>) keep cross-volume citations unambiguous across all 114 patterns in the ZTHR canon.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Family</th>
+<th style="text-align: left;">Pattern Range</th>
+<th style="text-align: right;">Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Construction (Jigs)</td>
+<td style="text-align: left;"><code>B1–B6</code></td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td style="text-align: left;">Verification (Gauges)</td>
+<td style="text-align: left;"><code>B7–B14</code></td>
+<td style="text-align: right;">8</td>
+</tr>
+<tr>
+<td style="text-align: left;">Intent Execution</td>
+<td style="text-align: left;"><code>B15–B17</code></td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr>
+<td style="text-align: left;">Independence</td>
+<td style="text-align: left;"><code>B18–B21</code></td>
+<td style="text-align: right;">4</td>
+</tr>
+<tr>
+<td style="text-align: left;">Autonomous Floor Control</td>
+<td style="text-align: left;"><code>B22–B26</code></td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr>
+<td style="text-align: left;">Runtime &amp; Environment</td>
+<td style="text-align: left;"><code>B27–B32</code></td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td style="text-align: left;">Plant Security</td>
+<td style="text-align: left;"><code>B33–B35</code></td>
+<td style="text-align: right;">3</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Upstream seam received:</strong> Receives <strong>SEAM-2</strong> from <em>ZTHR II</em>.<br />
+<strong>Downstream artifact released:</strong> <code>FAT-Verified Candidate Build &amp; Signed Provenance Attestation (build-attestation.json)</code> — Opens <strong>SEAM-3</strong> into <em>ZTHR IV</em>.</p>
+<hr />
+<h2 id="5-construction-jigs-b1b6"><strong>5. Construction (Jigs) (<code>B1–B6</code>)</strong></h2>
+<h3 id="pattern-b1-governed-foundation-published-zthr-v1-v1-p1"><strong>Pattern B1. Governed Foundation</strong> <em>(Published ZTHR v1: v1 P1)</em></h3>
+<p><strong>Problem.</strong> Generators asked to start fresh reinvent auth, RBAC, audit trails, and deployment differently every time, creating unbounded risk.</p>
+<p><strong>Forces.</strong> Balances construction (jigs) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B2</code>, <code>B3</code>, <code>B4</code>, <code>P15</code>).</p>
+<p><strong>Pattern.</strong> Deliver a versioned foundation assembled from the strongest implementations; forbid local edits and roll foundation updates through each app&rsquo;s own admission gates.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Start every application on a versioned shared foundation carrying identity, authorization, audit, deploy, and required checks.</strong> Connects upstream from <code>I20</code> and feeds downstream into <code>B2</code>, <code>B3</code>, <code>B4</code>, <code>P15</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering.</p>
+<h3 id="pattern-b2-parts-catalog-with-purpose-notes-published-zthr-v1-v1-p2"><strong>Pattern B2. Parts Catalog with Purpose Notes</strong> <em>(Published ZTHR v1: v1 P2)</em></h3>
+<p><strong>Problem.</strong> Without purpose notes and dependency planners, generators pick bare code by plausible name or omit required safety companions.</p>
+<p><strong>Forces.</strong> Balances construction (jigs) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B3</code>, <code>B5</code>, <code>B34</code>, <code>P15</code>).</p>
+<p><strong>Pattern.</strong> Package reusable capabilities with manifests, purpose/exclusion notes, and failing tests; resolve dependencies through one shared planner that structurally enforces companion controls.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Assemble from qualified catalog parts carrying purpose notes, dependency/conflict planning, tests, and structural companion controls.</strong> Connects upstream from <code>C2</code>, <code>I21</code>, <code>I22</code>, <code>B1</code> and feeds downstream into <code>B3</code>, <code>B5</code>, <code>B34</code>, <code>P15</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering.</p>
+<h3 id="pattern-b3-test-the-part-where-it-lives-published-zthr-v1-v1-p3"><strong>Pattern B3. Test the Part Where It Lives</strong> <em>(Published ZTHR v1: v1 P3)</em></h3>
+<p><strong>Problem.</strong> Parts tested only inside a catalog repo pass locally while breaking real consumer imports, compilers, or configurations.</p>
+<p><strong>Forces.</strong> Balances construction (jigs) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B10</code>, <code>B34</code>).</p>
+<p><strong>Pattern.</strong> Assemble a real consumer starter template with merged dependencies and run every part&rsquo;s failing-first tests there; hold untested parts at a zero ratchet and track upstream origin hashes.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Test every catalog part inside a freshly assembled realistic consumer application, not in catalog isolation.</strong> Connects upstream from <code>I22</code>, <code>B1</code>, <code>B2</code> and feeds downstream into <code>B10</code>, <code>B34</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Metrology.</p>
+<h3 id="pattern-b4-single-source-generated-mirrors-published-zthr-v1-v1-p4"><strong>Pattern B4. Single Source, Generated Mirrors</strong> <em>(Published ZTHR v1: v1 P4)</em></h3>
+<p><strong>Problem.</strong> Facts duplicated across hand-edited files drift silently until indexes, briefs, and docs contradict the running system.</p>
+<p><strong>Forces.</strong> Balances construction (jigs) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B10</code>, <code>B14</code>).</p>
+<p><strong>Pattern.</strong> Generate all derivatives deterministically from one canonical source, fail builds on freshness drift, and publish content hashes distinguishing identical, behind, and locally modified states.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Keep one hand-authored source per fact; generate every mirror, index, brief, and doc with content-hash freshness gates.</strong> Connects upstream from <code>I27</code>, <code>I28</code>, <code>B1</code> and feeds downstream into <code>B10</code>, <code>B14</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering.</p>
+<h3 id="pattern-b5-describe-never-write-published-zthr-v1-v1-p5"><strong>Pattern B5. Describe, Never Write</strong> <em>(Published ZTHR v1: v1 P5)</em></h3>
+<p><strong>Problem.</strong> Giving factory services remote write permissions turns tooling into an arbitrary code-drop vector across every reachable repo.</p>
+<p><strong>Forces.</strong> Balances construction (jigs) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B7</code>, <code>B19</code>).</p>
+<p><strong>Pattern.</strong> Emit ordered installation plans (parts, hashes, conflicts, companion verdicts) for the coding session to apply locally inside session-hook guardrails and submit through normal admission.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Factory interfaces return structured installation plans; only the session&rsquo;s own admitted change writes into repositories.</strong> Connects upstream from <code>I28</code>, <code>B2</code> and feeds downstream into <code>B7</code>, <code>B19</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering.</p>
+<h3 id="pattern-b6-authorship-tiers-by-consequence-published-zthr-v1-v1-p6"><strong>Pattern B6. Authorship Tiers by Consequence</strong> <em>(Published ZTHR v1: v1 P6)</em></h3>
+<p><strong>Problem.</strong> Treating an internal dashboard and regulated authorization logic as identical authoring acts exposes high-stakes systems to hallucination.</p>
+<p><strong>Forces.</strong> Balances construction (jigs) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B7</code>, <code>B19</code>).</p>
+<p><strong>Pattern.</strong> Restrict what the generator may emit by consequence tier; in assembly-only and config-only tiers, remove the channel to emit arbitrary application code altogether.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Dial generator authorship down as consequence rises: Code Under Fixtures -&gt; Code Inside Parts -&gt; Assembly Only -&gt; Config Only.</strong> Connects upstream from <code>C12</code> and feeds downstream into <code>B7</code>, <code>B19</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Executive, Metrology.</p>
+<hr />
+<h2 id="6-verification-gauges-b7b14"><strong>6. Verification (Gauges) (<code>B7–B14</code>)</strong></h2>
+<h3 id="pattern-b7-zero-bypass-admission-published-zthr-v1-v1-p7"><strong>Pattern B7. Zero-Bypass Admission</strong> <em>(Published ZTHR v1: v1 P7)</em></h3>
+<p><strong>Problem.</strong> Any check someone can bypass becomes advisory under schedule pressure while still appearing required on dashboards.</p>
+<p><strong>Forces.</strong> Balances verification (gauges) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B8</code>, <code>B9</code>, <code>B19</code>, <code>B35</code>, <code>P9</code>, <code>P16</code>, <code>P23</code>).</p>
+<p><strong>Pattern.</strong> Enforce zero bypass actors, block history rewrites, verify live branch rules against committed expectations on schedule, and require five-stage admission tied to the exact candidate digest.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Make every running check required with zero bypass actors, verified continuously against committed branch-rule expectations.</strong> Connects upstream from <code>C16</code>, <code>I14</code>, <code>B5</code>, <code>B6</code> and feeds downstream into <code>B8</code>, <code>B9</code>, <code>B19</code>, <code>B35</code>, <code>P9</code>, <code>P16</code>, <code>P23</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering, Metrology, Operations.</p>
+<h3 id="pattern-b8-prove-the-gate-can-fail-published-zthr-v1-v1-p8"><strong>Pattern B8. Prove the Gate Can Fail</strong> <em>(Published ZTHR v1: v1 P8)</em></h3>
+<p><strong>Problem.</strong> Test suites accumulate vacuous passes—mocked assertions or dead paths—that stay green forever while catching nothing.</p>
+<p><strong>Forces.</strong> Balances verification (gauges) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B11</code>, <code>P1</code>, <code>P3</code>, <code>P4</code>).</p>
+<p><strong>Pattern.</strong> Maintain a planted-defect falsification harness requiring green on clean tree and red on planted defect; invalidate proof automatically whenever the gate&rsquo;s content hash changes.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Prove every named safety gate goes red on a planted defect, pinned to the gate&rsquo;s own content hash.</strong> Connects upstream from <code>I9</code>, <code>B7</code> and feeds downstream into <code>B11</code>, <code>P1</code>, <code>P3</code>, <code>P4</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Metrology, Engineering.</p>
+<h3 id="pattern-b9-unknown-is-a-state-published-zthr-v1-v1-p9"><strong>Pattern B9. Unknown Is a State</strong> <em>(Published ZTHR v1: v1 P9)</em></h3>
+<p><strong>Problem.</strong> Two-valued tooling treats an empty scan path, skipped job, or swallowed API error as &lsquo;zero findings&rsquo; and turns green.</p>
+<p><strong>Forces.</strong> Balances verification (gauges) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B23</code>, <code>P2</code>, <code>P12</code>, <code>P16</code>).</p>
+<p><strong>Pattern.</strong> Enforce scope/coverage floors on every scanner and report unread or incomplete checks explicitly as Unknown—withholding every permission a pass would grant.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Use three-valued verdicts (pass, fail, unknown) and never convert missing, errored, or skipped evidence into pass.</strong> Connects upstream from <code>I9</code>, <code>B7</code> and feeds downstream into <code>B23</code>, <code>P2</code>, <code>P12</code>, <code>P16</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Metrology, Operations.</p>
+<h3 id="pattern-b10-ratchet-published-zthr-v1-v1-p10"><strong>Pattern B10. Ratchet</strong> <em>(Published ZTHR v1: v1 P10)</em></h3>
+<p><strong>Problem.</strong> Strict new checks either block all delivery on legacy repos or get downgraded to ignored warnings.</p>
+<p><strong>Forces.</strong> Balances verification (gauges) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B11</code>, <code>B12</code>, <code>B35</code>).</p>
+<p><strong>Pattern.</strong> Record measured floors that tighten monotonically as improvements land; classify every gate as Correctness, Freshness, or Ratchet, and audit every human floor reset.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Allow legacy debt to stay temporarily while failing any change that increases it; require audited human action to reset a floor.</strong> Connects upstream from <code>B3</code>, <code>B4</code> and feeds downstream into <code>B11</code>, <code>B12</code>, <code>B35</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering, Metrology.</p>
+<h3 id="pattern-b11-mutation-measured-tests-published-zthr-v1-v1-p11"><strong>Pattern B11. Mutation-Measured Tests</strong> <em>(Published ZTHR v1: v1 P11)</em></h3>
+<p><strong>Problem.</strong> Generative models effortlessly hit 100% line coverage with assertion-free tests that never catch logic regressions.</p>
+<p><strong>Forces.</strong> Balances verification (gauges) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P2</code>, <code>P3</code>, <code>P5</code>).</p>
+<p><strong>Pattern.</strong> Run automated mutation testing (e.g., Stryker/mutmut) with ratcheted kill scores, explicit denominators, and mandatory detection of designated critical defect classes.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Measure test strength by planting mutations and holding kill scores with ratchets—not hollow line coverage.</strong> Connects upstream from <code>B8</code>, <code>B10</code> and feeds downstream into <code>P2</code>, <code>P3</code>, <code>P5</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Engineering.</p>
+<h3 id="pattern-b12-measure-from-the-datum-published-zthr-v1-v1-p12"><strong>Pattern B12. Measure From the Datum</strong> <em>(Published ZTHR v1: v1 P12)</em></h3>
+<p><strong>Problem.</strong> Comparing each build only to the prior build lets small individually acceptable steps walk a system far off spec.</p>
+<p><strong>Forces.</strong> Balances verification (gauges) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B20</code>, <code>P2</code>, <code>P8</code>).</p>
+<p><strong>Pattern.</strong> Anchor intent, safety, latency, accessibility, and cost checks to the fixed datum revision with explicit tolerance zones; moving a datum requires governed attribution.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Measure drift from the fixed signed datum rather than from yesterday&rsquo;s build to prevent chain-dimension wander.</strong> Connects upstream from <code>I8</code>, <code>I27</code>, <code>B10</code> and feeds downstream into <code>B20</code>, <code>P2</code>, <code>P8</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Product.</p>
+<h3 id="pattern-b13-register-dont-suppress-published-zthr-v1-v1-p13"><strong>Pattern B13. Register, Don&rsquo;t Suppress</strong> <em>(Published ZTHR v1: v1 P13)</em></h3>
+<p><strong>Problem.</strong> Inline suppressions outlive their justification and silently hide returning defects years later.</p>
+<p><strong>Forces.</strong> Balances verification (gauges) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P13</code>, <code>P16</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Require every deferred finding to carry a named risk owner, remediation plan, and hard expiry; fail builds on unregistered findings AND on expired or no-longer-firing entries.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Log unfixed findings in a typed register with owner, reason, and mandatory expiry; fail builds on stale register entries.</strong> Connects upstream from Entry boundary and feeds downstream into <code>P13</code>, <code>P16</code>, <code>P24</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Legal, Operations.</p>
+<h3 id="pattern-b14-documentation-derived-from-the-system-published-zthr-v1-v1-p14"><strong>Pattern B14. Documentation Derived From the System</strong> <em>(Published ZTHR v1: v1 P14)</em></h3>
+<p><strong>Problem.</strong> At factory velocity, hand-maintained docs diverge within days and mislead operators, users, and auditors.</p>
+<p><strong>Forces.</strong> Balances verification (gauges) rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P9</code>).</p>
+<p><strong>Pattern.</strong> Check counts, required gates, and absolute claims automatically against live code/registries, fail on deleted claims, and pin prose docs to the source hashes they describe.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Extract and verify figures, counts, absolute claims, and source hashes in documentation against live reality.</strong> Connects upstream from <code>C23</code>, <code>B4</code> and feeds downstream into <code>P9</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Marketing.</p>
+<hr />
+<h2 id="7-intent-execution-b15b17"><strong>7. Intent Execution (<code>B15–B17</code>)</strong></h2>
+<h3 id="pattern-b15-walk-like-a-user-published-zthr-v1-v1-p16"><strong>Pattern B15. Walk Like a User</strong> <em>(Published ZTHR v1: v1 P16)</em></h3>
+<p><strong>Problem.</strong> CSS/test-ID selectors pass while buttons are clipped, covered, unlabelled, or unreachable to real users.</p>
+<p><strong>Forces.</strong> Balances intent execution rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B16</code>, <code>B21</code>, <code>P5</code>, <code>P6</code>).</p>
+<p><strong>Pattern.</strong> Navigate interactively from the entry screen at real device dimensions using accessible roles/names only; strip harness overlays and fail any step where DOM and rendered pixels disagree.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Execute journeys in real browsers via accessible roles/names with dual DOM + rendered-pixel verification.</strong> Connects upstream from <code>C9</code>, <code>C24</code>, <code>I12</code>, <code>I23</code> and feeds downstream into <code>B16</code>, <code>B21</code>, <code>P5</code>, <code>P6</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Engineering.</p>
+<h3 id="pattern-b16-oracles-from-the-record-published-zthr-v1-v1-p17"><strong>Pattern B16. Oracles From the Record</strong> <em>(Published ZTHR v1: v1 P17)</em></h3>
+<p><strong>Problem.</strong> Expectations hardcoded by the same session that wrote the code share its bugs and pass vacuously.</p>
+<p><strong>Forces.</strong> Balances intent execution rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B17</code>, <code>P6</code>).</p>
+<p><strong>Pattern.</strong> Authenticate as a synthetic actor, read live state from authorized records (anchored to ZTHR II event definitions), verify both sides of every hand-off, and log check/record/screen/verdict separately.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Derive expected journey values from live synthetic user records and canonical sources—never hardcoded in tests.</strong> Connects upstream from <code>I13</code>, <code>I23</code>, <code>I24</code>, <code>B15</code> and feeds downstream into <code>B17</code>, <code>P6</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Engineering.</p>
+<h3 id="pattern-b17-locked-intent-published-zthr-v1-v1-p18"><strong>Pattern B17. Locked Intent</strong> <em>(Published ZTHR v1: v1 P18)</em></h3>
+<p><strong>Problem.</strong> A generator optimizing to green will eventually pass by weakening or rewriting the test definition.</p>
+<p><strong>Forces.</strong> Balances intent execution rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P1</code>, <code>P4</code>, <code>P5</code>).</p>
+<p><strong>Pattern.</strong> Protect journey specs with hash locks and attributable tighten/loosen logs; prohibit editing application code and its governing journey in the same change and never substitute stale green runs.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Hash-lock functional journeys so a code change cannot simultaneously alter the intent gauge judging it.</strong> Connects upstream from <code>I17</code>, <code>I23</code>, <code>B16</code> and feeds downstream into <code>P1</code>, <code>P4</code>, <code>P5</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Metrology, Product.</p>
+<hr />
+<h2 id="8-independence-b18b21"><strong>8. Independence (<code>B18–B21</code>)</strong></h2>
+<h3 id="pattern-b18-the-determinism-ladder-published-zthr-v1-v1-p19"><strong>Pattern B18. The Determinism Ladder</strong> <em>(Published ZTHR v1: v1 P19)</em></h3>
+<p><strong>Problem.</strong> Defaulting to LLMs for deterministic checks injects latency, token cost, and stochastic variance where repeatability is required.</p>
+<p><strong>Forces.</strong> Balances independence rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B20</code>, <code>B27</code>, <code>P2</code>).</p>
+<p><strong>Pattern.</strong> Push every settled check down to plain deterministic code first, specialized classifiers second, and frontier models strictly for open generation or open semantic judgment backed by deterministic floors.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Use the most deterministic instrument capable of solving the problem: plain code -&gt; small classifiers -&gt; generative models last.</strong> Connects upstream from <code>I3</code> and feeds downstream into <code>B20</code>, <code>B27</code>, <code>P2</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering, Metrology.</p>
+<h3 id="pattern-b19-roles-defined-by-what-they-are-denied-published-zthr-v1-v1-p20"><strong>Pattern B19. Roles Defined by What They Are Denied</strong> <em>(Published ZTHR v1: v1 P20)</em></h3>
+<p><strong>Problem.</strong> Broadly credentialed agents use every write path they can reach regardless of polite prompt instructions.</p>
+<p><strong>Forces.</strong> Balances independence rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B25</code>, <code>B29</code>, <code>B35</code>, <code>P1</code>).</p>
+<p><strong>Pattern.</strong> Define Author, Checker, Unaided Reviewer, Triage, Runtime Responder, Judge, and Boundary Screen strictly by withheld credentials and absent endpoints so no role can certify itself.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Enforce each agent and human role through structural capability denials—never prompt instructions.</strong> Connects upstream from <code>C8</code>, <code>B5</code>, <code>B6</code>, <code>B7</code> and feeds downstream into <code>B25</code>, <code>B29</code>, <code>B35</code>, <code>P1</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering, Metrology, Operations.</p>
+<h3 id="pattern-b20-multi-family-review-published-zthr-v1-v1-p21"><strong>Pattern B20. Multi-Family Review</strong> <em>(Published ZTHR v1: v1 P21)</em></h3>
+<p><strong>Problem.</strong> A single model family reviewing its own output creates an echo chamber that shares training blind spots and falls for persuasive narratives.</p>
+<p><strong>Forces.</strong> Balances independence rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B21</code>, <code>P2</code>, <code>P21</code>).</p>
+<p><strong>Pattern.</strong> Require three independent model families before commit (context-aided breaker, unaided diff-only reviewer, independent code checker) plus an optional fourth post-merge, pinned to base branch.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Review every change across independent model families—separating context-aided, unaided diff-only, and post-merge checks.</strong> Connects upstream from <code>I2</code>, <code>B12</code>, <code>B18</code> and feeds downstream into <code>B21</code>, <code>P2</code>, <code>P21</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Engineering.</p>
+<h3 id="pattern-b21-diversity-of-representation-published-zthr-v1-v1-p22"><strong>Pattern B21. Diversity of Representation</strong> <em>(Published ZTHR v1: v1 P22)</em></h3>
+<p><strong>Problem.</strong> Multiple models reading only source code still share blind spots that vanish when inspecting runtime artifacts.</p>
+<p><strong>Forces.</strong> Balances independence rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P5</code>, <code>P6</code>, <code>P12</code>).</p>
+<p><strong>Pattern.</strong> Compose controls reading orthogonal surfaces—AST/source, live DB permissions, compiled client bundle, rendered screen pixels, and live HTTP responses—so no shared source blind spot survives.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Verify different physical representations of the system: source, database grants, built bundle, rendered pixels, and live service.</strong> Connects upstream from <code>B15</code>, <code>B20</code> and feeds downstream into <code>P5</code>, <code>P6</code>, <code>P12</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Metrology, Engineering.</p>
+<hr />
+<h2 id="9-autonomous-floor-control-b22b26"><strong>9. Autonomous Floor Control (<code>B22–B26</code>)</strong></h2>
+<h3 id="pattern-b22-the-persistent-operator-published-zthr-v1-v1-p24"><strong>Pattern B22. The Persistent Operator</strong> <em>(Published ZTHR v1: v1 P24)</em></h3>
+<p><strong>Problem.</strong> Concurrent AI sessions end while PRs collide, dropped checks stall, and green merges sit unpressed—recreating human babysitting queues.</p>
+<p><strong>Forces.</strong> Balances autonomous floor control rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B23</code>, <code>B24</code>, <code>B25</code>, <code>P10</code>, <code>P15</code>).</p>
+<p><strong>Pattern.</strong> Run a persistent cycle operator that classifies every open change into closed states and acts under one rule: act unless destructive, affecting an external audience, or wide in blast radius.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Assign unfinished pipeline work to a fixed-cycle autonomous operator governed by one written rule.</strong> Connects upstream from Entry boundary and feeds downstream into <code>B23</code>, <code>B24</code>, <code>B25</code>, <code>P10</code>, <code>P15</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Operations, Engineering.</p>
+<h3 id="pattern-b23-a-dispatch-is-not-a-result-published-zthr-v1-v1-p25"><strong>Pattern B23. A Dispatch Is Not a Result</strong> <em>(Published ZTHR v1: v1 P25)</em></h3>
+<p><strong>Problem.</strong> Automation marking &lsquo;done&rsquo; on command dispatch hides silent failures and duplicates side effects on retry.</p>
+<p><strong>Forces.</strong> Balances autonomous floor control rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B24</code>, <code>P12</code>).</p>
+<p><strong>Pattern.</strong> Use single conditional claims to prevent cycle overlap, mark interrupted actions outcome-unknown, and confirm real state on a subsequent read cycle under Symmetric Zero Trust.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Record dispatched actions as accepted, read real outcomes on a later cycle, and never retry an ambiguous write blind.</strong> Connects upstream from <code>B9</code>, <code>B22</code> and feeds downstream into <code>B24</code>, <code>P12</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Operations, Engineering.</p>
+<h3 id="pattern-b24-leases-published-zthr-v1-v1-p26"><strong>Pattern B24. Leases</strong> <em>(Published ZTHR v1: v1 P26)</em></h3>
+<p><strong>Problem.</strong> Autonomous sessions and background operators overwrite each other&rsquo;s branches and fight over the same work items.</p>
+<p><strong>Forces.</strong> Balances autonomous floor control rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B25</code>, <code>B26</code>).</p>
+<p><strong>Pattern.</strong> Require active heartbeat-backed leases to mutate a branch or work item; expire abandoned leases cleanly so stalled work returns to the operator without manual cleanup.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Coordinate concurrent coding sessions and the persistent operator with heartbeat-backed, auto-expiring leases.</strong> Connects upstream from <code>B22</code>, <code>B23</code> and feeds downstream into <code>B25</code>, <code>B26</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Operations, Engineering.</p>
+<h3 id="pattern-b25-bounded-by-structure-published-zthr-v1-v1-p27"><strong>Pattern B25. Bounded by Structure</strong> <em>(Published ZTHR v1: v1 P27)</em></h3>
+<p><strong>Problem.</strong> An operator with broad write tokens whose restraint depends on prompt logic is one bug away from fleet-wide damage.</p>
+<p><strong>Forces.</strong> Balances autonomous floor control rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B35</code>, <code>P13</code>, <code>P14</code>).</p>
+<p><strong>Pattern.</strong> Scope operator tokens strictly to declared non-destructive actions on registered repositories; any action requiring human authorization lacks the structural permission to execute unattended.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Enforce every operator limit through credentials, branch rules, and target registries—never trusting operator judgment.</strong> Connects upstream from <code>B19</code>, <code>B22</code>, <code>B24</code> and feeds downstream into <code>B35</code>, <code>P13</code>, <code>P14</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Operations, Metrology.</p>
+<h3 id="pattern-b26-stuck-state-convergence-zero-fatigue-exhaustiveness"><strong>Pattern B26. Stuck-State Convergence &amp; Zero-Fatigue Exhaustiveness</strong></h3>
+<p><strong>Problem.</strong> Arbitrary low retry caps waste AI endurance, while blind infinite loops burn compute against impossible specs or broken gauges.</p>
+<p><strong>Forces.</strong> Balances autonomous floor control rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P3</code>, <code>P4</code>, <code>P20</code>).</p>
+<p><strong>Pattern.</strong> Do not shrink check counts to spare human nerves; allow generators to iterate as long as distance to the datum decreases, halting on repeated identical failure fingerprints (or token circuit breaker) to route to Metrology or Product Engineering.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Let generators iterate exhaustively against full check suites without human impatience, halting only on stuck-state contradiction.</strong> Connects upstream from <code>I28</code>, <code>B24</code> and feeds downstream into <code>P3</code>, <code>P4</code>, <code>P20</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Metrology.</p>
+<hr />
+<h2 id="10-runtime-environment-b27b32"><strong>10. Runtime &amp; Environment (<code>B27–B32</code>)</strong></h2>
+<h3 id="pattern-b27-the-deterministic-sandwich-published-zthr-v1-v1-p28"><strong>Pattern B27. The Deterministic Sandwich</strong> <em>(Published ZTHR v1: v1 P28)</em></h3>
+<p><strong>Problem.</strong> A model checking another model fails together on correlated blind spots and degrades completely during model outages.</p>
+<p><strong>Forces.</strong> Balances runtime &amp; environment rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B30</code>, <code>B31</code>, <code>B33</code>, <code>P2</code>, <code>P17</code>).</p>
+<p><strong>Pattern.</strong> Wrap runtime models in six layers: deterministic inbound screen, PII scrub, scoped responder model, deterministic claim guard, deterministic record field verifier, and independent enumerated judge.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Surround every runtime AI model with deterministic inbound/outbound layers so no model is ever the safety floor.</strong> Connects upstream from <code>C17</code>, <code>C19</code>, <code>B18</code> and feeds downstream into <code>B30</code>, <code>B31</code>, <code>B33</code>, <code>P2</code>, <code>P17</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Metrology.</p>
+<h3 id="pattern-b28-refuse-to-start-misconfigured-published-zthr-v1-v1-p29"><strong>Pattern B28. Refuse to Start Misconfigured</strong> <em>(Published ZTHR v1: v1 P29)</em></h3>
+<p><strong>Problem.</strong> Services that log warnings and fall back to defaults silently lose safety controls in production.</p>
+<p><strong>Forces.</strong> Balances runtime &amp; environment rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B29</code>, <code>P12</code>, <code>P22</code>).</p>
+<p><strong>Pattern.</strong> Run a startup guard checking resolved runtime reality (identity, approved model boundary, tamper-evident audit sink, migrations, origin allowlist); refuse all requests on any missing guard.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Fail service startup closed unless every safety, identity, audit, migration, and model-boundary invariant resolves live.</strong> Connects upstream from <code>I14</code> and feeds downstream into <code>B29</code>, <code>P12</code>, <code>P22</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering, Operations.</p>
+<h3 id="pattern-b29-authorization-by-absence-published-zthr-v1-v1-p30"><strong>Pattern B29. Authorization by Absence</strong> <em>(Published ZTHR v1: v1 P30)</em></h3>
+<p><strong>Problem.</strong> Permission checks are code that can fail, and persuasive model outputs can talk past logic-only guards.</p>
+<p><strong>Forces.</strong> Balances runtime &amp; environment rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B35</code>, <code>P12</code>).</p>
+<p><strong>Pattern.</strong> Omit forbidden routes from public surfaces, withhold update/delete DB grants on audit and truth tables, split public/data/admin services, and enforce row-level isolation in the database.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Prevent forbidden actions by not mounting the route and not granting the privilege rather than relying on code checks.</strong> Connects upstream from <code>C21</code>, <code>I15</code>, <code>B19</code>, <code>B28</code> and feeds downstream into <code>B35</code>, <code>P12</code>. Adoption stage: <strong>Stage 1</strong> · Primary roles: Engineering, Operations, Legal.</p>
+<h3 id="pattern-b30-fail-closed-keep-serving-the-user-published-zthr-v1-v1-p31"><strong>Pattern B30. Fail Closed, Keep Serving the User</strong> <em>(Published ZTHR v1: v1 P31)</em></h3>
+<p><strong>Problem.</strong> Failing closed without a graceful hand-off abandons users, while tuning only for convenience erodes safety.</p>
+<p><strong>Forces.</strong> Balances runtime &amp; environment rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P8</code>, <code>P22</code>).</p>
+<p><strong>Pattern.</strong> Send any layer block, timeout, or unparseable judge output to a funded human queue (C20) while immediately giving the user an honest deferral; type and deterministically authorize every runtime action.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Route blocked or uncertain runtime cases to a durable human queue with an honest user deferral, tracking usefulness alongside safety.</strong> Connects upstream from <code>C17</code>, <code>C19</code>, <code>C20</code>, <code>B27</code> and feeds downstream into <code>P8</code>, <code>P22</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Product, Operations, Engineering.</p>
+<h3 id="pattern-b31-held-out-means-held-out-published-zthr-v1-v1-p32"><strong>Pattern B31. Held Out Means Held Out</strong> <em>(Published ZTHR v1: v1 P32)</em></h3>
+<p><strong>Problem.</strong> Generators and engineers iterating against visible test sets memorize the evaluation instead of generalizing.</p>
+<p><strong>Forces.</strong> Balances runtime &amp; environment rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P1</code>, <code>P2</code>, <code>P17</code>).</p>
+<p><strong>Pattern.</strong> Store held-out corpora under isolated read-only measurement identities pinned by hash, report aggregate scores only, audit access, and retire cases upon inspection or rule addition.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Seal unseen evaluation sets behind dedicated measurement identities and retire any case the moment a rule matches it.</strong> Connects upstream from <code>B27</code> and feeds downstream into <code>P1</code>, <code>P2</code>, <code>P17</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Metrology.</p>
+<h3 id="pattern-b32-twin-what-you-dont-own-published-zthr-v1-v1-p33"><strong>Pattern B32. Twin What You Don&rsquo;t Own</strong> <em>(Published ZTHR v1: v1 P33)</em></h3>
+<p><strong>Problem.</strong> Testing live partners is slow, costly, and unsafe for outages; author-written mocks simply agree with author bugs.</p>
+<p><strong>Forces.</strong> Balances runtime &amp; environment rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P1</code>, <code>P5</code>, <code>P17</code>, <code>P21</code>).</p>
+<p><strong>Pattern.</strong> Probe real services to capture quirks and failure modes, fit catalog-hosted twins to measured points, run full journeys/outages against twins, and fail the twin whenever live drift exceeds tolerance.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Build behavioral twins of external dependencies calibrated to live as-built measurements, not nominal API docs.</strong> Connects upstream from <code>C15</code>, <code>C17</code>, <code>I25</code> and feeds downstream into <code>P1</code>, <code>P5</code>, <code>P17</code>, <code>P21</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Metrology, Engineering.</p>
+<hr />
+<h2 id="11-plant-security-b33b35"><strong>11. Plant Security (<code>B33–B35</code>)</strong></h2>
+<h3 id="pattern-b33-inbound-signal-quarantine"><strong>Pattern B33. Inbound Signal Quarantine</strong></h3>
+<p><strong>Problem.</strong> Closing field-escape loops feeds untrusted external text directly upstream, creating indirect prompt-injection vectors into the factory floor.</p>
+<p><strong>Forces.</strong> Balances plant security rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B34</code>, <code>P8</code>).</p>
+<p><strong>Pattern.</strong> Strip executable instructions, sanitize payloads through deterministic parsers, bind triage agents to read-only classification schemas, and require human or deterministic validation before untrusted input creates build candidates.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Quarantine untrusted external text (bug reports, support tickets, legacy docs) before it enters autonomous capture or triage loops.</strong> Connects upstream from <code>B27</code> and feeds downstream into <code>B34</code>, <code>P8</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Operations, Metrology.</p>
+<h3 id="pattern-b34-signed-catalog-build-provenance"><strong>Pattern B34. Signed Catalog &amp; Build Provenance</strong></h3>
+<p><strong>Problem.</strong> An autonomous factory with fleet-wide catalog authority is a high-value supply-chain target where one poisoned block hits every app.</p>
+<p><strong>Forces.</strong> Balances plant security rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>B35</code>, <code>P9</code>, <code>P15</code>).</p>
+<p><strong>Pattern.</strong> Enforce SLSA-grade cryptographic provenance and verified signatures on every foundation release, catalog block, inbound dependency lock, and gauge; reject unsigned artifacts before FAT or shipping.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Cryptographically sign every catalog part, foundation release, gauge revision, and build artifact from commit to container.</strong> Connects upstream from <code>C16</code>, <code>B2</code>, <code>B3</code>, <code>B33</code> and feeds downstream into <code>B35</code>, <code>P9</code>, <code>P15</code>. Adoption stage: <strong>Stage 2</strong> · Primary roles: Engineering, Operations.</p>
+<h3 id="pattern-b35-multi-party-control-plane-quorum"><strong>Pattern B35. Multi-Party Control-Plane Quorum</strong></h3>
+<p><strong>Problem.</strong> A single compromised credential or rogue admin modifying admission rules or falsification harnesses collapses Symmetric Zero Trust fleet-wide.</p>
+<p><strong>Forces.</strong> Balances plant security rigor against delivery speed; skipping this boundary looks cheaper on day one and compounds silently across downstream builds (<code>P1</code>, <code>P16</code>, <code>P23</code>, <code>P24</code>).</p>
+<p><strong>Pattern.</strong> Enforce independent multi-party human quorum (hardware-backed where regulated) on all control-plane mutations, logged to immutable audit storage and audited continuously.</p>
+<p><strong>Consequences.</strong> Enforces <strong>Require dual human authorization outside the agent plane for any change to branch rules, Metrology harnesses, or foundation roots.</strong> Connects upstream from <code>B7</code>, <code>B10</code>, <code>B19</code>, <code>B25</code>, <code>B29</code>, <code>B34</code> and feeds downstream into <code>P1</code>, <code>P16</code>, <code>P23</code>, <code>P24</code>. Adoption stage: <strong>Stage 3</strong> · Primary roles: Executive, Metrology, Operations.</p>
+<hr />
+<h2 id="12-authority-boundaries-and-structural-denial"><strong>12. Authority, boundaries, and structural denial</strong></h2>
+<p>Structural denial (<code>B19</code>, <code>B29</code>, <code>B35</code>) and multi-party quorum.</p>
+<hr />
+<h2 id="13-closed-loops-and-system-dynamics"><strong>13. Closed loops and system dynamics</strong></h2>
+<p>Drives <strong>Loop 1</strong> (<code>B7</code>, <code>B17</code>, <code>B26</code>), <strong>Loop 2</strong>, <strong>Loop 4</strong>, <strong>Loop 6</strong> (<code>B10</code>, <code>B13</code>), and <strong>Loop 8</strong> (<code>B34</code>, <code>B35</code>).</p>
+<hr />
+<h2 id="14-following-the-455-receipt-anchor-thread-through-zthr-iii"><strong>14. Following the 4:55 receipt anchor thread through ZTHR-III</strong></h2>
+<p>Builder uses <code>B1</code>, <code>B5</code>, <code>B34</code>, <code>B32</code>, <code>B16</code>, <code>B26</code>, <code>B11</code>, <code>B20</code>, <code>B15</code>, <code>B17</code> across <strong>SEAM-3</strong>.</p>
+<hr />
+<h2 id="15-what-changes-for-people"><strong>15. What changes for people</strong></h2>
+<p>Engineers build governed foundations (<code>B1</code>), qualified blocks (<code>B2</code>, <code>B3</code>), twins (<code>B32</code>), and security boundaries (<code>B27–B35</code>).</p>
+<hr />
+<h2 id="16-adopting-zthr-iii-in-four-stages"><strong>16. Adopting ZTHR-III in four stages</strong></h2>
+<p>Stages 1–4 across <code>B1–B35</code>.</p>
+<hr />
+<h2 id="17-how-to-evaluate-it-unified-series-scorecard"><strong>17. How to evaluate it — unified series scorecard</strong></h2>
+<p>All four ZTHR volumes report against one shared six-metric executive scorecard so reuse economics, unit meters, intent completion, and recall latency stay comparable across the entire enterprise:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">ID</th>
+<th style="text-align: left;">Shared Series Metric</th>
+<th style="text-align: left;">What It Tests</th>
+<th style="text-align: left;">Governing Patterns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><code>M1</code></td>
+<td style="text-align: left;"><strong>Live Intent Completion Rate</strong></td>
+<td style="text-align: left;">Are real users completing the jobs the software was bred to do?</td>
+<td style="text-align: left;"><code>C1</code>, <code>I12</code>, <code>P6</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M2</code></td>
+<td style="text-align: left;"><strong>Cost per Recurring vs. Novel Obligation</strong></td>
+<td style="text-align: left;">Is horizontal breeding-line reuse driving recurring obligation cost down?</td>
+<td style="text-align: left;"><code>C2</code>, <code>C7</code>, <code>B2</code>, <code>P15</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M3</code></td>
+<td style="text-align: left;"><strong>Metered Unit Cost-to-Serve &amp; Plant P&amp;L Ratio</strong></td>
+<td style="text-align: left;">Are runtime, tokens, verification burn, and Plant P&amp;L inside tolerance?</td>
+<td style="text-align: left;"><code>C4</code>, <code>C7</code>, <code>C13</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M4</code></td>
+<td style="text-align: left;"><strong>Irreducible Exception Minutes / 1,000 Jobs</strong></td>
+<td style="text-align: left;">Are we training out routine support while funding real human judgment desks?</td>
+<td style="text-align: left;"><code>C18</code>, <code>C20</code>, <code>B30</code>, <code>P8</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M5</code></td>
+<td style="text-align: left;"><strong>Escaped Defect Rate &amp; Unplugged-Logic Rejections</strong></td>
+<td style="text-align: left;">Are FAT/SAT/Metrology catching defects before users ever touch them?</td>
+<td style="text-align: left;"><code>B8</code>, <code>B11</code>, <code>P5</code>, <code>P6</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>M6</code></td>
+<td style="text-align: left;"><strong>Metrology Recall &amp; Service Bulletin Closure Latency</strong></td>
+<td style="text-align: left;">How fast do gauge recalls and security/catalog fixes reach live Serving across the fleet?</td>
+<td style="text-align: left;"><code>P3</code>, <code>P4</code>, <code>P15</code>, <code>P16</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Clean-Room Public Reference Discipline:</strong> Zero proprietary employer code or specs.</p>
+<hr />
+<h2 id="18-lineage"><strong>18. Lineage</strong></h2>
+<p>Interchangeable-parts manufacturing, NIST SP 800-207, mutation testing, SLSA provenance.</p>
+<hr />
+<h2 id="19-what-this-language-does-not-claim"><strong>19. What this language does not claim</strong></h2>
+<p>Not that FAT bench verification equals live installed proof (<code>P5</code>, <code>P6</code>, <code>P7</code>).</p>
+<hr />
+<h2 id="20-anticipated-objections-and-open-questions"><strong>20. Anticipated objections and open questions</strong></h2>
+<p>v1 P15 -&gt; ZTHR II; v1 P23 -&gt; ZTHR IV; off-peak DeepSeek + <code>B26</code> circuit breakers bound compute.</p>
+<hr />
+<h2 id="21-conclusion"><strong>21. Conclusion</strong></h2>
+<p>Passing <strong>SEAM-3</strong> hands the candidate to <strong>ZTHR IV (<em>Shipped Is Not Done</em>)</strong>.</p>
+<hr />
+<h2 id="appendix-a-canonical-pattern-index-b1b35"><strong>Appendix A. Canonical pattern index (<code>B1–B35</code>)</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">ID</th>
+<th style="text-align: left;">Pattern</th>
+<th style="text-align: left;">Family</th>
+<th style="text-align: center;">Stage</th>
+<th style="text-align: left;">In one line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>B1</code></td>
+<td style="text-align: left;">Governed Foundation</td>
+<td style="text-align: left;">Construction (Jigs)</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Start every application on a versioned shared foundation carrying identity, authorization, audit, deploy, and required checks.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B2</code></td>
+<td style="text-align: left;">Parts Catalog with Purpose Notes</td>
+<td style="text-align: left;">Construction (Jigs)</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Assemble from qualified catalog parts carrying purpose notes, dependency/conflict planning, tests, and structural companion controls.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B3</code></td>
+<td style="text-align: left;">Test the Part Where It Lives</td>
+<td style="text-align: left;">Construction (Jigs)</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Test every catalog part inside a freshly assembled realistic consumer application, not in catalog isolation.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B4</code></td>
+<td style="text-align: left;">Single Source, Generated Mirrors</td>
+<td style="text-align: left;">Construction (Jigs)</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Keep one hand-authored source per fact; generate every mirror, index, brief, and doc with content-hash freshness gates.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B5</code></td>
+<td style="text-align: left;">Describe, Never Write</td>
+<td style="text-align: left;">Construction (Jigs)</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Factory interfaces return structured installation plans; only the session&rsquo;s own admitted change writes into repositories.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B6</code></td>
+<td style="text-align: left;">Authorship Tiers by Consequence</td>
+<td style="text-align: left;">Construction (Jigs)</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Dial generator authorship down as consequence rises: Code Under Fixtures -&gt; Code Inside Parts -&gt; Assembly Only -&gt; Config Only.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B7</code></td>
+<td style="text-align: left;">Zero-Bypass Admission</td>
+<td style="text-align: left;">Verification (Gauges)</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Make every running check required with zero bypass actors, verified continuously against committed branch-rule expectations.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B8</code></td>
+<td style="text-align: left;">Prove the Gate Can Fail</td>
+<td style="text-align: left;">Verification (Gauges)</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Prove every named safety gate goes red on a planted defect, pinned to the gate&rsquo;s own content hash.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B9</code></td>
+<td style="text-align: left;">Unknown Is a State</td>
+<td style="text-align: left;">Verification (Gauges)</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Use three-valued verdicts (pass, fail, unknown) and never convert missing, errored, or skipped evidence into pass.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B10</code></td>
+<td style="text-align: left;">Ratchet</td>
+<td style="text-align: left;">Verification (Gauges)</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Allow legacy debt to stay temporarily while failing any change that increases it; require audited human action to reset a floor.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B11</code></td>
+<td style="text-align: left;">Mutation-Measured Tests</td>
+<td style="text-align: left;">Verification (Gauges)</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Measure test strength by planting mutations and holding kill scores with ratchets—not hollow line coverage.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B12</code></td>
+<td style="text-align: left;">Measure From the Datum</td>
+<td style="text-align: left;">Verification (Gauges)</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Measure drift from the fixed signed datum rather than from yesterday&rsquo;s build to prevent chain-dimension wander.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B13</code></td>
+<td style="text-align: left;">Register, Don&rsquo;t Suppress</td>
+<td style="text-align: left;">Verification (Gauges)</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Log unfixed findings in a typed register with owner, reason, and mandatory expiry; fail builds on stale register entries.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B14</code></td>
+<td style="text-align: left;">Documentation Derived From the System</td>
+<td style="text-align: left;">Verification (Gauges)</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Extract and verify figures, counts, absolute claims, and source hashes in documentation against live reality.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B15</code></td>
+<td style="text-align: left;">Walk Like a User</td>
+<td style="text-align: left;">Intent Execution</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Execute journeys in real browsers via accessible roles/names with dual DOM + rendered-pixel verification.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B16</code></td>
+<td style="text-align: left;">Oracles From the Record</td>
+<td style="text-align: left;">Intent Execution</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Derive expected journey values from live synthetic user records and canonical sources—never hardcoded in tests.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B17</code></td>
+<td style="text-align: left;">Locked Intent</td>
+<td style="text-align: left;">Intent Execution</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Hash-lock functional journeys so a code change cannot simultaneously alter the intent gauge judging it.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B18</code></td>
+<td style="text-align: left;">The Determinism Ladder</td>
+<td style="text-align: left;">Independence</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Use the most deterministic instrument capable of solving the problem: plain code -&gt; small classifiers -&gt; generative models last.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B19</code></td>
+<td style="text-align: left;">Roles Defined by What They Are Denied</td>
+<td style="text-align: left;">Independence</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Enforce each agent and human role through structural capability denials—never prompt instructions.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B20</code></td>
+<td style="text-align: left;">Multi-Family Review</td>
+<td style="text-align: left;">Independence</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Review every change across independent model families—separating context-aided, unaided diff-only, and post-merge checks.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B21</code></td>
+<td style="text-align: left;">Diversity of Representation</td>
+<td style="text-align: left;">Independence</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Verify different physical representations of the system: source, database grants, built bundle, rendered pixels, and live service.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B22</code></td>
+<td style="text-align: left;">The Persistent Operator</td>
+<td style="text-align: left;">Autonomous Floor Control</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Assign unfinished pipeline work to a fixed-cycle autonomous operator governed by one written rule.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B23</code></td>
+<td style="text-align: left;">A Dispatch Is Not a Result</td>
+<td style="text-align: left;">Autonomous Floor Control</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Record dispatched actions as accepted, read real outcomes on a later cycle, and never retry an ambiguous write blind.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B24</code></td>
+<td style="text-align: left;">Leases</td>
+<td style="text-align: left;">Autonomous Floor Control</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Coordinate concurrent coding sessions and the persistent operator with heartbeat-backed, auto-expiring leases.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B25</code></td>
+<td style="text-align: left;">Bounded by Structure</td>
+<td style="text-align: left;">Autonomous Floor Control</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Enforce every operator limit through credentials, branch rules, and target registries—never trusting operator judgment.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B26</code></td>
+<td style="text-align: left;">Stuck-State Convergence &amp; Zero-Fatigue Exhaustiveness</td>
+<td style="text-align: left;">Autonomous Floor Control</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Let generators iterate exhaustively against full check suites without human impatience, halting only on stuck-state contradiction.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B27</code></td>
+<td style="text-align: left;">The Deterministic Sandwich</td>
+<td style="text-align: left;">Runtime &amp; Environment</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Surround every runtime AI model with deterministic inbound/outbound layers so no model is ever the safety floor.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B28</code></td>
+<td style="text-align: left;">Refuse to Start Misconfigured</td>
+<td style="text-align: left;">Runtime &amp; Environment</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Fail service startup closed unless every safety, identity, audit, migration, and model-boundary invariant resolves live.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B29</code></td>
+<td style="text-align: left;">Authorization by Absence</td>
+<td style="text-align: left;">Runtime &amp; Environment</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">Prevent forbidden actions by not mounting the route and not granting the privilege rather than relying on code checks.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B30</code></td>
+<td style="text-align: left;">Fail Closed, Keep Serving the User</td>
+<td style="text-align: left;">Runtime &amp; Environment</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Route blocked or uncertain runtime cases to a durable human queue with an honest user deferral, tracking usefulness alongside safety.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B31</code></td>
+<td style="text-align: left;">Held Out Means Held Out</td>
+<td style="text-align: left;">Runtime &amp; Environment</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Seal unseen evaluation sets behind dedicated measurement identities and retire any case the moment a rule matches it.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B32</code></td>
+<td style="text-align: left;">Twin What You Don&rsquo;t Own</td>
+<td style="text-align: left;">Runtime &amp; Environment</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Build behavioral twins of external dependencies calibrated to live as-built measurements, not nominal API docs.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B33</code></td>
+<td style="text-align: left;">Inbound Signal Quarantine</td>
+<td style="text-align: left;">Plant Security</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Quarantine untrusted external text (bug reports, support tickets, legacy docs) before it enters autonomous capture or triage loops.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B34</code></td>
+<td style="text-align: left;">Signed Catalog &amp; Build Provenance</td>
+<td style="text-align: left;">Plant Security</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: left;">Cryptographically sign every catalog part, foundation release, gauge revision, and build artifact from commit to container.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>B35</code></td>
+<td style="text-align: left;">Multi-Party Control-Plane Quorum</td>
+<td style="text-align: left;">Plant Security</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: left;">Require dual human authorization outside the agent plane for any change to branch rules, Metrology harnesses, or foundation roots.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="appendix-b-glossary-terms-anchored-in-zthr-iii"><strong>Appendix B. Glossary terms anchored in ZTHR-III</strong></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Term</th>
+<th style="text-align: center;">Volume</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Deterministic Sandwich</strong></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Six-layer runtime architecture surrounding AI models with deterministic inbound screens, PII scrubbing, claim guards, record field verifiers, and an independent enumerated judge (B27).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Fixture Inversion</strong></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Moving repeatable quality out of the author&rsquo;s skill into governed jigs, falsification-proven gauges, and locked journeys so generators iterate to compliance.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Symmetric Zero Trust (SZT)</strong></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">No author, reviewer, runtime model, operator, check, or report gains authority by asserting success; claims count only on evidence the claimant does not control.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Zero-Fatigue Exhaustiveness</strong></td>
+<td style="text-align: center;">ZTHR-III</td>
+<td style="text-align: left;">Machines suffer no working-memory overload or gate resentment; check suites stay uncompromised and iterate until convergence or stuck-state contradiction (B26).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><em>Generated from <code>registry/ecosystem.json</code> (<code>ZTHR-QMS-2.0</code>, SHA-256: <code>01d2add0b8c00e5a609ed28864959257bc34003856c3a8b632bd4b7bf0aea27f</code>) under Pattern <code>B4</code> (Single Source, Generated Mirrors).</em></p>
+      <nav class="paper-footer" aria-label="Paper navigation">
+        <a href="/papers/zthr-ii">&larr; Paper II · Intent as the Datum</a>
+        <a href="/papers/zthr-iv">Paper IV · Shipped Is Not Done &rarr;</a>
+      </nav>
+    </article>
+  </main>
+
+  <script src="/papers/manuscript.js" defer></script>
+</body>
+</html>
