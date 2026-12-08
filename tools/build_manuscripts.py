@@ -85,11 +85,14 @@ def render_page(idx: int) -> None:
     )
     body_html, toc = add_heading_ids_and_toc(body_html)
 
-    tabs_html = "\n".join(
-        f'      <a class="paper-tab" href="/papers/{p["slug"]}"'
-        + (' aria-current="page"' if p["slug"] == paper["slug"] else "")
-        + f'>{html.escape(p["tab"])}</a>'
-        for p in PAPERS
+    tabs_html = (
+        '      <a class="paper-tab" href="/papers/">14 Station PDFs</a>\n'
+        + "\n".join(
+            f'      <a class="paper-tab" href="/papers/{p["slug"]}"'
+            + (' aria-current="page"' if p["slug"] == paper["slug"] else "")
+            + f'>{html.escape(p["tab"])}</a>'
+            for p in PAPERS
+        )
     )
 
     toc_items = "\n".join(
