@@ -2,7 +2,7 @@
   "connect": {
     "identity": "password"
   },
-  "compliance": [],
+  "compliance": ["soc2"],
   "usage": "counts",
   "feedback": "everywhere"
 }

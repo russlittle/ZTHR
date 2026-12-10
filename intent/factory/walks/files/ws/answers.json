@@ -3,9 +3,13 @@
   "pair:achieved:P4": { "pick": "nine in ten people" },
   "pair:achieved:P5": { "pick": "every one" },
   "pair:confirm:irreversible.i1": { "pick": "the person it happens to" },
-  "pair:never:P11": { "other": "reshare a file or folder with more permissions than they themselves hold, or access another user's private tree without an active grant" },
-  "pair:never:P13": { "other": "read another user's private file contents without an explicit support/legal audit trail, or silently disable a user's recovery key" },
-  "pair:never:outside-service.o": { "other": "bypass per-user quota checks, alter file checksums silently, or retain orphaned object blobs after deletion" },
+  "pair:never:P11": { "other": "reshare a file or folder with more permissions than they themselves hold, or access another user's private tree or compartment without an active grant" },
+  "pair:never:P13": { "other": "read another user's private file contents or No-Access locked files without an explicit audit trail, or silently disable a user's recovery key" },
+  "pair:never:outside-service.o": { "other": "bypass per-user quota checks, alter file checksums silently, retain orphaned object blobs after deletion, or send unrequested external link-preview calls" },
   "pair:does:staff-view.o": { "pick": "staff who see this information see what they need for their part, and act on it" },
-  "pair:does:outside-service.o": { "pick": "the outside service and its owner see what they need for their part, and act on it" }
+  "pair:does:outside-service.o": { "pick": "the outside service and its owner see what they need for their part, and act on it" },
+  "pair:needs:a-way-to-reach-each-person-and-their-consent-to": { "other": "Resolved in published build: toggleable User Agreement Gate (FILES_AGREEMENT_REQUIRED) for versioned terms consent, plus HMAC-SHA256 signed flow event webhooks (FILES_WEBHOOK_URL) and in-app activity feed." },
+  "pair:needs:quiet-hours-and-each-person-s-time-zone": { "other": "Not applicable to file sync/WebDAV; notifications are webhook/event-driven without unsolicited user messaging." },
+  "pair:needs:which-staff-and-which-people-each-may-see": { "other": "Resolved in published build: Administrators (⚙ Admin at /apps/files/admin + FILES_EXTRA_ADMINS) manage accounts, quotas, and roles; delegated Group Admins (/apps/files/groups) manage group membership; Shared-Drive Compartments and No-Access locks isolate sensitive trees." },
+  "pair:needs:access-to-the-outside-service-under-its-own-cred": { "other": "Resolved in published build: Google Cloud Storage bucket access via Cloud Run service-account IAM (FILES_GCS_BUCKET), signed webhooks via FILES_WEBHOOK_SECRET, and GA4 measurement tag G-12ENZ47TSG + /stats.json." }
 }

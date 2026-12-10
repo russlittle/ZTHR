@@ -107,9 +107,12 @@ body[data-tab=sheet].rail-collapsed .rail-expand-bar { display: none; }
 .model-opt:hover { border-color: var(--blue); }
 .model-opt.is-target { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 5%, var(--sheet)); }
 .model-opt.is-done { border-color: color-mix(in srgb, var(--done) 45%, var(--rule)); }
+.model-opt.is-disabled { opacity: 0.55; cursor: not-allowed; }
+.model-opt.is-disabled:hover { border-color: var(--rule); }
 .model-opt input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--done); flex: none; margin: 0; }
 .model-opt .m-name { font-weight: 600; }
 .model-opt .rec-badge { margin-left: auto; font: 600 11px/1.2 var(--letter); color: var(--blue); }
+.model-opt .key-badge { margin-left: auto; font: 500 11px/1.2 var(--letter); color: var(--muted); }
 .model-opt .done-badge { margin-left: auto; font: 600 11px/1.2 var(--letter); color: var(--done); }
 .model-opt .m-rm { margin-left: 6px; padding: 0 4px; font-size: 12px; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: none; }
 .model-opt .m-rm:hover { text-decoration: underline; color: var(--ink); }
@@ -740,6 +743,7 @@ body[data-dept=engineering] #words-box, body[data-dept=engineering] #readings-bo
       <div class="panel-h"><h2 id="h-read"><span class="proc" data-step="2">2</span>Readings <span class="opt-tag" id="readings-opt-tag">Optional</span></h2><span class="words-meta" id="readings-meta" style="margin-left:auto;"></span><button class="info-icon" id="readings-help-btn" type="button" aria-label="What does Readings do?" title="What does Readings do?">i</button></div>
       <p class="lede" id="readings-lede">Your words are already parsed by built-in rules. Add external model readings only if you want extra cross-checking (2+ min, 3 recommended per Pattern B20).</p>
       <div class="row" style="margin-bottom:8px;">
+        <button class="btn primary" id="read-deepseek" type="button">Read with DeepSeek</button>
         <button class="btn primary" id="read-claude" type="button" hidden>Read with Claude</button>
         <button class="btn" id="skip-readings" type="button" data-go="redlines">Skip to #3 Redlines →</button>
       </div>

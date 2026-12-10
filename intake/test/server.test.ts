@@ -257,3 +257,29 @@ test('behind a proxy, an X-Forwarded-For entry that is not an address is not bel
     assert.deepEqual(st, [200, 200, 429]);
   });
 });
+
+test('POST /v1/read routes deepseek to reader and refuses non-deepseek families without production keys', async () => {
+  await serve(
+    { readFn: async (_f, prompt) => ({ model: 'deepseek-ai/deepseek-v4.1-flash-maas', text: `{"family":"deepseek","promptLen":${prompt.length}}` }) },
+    async (at) => {
+      const denied = await fetch(`${at}/v1/read`, {
+        method: 'POST',
+        headers: { origin: 'https://zthr.ai', 'content-type': 'application/json' },
+        body: JSON.stringify({ family: 'gpt', prompt: 'hello' }),
+      });
+      assert.equal(denied.status, 403);
+      assert.match((await denied.json() as { error: string }).error, /production keys/i);
+
+      const ok = await fetch(`${at}/v1/read`, {
+        method: 'POST',
+        headers: { origin: 'https://zthr.ai', 'content-type': 'application/json' },
+        body: JSON.stringify({ family: 'deepseek', prompt: 'hello world' }),
+      });
+      assert.equal(ok.status, 200);
+      const body = (await ok.json()) as { family: string; model: string; text: string };
+      assert.equal(body.family, 'deepseek');
+      assert.equal(body.model, 'deepseek-ai/deepseek-v4.1-flash-maas');
+      assert.match(body.text, /"promptLen":11/);
+    },
+  );
+});

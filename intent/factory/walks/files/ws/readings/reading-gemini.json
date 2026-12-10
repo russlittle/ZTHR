@@ -1,43 +1,27 @@
 {
   "family": "gemini",
-  "problem": "Nextcloud deployments require heavy PHP/DB maintenance and leave long-requested features (delta sync, checksums, upload-date sorting, CORS WebDAV, tag sync, orphan cleanup) on the backlog",
-  "why": "unchanged Nextcloud clients get fast, serverless Cloud Run/Cloud Storage sync with zero lost files and community-requested quality-of-life features",
+  "problem": "Nextcloud users wait years for reliable checksums, mtime preservation, scoped app tokens, folder ZIP caps, clean login-name renames, and verifiable SOC 2 / compartment controls",
+  "why": "every file operation is deterministic, auditable, and effortless for everyday users, delegated group admins, and compliance reviewers",
   "outcomes": [
     "unchanged Nextcloud desktop, mobile and WebDAV clients sync reliably",
     "delta-sync, checksums, mtime preservation, upload-date sorting, tags, CORS WebDAV and safe previews work out of the box",
+    "built-in 5-lesson visual training (/apps/files/help), searchable feature catalog (/apps/files/about), and Glass Box evidence.html stay in sync with the build",
     "deleted files, versions and users leave zero orphaned storage blobs"
   ],
   "people": [
-    {
-      "name": "everyday users",
-      "side": "primary"
-    },
-    {
-      "name": "team collaborators",
-      "side": "primary"
-    },
-    {
-      "name": "external link recipients",
-      "side": "other"
-    },
-    {
-      "name": "administrators",
-      "side": "other"
-    }
+    { "name": "everyday users", "side": "primary" },
+    { "name": "team collaborators", "side": "primary" },
+    { "name": "external link recipients", "side": "other" },
+    { "name": "administrators", "side": "other" }
   ],
   "measures": [
-    {
-      "text": "root etag no-change check",
-      "tolerance": "within 5 ms"
-    },
-    {
-      "text": "orphaned blobs after purge",
-      "tolerance": "at most zero"
-    }
+    { "text": "root etag no-change check", "tolerance": "within 5 ms" },
+    { "text": "orphaned blobs after purge", "tolerance": "at most zero" }
   ],
   "constraints": [
     "never: lose acknowledged writes on crash",
-    "never: allow a reshare to exceed the giver's remaining permissions"
+    "never: allow a reshare to exceed the giver's remaining permissions",
+    "never: mutate an approved intent retroactively without explicit human approval"
   ],
   "nonGoals": [
     "PHP plugin compatibility",

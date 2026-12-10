@@ -1,0 +1,271 @@
+{
+ "id": "files",
+ "version": 1,
+ "title": "ZTHR Files — Product Spec & Intake",
+ "for": "ZTHR Files (Nextcloud-Compatible Cloud Storage)",
+ "intro": "This page records the decisions and capabilities for ZTHR Files. Every question resolved during design and build is pre-filled with the published configuration and verified behavior; review or adjust anything that should change for your deployment.",
+ "privacy": "Do not upload personal credentials, private keys, or unredacted user data. Demo accounts on the live sandbox use masked credentials.",
+ "limits": {
+  "fileBytes": 31457280,
+  "files": 200,
+  "text": 20000
+ },
+ "sections": [
+  {
+   "id": "identity-and-access",
+   "title": "Sign-in, Admin Provisioning & Roles",
+   "who": "Product owner & administrators",
+   "intro": "How users, sync clients, and administrators authenticate and manage accounts.",
+   "items": [
+    {
+     "id": "auth-and-provisioning",
+     "kind": "confirm",
+     "label": "Users sign in with scrypt passwords, Login Flow v2, or scoped per-device app passwords; admins provision accounts via ⚙ Admin (/apps/files/admin) and FILES_EXTRA_ADMINS.",
+     "why": "Unchanged Nextcloud desktop, mobile, and WebDAV clients require Login Flow v2 and app passwords, while web admins need self-service user/role provisioning.",
+     "default": true,
+     "found": [
+      "Live on files-00024-nq7: /apps/files/admin (⚙ Admin button in header for admin users), POST /apps/files/admin/user/add, POST /apps/files/admin/user/update.",
+      "Startup admin provisioning via FILES_EXTRA_ADMINS=russ@zthr.ai.",
+      "Demo credentials on /login are masked with one-click copy and zero plain-text password exposure."
+     ]
+    },
+    {
+     "id": "people-everyday-users",
+     "kind": "confirm",
+     "label": "Everyday users use it on a phone or a laptop, daily.",
+     "why": "We test every screen the way these people will really use it.",
+     "default": true,
+     "from": "people.tune[\"everyday users\"]"
+    },
+    {
+     "id": "people-team-collaborators",
+     "kind": "confirm",
+     "label": "Team collaborators use it mostly on a laptop, some with a screen reader, daily.",
+     "why": "We test every screen the way these people will really use it.",
+     "default": true,
+     "from": "people.tune[\"team collaborators\"]"
+    },
+    {
+     "id": "people-administrators",
+     "kind": "confirm",
+     "label": "Administrators use it mostly on a laptop, weekly.",
+     "why": "We test every screen the way these people will really use it.",
+     "default": true,
+     "from": "people.tune[\"administrators\"]"
+    },
+    {
+     "id": "people",
+     "kind": "choices",
+     "label": "Everyone the tool is for or touches (untick anyone who should not be there)",
+     "why": "Each group gets its own screens, permissions and tests.",
+     "options": [
+      "everyday users",
+      "team collaborators",
+      "external link recipients",
+      "administrators",
+      "administrators and delegated group admins",
+      "Google Cloud Storage and signed webhook receivers"
+     ],
+     "default": [
+      "everyday users",
+      "team collaborators",
+      "external link recipients",
+      "administrators",
+      "administrators and delegated group admins",
+      "Google Cloud Storage and signed webhook receivers"
+     ],
+     "from": "review.people"
+    },
+    {
+     "id": "needs-which-staff-and-which-people-each-may-see",
+     "kind": "longtext",
+     "label": "Which staff, and which people each may see",
+     "why": "The tool depends on it; without it this part is built on a guess.",
+     "default": "Resolved in published build: Administrators (⚙ Admin at /apps/files/admin + FILES_EXTRA_ADMINS) manage accounts, quotas, and roles; delegated Group Admins (/apps/files/groups) manage group membership; Shared-Drive Compartments and No-Access locks isolate sensitive trees.",
+     "from": "statement staff-view.p1 (rule: staff-view)"
+    }
+   ]
+  },
+  {
+   "id": "compliance-and-security",
+   "title": "Compliance, Audit Ledger & Compartments",
+   "who": "Security & compliance lead",
+   "intro": "SOC 2 audit trail, versioned user-agreement gate, shared-drive compartments, and No-Access locks.",
+   "items": [
+    {
+     "id": "compliance-controls",
+     "kind": "confirm",
+     "label": "Enable toggleable User Agreement Gate, HMAC-SHA256 hash-chained audit ledger with SOC 2 CSV/JSON export, Shared-Drive Compartments, and No-Access locks.",
+     "why": "Provides enterprise auditability and strict data isolation without forcing external databases.",
+     "default": true,
+     "found": [
+      "Live at /apps/files/compliance with toggleable audit ledger, SOC 2 CSV/JSON export (CSV formula-injection neutralized), compartment isolation, and No-Access locks.",
+      "Versioned User Agreement Gate enforced on both HTML routes and state-changing POST endpoints."
+     ]
+    },
+    {
+     "id": "rules",
+     "kind": "choices",
+     "label": "The laws and standards the tool must meet",
+     "why": "Each one adds specific protections and the evidence your auditors will ask for.",
+     "options": [
+      "SOC 2",
+      "HIPAA Security Rule",
+      "FERPA",
+      "PCI DSS",
+      "GLBA Safeguards Rule",
+      "NIST SP 800-171 (CMMC Level 2)",
+      "NIST SP 800-53 (FedRAMP Moderate)",
+      "Section 508 (WCAG 2.2 AA)"
+     ],
+     "default": [
+      "SOC 2"
+     ],
+     "from": "options.compliance = soc2"
+    },
+    {
+     "id": "never",
+     "kind": "choices",
+     "label": "Things the tool must never allow (untick any that should be allowed)",
+     "why": "Each one becomes a test that tries to make it happen and must fail.",
+     "options": [
+      "Lose acknowledged writes on crash",
+      "Allow a reshare to exceed the giver's remaining permissions",
+      "A message is sent during quiet hours",
+      "A message is sent to someone who has not agreed to be contacted",
+      "Staff see anything the person has not chosen to share",
+      "Something that cannot be undone happens without the person confirming it"
+     ],
+     "default": [
+      "Lose acknowledged writes on crash",
+      "Allow a reshare to exceed the giver's remaining permissions",
+      "A message is sent during quiet hours",
+      "A message is sent to someone who has not agreed to be contacted",
+      "Staff see anything the person has not chosen to share",
+      "Something that cannot be undone happens without the person confirming it"
+     ],
+     "from": "statements: constraints, never"
+    },
+    {
+     "id": "needs-a-way-to-reach-each-person-and-their-consent-to",
+     "kind": "longtext",
+     "label": "A way to reach each person, and their consent to be contacted",
+     "why": "The tool depends on it; without it this part is built on a guess.",
+     "default": "Resolved in published build: toggleable User Agreement Gate (FILES_AGREEMENT_REQUIRED) for versioned terms acceptance, plus HMAC-SHA256 signed flow webhooks (FILES_WEBHOOK_URL) and /apps/files/activity.",
+     "from": "statement contacts-people.p1 (rule: contacts-people)"
+    }
+   ]
+  },
+  {
+   "id": "cloud-and-integrations",
+   "title": "Cloud Storage, Webhooks & Analytics",
+   "who": "Platform & DevOps engineer",
+   "intro": "Serverless Cloud Run and Cloud Storage hosting, signed event webhooks, and privacy-respecting visitor tracking.",
+   "items": [
+    {
+     "id": "hosting-and-license",
+     "kind": "confirm",
+     "label": "Run serverless on Google Cloud Run + Cloud Storage (scale-to-zero) under Fair Source (FSL-1.1-ALv2), with GA4 (G-12ENZ47TSG) and /stats.json visitor tracking.",
+     "why": "Keeps idle hosting costs near zero while preserving source transparency and permissible adoption.",
+     "default": true,
+     "found": [
+      "Live app: https://files-567326777025.us-central1.run.app (revision files-00024-nq7).",
+      "Product & Glass Box evidence site: https://zthr-files-site-567326777025.us-central1.run.app (revision zthr-files-site-00025-v2d).",
+      "Transparent GCP hosting/cost log surfaced in /apps/files/compliance."
+     ]
+    },
+    {
+     "id": "needs-access-to-the-outside-service-under-its-own-cred",
+     "kind": "longtext",
+     "label": "Access to the outside service, under its own credentials, never in the app",
+     "why": "The tool depends on it; without it this part is built on a guess.",
+     "default": "Resolved in published build: Google Cloud Storage bucket access via Cloud Run service-account IAM (FILES_GCS_BUCKET), webhook signing via FILES_WEBHOOK_SECRET, and visitor analytics via GA4 G-12ENZ47TSG + /stats.json.",
+     "from": "statement outside-service.p1 (rule: outside-service)"
+    }
+   ]
+  },
+  {
+   "id": "experience-and-quality",
+   "title": "Experience, Training & Glass Box Evidence",
+   "who": "Design, QA & documentation lead",
+   "intro": "Performance targets, accessibility, built-in training, and continuous verification.",
+   "items": [
+    {
+     "id": "training-and-glass-box",
+     "kind": "confirm",
+     "label": "Ship built-in 5-lesson visual training (/apps/files/help), searchable feature catalog (/apps/files/about), and auto-regenerated Glass Box verification evidence (evidence.html).",
+     "why": "Makes both the live app and product site self-explanatory and verifiable without external documentation.",
+     "default": true,
+     "found": [
+      "25 published features in src/features.ts verified by tools/docs-check.ts.",
+      "107+ CI tests and 111+ evidence tests rendered in evidence.html via hooks."
+     ]
+    },
+    {
+     "id": "meant-constraints-snappy-read-as-every-tap-answers-at",
+     "kind": "confirm",
+     "label": "Where the request says “Snappy”, we read it as: every tap answers at once and every screen is ready within a second.",
+     "why": "This is how we read “Snappy” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L1 (lexicon: snappy)"
+    },
+    {
+     "id": "meant-constraints-human-read-as-plain-warm-words-that",
+     "kind": "confirm",
+     "label": "Where the request says “human”, we read it as: plain, warm words that never scold, and a next step with every problem.",
+     "why": "This is how we read “human” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L2 (lexicon: friendly)"
+    },
+    {
+     "id": "meant-constraints-mobile-read-as-works-one-handed-on-a",
+     "kind": "confirm",
+     "label": "Where the request says “mobile”, we read it as: works one-handed on a small phone screen, on a slow connection.",
+     "why": "This is how we read “mobile” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L3 (lexicon: on a phone)"
+    },
+    {
+     "id": "meant-measures-visible-response-to-every-tap",
+     "kind": "confirm",
+     "label": "We will check “snappy” by measuring: visible response to every tap.",
+     "why": "This is how we read “snappy” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L1.1 (lexicon: snappy)"
+    },
+    {
+     "id": "meant-measures-each-screen-ready",
+     "kind": "confirm",
+     "label": "We will check “snappy” by measuring: each screen ready.",
+     "why": "This is how we read “snappy” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L1.2 (lexicon: snappy)"
+    },
+    {
+     "id": "meant-measures-messages-that-pass-the-tone-check",
+     "kind": "confirm",
+     "label": "We will check “friendly” by measuring: messages that pass the tone check.",
+     "why": "This is how we read “friendly” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L2.1 (lexicon: friendly)"
+    },
+    {
+     "id": "meant-measures-works-on-a-screen-320-pixels-wide",
+     "kind": "confirm",
+     "label": "We will check “on a phone” by measuring: works on a screen 320 pixels wide.",
+     "why": "This is how we read “on a phone” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L3.1 (lexicon: on a phone)"
+    },
+    {
+     "id": "meant-measures-usable-on-a-slow-connection",
+     "kind": "confirm",
+     "label": "We will check “on a phone” by measuring: usable on a slow connection.",
+     "why": "This is how we read “on a phone” in your request; it decides how screens are designed and tested.",
+     "default": true,
+     "from": "statement L3.2 (lexicon: on a phone)"
+    }
+   ]
+  }
+ ]
+}
