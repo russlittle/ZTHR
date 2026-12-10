@@ -117,7 +117,7 @@ function showSeam(seamId) {
   const s = STATE.eco.seams.find((x) => x.id === seamId);
   if (!s) return;
   document.querySelectorAll(".loop-chip").forEach((x) => x.classList.remove("active"));
-  document.querySelectorAll(".step-cell").forEach((c) => c.classList.toggle("active", c.dataset.seam === seamId));
+  document.querySelectorAll(".step-cell, .stage-node").forEach((c) => c.classList.toggle("active", c.dataset.seam === seamId));
   const insp = document.getElementById("loopInspector");
   insp.innerHTML = `<strong>${escHtml(s.id)} (${escHtml(s.from)} &rarr; ${escHtml(s.to)})</strong> — <code>${escHtml(s.artifact)}</code><br>${escHtml(s.handoff)}<br><strong>Admission Gate:</strong> ${escHtml(s.gate)}`;
 }
@@ -129,6 +129,20 @@ function renderL0() {
 
   const loopWrap = document.getElementById("loopButtons");
   const insp = document.getElementById("loopInspector");
+  const loopDetail = document.getElementById("loopDetail");
+  const renderLoopInto = (target, lp) => {
+    if (!target) return;
+    target.innerHTML = `<strong>${escHtml(lp.id)} — ${escHtml(lp.name)}</strong><br><strong>Trigger:</strong> ${escHtml(lp.trigger)}<br><strong>Owner:</strong> ${escHtml(lp.owner)}<br><strong>Close Condition:</strong> ${escHtml(lp.close)}<br><strong>Patterns:</strong> `;
+    lp.patterns.forEach((pid) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "tag";
+      chip.style.cssText = "cursor:pointer;margin:2px;";
+      chip.textContent = pid;
+      chip.addEventListener("click", () => openPatternModal(pid));
+      target.appendChild(chip);
+    });
+  };
   eco.closed_loops.forEach((lp) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -137,16 +151,8 @@ function renderL0() {
     b.addEventListener("click", () => {
       document.querySelectorAll(".loop-chip").forEach((x) => x.classList.remove("active"));
       b.classList.add("active");
-      insp.innerHTML = `<strong>${escHtml(lp.id)} — ${escHtml(lp.name)}</strong><br><strong>Trigger:</strong> ${escHtml(lp.trigger)}<br><strong>Owner:</strong> ${escHtml(lp.owner)}<br><strong>Close Condition:</strong> ${escHtml(lp.close)}<br><strong>Patterns:</strong> `;
-      lp.patterns.forEach((pid) => {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "tag";
-        chip.style.cssText = "cursor:pointer;margin:2px;";
-        chip.textContent = pid;
-        chip.addEventListener("click", () => openPatternModal(pid));
-        insp.appendChild(chip);
-      });
+      renderLoopInto(loopDetail, lp);
+      renderLoopInto(insp, lp);
     });
     loopWrap.appendChild(b);
   });
