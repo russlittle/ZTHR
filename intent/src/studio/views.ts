@@ -31,7 +31,7 @@ export const ICON: Record<string, string> = {
   ratchet: '<path d="M1.5 12.5h13M2 12.5l3-6v6M5 12.5l3-6v6M8 12.5l3-6v6M11 12.5l3-6v6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>',
   scenario: '<rect x="2" y="2.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m5 8 2 2 4-4.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
   control: '<path d="M8 1.8 14.2 8 8 14.2 1.8 8Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 5v4M8 10.6v.8" stroke="currentColor" stroke-width="1.5"/>',
-  statement: '',
+  statement: '<path d="M3 4.5h10M3 8h8M3 11.5h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
   doc: '<path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 8h5M5.5 11h5" stroke="currentColor" stroke-width="1.2"/>',
   group: '<path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.5"/>',
 };
