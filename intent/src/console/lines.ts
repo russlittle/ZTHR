@@ -97,11 +97,18 @@ ${rows.length ? `<ul class="plist">${rows.map((p) => `<li><span class="pname">${
 
 const lampsHtml = (f: Flow) => f.stages.map((s) => lamp(s.light, `${STAGES.find((x) => x.key === s.key)!.label}: ${s.light}`)).join('');
 
+const hostedExampleLinks = (slug: string): string => {
+  if (slug === 'files') {
+    return ` <a class="btn quiet" href="https://files-567326777025.us-central1.run.app" target="_blank" rel="noopener">Open live ZTHR Files app ↗</a> <a class="btn quiet" href="https://zthr-files-site-567326777025.us-central1.run.app/evidence.html" target="_blank" rel="noopener">Glass Box Evidence ↗</a>`;
+  }
+  return '';
+};
+
 /** The built-in examples, as a read-only line: what each shows, and a way to open a fresh copy of it. */
 export function examplesCard(): string {
   return `<section class="sheet line-card examples" aria-labelledby="ln-examples" data-tab="Examples" data-count="${EXAMPLES.length}"><h2 id="ln-examples">Examples <span class="src-tag">built in, read only</span></h2>
 <p>Made-up products that show the studio at each step, from open questions to a released package. They come with the studio and belong to no one. Open a copy to try anything: the copy becomes yours only once you change it.</p>
-<ul class="plist">${EXAMPLES.map((e) => `<li><span class="pname">${esc(e.meta.product)}</span><span class="lamps" data-example-lamps="${esc(e.slug)}" aria-label="Where it stands"></span><span class="small muted">${esc(stateLabel(e))}. ${esc(e.meta.summary)} Would sit in ${esc(e.meta.line.name)}; held by ${esc(e.meta.holder.name)}.</span><a class="btn" href="/intent?example=${encodeURIComponent(e.slug)}">Open a copy in the studio</a></li>`).join('')}</ul>
+<ul class="plist">${EXAMPLES.map((e) => `<li><span class="pname">${esc(e.meta.product)}</span><span class="lamps" data-example-lamps="${esc(e.slug)}" aria-label="Where it stands"></span><span class="small muted">${esc(stateLabel(e))}. ${esc(e.meta.summary)} Would sit in ${esc(e.meta.line.name)}; held by ${esc(e.meta.holder.name)}.</span><a class="btn" href="/intent?example=${encodeURIComponent(e.slug)}">Open a copy in the studio</a>${hostedExampleLinks(e.slug)}</li>`).join('')}</ul>
 </section>`;
 }
 
