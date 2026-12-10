@@ -1,0 +1,53 @@
+{
+  "D1": {
+    "pick": "Nextcloud deployments require heavy PHP/DB maintenance and leave long-requested features (delta sync, checksums, upload-date sorting, CORS WebDAV, tag sync, orphan cleanup) and enterprise SOC 2 compliance controls on the backlog"
+  },
+  "D2": {
+    "pick": "unchanged Nextcloud clients get fast, serverless Cloud Run/Cloud Storage sync with zero lost files, admin user provisioning, SOC 2 auditability, and live Glass Box verification"
+  },
+  "D3": {
+    "picks": [
+      "admins provision users and roles at /apps/files/admin and export hash-chained SOC 2 audit logs at /apps/files/compliance",
+      "built-in 5-lesson visual training (/apps/files/help), searchable feature catalog (/apps/files/about), and Glass Box evidence.html stay in sync with the build"
+    ]
+  },
+  "D4": {
+    "picks": [
+      "never: leak No-Access locked file contents in downloads, shares, or search snippets",
+      "never: mutate an approved intent retroactively without explicit human approval"
+    ]
+  },
+  "pair:problem": {
+    "other": "Nextcloud deployments require heavy PHP/DB maintenance and leave long-requested features (delta sync, checksums, upload-date sorting, CORS WebDAV, tag sync, orphan cleanup) and enterprise SOC 2 compliance controls on the backlog"
+  },
+  "pair:achieved:P1": { "pick": "every one" },
+  "pair:achieved:P2": { "pick": "every one" },
+  "pair:achieved:P3": { "pick": "every one" },
+  "pair:achieved:A:D3:admins provision users a": { "pick": "every one" },
+  "pair:achieved:A:D3:built-in 5-lesson visual": { "pick": "every one" },
+  "pair:confirm:irreversible.i1": { "pick": "the person it happens to" },
+  "pair:never:P9": {
+    "picks": [
+      "Never: team collaborators see more about everyday users than their part needs",
+      "Never: team collaborators change or delete what everyday users gave"
+    ]
+  },
+  "pair:never:P11": {
+    "picks": [
+      "Never: administrators see more about everyday users than their part needs",
+      "Never: administrators change or delete what everyday users gave"
+    ]
+  },
+  "pair:does:staff-view.o": {
+    "pick": "staff who see this information see what they need for their part, and act on it"
+  },
+  "pair:does:outside-service.o": {
+    "pick": "the outside service and its owner see what they need for their part, and act on it"
+  },
+  "pair:never:outside-service.o": {
+    "picks": [
+      "Never: the outside service and its owner see more about everyday users than their part needs",
+      "Never: the outside service and its owner change or delete what everyday users gave"
+    ]
+  }
+}

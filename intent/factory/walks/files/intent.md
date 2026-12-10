@@ -64,10 +64,11 @@ Unchanged Nextcloud desktop, mobile, and WebDAV apps connect and sync reliably a
 
 - A **Person** has an immutable internal ID, a mutable `loginName`, display name, scrypt password hash, quota (counting active files, versions, and trash), `admin` / `groupAdmin` roles, `enabled` flag, accepted agreement version, and per-person favourites.
 - A **Node** (file or folder) has a stable numeric ID, parent, NFC-normalized name, `kind`, `size`, `etag` (propagating to ancestors), `uploadedAt`, `mtime`, object blob key, checksums (`SHA-256`, `MD5`), `tags`, compartment assignment, and optional `noAccess` lock.
-- A **Grant** (person, group, tag, or public link) records permissions (`read`, `update`, `create`, `delete`, `share`), expiry, optional hashed link password, `publicUpload` / `hideDownload` flags, and members who left.
-- A **Device** records app name, scoped permissions, hashed app password, last-used timestamp, and remote-wipe state.
-- An **AuditEntry** records sequence, timestamp, actor, action (`user.provisioned`, `user.role`, `user.status`, `file.*`, `share.*`, `agreement.accepted`, `compartment.*`), target, and HMAC-SHA256 chain hash.
-- A **Version** and **Trashed** entry track blob keys, sizes, labels, and retention deadlines so deletions always reclaim storage.
+- A **Grant** (person, group, tag, or public link) has permissions (`read`, `update`, `create`, `delete`, `share`), expiry, optional hashed link password, `publicUpload` / `hideDownload` flags, and members who left.
+- A **Device** has an app name, scoped permissions, hashed app password, last-used timestamp, and remote-wipe state.
+- An **AuditEntry** has a sequence, timestamp, actor, action (`user.provisioned`, `user.role`, `user.status`, `file.*`, `share.*`, `agreement.accepted`, `compartment.*`), target, and HMAC-SHA256 chain hash.
+- A **Version** has blob keys, sizes, labels, and retention deadlines so deletions always reclaim storage.
+- A **Trashed** entry has blob keys, sizes, labels, and retention deadlines so deletions always reclaim storage.
 
 ## Constraints & non-goals
 

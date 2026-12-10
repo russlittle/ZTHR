@@ -567,8 +567,10 @@ function setRailCollapsed(next: boolean) {
 }
 
 function familyLabel(fam: string): string {
-  const hit = SUGGESTED_MODELS.find((m) => m.id === fam.toLowerCase());
-  return hit ? hit.label : fam;
+  const clean = fam.replace(/^sample-/, '').toLowerCase();
+  const hit = SUGGESTED_MODELS.find((m) => m.id === clean);
+  if (hit) return fam.startsWith('sample-') ? `${hit.label} (sample)` : hit.label;
+  return fam;
 }
 
 function renderReadings(p: Prepared) {

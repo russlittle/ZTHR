@@ -1,6 +1,6 @@
 [
   {
-    "family": "claude",
+    "family": "sample-claude",
     "problem": "Nextcloud deployments require heavy PHP/DB maintenance and leave long-requested features (delta sync, checksums, upload-date sorting, CORS WebDAV, tag sync, orphan cleanup) and enterprise SOC 2 compliance controls on the backlog",
     "why": "unchanged Nextcloud clients get fast, serverless Cloud Run/Cloud Storage sync with zero lost files, admin user provisioning, SOC 2 auditability, and live Glass Box verification",
     "outcomes": [
@@ -30,7 +30,7 @@
     ]
   },
   {
-    "family": "gemini",
+    "family": "sample-gemini",
     "problem": "Nextcloud users wait years for reliable checksums, mtime preservation, scoped app tokens, folder ZIP caps, clean login-name renames, and verifiable SOC 2 / compartment controls",
     "why": "every file operation is deterministic, auditable, and effortless for everyday users, delegated group admins, and compliance reviewers",
     "outcomes": [

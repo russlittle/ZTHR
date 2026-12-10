@@ -134,7 +134,10 @@
       "A message is sent during quiet hours",
       "A message is sent to someone who has not agreed to be contacted",
       "Staff see anything the person has not chosen to share",
-      "Something that cannot be undone happens without the person confirming it"
+      "Something that cannot be undone happens without the person confirming it",
+      "Leak No-Access locked file contents in downloads, shares, or search snippets",
+      "Mutate an approved intent retroactively without explicit human approval",
+      "Team collaborators see more about everyday users than their part needs"
      ],
      "default": [
       "Lose acknowledged writes on crash",
@@ -142,7 +145,10 @@
       "A message is sent during quiet hours",
       "A message is sent to someone who has not agreed to be contacted",
       "Staff see anything the person has not chosen to share",
-      "Something that cannot be undone happens without the person confirming it"
+      "Something that cannot be undone happens without the person confirming it",
+      "Leak No-Access locked file contents in downloads, shares, or search snippets",
+      "Mutate an approved intent retroactively without explicit human approval",
+      "Team collaborators see more about everyday users than their part needs"
      ],
      "from": "statements: constraints, never"
     },
