@@ -566,13 +566,21 @@ function setRailCollapsed(next: boolean) {
   state.zoom = 0;
 }
 
+function familyLabel(fam: string): string {
+  const clean = fam.replace(/^sample-/, '').toLowerCase();
+  const hit = SUGGESTED_MODELS.find((m) => m.id === clean);
+  if (hit) return fam.startsWith('sample-') ? `${hit.label} (sample)` : hit.label;
+  return fam;
+}
+
 function renderReadings(p: Prepared) {
   const customItems = state.readings
     .map((r, i) => ({ r, i, c: checkReading(r) }))
     .filter(({ r, c }) => !c.ok || !SUGGESTED_IDS.has((r as { family?: string }).family ?? ''))
     .map(({ r, i, c }) => {
       const fam = typeof r === 'object' && r !== null && typeof (r as { family?: unknown }).family === 'string' ? (r as { family: string }).family : 'unknown';
-      return `<li><span class="fam">${esc(fam)}</span>: ${c.ok ? 'read' : `not usable (${esc(c.problems.join('; '))})`} <button class="btn quiet" type="button" data-remove-reading="${i}">Remove</button></li>`;
+      const label = familyLabel(fam);
+      return `<li><span class="fam">Reviewed by ${esc(label)}</span>: ${c.ok ? 'ready' : `not usable (${esc(c.problems.join('; '))})`} <button class="btn quiet" type="button" data-remove-reading="${i}">Remove</button></li>`;
     });
   const readingsEl = $('readings');
   readingsEl.innerHTML = customItems.join('');
@@ -601,16 +609,23 @@ function renderReadings(p: Prepared) {
   }
   const checklistEl = document.getElementById('model-checklist');
   if (checklistEl) {
+    const canClaude = !document.getElementById('read-claude')?.hasAttribute('hidden');
     checklistEl.innerHTML = SUGGESTED_MODELS.map((m) => {
       const done = families.has(m.id);
       const target = !done && selectedFamily === m.id;
       const idx = done ? state.readings.findIndex((r) => checkReading(r).ok && (r as { family: string }).family === m.id) : -1;
-      const right = done
-        ? `<span class="done-badge">Read</span>${idx >= 0 ? `<button class="m-rm" type="button" data-remove-reading="${idx}">Remove</button>` : ''}`
-        : m.recommended
-          ? '<span class="rec-badge">Recommended</span>'
-          : '';
-      return `<li><label class="model-opt${done ? ' is-done' : target ? ' is-target' : ''}"><input type="checkbox" data-model-family="${esc(m.id)}" ${done ? 'checked' : ''}><span class="m-name">${esc(m.label)}</span>${right}</label></li>`;
+      const statusIcon = done ? '<span aria-hidden="true">✓</span>' : '<span aria-hidden="true">○</span>';
+      if (done) {
+        return `<li><div class="model-opt is-done">${statusIcon}<span class="m-name">${esc(m.label)}</span><span class="done-badge">Reviewed by ${esc(m.label)}</span>${idx >= 0 ? `<button class="m-rm" type="button" data-remove-reading="${idx}">Remove ${esc(m.label)}</button>` : ''}</div></li>`;
+      }
+      if (m.id === 'deepseek') {
+        return `<li><div class="model-opt${target ? ' is-target' : ''}">${statusIcon}<span class="m-name">${esc(m.label)}</span><span class="rec-badge">Integrated</span><button class="btn quiet small" type="button" data-read-deepseek="1">Read with DeepSeek</button></div></li>`;
+      }
+      if (m.id === 'claude' && canClaude) {
+        return `<li><div class="model-opt${target ? ' is-target' : ''}">${statusIcon}<span class="m-name">${esc(m.label)}</span><button class="btn quiet small" type="button" data-select-family="claude">Read with Claude</button></div></li>`;
+      }
+      const keyTip = 'You need to setup production keys';
+      return `<li><div class="model-opt is-disabled" title="${keyTip}">${statusIcon}<span class="m-name">${esc(m.label)}</span><span class="key-badge" title="${keyTip}">Needs production keys</span><button class="btn quiet small" type="button" disabled title="${keyTip}">Locked</button></div></li>`;
     }).join('');
   }
   if (p.unread.length && state.words.trim()) say('read-status', families.size === 1 ? '1 family read. Add another (3 recommended) so agreement becomes fact.' : '');
@@ -1395,6 +1410,39 @@ function parseJson(text: string): unknown {
   return JSON.parse(a >= 0 && b > a ? t.slice(a, b + 1) : t);
 }
 
+async function readWithDeepSeek() {
+  if (!prepared) return;
+  const btn = document.getElementById('read-deepseek') as HTMLButtonElement | null;
+  if (btn) btn.disabled = true;
+  say('read-status', 'DeepSeek is reading your words…');
+  try {
+    const res = await fetch('https://intake-fsy7whk33q-uc.a.run.app/v1/read', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ family: 'deepseek', prompt: readingPrompt(prepared.model, 'deepseek') }),
+    });
+    const data = (await res.json()) as { text?: string; error?: string };
+    if (!res.ok || !data.text) {
+      say('read-status', data.error || `DeepSeek reader returned ${res.status}. Try again.`, true);
+      return;
+    }
+    const value = parseJson(data.text);
+    const c = checkReading(value);
+    if (!c.ok) {
+      say('read-status', `DeepSeek's reading did not match the schema (${c.problems.join('; ')}), so it counts as unknown. Try again.`, true);
+      return;
+    }
+    state.readings = [...state.readings.filter((x) => (x as { family?: string }).family !== 'deepseek'), { ...c.reading, family: 'deepseek' }];
+    scheduleSave();
+    render();
+    say('read-status', 'DeepSeek has read it (integrated Vertex AI reader).');
+  } catch {
+    say('read-status', 'Could not reach the DeepSeek reader right now. You can paste a JSON reading below or try again.', true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function readWithClaude() {
   if (!sample || !prepared) return;
   const btn = $<HTMLButtonElement>('read-claude');
@@ -2130,41 +2178,35 @@ function wire() {
   });
   document.getElementById('model-checklist')?.addEventListener('click', (e) => {
     const rm = (e.target as HTMLElement).closest<HTMLElement>('[data-remove-reading]');
-    if (!rm) return;
-    e.preventDefault();
-    state.readings.splice(Number(rm.dataset['removeReading']), 1);
-    scheduleSave();
-    render();
-  });
-  document.getElementById('model-checklist')?.addEventListener('change', (e) => {
-    const input = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-model-family]');
-    if (!input) return;
-    const fam = input.dataset['modelFamily'];
-    if (!fam) return;
-    const alreadyDone = state.readings.some((r) => checkReading(r).ok && (r as { family?: string }).family === fam);
-    if (!input.checked && alreadyDone) {
-      state.readings = state.readings.filter((r) => (r as { family?: string }).family !== fam);
+    if (rm) {
+      e.preventDefault();
+      state.readings.splice(Number(rm.dataset['removeReading']), 1);
       scheduleSave();
       render();
-      say('read-status', `Removed ${fam}.`);
       return;
     }
+    const ds = (e.target as HTMLElement).closest<HTMLElement>('[data-read-deepseek]');
+    if (ds) {
+      void readWithDeepSeek();
+      return;
+    }
+    const sel = (e.target as HTMLElement).closest<HTMLElement>('[data-select-family]');
+    if (!sel) return;
+    const fam = sel.dataset['selectFamily'];
+    if (!fam) return;
     if (fam === 'claude' && !document.getElementById('read-claude')?.hasAttribute('hidden')) {
-      input.checked = false;
       void readWithClaude();
       return;
     }
-    // Keep checkbox unchecked until JSON is actually added; highlight row as active target.
-    input.checked = false;
     selectedFamily = fam;
     const details = document.getElementById('other-reading-details') as HTMLDetailsElement | null;
     if (details) details.open = true;
     const copyBtn = document.getElementById('copy-prompt');
-    if (copyBtn) copyBtn.textContent = `Copy request for ${fam}`;
+    if (copyBtn) copyBtn.textContent = `Copy request for ${familyLabel(fam)}`;
     const pasteBox = document.getElementById('paste-reading') as HTMLTextAreaElement | null;
     if (pasteBox) pasteBox.placeholder = `{"family": "${fam}", ...}`;
     render();
-    say('read-status', `Ready for ${fam}: click "Copy request for ${fam}" and paste its JSON below.`);
+    say('read-status', `Ready for ${familyLabel(fam)}: click "Copy request for ${familyLabel(fam)}" and paste its JSON below.`);
   });
   $('copy-prompt').addEventListener('click', async () => {
     if (!prepared) return;
@@ -2197,6 +2239,7 @@ function wire() {
       say('read-status', 'That is not JSON. Paste the model\'s whole answer.', true);
     }
   });
+  document.getElementById('read-deepseek')?.addEventListener('click', () => void readWithDeepSeek());
   $('read-claude').addEventListener('click', () => void readWithClaude());
   $('release').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;

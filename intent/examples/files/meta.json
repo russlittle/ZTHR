@@ -1,15 +1,17 @@
 {
   "order": 7,
   "product": "ZTHR Files — Nextcloud-compatible cloud files (example)",
-  "summary": "Clean-room Nextcloud-compatible file server on Cloud Run & Cloud Storage, combining the existing Files implementation with the highest-voted Nextcloud community backlog features.",
-  "state": "questions",
+  "summary": "Clean-room Nextcloud-compatible file server on Cloud Run & Cloud Storage with 25 published features, SOC 2 compliance controls, hash-chained audit ledger, compartments, admin user provisioning, and live Glass Box verification evidence.",
+  "state": "released",
+  "signedAt": "2026-12-10T18:00:00.000Z",
   "line": {
     "name": "Personal & team cloud storage",
     "serves": "people, teams and organizations who want Nextcloud desktop, mobile and WebDAV sync without PHP or server upkeep",
-    "end": "every file syncs fast, never gets lost or orphaned, and costs near zero when idle"
+    "end": "every file syncs fast, never gets lost or orphaned, stays auditable for SOC 2, and costs near zero when idle"
   },
   "holder": {
     "name": "Alex Rivera (an example)",
     "role": "Product owner"
-  }
+  },
+  "revisions": [{ "reason": null }]
 }

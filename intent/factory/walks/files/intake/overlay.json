@@ -1,0 +1,115 @@
+{
+  "id": "files",
+  "version": 1,
+  "title": "ZTHR Files — Product Spec & Intake",
+  "for": "ZTHR Files (Nextcloud-Compatible Cloud Storage)",
+  "intro": "This page records the decisions and capabilities for ZTHR Files. Every question resolved during design and build is pre-filled with the published configuration and verified behavior; review or adjust anything that should change for your deployment.",
+  "privacy": "Do not upload personal credentials, private keys, or unredacted user data. Demo accounts on the live sandbox use masked credentials.",
+  "sections": [
+    {
+      "id": "identity-and-access",
+      "title": "Sign-in, Admin Provisioning & Roles",
+      "who": "Product owner & administrators",
+      "intro": "How users, sync clients, and administrators authenticate and manage accounts.",
+      "words": [
+        "everyday users",
+        "team collaborators",
+        "administrators",
+        "Everyone the tool is for",
+        "which people each may see"
+      ]
+    },
+    {
+      "id": "compliance-and-security",
+      "title": "Compliance, Audit Ledger & Compartments",
+      "who": "Security & compliance lead",
+      "intro": "SOC 2 audit trail, versioned user-agreement gate, shared-drive compartments, and No-Access locks.",
+      "words": [
+        "laws and standards",
+        "never allow",
+        "consent to be contacted"
+      ]
+    },
+    {
+      "id": "cloud-and-integrations",
+      "title": "Cloud Storage, Webhooks & Analytics",
+      "who": "Platform & DevOps engineer",
+      "intro": "Serverless Cloud Run and Cloud Storage hosting, signed event webhooks, and privacy-respecting visitor tracking.",
+      "words": [
+        "outside service"
+      ]
+    },
+    {
+      "id": "experience-and-quality",
+      "title": "Experience, Training & Glass Box Evidence",
+      "who": "Design, QA & documentation lead",
+      "intro": "Performance targets, accessibility, built-in training, and continuous verification.",
+      "words": []
+    }
+  ],
+  "skip": [
+    "sign-in",
+    "needs-quiet-hours-and-each-person-s-time-zone"
+  ],
+  "words": {
+    "staff who see this information": "administrators and delegated group admins",
+    "the outside service and its owner": "Google Cloud Storage and signed webhook receivers"
+  },
+  "defaults": {
+    "needs-a-way-to-reach-each-person-and-their-consent-to": "Resolved in published build: toggleable User Agreement Gate (FILES_AGREEMENT_REQUIRED) for versioned terms acceptance, plus HMAC-SHA256 signed flow webhooks (FILES_WEBHOOK_URL) and /apps/files/activity.",
+    "needs-which-staff-and-which-people-each-may-see": "Resolved in published build: Administrators (⚙ Admin at /apps/files/admin + FILES_EXTRA_ADMINS) manage accounts, quotas, and roles; delegated Group Admins (/apps/files/groups) manage group membership; Shared-Drive Compartments and No-Access locks isolate sensitive trees.",
+    "needs-access-to-the-outside-service-under-its-own-cred": "Resolved in published build: Google Cloud Storage bucket access via Cloud Run service-account IAM (FILES_GCS_BUCKET), webhook signing via FILES_WEBHOOK_SECRET, and visitor analytics via GA4 G-12ENZ47TSG + /stats.json."
+  },
+  "asks": [
+    {
+      "id": "auth-and-provisioning",
+      "section": "identity-and-access",
+      "kind": "confirm",
+      "label": "Users sign in with scrypt passwords, Login Flow v2, or scoped per-device app passwords; admins provision accounts via ⚙ Admin (/apps/files/admin) and FILES_EXTRA_ADMINS.",
+      "why": "Unchanged Nextcloud desktop, mobile, and WebDAV clients require Login Flow v2 and app passwords, while web admins need self-service user/role provisioning.",
+      "default": true,
+      "found": [
+        "Live on files-00024-nq7: /apps/files/admin (⚙ Admin button in header for admin users), POST /apps/files/admin/user/add, POST /apps/files/admin/user/update.",
+        "Startup admin provisioning via FILES_EXTRA_ADMINS=russ@zthr.ai.",
+        "Demo credentials on /login are masked with one-click copy and zero plain-text password exposure."
+      ]
+    },
+    {
+      "id": "compliance-controls",
+      "section": "compliance-and-security",
+      "kind": "confirm",
+      "label": "Enable toggleable User Agreement Gate, HMAC-SHA256 hash-chained audit ledger with SOC 2 CSV/JSON export, Shared-Drive Compartments, and No-Access locks.",
+      "why": "Provides enterprise auditability and strict data isolation without forcing external databases.",
+      "default": true,
+      "found": [
+        "Live at /apps/files/compliance with toggleable audit ledger, SOC 2 CSV/JSON export (CSV formula-injection neutralized), compartment isolation, and No-Access locks.",
+        "Versioned User Agreement Gate enforced on both HTML routes and state-changing POST endpoints."
+      ]
+    },
+    {
+      "id": "hosting-and-license",
+      "section": "cloud-and-integrations",
+      "kind": "confirm",
+      "label": "Run serverless on Google Cloud Run + Cloud Storage (scale-to-zero) under Fair Source (FSL-1.1-ALv2), with GA4 (G-12ENZ47TSG) and /stats.json visitor tracking.",
+      "why": "Keeps idle hosting costs near zero while preserving source transparency and permissible adoption.",
+      "default": true,
+      "found": [
+        "Live app: https://files-567326777025.us-central1.run.app (revision files-00024-nq7).",
+        "Product & Glass Box evidence site: https://zthr-files-site-567326777025.us-central1.run.app (revision zthr-files-site-00025-v2d).",
+        "Transparent GCP hosting/cost log surfaced in /apps/files/compliance."
+      ]
+    },
+    {
+      "id": "training-and-glass-box",
+      "section": "experience-and-quality",
+      "kind": "confirm",
+      "label": "Ship built-in 5-lesson visual training (/apps/files/help), searchable feature catalog (/apps/files/about), and auto-regenerated Glass Box verification evidence (evidence.html).",
+      "why": "Makes both the live app and product site self-explanatory and verifiable without external documentation.",
+      "default": true,
+      "found": [
+        "25 published features in src/features.ts verified by tools/docs-check.ts.",
+        "107+ CI tests and 111+ evidence tests rendered in evidence.html via hooks."
+      ]
+    }
+  ]
+}

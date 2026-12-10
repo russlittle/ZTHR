@@ -57,6 +57,45 @@ export interface Options {
   readonly drain?: Drain;
   /** The revision serving, reported by /health. */
   readonly revision?: string;
+  /** Optional LLM reader override for tests. */
+  readonly readFn?: (family: string, prompt: string) => Promise<{ text: string; model: string }>;
+}
+
+async function vertexAccessToken(): Promise<string> {
+  const res = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token', {
+    headers: { 'Metadata-Flavor': 'Google' },
+  });
+  if (!res.ok) throw new Refused(503, 'model reader credentials unavailable');
+  const data = (await res.json()) as { access_token?: string };
+  if (!data.access_token) throw new Refused(503, 'model reader token missing');
+  return data.access_token;
+}
+
+async function readWithDeepSeek(prompt: string): Promise<{ text: string; model: string }> {
+  const project = process.env['VERTEX_PROJECT'] || 'zthr-ai';
+  const model = 'deepseek-ai/deepseek-v4.1-flash-maas';
+  const token = await vertexAccessToken();
+  const res = await fetch(
+    `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(project)}/locations/global/endpoints/openapi/chat/completions`,
+    {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        max_tokens: 2048,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    },
+  );
+  if (!res.ok) throw new Refused(502, `DeepSeek reader returned ${res.status}`);
+  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+  const text = data.choices?.[0]?.message?.content ?? '';
+  if (!text.trim()) throw new Refused(502, 'DeepSeek reader returned an empty response');
+  return { text, model };
 }
 
 /**
@@ -137,6 +176,23 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
         if (asked.action !== 'preflight') return send(403, { error: 'this page may not send here' });
         res.writeHead(204, { ...SECURITY, ...asked.headers }).end();
         return;
+      }
+      if (req.method === 'POST' && url.pathname === '/v1/read') {
+        if (asked.action !== 'allow') throw new Refused(403, 'this page may not send here');
+        limiter.take(address(req));
+        const raw = await body(req, 64 * 1024);
+        let reqBody: { family?: unknown; prompt?: unknown };
+        try {
+          reqBody = JSON.parse(raw.toString('utf8')) as { family?: unknown; prompt?: unknown };
+        } catch {
+          throw new Refused(400, 'the read request could not be parsed');
+        }
+        const family = typeof reqBody.family === 'string' ? reqBody.family.trim().toLowerCase() : '';
+        const prompt = typeof reqBody.prompt === 'string' ? reqBody.prompt.trim() : '';
+        if (!prompt) throw new Refused(400, 'prompt is required');
+        if (family !== 'deepseek') throw new Refused(403, 'You need to setup production keys for this model family');
+        const result = o.readFn ? await o.readFn(family, prompt) : await readWithDeepSeek(prompt);
+        return send(200, { family, model: result.model, text: result.text });
       }
       const m = /^\/v1\/([a-z0-9-]{1,64})\/(files|submit)$/.exec(url.pathname);
       if (req.method !== 'POST' || !m) throw new Refused(404, 'nothing here');

@@ -1,43 +1,27 @@
 {
   "family": "claude",
-  "problem": "Nextcloud deployments require heavy PHP/DB maintenance and leave long-requested features (delta sync, checksums, upload-date sorting, CORS WebDAV, tag sync, orphan cleanup) on the backlog",
-  "why": "unchanged Nextcloud clients get fast, serverless Cloud Run/Cloud Storage sync with zero lost files and community-requested quality-of-life features",
+  "problem": "Nextcloud deployments require heavy PHP/DB maintenance and leave long-requested features (delta sync, checksums, upload-date sorting, CORS WebDAV, tag sync, orphan cleanup) and enterprise SOC 2 compliance controls on the backlog",
+  "why": "unchanged Nextcloud clients get fast, serverless Cloud Run/Cloud Storage sync with zero lost files, admin user provisioning, SOC 2 auditability, and live Glass Box verification",
   "outcomes": [
     "unchanged Nextcloud desktop, mobile and WebDAV clients sync reliably",
     "delta-sync, checksums, mtime preservation, upload-date sorting, tags, CORS WebDAV and safe previews work out of the box",
+    "admins provision users and roles at /apps/files/admin and export hash-chained SOC 2 audit logs at /apps/files/compliance",
     "deleted files, versions and users leave zero orphaned storage blobs"
   ],
   "people": [
-    {
-      "name": "everyday users",
-      "side": "primary"
-    },
-    {
-      "name": "team collaborators",
-      "side": "primary"
-    },
-    {
-      "name": "external link recipients",
-      "side": "other"
-    },
-    {
-      "name": "administrators",
-      "side": "other"
-    }
+    { "name": "everyday users", "side": "primary" },
+    { "name": "team collaborators", "side": "primary" },
+    { "name": "external link recipients", "side": "other" },
+    { "name": "administrators", "side": "other" }
   ],
   "measures": [
-    {
-      "text": "root etag no-change check",
-      "tolerance": "within 5 ms"
-    },
-    {
-      "text": "orphaned blobs after purge",
-      "tolerance": "at most zero"
-    }
+    { "text": "root etag no-change check", "tolerance": "within 5 ms" },
+    { "text": "orphaned blobs after purge", "tolerance": "at most zero" }
   ],
   "constraints": [
     "never: lose acknowledged writes on crash",
-    "never: allow a reshare to exceed the giver's remaining permissions"
+    "never: allow a reshare to exceed the giver's remaining permissions",
+    "never: leak No-Access locked file contents in downloads, shares, or search snippets"
   ],
   "nonGoals": [
     "PHP plugin compatibility",
