@@ -131,7 +131,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `argon2id` | 88.5% | none | 87 | 0 |
 | `ask` | 98.2% | none | 16 | 0 |
 | `asn1-der` | 96.3% | none | 50 | 0 |
-| `assignment-rules` | 83.1% | none | 66 | 0 |
+| `assignment-rules` | 82.8% | none | 67 | 0 |
 | `audio-tags` | 94.7% | none | 127 | 0 |
 | `audit` | 100.0% | none | 0 | 0 |
 | `automation-engine` | 64.2% | none | 762 | 0 |
@@ -151,7 +151,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `change-feed` | 96.1% | none | 31 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 97.0% | none | 15 | 0 |
-| `chunker` | 88.7% | none | 78 | 0 |
+| `chunker` | 88.6% | none | 79 | 0 |
 | `client-registry` | 72.0% | none | 216 | 0 |
 | `cmi5` | 98.7% | none | 3 | 0 |
 | `cohorts` | 85.2% | none | 76 | 0 |
@@ -174,7 +174,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `crm-pipeline` | 96.6% | none | 36 | 0 |
 | `crud-from-schema` | 91.5% | none | 121 | 0 |
 | `crypto` | 97.7% | none | 3 | 0 |
-| `custom-fields` | 71.7% | none | 279 | 0 |
+| `custom-fields` | 71.8% | none | 278 | 0 |
 | `dashboards` | 77.5% | none | 299 | 0 |
 | `datagate` | 80.5% | none | 42 | 0 |
 | `datasource-queries` | 90.7% | none | 93 | 0 |
