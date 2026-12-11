@@ -5,6 +5,8 @@
  *
  *   POST /v1/<form>/files?item=<id>&name=<file name>   the bytes as the body; answers the key and what it found
  *   POST /v1/<form>/submit                             the reply as JSON; answers when it was received
+ *   POST /v1/read                                      a model reading of the studio's words, for invited people only:
+ *                                                      a Firebase ID token whose invitation opens the studio (invite.ts)
  *   GET  /health                                       readiness of every store, and the revision (not /healthz, which
  *                                                      Cloud Run keeps for itself); 503 when a store does not answer,
  *                                                      naming the store, with the reason in the log; limited per address
@@ -31,6 +33,7 @@ import { headers as securityHeaders } from '../../intent/blocks/secheaders/index
 import { QuotaExceeded, Quotas } from '../../intent/blocks/tenant-model/index.ts';
 import { read as readText } from '../../intent/blocks/textfile/index.ts';
 import { checkName, checkSize, inspect, screen, Unsafe } from '../../intent/blocks/uploadsafe/index.ts';
+import { NotInvited, NotSignedIn, type Gate } from './invite.ts';
 
 export interface FormStores {
   readonly def: IntakeDef;
@@ -57,6 +60,12 @@ export interface Options {
   readonly drain?: Drain;
   /** The revision serving, reported by /health. */
   readonly revision?: string;
+  /**
+   * The invitation door for /v1/read. Without one the reader is closed: it is never open to whoever asks.
+   */
+  readonly gate?: Gate;
+  /** Readings per invited person: a burst, then this many per second. Default 10, then one a minute. */
+  readonly readRate?: { readonly burst: number; readonly perSecond: number };
   /** Optional LLM reader override for tests. */
   readonly readFn?: (family: string, prompt: string) => Promise<{ text: string; model: string }>;
 }
@@ -150,6 +159,9 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
     (['files', 'replies'] as const).map((k) => ({ name: `${f.def.id} ${k}`, critical: true, run: async () => void (await f[k].size('ready-check')) })),
   );
   const cors = new Cors({ origins: o.origins, allowedHeaders: ['content-type', 'x-confirm-no-student-details'] });
+  // The reader carries the person's sign-in; the forms never do, so only it may send Authorization.
+  const readCors = new Cors({ origins: o.origins, allowedHeaders: ['content-type', 'authorization'] });
+  const perPerson = new Limiter(o.readRate ?? { burst: 10, perSecond: 1 / 60 }, { now, what: 'too many readings for this person' });
 
   // The client is the entry the proxies in front vouch for, when it is an address (access-policy).
   const address = (req: IncomingMessage) => clientIpByHops(String(req.headers['x-forwarded-for'] ?? ''), req.socket.remoteAddress ?? 'unknown', hops);
@@ -158,7 +170,8 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
   for (const id of o.forms.keys()) quotas.assign(id, 'intake-form');
 
   const answer = async (req: IncomingMessage, res: ServerResponse) => {
-    const asked = cors.check({ method: req.method ?? 'GET', headers: Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : v])) });
+    const isRead = (req.url ?? '').split('?')[0] === '/v1/read';
+    const asked = (isRead ? readCors : cors).check({ method: req.method ?? 'GET', headers: Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : v])) });
     const send = (status: number, value: unknown) => {
       res.writeHead(status, { ...SECURITY, 'content-type': 'application/json; charset=utf-8', ...asked.headers }).end(JSON.stringify(value));
     };
@@ -180,6 +193,10 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
       if (req.method === 'POST' && url.pathname === '/v1/read') {
         if (asked.action !== 'allow') throw new Refused(403, 'this page may not send here');
         limiter.take(address(req));
+        // An Origin header is only a browser's word, and anyone can write one: the invitation is what opens this.
+        if (!o.gate) throw new Refused(503, 'the model reader is not open on this receiver');
+        const who = await o.gate.check(typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined, 'intent');
+        perPerson.take(who);
         const raw = await body(req, 64 * 1024);
         let reqBody: { family?: unknown; prompt?: unknown };
         try {
@@ -192,6 +209,8 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
         if (!prompt) throw new Refused(400, 'prompt is required');
         if (family !== 'deepseek') throw new Refused(403, 'You need to setup production keys for this model family');
         const result = o.readFn ? await o.readFn(family, prompt) : await readWithDeepSeek(prompt);
+        // Who spent a reading, and how big it was: the record the inference bill is checked against.
+        log.info('intake: model reading', { who, family, model: result.model, promptChars: prompt.length, textChars: result.text.length });
         return send(200, { family, model: result.model, text: result.text });
       }
       const m = /^\/v1\/([a-z0-9-]{1,64})\/(files|submit)$/.exec(url.pathname);
@@ -247,6 +266,11 @@ export function handler(o: Options): (req: IncomingMessage, res: ServerResponse)
       return send(201, { ok: true, receivedAt, asked: delegations(def, sub).map((d) => d.name) });
     } catch (e) {
       if (e instanceof Refused) return send(e.status, { error: e.message, ...e.extra });
+      if (e instanceof NotSignedIn) {
+        res.setHeader('www-authenticate', 'Bearer realm="zthr.ai"');
+        return send(401, { error: e.message });
+      }
+      if (e instanceof NotInvited) return send(403, { error: 'your invitation does not include the model reader' });
       if (e instanceof Unsafe) return send(400, { error: e.why });
       if (e instanceof Limited) {
         res.setHeader('retry-after', String(Math.ceil(e.retryAfterMs / 1000)));

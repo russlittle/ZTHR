@@ -5,6 +5,7 @@
  *   INTAKE_STORE=gcs INTAKE_BUCKET=<bucket>    Cloud Storage, with the service account Cloud Run gives it
  *   INTAKE_STORE=disk INTAKE_DIR=<dir>          a local folder, for trying it out
  *   INTAKE_ORIGINS=https://zthr.ai              pages allowed to send here, comma separated
+ *   FIREBASE_PROJECT=zthr-ai                    whose sign-ins and invitations open the model reader (default zthr-ai)
  *
  * The settings are declared in settings.ts (the config block): a missing, malformed or, with NODE_ENV=production,
  * unsafe setting stops it before it listens, naming the setting.
@@ -18,6 +19,7 @@ import { Drain } from '../../intent/blocks/health/index.ts';
 import { Logger } from '../../intent/blocks/observe/index.ts';
 import { gcsObjects } from '../../files/src/gcs.ts';
 import { handler, type FormStores } from './server.ts';
+import { InviteGate } from './invite.ts';
 import { settings } from './settings.ts';
 
 const s = await settings(process.env, process.env['NODE_ENV'] === 'production');
@@ -35,7 +37,9 @@ for (const p of readdirSync(walks)) {
   forms.set(def.id, { def, files: store(`${def.id}/files/`), replies: store(`${def.id}/replies/`) });
 }
 const drain = new Drain();
-const server = createServer(handler({ forms, origins: s.origins, proxyHops: s.proxyHops, log, drain, revision: s.revision }));
+// The model reader opens only to invited people: the same invitations, in the same Firestore, as the studio's door.
+const gate = new InviteGate({ project: process.env['FIREBASE_PROJECT'] || 'zthr-ai' });
+const server = createServer(handler({ forms, origins: s.origins, proxyHops: s.proxyHops, log, drain, revision: s.revision, gate }));
 server.listen(s.port, () => log.info(`intake receiving ${[...forms.keys()].join(', ')} on ${s.port} for ${s.origins.join(', ')}`, { forms: [...forms.keys()], store: s.store, revision: s.revision }));
 // Cloud Run sends SIGTERM and allows ten seconds: stop taking work, let what is in flight finish, then stop.
 process.once('SIGTERM', () => {

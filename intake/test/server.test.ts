@@ -9,6 +9,7 @@ import { memoryObjects } from '../../intent/blocks/objects/index.ts';
 import { Drain } from '../../intent/blocks/health/index.ts';
 import { Logger } from '../../intent/blocks/observe/index.ts';
 import { handler } from '../src/server.ts';
+import { NotInvited, NotSignedIn, type Gate } from '../src/invite.ts';
 
 const def = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../intent/factory/walks/cpl/intake/form.json'), 'utf8')) as IntakeDef;
 const files = memoryObjects();
@@ -258,28 +259,52 @@ test('behind a proxy, an X-Forwarded-For entry that is not an address is not bel
   });
 });
 
-test('POST /v1/read routes deepseek to reader and refuses non-deepseek families without production keys', async () => {
-  await serve(
-    { readFn: async (_f, prompt) => ({ model: 'deepseek-ai/deepseek-v4.1-flash-maas', text: `{"family":"deepseek","promptLen":${prompt.length}}` }) },
-    async (at) => {
-      const denied = await fetch(`${at}/v1/read`, {
-        method: 'POST',
-        headers: { origin: 'https://zthr.ai', 'content-type': 'application/json' },
-        body: JSON.stringify({ family: 'gpt', prompt: 'hello' }),
-      });
-      assert.equal(denied.status, 403);
-      assert.match((await denied.json() as { error: string }).error, /production keys/i);
-
-      const ok = await fetch(`${at}/v1/read`, {
-        method: 'POST',
-        headers: { origin: 'https://zthr.ai', 'content-type': 'application/json' },
-        body: JSON.stringify({ family: 'deepseek', prompt: 'hello world' }),
-      });
-      assert.equal(ok.status, 200);
-      const body = (await ok.json()) as { family: string; model: string; text: string };
-      assert.equal(body.family, 'deepseek');
-      assert.equal(body.model, 'deepseek-ai/deepseek-v4.1-flash-maas');
-      assert.match(body.text, /"promptLen":11/);
+test('the model reader opens only to invited people: an Origin header is not a key', async () => {
+  const spent: string[] = [];
+  const gate: Gate = {
+    check: async (auth, area) => {
+      if (auth !== 'Bearer invited' && auth !== 'Bearer cpl-only') throw new NotSignedIn('sign in to use the model reader');
+      if (auth === 'Bearer cpl-only' || area !== 'intent') throw new NotInvited('not invited to intent');
+      return 'invited@example.com';
     },
-  );
+  };
+  const readFn = async (_f: string, prompt: string) => {
+    spent.push(prompt);
+    return { model: 'deepseek-ai/deepseek-v4.1-flash-maas', text: `{"family":"deepseek","promptLen":${prompt.length}}` };
+  };
+  const read = (at: string, headers: Record<string, string>, body: unknown = { family: 'deepseek', prompt: 'hello world' }) =>
+    fetch(`${at}/v1/read`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const log = new Logger({ write: () => undefined });
+
+  await serve({ readFn, log }, async (at) => {
+    const r = await read(at, { origin: ORIGIN, authorization: 'Bearer invited' });
+    assert.equal(r.status, 503, 'without a door the reader is closed, never open');
+  });
+
+  await serve({ readFn, gate, log, readRate: { burst: 2, perSecond: 0.001 }, now: () => 0 }, async (at) => {
+    const forged = await read(at, { origin: ORIGIN });
+    assert.equal(forged.status, 401, 'a script that writes our Origin, with no sign-in, gets nothing');
+    assert.match(String(forged.headers.get('www-authenticate')), /^Bearer/);
+    assert.equal((await read(at, { origin: ORIGIN, authorization: 'Bearer someone-else' })).status, 401, 'a sign-in the door cannot check');
+    const notHere = await read(at, { origin: ORIGIN, authorization: 'Bearer cpl-only' });
+    assert.equal(notHere.status, 403, 'invited, but not to the studio');
+    assert.match(((await notHere.json()) as { error: string }).error, /invitation/);
+    assert.equal((await read(at, { origin: 'https://evil.example', authorization: 'Bearer invited' })).status, 403, 'another page is still refused first');
+    assert.equal(spent.length, 0, 'not one reading spent on anyone who is not invited');
+
+    const pre = await fetch(`${at}/v1/read`, { method: 'OPTIONS', headers: { origin: ORIGIN, 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization, content-type' } });
+    assert.equal(pre.status, 204, 'the studio may send its sign-in to the reader');
+
+    const other = await read(at, { origin: ORIGIN, authorization: 'Bearer invited' }, { family: 'gpt', prompt: 'hello' });
+    assert.equal(other.status, 403);
+    assert.match(((await other.json()) as { error: string }).error, /production keys/i);
+
+    const ok = await read(at, { origin: ORIGIN, authorization: 'Bearer invited' });
+    assert.equal(ok.status, 200);
+    const body = (await ok.json()) as { family: string; model: string; text: string };
+    assert.equal(body.family, 'deepseek');
+    assert.equal(body.model, 'deepseek-ai/deepseek-v4.1-flash-maas');
+    assert.match(body.text, /"promptLen":11/);
+    assert.equal((await read(at, { origin: ORIGIN, authorization: 'Bearer invited' })).status, 429, 'each person has a reading allowance, whatever address they come from');
+  });
 });

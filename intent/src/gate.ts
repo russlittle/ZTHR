@@ -29,7 +29,7 @@ interface Workspace {
 }
 declare global {
   interface Window {
-    zthrAccess?: { email: string; workspace: Workspace; admin: boolean; store: Store };
+    zthrAccess?: { email: string; workspace: Workspace; admin: boolean; store: Store; idToken: () => Promise<string> };
   }
 }
 
@@ -76,7 +76,8 @@ function storeOf(db: Firestore): Store {
 }
 
 function open(user: User, workspace: Workspace, admin: boolean, store: Store) {
-  window.zthrAccess = { email: user.email!, workspace, admin, store };
+  // A fresh Firebase ID token for services that check the invitation themselves (the intake's model reader).
+  window.zthrAccess = { email: user.email!, workspace, admin, store, idToken: () => user.getIdToken() };
   root.classList.remove('gated');
   document.getElementById('zgate')?.remove();
   const bar = document.querySelector('.zbar');
