@@ -1414,11 +1414,19 @@ async function readWithDeepSeek() {
   if (!prepared) return;
   const btn = document.getElementById('read-deepseek') as HTMLButtonElement | null;
   if (btn) btn.disabled = true;
+  const access = window.zthrAccess;
+  if (!access) {
+    say('read-status', 'Sign in with your invitation to use the DeepSeek reader.', true);
+    if (btn) btn.disabled = false;
+    return;
+  }
   say('read-status', 'DeepSeek is reading your words…');
   try {
+    // The reader checks the invitation itself, from this sign-in: the page's origin alone opens nothing.
+    const token = await access.idToken();
     const res = await fetch('https://intake-fsy7whk33q-uc.a.run.app/v1/read', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ family: 'deepseek', prompt: readingPrompt(prepared.model, 'deepseek') }),
     });
     const data = (await res.json()) as { text?: string; error?: string };
