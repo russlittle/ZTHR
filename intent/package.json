@@ -13,6 +13,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "preflight": "node tools/preflight.ts",
     "test": "node --test \"test/**/*.test.ts\" \"blocks/**/*.test.ts\"",
     "gates": "node tools/gates.ts",
     "person-signed": "node tools/goalposts.ts",
