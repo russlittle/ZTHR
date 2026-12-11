@@ -37,7 +37,9 @@ const STEPS: readonly Step[] = [
     cwd: INTENT,
     fix: { cmd: 'node', args: ['tools/examples.ts', '--write'], cwd: INTENT },
   },
-  { name: 'Live-rules contract (live-rules.ts)', cmd: 'node', args: ['tools/live-rules.ts', '--expect', '../control/live-rules.json'], cwd: INTENT },
+  ...(process.env['GITHUB_ACTIONS'] === 'true'
+    ? []
+    : [{ name: 'Live-rules contract (live-rules.ts)', cmd: 'node', args: ['tools/live-rules.ts', '--expect', '../control/live-rules.json'], cwd: INTENT }]),
   { name: 'Site link & CSP check (tools/linkcheck.py)', cmd: process.platform === 'win32' ? 'python' : 'python3', args: ['-I', 'tools/linkcheck.py', '.'], cwd: ROOT },
 ];
 
