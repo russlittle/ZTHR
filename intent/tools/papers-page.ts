@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
+const FACTORY_URL = 'https://zthr-factory-567326777025.us-central1.run.app';
 
 export interface PaperSpec {
   readonly id: string;
@@ -209,7 +210,7 @@ export function renderPapersPage(): string {
     </div>
     <div class="card-links">
       <a class="btn small" href="/papers/${esc(p.pdf)}">PDF</a>
-      ${p.route ? `<a class="btn small ghost" href="${esc(p.route)}">Open</a>` : ''}
+      ${p.route ? `<a class="btn small ghost" href="${FACTORY_URL}${esc(p.route)}" target="_blank" rel="noopener">Open ↗</a>` : ''}
     </div>
   </div>
   <div class="depth-tabs" role="tablist" aria-label="${esc(p.title)} depth">
@@ -309,10 +310,10 @@ main { max-width: 1140px; margin: 0 auto; padding: 32px 24px 72px; }
   <nav class="nav" aria-label="Primary">
     <a href="/">Overview</a>
     <a href="/papers/" aria-current="page">Pattern Papers (14)</a>
-    <a href="/plant">Plant</a>
-    <a href="/line/">How It Works</a>
+    <a href="${FACTORY_URL}/plant/" target="_blank" rel="noopener">Plant ↗</a>
+    <a href="${FACTORY_URL}/line/" target="_blank" rel="noopener">How It Works ↗</a>
     <a href="/reference/">Reference App</a>
-    <a href="/intent">Studio (Invited)</a>
+    <a href="${FACTORY_URL}/intent/" target="_blank" rel="noopener">Studio ↗</a>
   </nav>
 </div></header>
 <main>

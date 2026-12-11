@@ -36,7 +36,7 @@ test('plant papers PDF package is present in intent/papers/pdf and docs/papers a
   assert.match(buildSite, /renderPapersPage/);
   const home = readFileSync(join(ROOT, 'docs', 'index.html'), 'utf8');
   assert.match(home, /href="\/papers\/"/);
-  assert.match(home, /href="\/plant"/);
+  assert.match(home, /https:\/\/zthr-factory-567326777025\.us-central1\.run\.app\/plant\//);
 });
 
 test('interactive /papers/ page has all 14 areas, 3 depth levels (TL;DR/ELI5, Dev Level, Full Patterns), flow SVG, and no horizontal overflow', () => {
