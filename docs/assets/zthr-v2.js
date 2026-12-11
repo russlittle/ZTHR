@@ -646,4 +646,161 @@ document.getElementById("guideForm").addEventListener("submit", (e) => {
   askPlantGuide(val);
 });
 
+function initFactoryAnimation() {
+  const mainSvg = document.getElementById("plantSvg");
+  if (!mainSvg) return;
+  const playBtn = document.getElementById("schemPlayBtn");
+  const reworkBtn = document.getElementById("schemReworkBtn");
+  const frame = document.getElementById("drawingFrame");
+  const statusEl = document.getElementById("schemLiveStatus");
+  const countersEl = document.getElementById("schemCounters");
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let paused = !!reduced;
+  let acceptedCount = 0;
+  let reworkCount = 0;
+  let nextId = 1;
+  let forceRework = false;
+  let humanX = 838;
+  let acceptOpacity = 0;
+
+  const parts = [
+    { id: nextId++, phase: "flow", x: 60, y: 77, t: 0, repaired: false },
+    { id: nextId++, phase: "flow", x: 340, y: 77, t: 0, repaired: false },
+    { id: nextId++, phase: "flow", x: 610, y: 77, t: 0, repaired: false },
+  ];
+
+  const cubic = (p0, p1, p2, p3, t) => {
+    const u = 1 - t;
+    return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+  };
+
+  function syncPlayUi() {
+    if (playBtn) {
+      playBtn.textContent = paused ? "Resume Flow" : "Pause Flow";
+      playBtn.setAttribute("aria-pressed", paused ? "false" : "true");
+    }
+    if (frame) frame.classList.toggle("drawing-paused", paused);
+  }
+  syncPlayUi();
+
+  playBtn?.addEventListener("click", () => {
+    paused = !paused;
+    syncPlayUi();
+    if (statusEl) statusEl.textContent = paused ? "Flow paused · click Resume Flow or Trigger QA Rework" : "Flow active: parts moving Charter -> Intent -> Build & QA -> Human Acceptance -> Prod";
+  });
+
+  reworkBtn?.addEventListener("click", () => {
+    forceRework = true;
+    const candidate = parts.find((p) => p.phase === "flow" && p.x >= 500 && p.x <= 740);
+    if (candidate) {
+      candidate.phase = "rework";
+      candidate.t = 0;
+      reworkCount++;
+      forceRework = false;
+    } else {
+      parts.push({ id: nextId++, phase: "rework", x: 718, y: 124, t: 0, repaired: false });
+      reworkCount++;
+      forceRework = false;
+    }
+    if (statusEl) statusEl.textContent = "QA flagged defect -> part kicked back along QA Rework Loop for repair";
+    renderFrame();
+  });
+
+  function renderFrame() {
+    const svgs = [mainSvg, document.querySelector("#schemModalBody svg")].filter(Boolean);
+    const inspecting = parts.find((p) => p.phase === "inspect");
+    const targetHumanX = inspecting ? 905 : 838;
+    humanX += (targetHumanX - humanX) * 0.14;
+    const targetBadge = inspecting && inspecting.t > 0.35 ? 1 : 0;
+    acceptOpacity += (targetBadge - acceptOpacity) * 0.2;
+
+    for (const svg of svgs) {
+      const layer = svg.querySelector(".js-factory-tokens");
+      if (layer) {
+        layer.innerHTML = parts
+          .map((p) => {
+            const isRework = p.phase === "rework";
+            const isProd = p.phase === "prod" || p.phase === "inspect";
+            const fill = isRework ? "#d97706" : p.repaired || isProd ? "var(--go)" : "var(--layout)";
+            const tag = isRework ? `!#${p.id}` : `#${p.id}`;
+            return `<g transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})"><rect x="-15" y="-10" width="30" height="20" rx="4" fill="${fill}" stroke="#ffffff" stroke-width="1.2"/><text x="0" y="3.5" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="9" font-weight="700">${tag}</text></g>`;
+          })
+          .join("");
+      }
+      const op = svg.querySelector(".js-human-operator");
+      if (op) op.setAttribute("transform", `translate(${humanX.toFixed(1)}, 166)`);
+      const badge = svg.querySelector(".js-accept-badge");
+      if (badge) badge.setAttribute("opacity", acceptOpacity.toFixed(2));
+    }
+
+    if (countersEl) {
+      countersEl.textContent = `Accepted to Prod: ${acceptedCount} · QA Rework cycles: ${reworkCount}`;
+    }
+  }
+
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!paused) {
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i];
+        if (p.phase === "flow") {
+          p.x += 92 * dt;
+          if (!p.repaired && p.x >= 716 && p.x <= 724 && (forceRework || p.id % 3 === 0)) {
+            p.phase = "rework";
+            p.t = 0;
+            reworkCount++;
+            forceRework = false;
+            if (statusEl) statusEl.textContent = `Part #${p.id} kicked back by QA -> returning via QA Rework Loop`;
+          } else if (p.x >= 878) {
+            p.phase = "inspect";
+            p.t = 0;
+            p.x = 928;
+            p.y = 178;
+            if (statusEl) statusEl.textContent = `Human operator walking out to inspect & accept Part #${p.id} to Prod`;
+          }
+        } else if (p.phase === "rework") {
+          p.t += 0.52 * dt;
+          if (p.t >= 1) {
+            p.phase = "flow";
+            p.repaired = true;
+            p.x = 568;
+            p.y = 77;
+            if (statusEl) statusEl.textContent = `Part #${p.id} repaired in Build & QA -> re-entering verification`;
+          } else {
+            p.x = cubic(718, 718, 568, 568, p.t);
+            p.y = cubic(124, 178, 178, 129, p.t);
+          }
+        } else if (p.phase === "inspect") {
+          p.t += 0.75 * dt;
+          p.x = 928;
+          p.y = 178;
+          if (p.t >= 1) {
+            p.phase = "prod";
+            p.t = 0;
+            acceptedCount++;
+            if (statusEl) statusEl.textContent = `Part #${p.id} accepted by human operator -> shipped to Live Prod`;
+          }
+        } else if (p.phase === "prod") {
+          p.t += 1.4 * dt;
+          p.x = 928 + (1018 - 928) * Math.min(1, p.t);
+          p.y = 178;
+          if (p.t >= 1.15) {
+            parts.splice(i, 1);
+            parts.push({ id: nextId++, phase: "flow", x: 38, y: 77, t: 0, repaired: false });
+          }
+        }
+      }
+      renderFrame();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  renderFrame();
+  requestAnimationFrame(tick);
+}
+
+initFactoryAnimation();
 init();
