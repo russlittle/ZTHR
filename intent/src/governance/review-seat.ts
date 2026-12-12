@@ -28,6 +28,8 @@
  *   P[earlier runs of this tree and this pull request, verified] --> S
  *   F[signed provenance: the families that built the change] --> S
  *   S -->|one call per chunk, pinned id| V[DeepSeek V4.1 Flash on Vertex, global]
+ *   S -.->|only if DeepSeek built it or is not reached on chunk 1| W[Muse Ember 1.1 on Vertex, global]
+ *   W --> R
  *   V --> R{pass / block / NOT RUN}
  *   R --> K[signed with Cloud KMS Ed25519, SSHSIG zthr-review]
  *   K --> E[kept create-only by tree and sequence, then by pull request; printed only once confirmed]
@@ -57,21 +59,73 @@ import { verify as verifySsh, type PublicKey } from './sshsig.ts';
  * is a different model and is not this seat. DeepSeek v3.1, v3.2 and r1-0528 on MaaS retired on 2026-10-21 (Vertex
  * open-model deprecations page).
  */
-export const SEAT = {
+export interface Seat {
+  readonly role: 'adversarial';
+  /** The family the record names, and the one family the seat must be apart from. */
+  readonly family: string;
+  /** Other names the same maker goes by in provenance and readings; the seat steps aside for any of them too. */
+  readonly sameMaker: readonly string[];
+  readonly model: string;
+  readonly resource: string;
+  readonly location: 'global';
+  readonly api: 'chat' | 'responses';
+  readonly source: string;
+  readonly usdPerMillion: { readonly input: number; readonly output: number; readonly cachedInput: number };
+}
+
+export const SEAT: Seat = {
   role: 'adversarial',
   family: 'deepseek',
+  sameMaker: [],
   model: 'deepseek-ai/deepseek-v4.1-flash-maas',
   resource: 'publishers/deepseek-ai/models/deepseek-v4.1-flash-maas',
   location: 'global',
-  api: 'openai-compatible chat completions',
+  api: 'chat',
   source: 'https://discuss.google.dev/t/deepseek-v4-1-flash-is-now-available-as-a-fully-managed-api-in-model-garden/405410',
   usdPerMillion: { input: 0.3, output: 1.2, cachedInput: 0.03 },
-} as const;
+};
 
-/** The OpenAI-compatible endpoint on Vertex's global location: the only host the seat calls for a model. */
-export function seatEndpoint(project: string): string {
+/**
+ * The alternate seat: Meta's Muse Ember 1.1 on Vertex, pinned the same way. It reads a change only when the primary
+ * cannot: when the primary's family built or touched it, or when the primary is not reached on the first chunk (retired,
+ * out of quota, down). It is a different maker from every family that builds here, so the change is still read by a
+ * family apart from its authors.
+ *
+ * Source: Google Cloud, "Muse models from Meta" and "Muse Ember 1.1" (Gemini platform partner models, 2026-12): served
+ * only through the stateless OpenAI-compatible Responses API on the global endpoint,
+ * .../locations/global/publishers/meta/v1/responses, with the bare model ID "muse-ember-1.1" in model (Model ID
+ * meta/muse-ember-1.1, Preview); chat completions and stored responses are not supported. Partner model pricing:
+ * $0.07 per million input tokens, $0.35 per million output, $0.002 per million cached input.
+ */
+export const ALTERNATE: Seat = {
+  role: 'adversarial',
+  family: 'meta',
+  sameMaker: ['llama'],
+  model: 'muse-ember-1.1',
+  resource: 'publishers/meta/models/muse-ember-1.1',
+  location: 'global',
+  api: 'responses',
+  source: 'https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/meta',
+  usdPerMillion: { input: 0.07, output: 0.35, cachedInput: 0.002 },
+};
+
+/** Every seat that may review, in the order they are tried. A record counts only if it ran one of these, field for field. */
+export const SEATS: readonly Seat[] = [SEAT, ALTERNATE];
+
+/** Whether a family that built or touched the change rules this seat out. */
+export const rulesOut = (seat: Seat, families: readonly string[]) => families.some((f) => f === seat.family || seat.sameMaker.includes(f));
+
+/** The seat a record names, when it is one pinned here, field for field. */
+export function pinnedSeat(pin: Partial<Record<'role' | 'family' | 'model' | 'resource' | 'location', unknown>> | undefined): Seat | null {
+  if (!pin) return null;
+  return SEATS.find((s) => pin.model === s.model && pin.resource === s.resource && pin.location === s.location && pin.family === s.family && pin.role === s.role) ?? null;
+}
+
+/** The endpoint on Vertex's global location for a seat: the only host the seat calls for a model. */
+export function seatEndpoint(project: string, seat: Seat = SEAT): string {
   if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) throw new Error(`not a project id: ${project}`);
-  return `https://aiplatform.googleapis.com/v1/projects/${project}/locations/${SEAT.location}/endpoints/openapi/chat/completions`;
+  const root = `https://aiplatform.googleapis.com/v1/projects/${project}/locations/${seat.location}`;
+  return seat.api === 'responses' ? `${root}/publishers/meta/v1/responses` : `${root}/endpoints/openapi/chat/completions`;
 }
 
 /** The first JSON object in a model's reply, fenced or not; undefined if none parses. */
@@ -222,6 +276,7 @@ export function builderFamilies(messages: string): string[] {
   if (/co-authored-by:[^\n]*\bgemini\b|generated with[^\n]*\bgemini\b/.test(t)) out.add('google');
   if (/co-authored-by:[^\n]*\b(codex|gpt|openai)\b|generated with[^\n]*\b(codex|gpt|openai)\b/.test(t)) out.add('openai');
   if (/co-authored-by:[^\n]*\bqwen\b|generated with[^\n]*\bqwen\b/.test(t)) out.add('alibaba');
+  if (/co-authored-by:[^\n]*\b(muse|llama|meta ai)\b|generated with[^\n]*\b(muse|llama)\b|\bmuse code\b/.test(t)) out.add('meta');
   return [...out].sort();
 }
 
@@ -551,15 +606,49 @@ export interface Completion {
   readonly outputTokens: number;
 }
 
-/** One call to the pinned model on Vertex's OpenAI-compatible endpoint. The request names SEAT.model and nothing else. */
-export async function callSeat(project: string, token: () => Promise<string>, system: string, user: string, f: typeof fetch = fetch): Promise<Completion> {
-  const url = seatEndpoint(project);
-  const body = { model: SEAT.model, stream: false, temperature: 0, max_tokens: 8_000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+/** A Responses API answer as a completion: the output text, and "stop" only when the response says it completed. */
+export function fromResponses(j: Record<string, unknown>): Completion {
+  const usage = (j.usage ?? {}) as { input_tokens?: number; output_tokens?: number; input_tokens_details?: { cached_tokens?: number } };
+  const cached = usage.input_tokens_details?.cached_tokens ?? 0;
+  const text = ((j.output ?? []) as { type?: string; content?: { type?: string; text?: string }[] }[])
+    .filter((o) => o.type === 'message')
+    .flatMap((o) => o.content ?? [])
+    .filter((c) => c.type === 'output_text' && typeof c.text === 'string')
+    .map((c) => c.text)
+    .join('');
+  const status = typeof j.status === 'string' ? j.status : null;
+  const incomplete = (j.incomplete_details ?? null) as { reason?: string } | null;
+  return {
+    text,
+    responseId: typeof j.id === 'string' ? j.id : '',
+    model: typeof j.model === 'string' ? j.model : null,
+    systemFingerprint: null,
+    finishReason: status === 'completed' ? 'stop' : status === null ? null : `${status}${incomplete?.reason ? `: ${incomplete.reason}` : ''}`,
+    inputTokens: Math.max(0, (usage.input_tokens ?? 0) - cached),
+    cachedTokens: cached,
+    outputTokens: usage.output_tokens ?? 0,
+  };
+}
+
+/** The request body a seat sends: its pinned model and nothing that could choose another. */
+export function seatBody(seat: Seat, system: string, user: string): Record<string, unknown> {
+  if (seat.api === 'responses') return { model: seat.model, store: false, stream: false, instructions: system, input: user, max_output_tokens: 32_000, reasoning: { effort: 'high' } };
+  return { model: seat.model, stream: false, temperature: 0, max_tokens: 8_000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+}
+
+/** Thrown when a seat's model is not reached at all: the only failure on which the next seat is tried. */
+export class SeatUnreachable extends Error {}
+
+/** One call to a pinned model on Vertex. The request names that seat's model and nothing else. */
+export async function callSeat(project: string, token: () => Promise<string>, system: string, user: string, f: typeof fetch = fetch, seat: Seat = SEAT): Promise<Completion> {
+  const url = seatEndpoint(project, seat);
+  const body = seatBody(seat, system, user);
   let last = '';
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await f(url, { method: 'POST', headers: { authorization: `Bearer ${await token()}`, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(600_000) });
     if (res.ok) {
       const j = (await res.json()) as Record<string, unknown>;
+      if (seat.api === 'responses') return fromResponses(j);
       const usage = (j.usage ?? {}) as { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
       const choice = ((j.choices ?? []) as { message?: { content?: string | null }; finish_reason?: string | null }[])[0];
       const cached = usage.prompt_tokens_details?.cached_tokens ?? 0;
@@ -578,26 +667,26 @@ export async function callSeat(project: string, token: () => Promise<string>, sy
     if (res.status !== 429 && res.status < 500) break;
     await new Promise((r) => setTimeout(r, 3_000 * 2 ** attempt));
   }
-  throw new Error(`the model answered ${last}`);
+  throw new SeatUnreachable(`${seat.model} answered ${last}`);
 }
 
 /** Whether the provider's own report names the pinned model. A report that names no model is unknown, not a match. */
-export function reportedMatches(reported: string | null | undefined): boolean {
+export function reportedMatches(reported: string | null | undefined, seat: Seat = SEAT): boolean {
   if (typeof reported !== 'string') return false;
-  const bare = SEAT.model.split('/')[1]!;
-  return reported === SEAT.model || reported === bare || reported === SEAT.resource;
+  const bare = seat.model.split('/').at(-1)!;
+  return reported === seat.model || reported === bare || reported === seat.resource || reported === `${seat.resource.split('/')[1]}/${bare}`;
 }
 
 /** Why one call cannot count, or null when it is a complete, attributable answer from the pinned model. */
-export function callProblem(c: Pick<Call, 'responseId' | 'model' | 'finishReason'>): string | null {
+export function callProblem(c: Pick<Call, 'responseId' | 'model' | 'finishReason'>, seat: Seat = SEAT): string | null {
   if (!c.responseId) return 'the provider returned no response id, so nothing shows the call happened';
   if (c.model === null) return 'the provider named no model, so nothing shows the pinned model answered';
-  if (!reportedMatches(c.model)) return `the provider reports model ${c.model}, not the pinned ${SEAT.model}`;
+  if (!reportedMatches(c.model, seat)) return `the provider reports model ${c.model}, not the pinned ${seat.model}`;
   if (c.finishReason !== 'stop') return `the reply did not finish (finish_reason ${String(c.finishReason)})`;
   return null;
 }
 
-export const cost = (c: Pick<Completion, 'inputTokens' | 'cachedTokens' | 'outputTokens'>) => Math.round(((c.inputTokens * SEAT.usdPerMillion.input + c.cachedTokens * SEAT.usdPerMillion.cachedInput + c.outputTokens * SEAT.usdPerMillion.output) / 1e6) * 1e6) / 1e6;
+export const cost = (c: Pick<Completion, 'inputTokens' | 'cachedTokens' | 'outputTokens'>, seat: Seat = SEAT) => Math.round(((c.inputTokens * seat.usdPerMillion.input + c.cachedTokens * seat.usdPerMillion.cachedInput + c.outputTokens * seat.usdPerMillion.output) / 1e6) * 1e6) / 1e6;
 
 export interface ReviewOptions {
   readonly g: Git;
@@ -626,13 +715,14 @@ export interface ReviewOptions {
 
 /** The seat's review of one change: always a record, and its verdict is pass only when every chunk passed whole. */
 export async function review(o: ReviewOptions): Promise<SeatRecord> {
-  const endpoint = (() => {
+  const hostOf = (seat: Seat) => {
     try {
-      return new URL(seatEndpoint(o.project)).host;
+      return new URL(seatEndpoint(o.project, seat)).host;
     } catch {
       return '';
     }
-  })();
+  };
+  const endpoint = hostOf(SEAT);
   const prior: Prior[] = (o.prior ?? []).map((p) => ({ id: p.record.run.id, seq: p.record.run.seq, verdict: p.record.verdict, sha256: p.sha256 })).sort((a, b) => a.seq - b.seq);
   const seq = prior.reduce((m, p) => Math.max(m, p.seq), 0) + 1;
   const shell: Omit<SeatRecord, 'verdict' | 'why' | 'admitted'> = {
@@ -682,7 +772,9 @@ export async function review(o: ReviewOptions): Promise<SeatRecord> {
   if (o.priorUnreadable?.length) return notRun([`${o.priorUnreadable.length} earlier record(s) of this tree or pull request do not verify against any key listed for the seat at the base, so a signed block could be hidden among them`], seen);
   if (i.standard.length !== STANDARD.length) return notRun([`the standard is missing at the base: ${STANDARD.filter((p) => !i.standard.some((s) => s.path === p)).join(', ')}`], seen);
   if (!pv) return notRun([o.provenanceWhy ?? 'no signed provenance names the families that built the change, so the seat cannot show it is of another family'], seen);
-  if (families.includes(SEAT.family)) return notRun([`the change was built or touched by the ${SEAT.family} family, so the ${SEAT.family} seat may not review it`], seen);
+  // The seats that may read this change: every pinned seat whose maker did not build or touch it, in order.
+  const eligible = SEATS.filter((s) => !rulesOut(s, families));
+  if (!eligible.length) return notRun([`the change was built or touched by ${SEATS.map((s) => s.family).join(' and ')}, so no pinned seat is of another family`], seen);
   if (chunks.length > LIMITS.chunks) return notRun([`the change is ${chars} characters in ${chunks.length} chunks; the seat reads at most ${LIMITS.chunks} chunks of ${LIMITS.chunk}, and a change is refused rather than cut`], seen);
   const nonce = o.nonce ?? randomBytes(12).toString('hex');
   const calls: Call[] = [];
@@ -690,16 +782,29 @@ export async function review(o: ReviewOptions): Promise<SeatRecord> {
   const attacks: Attack[] = [];
   const answers: Clearance[] = [];
   const why: string[] = [];
+  // One seat reads the whole change. The next seat is tried only while no call has been answered: a seat that was not
+  // reached on the first chunk hands the change on whole; one that answered and then failed leaves it NOT RUN.
+  let seatAt = 0;
+  let seat = eligible[0]!;
+  const handedOn: string[] = SEATS.filter((s) => rulesOut(s, families)).map((s) => `the ${s.family} seat stood aside: its family built or touched the change`);
+  const pinOf = (s: Seat) => ({ seat: { role: s.role, family: s.family, model: s.model, resource: s.resource, location: s.location, endpoint: hostOf(s) }, families: [s.family] });
   for (let k = 0; k < chunks.length; k++) {
     const p = prompts(i, chunks[k]!, { chunk: k + 1, of: chunks.length, nonce, earlier });
-    if (p.system.length > LIMITS.system) return notRun([`the standard and intent come to ${p.system.length} characters, more than the seat reads in one call (${LIMITS.system})`], seen);
+    if (p.system.length > LIMITS.system) return notRun([`the standard and intent come to ${p.system.length} characters, more than the seat reads in one call (${LIMITS.system})`], { ...seen, ...pinOf(seat) });
     let c: Completion;
     try {
-      c = await callSeat(o.project, o.token, p.system, p.user, o.fetch);
+      c = await callSeat(o.project, o.token, p.system, p.user, o.fetch, seat);
     } catch (e) {
-      return notRun([`chunk ${k + 1}: the model was not reached: ${(e as Error).message.slice(0, 400)}`], { ...seen, calls, findings, attacks });
+      const msg = (e as Error).message.slice(0, 400);
+      if (k === 0 && e instanceof SeatUnreachable && seatAt + 1 < eligible.length) {
+        handedOn.push(`the ${seat.family} seat (${seat.model}) was not reached: ${msg}`);
+        seat = eligible[++seatAt]!;
+        k = -1;
+        continue;
+      }
+      return notRun([...handedOn, `chunk ${k + 1}: ${seat.model} was not reached: ${msg}`], { ...seen, ...pinOf(seat), calls, findings, attacks });
     }
-    const problem = callProblem(c);
+    const problem = callProblem(c, seat);
     const v = problem ? { verdict: 'not run' as const, findings: [], attacks: [], cleared: [], why: [`chunk ${k + 1}: ${problem}`] } : parseReply(c.text, k + 1);
     calls.push({ chunk: k + 1, responseId: c.responseId, model: c.model, finishReason: c.finishReason, systemFingerprint: c.systemFingerprint, inputTokens: c.inputTokens, cachedTokens: c.cachedTokens, outputTokens: c.outputTokens, verdict: v.verdict });
     findings.push(...v.findings);
@@ -717,8 +822,8 @@ export async function review(o: ReviewOptions): Promise<SeatRecord> {
     for (const e of open) why.push(`earlier finding ${e.id} (run ${e.run}) is not shown cleared`);
     findings.push(...open.map((e) => ({ chunk: 0, severity: e.severity, location: e.location, expectation: e.expectation, support: e.support })));
   }
-  const done = { ...seen, context: { earlier, cleared }, calls, findings, attacks, seats: [{ role: SEAT.role, family: SEAT.family, model: SEAT.model, inputTokens: spend.inputTokens + spend.cachedTokens, outputTokens: spend.outputTokens, costUsd: cost(spend) }] };
-  return { ...shell, ...done, verdict, why, admitted: verdict === 'pass' } as SeatRecord;
+  const done = { ...seen, ...pinOf(seat), context: { earlier, cleared }, calls, findings, attacks, seats: [{ role: seat.role, family: seat.family, model: seat.model, inputTokens: spend.inputTokens + spend.cachedTokens, outputTokens: spend.outputTokens, costUsd: cost(spend, seat) }] };
+  return { ...shell, ...done, verdict, why: [...handedOn, ...why], admitted: verdict === 'pass' } as SeatRecord;
 }
 
 /** The record as bytes: what is signed, kept and printed. One trailing newline. */
@@ -968,23 +1073,24 @@ export function checkRecord(text: string, signature: string | null, keys: readon
   }
   if (r.kind !== KIND || r.version !== 3) return { ok: false, why: `not an adversarial review record of this version (${String(r.kind)} ${String(r.version)})` };
   const pin = r.seat ?? ({} as SeatRecord['seat']);
-  if (pin.model !== SEAT.model || pin.resource !== SEAT.resource || pin.location !== SEAT.location || pin.family !== SEAT.family || pin.role !== SEAT.role) return { ok: false, why: `the seat ran ${String(pin.model)} (${String(pin.family)}), not the model pinned at the base, ${SEAT.model}` };
+  const ran = pinnedSeat(pin);
+  if (!ran) return { ok: false, why: `the seat ran ${String(pin.model)} (${String(pin.family)}), not a model pinned at the base (${SEATS.map((s) => s.model).join(', ')})` };
   if (!/^[0-9a-f]{40}$/.test(r.sha ?? '') || !/^[0-9a-f]{40}$/.test(r.reviewer ?? '') || r.reviewer === r.sha) return { ok: false, why: 'the record does not name a reviewer apart from the change' };
   if (!/^[0-9a-f]{40}$/.test(r.tree ?? '')) return { ok: false, why: 'the record names no tree' };
   if (!r.run || typeof r.run.id !== 'string' || !r.run.id || !Number.isInteger(r.run.seq) || r.run.seq < 1 || !Array.isArray(r.run.prior)) return { ok: false, why: 'the record names no run' };
   if (!['pass', 'block', 'not run'].includes(r.verdict)) return { ok: false, why: `unknown verdict ${String(r.verdict)}` };
   if (r.verdict === 'pass') {
-    if ((r.builderFamilies ?? []).includes(pin.family)) return { ok: false, why: `the seat's own family (${pin.family}) built the change` };
+    if (rulesOut(ran, r.builderFamilies ?? [])) return { ok: false, why: `the seat's own family (${pin.family}) built the change` };
     const calls = r.calls ?? [];
     if (!r.inputs || r.inputs.chunks < 1 || calls.length !== r.inputs.chunks) return { ok: false, why: 'a pass that did not read every chunk of the change' };
-    const bad = calls.map(callProblem).find((p) => p !== null);
+    const bad = calls.map((c) => callProblem(c, ran)).find((p) => p !== null);
     if (bad) return { ok: false, why: `a pass with an incomplete call: ${bad}` };
     if (calls.some((c) => c.verdict !== 'pass')) return { ok: false, why: 'a pass with a chunk that did not pass' };
     for (let k = 1; k <= calls.length; k++) if ((r.attacks ?? []).filter((a) => a.chunk === k).length < 3) return { ok: false, why: `a pass with fewer than three attacks on chunk ${k}` };
     if (r.run.prior.some((p) => p.verdict === 'block')) return { ok: false, why: 'a pass after a signed block of the same tree' };
     const pv = r.provenance;
     if (!pv || typeof pv.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pv.sha256) || !Array.isArray(pv.touched)) return { ok: false, why: 'a pass with no signed provenance of the families that built the change' };
-    if (pv.builder === pin.family || pv.touched.includes(pin.family)) return { ok: false, why: `the seat's own family (${pin.family}) built or touched the change` };
+    if (rulesOut(ran, [...(pv.builder ? [pv.builder] : []), ...pv.touched])) return { ok: false, why: `the seat's own family (${pin.family}) built or touched the change` };
     const ctx = r.context;
     if (!ctx || !Array.isArray(ctx.earlier) || !Array.isArray(ctx.cleared)) return { ok: false, why: 'a pass that does not say which earlier findings of its pull request it was given' };
     if (ctx.earlier.some((e) => !ctx.cleared.includes(e.id))) return { ok: false, why: 'a pass that leaves an earlier finding of its pull request standing' };
@@ -1187,7 +1293,7 @@ export async function runSeat(o: RunOptions, d: SeatDeps): Promise<{ code: 0 | 1
     log.push(kept ? `Kept in ${o.bucket} as run ${record.run.seq} of tree ${record.tree.slice(0, 12)} and of pull request ${pr}` : byTree === 'taken' ? `NOT RUN: another run took run ${record.run.seq} of this tree first; this run counts for nothing` : 'NOT RUN: the review bucket did not confirm this run, so it counts for nothing and is not printed');
   }
   const counts = (['blocker', 'major', 'minor'] as const).map((s) => `${record.findings.filter((x) => x.severity === s).length} ${s}`).join(', ');
-  log.push(`Adversarial review of ${o.head.slice(0, 12)} (tree ${record.tree.slice(0, 12)}, run ${logSafe(o.build)}, seq ${record.run.seq}) by ${SEAT.model}, reviewer ${o.reviewer.slice(0, 12)}: ${record.verdict.toUpperCase()}; findings ${counts}; the findings are in the signed record`);
+  log.push(`Adversarial review of ${o.head.slice(0, 12)} (tree ${record.tree.slice(0, 12)}, run ${logSafe(o.build)}, seq ${record.run.seq}) by ${record.seat.model}, reviewer ${o.reviewer.slice(0, 12)}: ${record.verdict.toUpperCase()}; findings ${counts}; the findings are in the signed record`);
   for (const w of record.why) log.push(`  ${logSafe(w)}`);
   const evidence = signature && kept ? evidenceBlock(text, signature) : null;
   return { code: exitFor(record.verdict, signature !== null, kept), evidence, record, log };

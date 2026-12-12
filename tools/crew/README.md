@@ -269,7 +269,7 @@ sequenceDiagram
   participant PR as pull request into main
   participant CB as Cloud Build trigger zthr-review-seat (inline steps, image by digest)
   participant S as review-seat.ts from the base tip
-  participant B as review bucket (the seat's alone, retention locked)
+  participant B as review bucket (the seat's alone, create-only for the seat, versioned)
   participant V as Vertex: deepseek-v4.1-flash-maas (global)
   participant K as Cloud KMS: review-seat (Ed25519)
   participant J as seatState, from the base
@@ -354,7 +354,7 @@ A signed block for a tree stands: a later run of that tree blocks without asking
 - `roles/cloudkms.signer` and `roles/cloudkms.publicKeyViewer` on the one key
 - `roles/storage.objectCreator` and `roles/storage.objectViewer` on the review bucket
 
-It also creates the `zthr-review/review-seat` Ed25519 signing key and the review bucket `gs://<project>-reviews`: the seat's alone, object versioning on, a retention policy (ten years unless `ZTHR_REVIEW_RETENTION` says otherwise) that it **locks**, which cannot be undone, and every other member's role on the bucket removed except the project's owners and viewers. It creates the trigger, or updates an existing trigger to the current steps. Then it calls the pinned model once to show it is reachable, and prints the key line. Two owner's changes remain, signed, in `control/people.json`: the seat's key as `reviewers["review-seat"]`, and the key that signs provenance statements as `provenance["agent-ledger"]`. Until both are listed, and provenance statements are kept for each tree, every adversarial review is NOT RUN.
+It also creates the `zthr-review/review-seat` Ed25519 signing key and the review bucket `gs://<project>-reviews`: the seat's alone, object versioning on, no retention policy unless `ZTHR_REVIEW_RETENTION` names one, locked only when `ZTHR_REVIEW_LOCK=yes` as well (a lock cannot be undone, so it is never the default), and every other member's role on the bucket removed except the project's owners and viewers. It creates the trigger, or updates an existing trigger to the current steps. Then it calls the pinned model and the alternate (Muse Ember 1.1) once each to show they are reachable, and prints the key line. Two owner's changes remain, signed, in `control/people.json`: the seat's key as `reviewers["review-seat"]`, and the key that signs provenance statements as `provenance["agent-ledger"]`. Until both are listed, and provenance statements are kept for each tree, every adversarial review is NOT RUN.
 
 ## What the owner runs
 

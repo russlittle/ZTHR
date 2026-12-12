@@ -8,7 +8,7 @@ export const MAKERS: readonly { readonly family: string; readonly match: RegExp 
   { family: 'google', match: /(^|[/@:_-])(gemini|gemma|google|palm)/i },
   { family: 'openai', match: /(^|[/@:_-])(gpt|openai|o[1-9](-|$)|codex|chatgpt)/i },
   { family: 'deepseek', match: /(^|[/@:_-])deepseek/i },
-  { family: 'llama', match: /(^|[/@:_-])(llama|meta-llama|meta\/)/i },
+  { family: 'llama', match: /(^|[/@:_-])(llama|meta-llama|meta\/|muse)/i },
   { family: 'qwen', match: /(^|[/@:_-])(qwen|qwq|alibaba)/i },
   { family: 'mistral', match: /(^|[/@:_-])(mistral|mixtral|codestral|ministral|magistral|devstral)/i },
   { family: 'xai', match: /(^|[/@:_-])(grok|xai)/i },

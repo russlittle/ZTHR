@@ -18,7 +18,7 @@
 # roles/cloudkms.publicKeyViewer, on that key only), and creating and reading objects
 # (roles/storage.objectCreator, which cannot overwrite or delete, and roles/storage.objectViewer, to read the earlier
 # runs of a tree and a pull request, and the tree's provenance), in the review bucket only. That bucket is the seat's
-# alone: its retention policy is locked, it keeps object versions, and no member but the seat and the project's owners
+# alone: it keeps object versions, the seat can only create in it, and no member but the seat and the project's owners
 # and viewers holds a role on it, so no other service account can write to it (review-seat-setup.sh). Its token comes from the
 # metadata server for each call; no key file exists anywhere.
 #

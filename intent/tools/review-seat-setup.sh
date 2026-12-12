@@ -13,11 +13,13 @@
 #   3. Cloud KMS key ring zthr-review (global) and key review-seat: asymmetric signing, EC_SIGN_ED25519, software
 #      protection. The private half never leaves KMS; only the service account above may sign with it.
 #   4. The review bucket (gs://<project>-reviews unless ZTHR_REVIEW_BUCKET says otherwise), the seat's alone: uniform
-#      access, public access prevention, object versioning, and a retention policy (ZTHR_REVIEW_RETENTION, P10Y unless
-#      set) that is then LOCKED. A locked retention policy cannot be removed or shortened, and no object in the bucket
-#      can be deleted or replaced until it is that old; only deleting the whole bucket, once every object has aged out,
-#      undoes it. Every role on the bucket held by any member other than the seat's two and the project's owners and
-#      viewers is removed, so no other service account can write to it.
+#      access, public access prevention and object versioning. The seat can only create objects, never overwrite or
+#      delete one, and every role on the bucket held by any member other than the seat's two and the project's owners
+#      and viewers is removed, so no other service account can write to it. The project's owners can still delete:
+#      nothing here is permanent by default, so a bad record can be cleaned out. A retention policy is added only when
+#      ZTHR_REVIEW_RETENTION names a period, and LOCKED only when ZTHR_REVIEW_LOCK=yes as well. A locked policy cannot
+#      be removed or shortened, and no object can be deleted until it is that old: choose it only once the records are
+#      ones you want kept for that long.
 #   5. Cloud Build trigger zthr-review-seat: every pull request into main (an outside contributor's waits for an owner's
 #      /gcbrun comment), running as the service account above, its steps inline from
 #      intent/tools/review-seat.cloudbuild.yaml as that file stands now, with the build log sent to the GitHub check.
@@ -29,14 +31,17 @@
 # provenance statements as provenance["agent-ledger"], in a signed commit. Until both are listed at the base, no
 # adversarial review counts: the judge reads it as NOT RUN.
 #
-# Optional: ZTHR_PROJECT, ZTHR_REVIEW_BUCKET, ZTHR_REVIEW_RETENTION; ZTHR_REPOSITORY (a 2nd-gen repository resource)
+# Optional: ZTHR_PROJECT, ZTHR_REVIEW_BUCKET, ZTHR_REVIEW_RETENTION, ZTHR_REVIEW_LOCK; ZTHR_REPOSITORY (a 2nd-gen repository resource)
 # and ZTHR_REGION if the GitHub connection is 2nd gen rather than the Cloud Build GitHub App. Safe to run again.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 PROJECT="${ZTHR_PROJECT:-zthr-ai}"
 BUCKET="${ZTHR_REVIEW_BUCKET:-gs://$PROJECT-reviews}"
-RETENTION="${ZTHR_REVIEW_RETENTION:-P10Y}"
+# No retention policy unless one is asked for, and no lock unless that is asked for too: a lock cannot be undone.
+RETENTION="${ZTHR_REVIEW_RETENTION:-}"
+LOCK="${ZTHR_REVIEW_LOCK:-no}"
+if [ "$LOCK" = yes ] && [ -z "$RETENTION" ]; then echo "ZTHR_REVIEW_LOCK=yes needs ZTHR_REVIEW_RETENTION (for example P1Y): there is no policy to lock." >&2; exit 1; fi
 SA_NAME=zthr-review-seat
 SA="$SA_NAME@$PROJECT.iam.gserviceaccount.com"
 KEYRING=zthr-review
@@ -46,6 +51,8 @@ TRIGGER=zthr-review-seat
 CONFIG=intent/tools/review-seat.cloudbuild.yaml
 # The seat's pinned model, as intent/src/governance/review-seat.ts pins it (a test holds the two equal).
 MODEL=deepseek-ai/deepseek-v4.1-flash-maas
+# The alternate seat, read only when the primary's family built the change or the primary is not reached.
+ALT_MODEL=muse-ember-1.1
 
 say() { printf '\n== %s\n' "$*"; }
 # Node 22.18 or later reads the seat's TypeScript as it is.
@@ -74,18 +81,18 @@ for role in roles/cloudkms.signer roles/cloudkms.publicKeyViewer; do
 done
 VERSION="projects/$PROJECT/locations/$KMS_LOC/keyRings/$KEYRING/cryptoKeys/$KEY/cryptoKeyVersions/1"
 
-say "4. Review bucket $BUCKET (the seat's alone; retention $RETENTION, locked; versioned)"
+say "4. Review bucket $BUCKET (the seat's alone; versioned; retention ${RETENTION:-none}; locked: $LOCK)"
 gcloud storage buckets describe "$BUCKET" --project "$PROJECT" >/dev/null 2>&1 \
-  || gcloud storage buckets create "$BUCKET" --project "$PROJECT" --location us-central1 --uniform-bucket-level-access --public-access-prevention --retention-period "$RETENTION"
+  || gcloud storage buckets create "$BUCKET" --project "$PROJECT" --location us-central1 --uniform-bucket-level-access --public-access-prevention
 gcloud storage buckets update "$BUCKET" --versioning >/dev/null
-# A bucket made before this script ran gets the retention policy too; a locked one keeps its own.
-gcloud storage buckets update "$BUCKET" --retention-period "$RETENTION" >/dev/null 2>&1 || true
+# A retention period only when one is named; an unlocked one can still be shortened or removed.
+[ -n "$RETENTION" ] && gcloud storage buckets update "$BUCKET" --retention-period "$RETENTION" >/dev/null 2>&1 || true
 for role in roles/storage.objectCreator roles/storage.objectViewer; do
   gcloud storage buckets add-iam-policy-binding "$BUCKET" --member "serviceAccount:$SA" --role "$role" >/dev/null
   echo "  $role on $BUCKET only"
 done
 # Every other member's role on the bucket goes: only the seat writes here. The project's owners and viewers keep the
-# bindings Cloud Storage gives them; the locked retention policy holds every object against them too.
+# bindings Cloud Storage gives them, so a person who owns the project can still clean the bucket out.
 gcloud storage buckets get-iam-policy "$BUCKET" --format=json > /tmp/zthr-review-bucket-policy.json
 node -e '
   const [file, sa] = process.argv.slice(1);
@@ -96,16 +103,18 @@ node -e '
   gcloud storage buckets remove-iam-policy-binding "$BUCKET" --member "$member" --role "$role" >/dev/null
   echo "  removed $role from $member on $BUCKET"
 done
-gcloud storage buckets update "$BUCKET" --lock-retention-period --quiet >/dev/null 2>&1 || true
+# Locking is irreversible, so it happens only when asked for by name.
+[ "$LOCK" = yes ] && gcloud storage buckets update "$BUCKET" --lock-retention-period --quiet >/dev/null
 gcloud storage buckets describe "$BUCKET" --format=json > /tmp/zthr-review-bucket.json
 node -e '
-  const b = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  const [file, wantLock] = process.argv.slice(1);
+  const b = JSON.parse(require("fs").readFileSync(file, "utf8"));
   const find = (o, re) => o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => (re.test(k) ? [v] : []).concat(find(v, re))) : [];
   const locked = find(b, /^(is_?locked)$/i).includes(true);
   const versioned = find(b, /^versioning(_enabled)?$/i).some((v) => v === true || (v && v.enabled === true));
-  if (!locked || !versioned) { console.error("  The bucket is not ready: retention locked " + locked + ", versioning " + versioned + ". Its records cannot be relied on until both hold: see " + process.argv[1]); process.exit(1); }
-  console.log("  retention locked, versioning on");
-' /tmp/zthr-review-bucket.json
+  if (!versioned || (wantLock === "yes" && !locked)) { console.error("  The bucket is not ready: versioning " + versioned + (wantLock === "yes" ? ", retention locked " + locked : "") + ": see " + file); process.exit(1); }
+  console.log("  versioning on; retention " + (locked ? "locked" : "not locked: the project owners can still delete records"));
+' /tmp/zthr-review-bucket.json "$LOCK"
 
 say "5. Cloud Build trigger $TRIGGER"
 subs="_KMS_KEY=$VERSION,_REVIEW_BUCKET=$BUCKET"
@@ -132,6 +141,18 @@ if [ "$code" = 200 ]; then
 else
   echo "  Vertex answered $code: $(head -c 300 /tmp/zthr-seat-probe.json)"
   echo "  Enable the model in Model Garden, then run this again: https://console.cloud.google.com/vertex-ai/publishers/deepseek-ai/model-garden/deepseek-v4.1-flash-maas?project=$PROJECT"
+fi
+
+say "The alternate seat, $ALT_MODEL (Meta, Responses API)"
+code=$(curl -s -o /tmp/zthr-seat-alt-probe.json -w '%{http_code}' -X POST \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" -H 'Content-Type: application/json' \
+  "https://aiplatform.googleapis.com/v1/projects/$PROJECT/locations/global/publishers/meta/v1/responses" \
+  -d "{\"model\":\"$ALT_MODEL\",\"store\":false,\"input\":\"Reply OK.\",\"max_output_tokens\":256,\"reasoning\":{\"effort\":\"minimal\"}}" || echo 000)
+if [ "$code" = 200 ]; then
+  echo "  Reachable: Vertex answered with model $(sed -n 's/.*"model": *"\([^"]*\)".*/\1/p' /tmp/zthr-seat-alt-probe.json | head -1)."
+else
+  echo "  Vertex answered $code: $(head -c 300 /tmp/zthr-seat-alt-probe.json)"
+  echo "  Muse models are Preview partner models: enable Muse Ember 1.1 in Model Garden (accept Meta's terms), then run this again: https://console.cloud.google.com/vertex-ai/model-garden?project=$PROJECT"
 fi
 
 say "The seat's public key"
