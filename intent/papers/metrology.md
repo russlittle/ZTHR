@@ -124,7 +124,7 @@ Each survivor is a work order for maintenance: add the missing test, fix the def
 
 **Problem.** An oracle that compares a product with the system it replaces is itself an instrument, and can mask a real difference or report a rightful one.
 
-**Pattern.** The oracle is put through a measurement system analysis of its own: a suite of planted differences in a recorded corpus, each of which it must report, and rightful differences (etags, ids, dates, tokens), each of which it must mask. Its discrimination is a measure like any other. The oracle's unit tests plant differences; the planted-difference suite needs a recorded corpus to run on.
+**Pattern.** The oracle is put through a measurement system analysis of its own: a suite of planted differences in a recorded corpus, each of which it must report, and rightful differences (etags, ids, dates, tokens), each of which it must mask. Its discrimination is a measure like any other. The oracle's unit tests plant differences, and a 30-request / 30-answer Nextcloud 32.0.15 reference capture exists (`files/oracle/nextcloud.json`), though it does not yet establish full oracle calibration.
 
 ### Pattern 7. Control Charts on the Factory
 
@@ -171,7 +171,7 @@ Gaps the audit of 27 November 2026 found, which stay listed until the ledger sho
 
 1. Review by two other model families is designed but not running.
 2. Branches are not protected, so the record can be bypassed by a direct push.
-3. There is no recording of a real Nextcloud for the Files oracle.
+3. A Nextcloud 32.0.15 reference capture exists (`files/oracle/nextcloud.json`: 30 requests, 30 answers), but it does not yet establish oracle calibration or a passing first-article inspection.
 4. Held-out sets are sealed by convention, not by a hash a gate checks.
 5. Deploys name a movable image tag, not a digest.
 
