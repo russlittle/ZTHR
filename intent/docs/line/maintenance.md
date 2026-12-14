@@ -137,7 +137,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `automation-engine` | 64.2% | none | 762 | 0 |
 | `avatars` | 72.3% | none | 167 | 0 |
 | `backups` | 79.3% | none | 33 | 0 |
-| `block-markup` | 88.9% | none | 80 | 0 |
+| `block-markup` | 87.7% | none | 89 | 0 |
 | `blurhash` | 87.3% | none | 102 | 0 |
 | `booking` | 84.2% | none | 43 | 0 |
 | `bounce-classify` | 95.9% | none | 27 | 0 |
@@ -147,7 +147,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `campaigns` | 75.7% | none | 207 | 0 |
 | `carddav` | 71.1% | none | 392 | 0 |
 | `cart` | 74.1% | none | 128 | 0 |
-| `cert-store` | 96.4% | none | 56 | 0 |
+| `cert-store` | 96.4% | none | 57 | 0 |
 | `change-feed` | 96.1% | none | 31 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 97.0% | none | 15 | 0 |
@@ -193,7 +193,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `email-html` | 83.3% | none | 458 | 0 |
 | `email-threading` | 75.0% | none | 242 | 0 |
 | `embed-protocol` | 74.4% | none | 250 | 0 |
-| `embeddings` | 86.0% | none | 47 | 0 |
+| `embeddings` | 85.8% | none | 48 | 0 |
 | `emoji` | 78.8% | none | 306 | 0 |
 | `entitlements` | 84.0% | none | 111 | 0 |
 | `entity-registry` | 95.9% | none | 42 | 0 |
@@ -222,7 +222,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `history` | 81.6% | none | 18 | 0 |
 | `hls-dash` | 79.8% | none | 336 | 0 |
 | `hooks` | 83.4% | none | 89 | 0 |
-| `html-parse` | 75.4% | none | 465 | 0 |
+| `html-parse` | 70.0% | none | 567 | 0 |
 | `html-sanitize` | 90.7% | none | 126 | 0 |
 | `http-cache` | 79.6% | none | 241 | 0 |
 | `http-signatures` | 97.7% | none | 43 | 0 |
@@ -244,7 +244,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `json-schema` | 87.2% | none | 302 | 0 |
 | `jsonld` | 94.2% | none | 101 | 0 |
 | `jsonpath` | 72.1% | none | 785 | 0 |
-| `jwt` | 78.8% | none | 197 | 0 |
+| `jwt` | 78.7% | none | 198 | 0 |
 | `kanban` | 74.1% | none | 260 | 0 |
 | `ldap` | 71.7% | none | 442 | 0 |
 | `leases` | 83.7% | none | 21 | 0 |
@@ -349,7 +349,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `sessions` | 98.3% | none | 5 | 0 |
 | `shortcodes` | 77.4% | none | 165 | 0 |
 | `signature-capture` | 73.5% | none | 160 | 0 |
-| `signing-keys` | 80.8% | none | 68 | 0 |
+| `signing-keys` | 80.6% | none | 69 | 0 |
 | `sigv4` | 97.7% | none | 17 | 0 |
 | `sis-connector` | 100.0% | none | 0 | 0 |
 | `sitemap` | 96.9% | none | 7 | 0 |
