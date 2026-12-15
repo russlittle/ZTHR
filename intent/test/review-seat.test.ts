@@ -15,6 +15,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { assertKmsHost, crc32c, kmsSshSign, signRecord, sshKeyFromPem, sshLineFromPem } from '../src/governance/kms.ts';
+import { ALTERNATE, fromResponses, pinnedSeat, rulesOut } from '../src/governance/review-seat.ts';
 import { BEGIN, BINARY_TYPES, CHECK_NAME, END, EXIT, KIND, LIMITS, PROVENANCE_KIND, PROVENANCE_NAMESPACE, SEAT, UNTRUSTED, builderFamilies, callProblem, checkRecord, earlierFindings, findingId, keepConfirmed, reportedMatches, runSeat, chunk, evidenceBlock, exitFor, fetchSeatRuns, gather, gitIn, keep, lockSummary, objectName, parseReply, prObjectName, prompts, provenancePrefix, readEvidence, readEvidenceAll, readProvenance, readPrior, recordBytes, review, seatState, verifyHistory, verifyPrior, type Provenance, type SeatRecord, type SeatRun } from '../src/governance/review-seat.ts';
 import { verify } from '../src/governance/sshsig.ts';
 import { testKey } from './governance-kit.ts';
@@ -94,6 +95,8 @@ const userOf = (c: { body: Record<string, unknown> }) => String((c.body.messages
 const systemOf = (c: { body: Record<string, unknown> }) => String((c.body.messages as { content: string }[])[0]!.content);
 
 const answer = (content: string, over: Record<string, unknown> = {}, finish: string | null = 'stop') => ({ body: { ...FIXTURE.response, choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: finish }], ...over } });
+/** The alternate seat's answer, in the Responses API shape Vertex documents for Muse models. */
+const responsesAnswer = (text: string, over: Record<string, unknown> = {}) => ({ body: { id: 'resp_ember_1', object: 'response', model: 'muse-ember-1.1', status: 'completed', output: [{ type: 'reasoning', summary: [] }, { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] }], usage: { input_tokens: 12_000, input_tokens_details: { cached_tokens: 2_000 }, output_tokens: 900 }, ...over } });
 const PASS = JSON.stringify({ verdict: 'pass', attacks: [{ tried: 'a', outcome: 'held' }, { tried: 'b', outcome: 'held' }, { tried: 'c', outcome: 'held' }], findings: [] });
 const BLOCK = JSON.stringify({ verdict: 'block', attacks: [{ tried: 'unknown read as pass', outcome: 'broke' }], findings: [{ severity: 'blocker', location: 'app.ts:1', expectation: 'Pattern 9', support: 'a timeout returns pass' }] });
 const token = async () => 'test-token';
@@ -147,6 +150,7 @@ test('the seat is pinned to DeepSeek V4.1 Flash on the global endpoint, and the 
 test('the setup script and the build name the same pin, and the build names no model of its own', () => {
   const setup = readFileSync(join(ROOT, 'intent/tools/review-seat-setup.sh'), 'utf8');
   assert.equal(/^MODEL=(\S+)$/m.exec(setup)?.[1], SEAT.model);
+  assert.equal(/^ALT_MODEL=(\S+)$/m.exec(setup)?.[1], ALTERNATE.model, 'the setup script probes the alternate pinned here');
   const build = readFileSync(join(ROOT, 'intent/tools/review-seat.cloudbuild.yaml'), 'utf8');
   assert.doesNotMatch(build.replace(/^\s*#.*$/gm, ''), /deepseek|gemini|claude|gpt|qwen/i, 'the model is chosen by the base’s review-seat.ts, nowhere else');
 });
@@ -325,17 +329,72 @@ test('planted: one chunk that did not answer makes the whole review NOT RUN, and
   assert.equal(bl.verdict, 'block');
 });
 
-test('planted: a change built by the seat’s own family is NOT RUN, and the model is not called', async () => {
+test('planted: a change built by the primary’s family goes to the alternate seat; built by both, it is NOT RUN and no model is called', async () => {
   const r = new Repo();
   r.write({ ...STD, 'a.ts': '1\n' });
   const base = r.commit('base');
   r.write({ 'a.ts': '2\n' });
   const head = r.commit('change\n\nCo-Authored-By: DeepSeek V4.1 Flash <bot@example.invalid>');
-  const v = vertex(answer(PASS));
+  const v = vertex(responsesAnswer(PASS));
   const rec = await review({ g: gitIn(r.dir), base, head, reviewer: base, project: 'zthr-ai', token, fetch: v.f, run: 'b-own', provenance: PROV });
-  assert.equal(rec.verdict, 'not run');
-  assert.equal(v.calls.length, 0);
-  assert.match(rec.why[0]!, /may not review it/);
+  assert.equal(v.calls.length, 1, 'the DeepSeek seat is never called on a change DeepSeek built');
+  assert.equal(v.calls[0]!.url, 'https://aiplatform.googleapis.com/v1/projects/zthr-ai/locations/global/publishers/meta/v1/responses');
+  assert.equal(v.calls[0]!.body.model, ALTERNATE.model);
+  assert.equal(v.calls[0]!.body.store, false, 'stateless: Vertex does not support stored responses for Muse');
+  assert.equal(rec.verdict, 'pass');
+  assert.deepEqual(rec.seat, { role: 'adversarial', family: 'meta', model: 'muse-ember-1.1', resource: 'publishers/meta/models/muse-ember-1.1', location: 'global', endpoint: 'aiplatform.googleapis.com' });
+  assert.deepEqual(rec.families, ['meta']);
+  assert.match(rec.why[0]!, /deepseek seat stood aside/);
+  assert.equal(rec.seats[0]!.costUsd, Math.round(((10_000 * 0.07 + 2_000 * 0.002 + 900 * 0.35) / 1e6) * 1e6) / 1e6, 'priced at the alternate’s own rates');
+
+  r.write({ 'a.ts': '3\n' });
+  const both = r.commit('change\n\nCo-Authored-By: DeepSeek V4.1 Flash <bot@example.invalid>\nCo-Authored-By: Muse Ember <bot@example.invalid>');
+  const v2 = vertex(responsesAnswer(PASS));
+  const rec2 = await review({ g: gitIn(r.dir), base, head: both, reviewer: base, project: 'zthr-ai', token, fetch: v2.f, run: 'b-own2', provenance: PROV });
+  assert.equal(rec2.verdict, 'not run');
+  assert.equal(v2.calls.length, 0);
+  assert.match(rec2.why[0]!, /no pinned seat is of another family/);
+});
+
+test('planted: the alternate reads only when the primary is not reached on the first chunk, and one model reads the whole change', async () => {
+  const r = new Repo();
+  r.write({ ...STD, 'a.ts': '1\n' });
+  const base = r.commit('base');
+  r.write({ 'a.ts': '2\n' });
+  const head = r.commit('change');
+  // The primary is retired (404 from Vertex): the change is handed on whole, and the record names the alternate.
+  const gone = vertex((body) => (body.model === SEAT.model ? { status: 404, body: { error: { message: 'model not found' } } } : responsesAnswer(PASS)));
+  const rec = await review({ g: gitIn(r.dir), base, head, reviewer: base, project: 'zthr-ai', token, fetch: gone.f, run: 'b-alt', provenance: PROV });
+  assert.deepEqual(gone.calls.map((c) => c.body.model), [SEAT.model, ALTERNATE.model]);
+  assert.equal(rec.verdict, 'pass');
+  assert.equal(rec.seat.model, ALTERNATE.model);
+  assert.match(rec.why.join(' '), /deepseek seat \(deepseek-ai\/deepseek-v4.1-flash-maas\) was not reached: .*404/);
+  // The primary answers, but the alternate is never asked: a seat that answered is the seat of record.
+  const up = vertex((body) => (body.model === SEAT.model ? answer(PASS) : responsesAnswer(PASS)));
+  const rec2 = await review({ g: gitIn(r.dir), base, head, reviewer: base, project: 'zthr-ai', token, fetch: up.f, run: 'b-alt2', provenance: PROV });
+  assert.ok(up.calls.every((c) => c.body.model === SEAT.model));
+  assert.equal(rec2.seat.model, SEAT.model);
+  // Both unreachable: NOT RUN, with both reasons in the record.
+  const down = vertex({ status: 400, body: { error: { message: 'bad request' } } });
+  const rec3 = await review({ g: gitIn(r.dir), base, head, reviewer: base, project: 'zthr-ai', token, fetch: down.f, run: 'b-alt3', provenance: PROV });
+  assert.equal(rec3.verdict, 'not run');
+  assert.equal(down.calls.length, 2);
+  assert.match(rec3.why.join(' '), /deepseek seat .* was not reached.*muse-ember-1.1 was not reached/);
+});
+
+test('the alternate’s Responses answer counts only when Vertex says it completed and names the pinned model', () => {
+  const done = fromResponses(responsesAnswer(PASS).body);
+  assert.equal(done.text, PASS, 'only output_text of message items, reasoning left out');
+  assert.equal(done.finishReason, 'stop');
+  assert.equal(callProblem(done, ALTERNATE), null);
+  assert.equal(callProblem({ ...done, model: 'meta/muse-ember-1.1' }, ALTERNATE), null, 'the namespaced id is the same model');
+  assert.match(String(callProblem({ ...done, model: 'muse-ember-1.0' }, ALTERNATE)), /not the pinned muse-ember-1.1/);
+  assert.match(String(callProblem(fromResponses(responsesAnswer(PASS, { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }).body), ALTERNATE)), /did not finish \(finish_reason incomplete: max_output_tokens\)/);
+  assert.match(String(callProblem(done, SEAT)), /not the pinned deepseek/, 'an Ember answer never passes as DeepSeek');
+  assert.equal(pinnedSeat({ role: 'adversarial', family: 'meta', model: 'muse-ember-1.1', resource: 'publishers/meta/models/muse-ember-1.1', location: 'global' }), ALTERNATE);
+  assert.equal(pinnedSeat({ role: 'adversarial', family: 'deepseek', model: 'muse-ember-1.1', resource: 'publishers/meta/models/muse-ember-1.1', location: 'global' }), null, 'a pin counts only field for field');
+  assert.deepEqual(builderFamilies('x\n\nCo-authored-by: Muse Ember <m@example.invalid>'), ['meta']);
+  assert.ok(rulesOut(ALTERNATE, ['llama']), 'Meta’s older name in readings rules the Meta seat out too');
 });
 
 test('planted: a reviewer that is the change itself, an empty change, or a base with no standard is NOT RUN', async () => {
@@ -616,7 +675,7 @@ test('planted: a signed record for another model, another tree, or an incomplete
     const s = await signed(j.k, r);
     return j.state([s.run]);
   };
-  assert.match((await check({ ...rec, seat: { ...rec.seat, model: 'deepseek-ai/deepseek-v4.1-flash-1017-maas' } })).why, /not the model pinned at the base/);
+  assert.match((await check({ ...rec, seat: { ...rec.seat, model: 'deepseek-ai/deepseek-v4.1-flash-1017-maas' } })).why, /not a model pinned at the base/);
   assert.match((await check({ ...rec, tree: 'f'.repeat(40) })).why, /not this head's/);
   assert.match((await check({ ...rec, calls: [] })).why, /did not read every chunk/);
   assert.match((await check({ ...rec, calls: rec.calls.map((c) => ({ ...c, model: null })) })).why, /named no model/);
@@ -826,12 +885,12 @@ test('planted: the builder’s family comes from signed provenance, never from c
   const keys = [PROV_KEY.pub];
   const read = (objects: { name: string; body: string }[]) => readProvenance(objects, keys, tree);
   const at = (body: string) => [{ name: `${provenancePrefix(tree)}ledger`, body }];
-  const deepseek = read(at(statement(tree, 'deepseek', ['deepseek'])));
+  const deepseek = read(at(statement(tree, 'deepseek', ['deepseek', 'meta'])));
   assert.ok(!('error' in deepseek));
   const own = await ask(deepseek as Provenance);
-  assert.equal(own.rec.verdict, 'not run', 'signed provenance names the seat’s own family as builder, with no trailer');
+  assert.equal(own.rec.verdict, 'not run', 'signed provenance names both seats’ families, with no trailer');
   assert.equal(own.calls, 0);
-  assert.match(own.rec.why[0]!, /may not review it/);
+  assert.match(own.rec.why[0]!, /no pinned seat is of another family/);
   const touchedOnly = read(at(statement(tree, null, ['anthropic', 'deepseek'])));
   assert.equal((await ask(touchedOnly as Provenance)).rec.verdict, 'not run', 'builder unknown: the seat must differ from every family that touched it');
   const fine = read(at(statement(tree, null, ['anthropic', 'google'])));
@@ -1150,17 +1209,20 @@ test('planted: every build step runs an image pinned by digest, never a tag that
   assert.equal(new Set(y.steps.map((s) => s.name)).size, 1, 'one image, one digest');
 });
 
-test('planted: the seat keeps its records in a bucket of its own, retention locked and versioned, and removes every other member’s role on it', () => {
+test('planted: the seat keeps its records in a bucket of its own, versioned, never locked unless asked by name, and removes every other member’s role on it', () => {
   const s = readFileSync(join(ROOT, 'intent/tools/review-seat-setup.sh'), 'utf8');
   const y = parse(readFileSync(join(ROOT, 'intent/tools/review-seat.cloudbuild.yaml'), 'utf8')) as { substitutions: Record<string, string>; steps: { env?: string[] }[] };
   assert.equal(y.substitutions['_REVIEW_BUCKET'], 'gs://zthr-ai-reviews');
   assert.ok(y.steps[1]!.env!.includes('BUCKET=$_REVIEW_BUCKET'));
   for (const t of [s, readFileSync(join(ROOT, 'intent/tools/review-seat.cloudbuild.yaml'), 'utf8')]) assert.doesNotMatch(t, /zthr-ai-evidence/, 'not the factory’s shared evidence bucket');
   assert.match(s, /^BUCKET="\$\{ZTHR_REVIEW_BUCKET:-gs:\/\/\$PROJECT-reviews\}"$/m);
-  assert.match(s, /buckets create "\$BUCKET" [^\n]*--retention-period "\$RETENTION"/);
+  assert.match(s, /^RETENTION="\$\{ZTHR_REVIEW_RETENTION:-\}"$/m, 'no retention policy by default');
+  assert.match(s, /^LOCK="\$\{ZTHR_REVIEW_LOCK:-no\}"$/m, 'no lock by default: a lock cannot be undone');
+  assert.doesNotMatch(s, /buckets create "\$BUCKET" [^\n]*--retention-period/, 'the bucket is not created with a retention policy');
   assert.match(s, /buckets update "\$BUCKET" --versioning/);
-  assert.match(s, /buckets update "\$BUCKET" --lock-retention-period/);
+  assert.match(s, /^\[ "\$LOCK" = yes \] && gcloud storage buckets update "\$BUCKET" --lock-retention-period/m, 'the lock happens only when ZTHR_REVIEW_LOCK=yes');
+  assert.equal(s.match(/--lock-retention-period/g)?.length, 1, 'nowhere else');
   assert.match(s, /buckets remove-iam-policy-binding "\$BUCKET" --member "\$member" --role "\$role"/);
   assert.match(s, /\/\^project\(Owner\|Viewer\):\//, 'only the project’s owners and viewers keep their bindings');
-  assert.match(s, /if \(!locked \|\| !versioned\) \{[^\n]*process\.exit\(1\)/, 'the script fails unless the retention is locked and versioning is on');
+  assert.match(s, /if \(!versioned \|\| \(wantLock === "yes" && !locked\)\) \{[^\n]*process\.exit\(1\)/, 'the script fails unless versioning is on, and the lock holds when one was asked for');
 });
