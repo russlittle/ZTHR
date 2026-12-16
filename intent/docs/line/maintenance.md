@@ -131,13 +131,13 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `argon2id` | 88.5% | none | 87 | 0 |
 | `ask` | 98.2% | none | 16 | 0 |
 | `asn1-der` | 96.3% | none | 50 | 0 |
-| `assignment-rules` | 82.8% | none | 67 | 0 |
+| `assignment-rules` | 82.6% | none | 68 | 0 |
 | `audio-tags` | 94.7% | none | 127 | 0 |
 | `audit` | 100.0% | none | 0 | 0 |
 | `automation-engine` | 64.2% | none | 762 | 0 |
 | `avatars` | 72.3% | none | 167 | 0 |
 | `backups` | 79.3% | none | 33 | 0 |
-| `block-markup` | 87.7% | none | 89 | 0 |
+| `block-markup` | 74.9% | none | 181 | 0 |
 | `blurhash` | 87.3% | none | 102 | 0 |
 | `booking` | 84.2% | none | 43 | 0 |
 | `bounce-classify` | 95.9% | none | 27 | 0 |
@@ -147,7 +147,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `campaigns` | 75.7% | none | 207 | 0 |
 | `carddav` | 71.1% | none | 392 | 0 |
 | `cart` | 74.1% | none | 128 | 0 |
-| `cert-store` | 96.4% | none | 57 | 0 |
+| `cert-store` | 96.4% | none | 56 | 0 |
 | `change-feed` | 96.1% | none | 31 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 97.0% | none | 15 | 0 |
@@ -222,7 +222,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `history` | 81.6% | none | 18 | 0 |
 | `hls-dash` | 79.8% | none | 336 | 0 |
 | `hooks` | 83.4% | none | 89 | 0 |
-| `html-parse` | 70.0% | none | 567 | 0 |
+| `html-parse` | 78.1% | none | 414 | 0 |
 | `html-sanitize` | 90.7% | none | 126 | 0 |
 | `http-cache` | 79.6% | none | 241 | 0 |
 | `http-signatures` | 97.7% | none | 43 | 0 |
@@ -244,7 +244,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `json-schema` | 87.2% | none | 302 | 0 |
 | `jsonld` | 94.2% | none | 101 | 0 |
 | `jsonpath` | 72.1% | none | 785 | 0 |
-| `jwt` | 78.7% | none | 198 | 0 |
+| `jwt` | 78.8% | none | 197 | 0 |
 | `kanban` | 74.1% | none | 260 | 0 |
 | `ldap` | 71.7% | none | 442 | 0 |
 | `leases` | 83.7% | none | 21 | 0 |
