@@ -131,7 +131,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `argon2id` | 88.5% | none | 87 | 0 |
 | `ask` | 98.2% | none | 16 | 0 |
 | `asn1-der` | 96.3% | none | 50 | 0 |
-| `assignment-rules` | 83.1% | none | 66 | 0 |
+| `assignment-rules` | 82.8% | none | 67 | 0 |
 | `audio-tags` | 94.7% | none | 127 | 0 |
 | `audit` | 100.0% | none | 0 | 0 |
 | `automation-engine` | 64.2% | none | 762 | 0 |
