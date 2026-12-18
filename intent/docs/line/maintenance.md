@@ -177,7 +177,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `custom-fields` | 71.7% | none | 279 | 0 |
 | `dashboards` | 77.5% | none | 299 | 0 |
 | `datagate` | 80.5% | none | 42 | 0 |
-| `datasource-queries` | 90.7% | none | 93 | 0 |
+| `datasource-queries` | 90.8% | none | 92 | 0 |
 | `dav` | 100.0% | none | 0 | 0 |
 | `delta-sync` | 77.4% | none | 161 | 0 |
 | `devices` | 100.0% | none | 0 | 0 |
@@ -244,7 +244,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `json-schema` | 87.2% | none | 302 | 0 |
 | `jsonld` | 94.2% | none | 101 | 0 |
 | `jsonpath` | 72.1% | none | 785 | 0 |
-| `jwt` | 78.7% | none | 198 | 0 |
+| `jwt` | 78.8% | none | 197 | 0 |
 | `kanban` | 74.1% | none | 260 | 0 |
 | `ldap` | 71.7% | none | 442 | 0 |
 | `leases` | 83.7% | none | 21 | 0 |
