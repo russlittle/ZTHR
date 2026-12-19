@@ -131,7 +131,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `argon2id` | 88.5% | none | 87 | 0 |
 | `ask` | 98.2% | none | 16 | 0 |
 | `asn1-der` | 96.3% | none | 50 | 0 |
-| `assignment-rules` | 82.8% | none | 67 | 0 |
+| `assignment-rules` | 83.1% | none | 66 | 0 |
 | `audio-tags` | 94.7% | none | 127 | 0 |
 | `audit` | 100.0% | none | 0 | 0 |
 | `automation-engine` | 64.2% | none | 762 | 0 |
@@ -151,7 +151,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `change-feed` | 96.1% | none | 31 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 97.0% | none | 15 | 0 |
-| `chunker` | 88.6% | none | 79 | 0 |
+| `chunker` | 88.7% | none | 78 | 0 |
 | `client-registry` | 72.0% | none | 216 | 0 |
 | `cmi5` | 98.7% | none | 3 | 0 |
 | `cohorts` | 85.2% | none | 76 | 0 |
@@ -177,7 +177,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `custom-fields` | 71.7% | none | 279 | 0 |
 | `dashboards` | 77.5% | none | 299 | 0 |
 | `datagate` | 80.5% | none | 42 | 0 |
-| `datasource-queries` | 90.8% | none | 92 | 0 |
+| `datasource-queries` | 90.7% | none | 93 | 0 |
 | `dav` | 100.0% | none | 0 | 0 |
 | `delta-sync` | 77.4% | none | 161 | 0 |
 | `devices` | 100.0% | none | 0 | 0 |
@@ -193,7 +193,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `email-html` | 83.3% | none | 458 | 0 |
 | `email-threading` | 75.0% | none | 242 | 0 |
 | `embed-protocol` | 74.4% | none | 250 | 0 |
-| `embeddings` | 85.8% | none | 48 | 0 |
+| `embeddings` | 86.0% | none | 47 | 0 |
 | `emoji` | 78.8% | none | 306 | 0 |
 | `entitlements` | 84.0% | none | 111 | 0 |
 | `entity-registry` | 95.9% | none | 42 | 0 |
@@ -295,7 +295,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `paging` | 71.6% | none | 56 | 0 |
 | `palette` | 75.5% | none | 61 | 0 |
 | `password-generator` | 78.3% | none | 138 | 0 |
-| `password-hash` | 75.2% | none | 106 | 0 |
+| `password-hash` | 75.5% | none | 105 | 0 |
 | `password-policy` | 94.2% | none | 49 | 0 |
 | `payments` | 76.0% | none | 114 | 0 |
 | `pdf` | 96.8% | none | 9 | 0 |
