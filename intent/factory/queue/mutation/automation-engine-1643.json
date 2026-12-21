@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "automation-engine",
+  "mutant": {
+    "id": "1643",
+    "line": 941,
+    "column": 13,
+    "endLine": 941,
+    "endColumn": 49,
+    "mutator": "LogicalOperator",
+    "original": "e instanceof Aborted || live.aborted",
+    "replacement": "e instanceof Aborted && live.aborted",
+    "lineText": "if (e instanceof Aborted || live.aborted) return finish('aborted', 'stopped by a newer run or by removal');",
+    "prevText": "} catch (e) {",
+    "nextText": "if (e instanceof Stop) return finish(e.isError ? 'error' : 'stopped', e.reason);"
+  },
+  "mayEdit": [
+    "intent/blocks/automation-engine/automation-engine.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-1643.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"automation-engine\". Mutant: line 941:13-941:49, mutator LogicalOperator: \"e instanceof Aborted || live.aborted\" becomes \"e instanceof Aborted && live.aborted\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/automation-engine/index.ts (> marks the mutated line):\n   935            trace.steps.push({ path: 'condition', type: 'condition', at: this.env.now(), result: verdict.ok, ...(verdict.ok ? {} : { error: verdict.why }) });\n   936            if (!verdict.ok) return finish('condition-failed', verdict.why);\n   937          }\n   938          await this.runSeq(live, a.actions, 'action', vars, step);\n   939          return finish('finished');\n   940        } catch (e) {\n>  941          if (e instanceof Aborted || live.aborted) return finish('aborted', 'stopped by a newer run or by removal');\n   942          if (e instanceof Stop) return finish(e.isError ? 'error' : 'stopped', e.reason);\n   943          return finish('error', e instanceof Error ? e.message : String(e));\n   944        }\n   945      })();\n   946    }\n   947  \n\nTest file style (intent/blocks/automation-engine/automation-engine.test.ts):\n99 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { AutomationError, Engine, TemplateError, evaluate, render, renderData } from './index.ts';\nimport type { Automation } from './index.ts';\n\nconst flush = () => new Promise<void>((r) => setImmediate(r));\n\nfunction rig(start = Date.UTC(2026, 0, 5, 12, 0, 0), offsetMinutes = 0) {\n  const states = new Map<string, string>();\n  const calls: { service: string; data: Record<string, unknown> }[] = [];\n  const events: { type: string; data: unknown }[] = [];\n  const clock = { now: start };\n  let n = 0;\n  const engine = new Engine({\n    now: () => clock.now,\n    state: (e) => states.get(e),\n    call: async (service, data) => {\n      calls.push({ service, data: { ...data } });\n      return { ok: true, service };\n    },\n    fire: (type, data) => events.push({ type, data }),\n    newId: () => `run${++n}`,\n    zoneOffsetMinutes: () => offsetMinutes,\n  });\n  return { engine, states, calls, events, clock };\n}\n\nconst lamp: Automation = {\n  id: 'a1',\n  alias: 'Lamp',\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-1643.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-12-21.md": "6d1fff964f2dc22c96e9257f0df4cb9d10049867"
+  },
+  "createdAt": "2026-12-21T14:33:54.591Z"
+}

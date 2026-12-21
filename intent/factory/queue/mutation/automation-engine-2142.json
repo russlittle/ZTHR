@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "automation-engine",
+  "mutant": {
+    "id": "2142",
+    "line": 1114,
+    "column": 54,
+    "endLine": 1114,
+    "endColumn": 66,
+    "mutator": "StringLiteral",
+    "original": "`${p}/while`",
+    "replacement": "``",
+    "lineText": "if (r.while && !this.checkAll(r.while, vars, `${p}/while`).ok) break;",
+    "prevText": "if (count !== undefined && n > count) break;",
+    "nextText": "vars.repeat = { index: n, first: n === 1, last: items ? n === items.length : count !== undefined ? n === count : false, ...(items ? { item: items[n - 1] } : {}) };"
+  },
+  "mayEdit": [
+    "intent/blocks/automation-engine/automation-engine.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-2142.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"automation-engine\". Mutant: line 1114:54-1114:66, mutator StringLiteral: \"`${p}/while`\" becomes \"``\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/automation-engine/index.ts (> marks the mutated line):\n  1108        log('repeat', limit);\n  1109        for (let n = 1; ; n++) {\n  1110          if (run.aborted) throw new Aborted();\n  1111          if (items === undefined && count === undefined && n > MAX_REPEAT) throw new Stop(`${p}: a repeat ran more than ${MAX_REPEAT} times`, true);\n  1112          if (items !== undefined && n > items.length) break;\n  1113          if (count !== undefined && n > count) break;\n> 1114          if (r.while && !this.checkAll(r.while, vars, `${p}/while`).ok) break;\n  1115          vars.repeat = { index: n, first: n === 1, last: items ? n === items.length : count !== undefined ? n === count : false, ...(items ? { item: items[n - 1] } : {}) };\n  1116          await this.runSeq(run, r.sequence, `${p}/repeat/sequence`, vars, step);\n  1117          if (r.until && this.checkAll(r.until, vars, `${p}/until`).ok) break;\n  1118        }\n  1119      } else if ('parallel' in x) {\n  1120        log('parallel', x.parallel.length);\n\nTest file style (intent/blocks/automation-engine/automation-engine.test.ts):\n99 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { AutomationError, Engine, TemplateError, evaluate, render, renderData } from './index.ts';\nimport type { Automation } from './index.ts';\n\nconst flush = () => new Promise<void>((r) => setImmediate(r));\n\nfunction rig(start = Date.UTC(2026, 0, 5, 12, 0, 0), offsetMinutes = 0) {\n  const states = new Map<string, string>();\n  const calls: { service: string; data: Record<string, unknown> }[] = [];\n  const events: { type: string; data: unknown }[] = [];\n  const clock = { now: start };\n  let n = 0;\n  const engine = new Engine({\n    now: () => clock.now,\n    state: (e) => states.get(e),\n    call: async (service, data) => {\n      calls.push({ service, data: { ...data } });\n      return { ok: true, service };\n    },\n    fire: (type, data) => events.push({ type, data }),\n    newId: () => `run${++n}`,\n    zoneOffsetMinutes: () => offsetMinutes,\n  });\n  return { engine, states, calls, events, clock };\n}\n\nconst lamp: Automation = {\n  id: 'a1',\n  alias: 'Lamp',\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-2142.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-12-21.md": "6d1fff964f2dc22c96e9257f0df4cb9d10049867"
+  },
+  "createdAt": "2026-12-21T14:33:54.603Z"
+}

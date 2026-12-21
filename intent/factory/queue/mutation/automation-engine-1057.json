@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "automation-engine",
+  "mutant": {
+    "id": "1057",
+    "line": 639,
+    "column": 58,
+    "endLine": 639,
+    "endColumn": 89,
+    "mutator": "ConditionalExpression",
+    "original": "this.holds[i]!.auto.id === a.id",
+    "replacement": "true",
+    "lineText": "for (let i = this.holds.length - 1; i >= 0; i--) if (this.holds[i]!.auto.id === a.id) this.holds.splice(i, 1);",
+    "prevText": "// A hold waiting under the old definition would run that old definition's actions.",
+    "nextText": "}"
+  },
+  "mayEdit": [
+    "intent/blocks/automation-engine/automation-engine.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-1057.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"automation-engine\". Mutant: line 639:58-639:89, mutator ConditionalExpression: \"this.holds[i]!.auto.id === a.id\" becomes \"true\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/automation-engine/index.ts (> marks the mutated line):\n   633    }\n   634  \n   635    add(a: Automation): void {\n   636      this.validate(a);\n   637      this.autos.set(a.id, a);\n   638      // A hold waiting under the old definition would run that old definition's actions.\n>  639      for (let i = this.holds.length - 1; i >= 0; i--) if (this.holds[i]!.auto.id === a.id) this.holds.splice(i, 1);\n   640    }\n   641  \n   642    remove(id: string): void {\n   643      this.autos.delete(id);\n   644      for (const r of this.running.get(id) ?? []) this.abort(r);\n   645      for (const q of this.queues.get(id) ?? []) {\n\nTest file style (intent/blocks/automation-engine/automation-engine.test.ts):\n99 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { AutomationError, Engine, TemplateError, evaluate, render, renderData } from './index.ts';\nimport type { Automation } from './index.ts';\n\nconst flush = () => new Promise<void>((r) => setImmediate(r));\n\nfunction rig(start = Date.UTC(2026, 0, 5, 12, 0, 0), offsetMinutes = 0) {\n  const states = new Map<string, string>();\n  const calls: { service: string; data: Record<string, unknown> }[] = [];\n  const events: { type: string; data: unknown }[] = [];\n  const clock = { now: start };\n  let n = 0;\n  const engine = new Engine({\n    now: () => clock.now,\n    state: (e) => states.get(e),\n    call: async (service, data) => {\n      calls.push({ service, data: { ...data } });\n      return { ok: true, service };\n    },\n    fire: (type, data) => events.push({ type, data }),\n    newId: () => `run${++n}`,\n    zoneOffsetMinutes: () => offsetMinutes,\n  });\n  return { engine, states, calls, events, clock };\n}\n\nconst lamp: Automation = {\n  id: 'a1',\n  alias: 'Lamp',\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-1057.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-12-21.md": "6d1fff964f2dc22c96e9257f0df4cb9d10049867"
+  },
+  "createdAt": "2026-12-21T14:33:54.580Z"
+}

@@ -1,0 +1,29 @@
+{
+  "kind": "kill-mutant",
+  "block": "automation-engine",
+  "mutant": {
+    "id": "1837",
+    "line": 1028,
+    "column": 36,
+    "endLine": 1028,
+    "endColumn": 56,
+    "mutator": "ConditionalExpression",
+    "original": "before !== undefined",
+    "replacement": "true",
+    "lineText": "if (after !== undefined && before !== undefined) ok = after <= before ? m >= after && m < before : m >= after || m < before;",
+    "prevText": "let ok = true;",
+    "nextText": "else if (after !== undefined) ok = m >= after;"
+  },
+  "mayEdit": [
+    "intent/blocks/automation-engine/automation-engine.test.ts"
+  ],
+  "acceptance": "node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-1837.json",
+  "budgetTokens": 40000,
+  "tier": "worker",
+  "priority": 1,
+  "prompt": "TASK kill-mutant. Block \"automation-engine\". Mutant: line 1028:36-1028:56, mutator ConditionalExpression: \"before !== undefined\" becomes \"true\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/automation-engine/index.ts (> marks the mutated line):\n  1022          const d = new Date(now + off);\n  1023          const m = d.getUTCHours() * 60 + d.getUTCMinutes();\n  1024          if (c.weekday && !c.weekday.includes(d.getUTCDay())) return no(`today is weekday ${d.getUTCDay()}`);\n  1025          const after = c.after === undefined ? undefined : clockMinutes(c.after);\n  1026          const before = c.before === undefined ? undefined : clockMinutes(c.before);\n  1027          let ok = true;\n> 1028          if (after !== undefined && before !== undefined) ok = after <= before ? m >= after && m < before : m >= after || m < before;\n  1029          else if (after !== undefined) ok = m >= after;\n  1030          else if (before !== undefined) ok = m < before;\n  1031          return ok ? yes : no('it is outside the time window');\n  1032        }\n  1033        case 'trigger': {\n  1034          const id = (vars.trigger as { id?: string } | undefined)?.id;\n\nTest file style (intent/blocks/automation-engine/automation-engine.test.ts):\n99 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { AutomationError, Engine, TemplateError, evaluate, render, renderData } from './index.ts';\nimport type { Automation } from './index.ts';\n\nconst flush = () => new Promise<void>((r) => setImmediate(r));\n\nfunction rig(start = Date.UTC(2026, 0, 5, 12, 0, 0), offsetMinutes = 0) {\n  const states = new Map<string, string>();\n  const calls: { service: string; data: Record<string, unknown> }[] = [];\n  const events: { type: string; data: unknown }[] = [];\n  const clock = { now: start };\n  let n = 0;\n  const engine = new Engine({\n    now: () => clock.now,\n    state: (e) => states.get(e),\n    call: async (service, data) => {\n      calls.push({ service, data: { ...data } });\n      return { ok: true, service };\n    },\n    fire: (type, data) => events.push({ type, data }),\n    newId: () => `run${++n}`,\n    zoneOffsetMinutes: () => offsetMinutes,\n  });\n  return { engine, states, calls, events, clock };\n}\n\nconst lamp: Automation = {\n  id: 'a1',\n  alias: 'Lamp',\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-1837.json\nCommit only if it prints \"pass\": true.",
+  "baseline": {
+    "tools/mutation/proposals/mutation-floors-2026-12-21.md": "6d1fff964f2dc22c96e9257f0df4cb9d10049867"
+  },
+  "createdAt": "2026-12-21T14:33:54.594Z"
+}

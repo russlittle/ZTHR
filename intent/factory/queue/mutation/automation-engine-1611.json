@@ -3,16 +3,16 @@
   "block": "automation-engine",
   "mutant": {
     "id": "1611",
-    "line": 916,
-    "column": 91,
-    "endLine": 916,
-    "endColumn": 95,
-    "mutator": "BooleanLiteral",
-    "original": "true",
-    "replacement": "false",
-    "lineText": "if (++step.n > MAX_STEPS) throw new Stop(`more than ${MAX_STEPS} steps in one run`, true);",
-    "prevText": "if (run.aborted) throw new Aborted();",
-    "nextText": "const x = actions[i]!;"
+    "line": 918,
+    "column": 43,
+    "endLine": 918,
+    "endColumn": 45,
+    "mutator": "ArrayDeclaration",
+    "original": "[]",
+    "replacement": "[\"Stryker was here\"]",
+    "lineText": "const l = this.running.get(a.id) ?? [];",
+    "prevText": "trace.finishedAt = this.env.now();",
+    "nextText": "l.splice(l.indexOf(live), 1);"
   },
   "mayEdit": [
     "intent/blocks/automation-engine/automation-engine.test.ts"
@@ -21,9 +21,9 @@
   "budgetTokens": 40000,
   "tier": "worker",
   "priority": 1,
-  "prompt": "TASK kill-mutant. Block \"automation-engine\". Mutant: line 916:91-916:95, mutator BooleanLiteral: \"true\" becomes \"false\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/automation-engine/index.ts (> marks the mutated line):\n   910      })();\n   911    }\n   912  \n   913    private async runSeq(run: Live, actions: readonly Action[], path: string, vars: Record<string, unknown>, step: { n: number }): Promise<void> {\n   914      for (let i = 0; i < actions.length; i++) {\n   915        if (run.aborted) throw new Aborted();\n>  916        if (++step.n > MAX_STEPS) throw new Stop(`more than ${MAX_STEPS} steps in one run`, true);\n   917        const x = actions[i]!;\n   918        const p = `${path}/${i}`;\n   919        if (x.enabled === false) {\n   920          run.trace.steps.push({ path: p, type: 'skipped', at: this.env.now(), result: 'disabled' });\n   921          continue;\n   922        }\n\nTest file style (intent/blocks/automation-engine/automation-engine.test.ts):\n27 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { AutomationError, Engine, TemplateError, evaluate, render, renderData } from './index.ts';\nimport type { Automation } from './index.ts';\n\nconst flush = () => new Promise<void>((r) => setImmediate(r));\n\nfunction rig(start = Date.UTC(2026, 0, 5, 12, 0, 0), offsetMinutes = 0) {\n  const states = new Map<string, string>();\n  const calls: { service: string; data: Record<string, unknown> }[] = [];\n  const events: { type: string; data: unknown }[] = [];\n  const clock = { now: start };\n  let n = 0;\n  const engine = new Engine({\n    now: () => clock.now,\n    state: (e) => states.get(e),\n    call: async (service, data) => {\n      calls.push({ service, data: { ...data } });\n      return { ok: true, service };\n    },\n    fire: (type, data) => events.push({ type, data }),\n    newId: () => `run${++n}`,\n    zoneOffsetMinutes: () => offsetMinutes,\n  });\n  return { engine, states, calls, events, clock };\n}\n\nconst lamp: Automation = {\n  id: 'a1',\n  alias: 'Lamp',\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-1611.json\nCommit only if it prints \"pass\": true.",
+  "prompt": "TASK kill-mutant. Block \"automation-engine\". Mutant: line 918:43-918:45, mutator ArrayDeclaration: \"[]\" becomes \"[\\\"Stryker was here\\\"]\".\n\nThe tests still pass when the code is changed this way, so nothing checks this behaviour.\n\nSurrounding code in intent/blocks/automation-engine/index.ts (> marks the mutated line):\n   912      this.running.set(a.id, list);\n   913      this.keep(a.id, trace);\n   914      const finish = (status: RunStatus, reason?: string) => {\n   915        trace.status = status;\n   916        if (reason !== undefined) trace.reason = reason;\n   917        trace.finishedAt = this.env.now();\n>  918        const l = this.running.get(a.id) ?? [];\n   919        l.splice(l.indexOf(live), 1);\n   920        const q = this.queues.get(a.id);\n   921        const next = q?.shift();\n   922        if (next) {\n   923          const skip = next.vars.__skip === true;\n   924          delete next.vars.__skip;\n\nTest file style (intent/blocks/automation-engine/automation-engine.test.ts):\n99 test() blocks. Imports and the first tests, verbatim:\nimport assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { AutomationError, Engine, TemplateError, evaluate, render, renderData } from './index.ts';\nimport type { Automation } from './index.ts';\n\nconst flush = () => new Promise<void>((r) => setImmediate(r));\n\nfunction rig(start = Date.UTC(2026, 0, 5, 12, 0, 0), offsetMinutes = 0) {\n  const states = new Map<string, string>();\n  const calls: { service: string; data: Record<string, unknown> }[] = [];\n  const events: { type: string; data: unknown }[] = [];\n  const clock = { now: start };\n  let n = 0;\n  const engine = new Engine({\n    now: () => clock.now,\n    state: (e) => states.get(e),\n    call: async (service, data) => {\n      calls.push({ service, data: { ...data } });\n      return { ok: true, service };\n    },\n    fire: (type, data) => events.push({ type, data }),\n    newId: () => `run${++n}`,\n    zoneOffsetMinutes: () => offsetMinutes,\n  });\n  return { engine, states, calls, events, clock };\n}\n\nconst lamp: Automation = {\n  id: 'a1',\n  alias: 'Lamp',\n\nRules:\n- Edit only the files listed in mayEdit. Do not touch anything else.\n- Never remove or weaken an assertion, never add skip, todo, only or a Stryker disable comment. Only add lines.\n- Add the smallest test (or a new assertion inside a new test) that passes on the real code and fails on the mutant. Follow the file's style.\n- Assert behaviour a person could state in a sentence, not the implementation. Use exact values, not ranges, where the code is exact.\n- If your new test FAILS on the real code, do not bend it to pass: leave it in place and stop. That is a real bug and a fix-bug task follows.\n- If you think the mutant is equivalent (no input can tell it from the original), do not write a test: stop and say why, with the argument.\n\nRun when done: node tools/mutation/accept.ts intent/factory/queue/mutation/automation-engine-1611.json\nCommit only if it prints \"pass\": true.",
   "baseline": {
-    "tools/mutation/proposals/mutation-floors-2026-11-28.md": "cf9cb96292b4f79380029b4ef3b51393573a94af"
+    "tools/mutation/proposals/mutation-floors-2026-12-21.md": "6d1fff964f2dc22c96e9257f0df4cb9d10049867"
   },
-  "createdAt": "2026-11-28T22:44:09.472Z"
+  "createdAt": "2026-12-21T14:33:54.591Z"
 }
