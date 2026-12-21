@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memory lab · ZTHR</title>
+<link rel="stylesheet" href="/assets/memory-lab.css">
+<script defer src="/assets/memory-lab.js"></script>
+</head>
+<body>
+<header><div><a href="/">ZTHR</a> / Research <span>01 &nbsp; Memory transfer</span></div></header>
+<main>
+<p class="tag">Factory experiments &nbsp; / &nbsp; Pilot 01</p>
+<h1>What survives a handoff?</h1>
+<p class="lead">Can a model apply a lesson better after making a prediction? Compare three ways to introduce the same review job in fresh chats.</p>
+<section class="panel">
+<div class="row"><label>Model and version<input id="model" placeholder="Use one model per study" maxlength="80"></label>
+<div><b id="progress"></b><progress max="60" value="0"></progress></div></div>
+<div class="row"><label>Review case<select id="job"></select></label><label>Preparation<select id="arm"></select></label></div>
+<h2 id="step"></h2>
+<p id="hint"></p>
+<pre id="prompt"></pre>
+<button id="copy">Copy prompt</button> <span role="status" id="status"></span>
+<fieldset><legend>Record the model’s verdict</legend>
+<button class="light" id="pass">Pass</button> <button class="light" id="hold">Hold</button> <button class="light" id="invalid">No valid verdict</button></fieldset>
+<div id="done" hidden><button id="next">Next fresh chat →</button></div>
+</section>
+<h2>Results</h2>
+<p id="pairs"></p>
+<div class="scroll"><table><thead><tr><th>Preparation</th><th>Correct</th><th>Missed defects</th><th>False holds</th><th>Invalid</th></tr></thead><tbody></tbody></table></div>
+<p id="delta"></p>
+<button id="export">Export JSON</button> <button class="light" id="undo">Undo last entry</button> <button class="light" id="reset">Reset</button>
+<details><summary>How to run a fair comparison</summary>
+<p>Start a new temporary chat for every case and preparation. Disable memory, tools and personalization. Keep settings fixed. Send only the displayed text. Record the first reply. For practice, send the second prompt in that same chat. Mark extra text or ambiguous replies invalid.</p>
+<p>These 20 synthetic reviews have fixed answers. Review the differences on completed pairs. The verdict table counts final answers only. Practice adds a turn, so this measures the whole procedure. The page makes no model calls. Scores and model label stay in this browser until reset. Export before clearing site data.</p>
+</details>
+<footer><a href="https://github.com/russlittle/ZTHR/blob/main/memory-lab/README.md">Read the protocol and limitations ↗</a></footer>
+</main></body></html>
