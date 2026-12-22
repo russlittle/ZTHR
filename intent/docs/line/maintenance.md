@@ -174,7 +174,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `crm-pipeline` | 96.6% | none | 36 | 0 |
 | `crud-from-schema` | 91.5% | none | 121 | 0 |
 | `crypto` | 97.7% | none | 3 | 0 |
-| `custom-fields` | 71.8% | none | 278 | 0 |
+| `custom-fields` | 71.7% | none | 279 | 0 |
 | `dashboards` | 77.5% | none | 299 | 0 |
 | `datagate` | 80.5% | none | 42 | 0 |
 | `datasource-queries` | 90.7% | none | 93 | 0 |
@@ -295,7 +295,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `paging` | 71.6% | none | 56 | 0 |
 | `palette` | 75.5% | none | 61 | 0 |
 | `password-generator` | 78.3% | none | 138 | 0 |
-| `password-hash` | 75.2% | none | 106 | 0 |
+| `password-hash` | 75.5% | none | 105 | 0 |
 | `password-policy` | 94.2% | none | 49 | 0 |
 | `payments` | 76.0% | none | 114 | 0 |
 | `pdf` | 96.8% | none | 9 | 0 |
