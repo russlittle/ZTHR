@@ -151,7 +151,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `change-feed` | 96.1% | none | 31 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 97.0% | none | 15 | 0 |
-| `chunker` | 88.7% | none | 78 | 0 |
+| `chunker` | 88.6% | none | 79 | 0 |
 | `client-registry` | 72.0% | none | 216 | 0 |
 | `cmi5` | 98.7% | none | 3 | 0 |
 | `cohorts` | 85.2% | none | 76 | 0 |
@@ -244,7 +244,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `json-schema` | 87.2% | none | 302 | 0 |
 | `jsonld` | 94.2% | none | 101 | 0 |
 | `jsonpath` | 72.1% | none | 785 | 0 |
-| `jwt` | 78.8% | none | 197 | 0 |
+| `jwt` | 78.7% | none | 198 | 0 |
 | `kanban` | 74.1% | none | 260 | 0 |
 | `ldap` | 71.7% | none | 442 | 0 |
 | `leases` | 83.7% | none | 21 | 0 |
@@ -295,7 +295,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `paging` | 71.6% | none | 56 | 0 |
 | `palette` | 75.5% | none | 61 | 0 |
 | `password-generator` | 78.3% | none | 138 | 0 |
-| `password-hash` | 75.7% | none | 104 | 0 |
+| `password-hash` | 75.2% | none | 106 | 0 |
 | `password-policy` | 94.2% | none | 49 | 0 |
 | `payments` | 76.0% | none | 114 | 0 |
 | `pdf` | 96.8% | none | 9 | 0 |
@@ -403,7 +403,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `uptime-probes` | 72.5% | none | 404 | 0 |
 | `ux` | 99.2% | none | 3 | 0 |
 | `validate` | 97.9% | none | 8 | 0 |
-| `vault-model` | 78.0% | none | 211 | 0 |
+| `vault-model` | 77.9% | none | 212 | 0 |
 | `vcard` | 71.9% | none | 329 | 0 |
 | `view-engine` | 79.8% | none | 136 | 0 |
 | `walkthrough` | 93.9% | none | 12 | 0 |
