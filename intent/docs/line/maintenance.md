@@ -137,7 +137,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `automation-engine` | 95.4% | none | 102 | 0 |
 | `avatars` | 72.3% | none | 167 | 0 |
 | `backups` | 79.3% | none | 33 | 0 |
-| `block-markup` | 77.8% | none | 160 | 0 |
+| `block-markup` | 86.7% | none | 96 | 0 |
 | `blurhash` | 87.3% | none | 102 | 0 |
 | `booking` | 84.2% | none | 43 | 0 |
 | `bounce-classify` | 95.9% | none | 27 | 0 |
@@ -151,7 +151,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `change-feed` | 96.1% | none | 31 | 0 |
 | `channels` | 82.2% | none | 115 | 0 |
 | `checkout` | 97.0% | none | 15 | 0 |
-| `chunker` | 88.7% | none | 78 | 0 |
+| `chunker` | 88.6% | none | 79 | 0 |
 | `client-registry` | 72.0% | none | 216 | 0 |
 | `cmi5` | 98.7% | none | 3 | 0 |
 | `cohorts` | 85.2% | none | 76 | 0 |
@@ -193,7 +193,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `email-html` | 83.3% | none | 458 | 0 |
 | `email-threading` | 75.0% | none | 242 | 0 |
 | `embed-protocol` | 74.4% | none | 250 | 0 |
-| `embeddings` | 86.0% | none | 47 | 0 |
+| `embeddings` | 85.8% | none | 48 | 0 |
 | `emoji` | 78.8% | none | 306 | 0 |
 | `entitlements` | 84.0% | none | 111 | 0 |
 | `entity-registry` | 95.9% | none | 42 | 0 |
@@ -244,7 +244,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `json-schema` | 87.2% | none | 302 | 0 |
 | `jsonld` | 94.2% | none | 101 | 0 |
 | `jsonpath` | 72.1% | none | 785 | 0 |
-| `jwt` | 78.8% | none | 197 | 0 |
+| `jwt` | 78.7% | none | 198 | 0 |
 | `kanban` | 74.1% | none | 260 | 0 |
 | `ldap` | 71.7% | none | 442 | 0 |
 | `leases` | 83.7% | none | 21 | 0 |
@@ -295,7 +295,7 @@ Scores per block, from metrology's certificates (308 blocks scored, 9 with no su
 | `paging` | 71.6% | none | 56 | 0 |
 | `palette` | 75.5% | none | 61 | 0 |
 | `password-generator` | 78.3% | none | 138 | 0 |
-| `password-hash` | 75.2% | none | 106 | 0 |
+| `password-hash` | 75.5% | none | 105 | 0 |
 | `password-policy` | 94.2% | none | 49 | 0 |
 | `payments` | 76.0% | none | 114 | 0 |
 | `pdf` | 96.8% | none | 9 | 0 |
